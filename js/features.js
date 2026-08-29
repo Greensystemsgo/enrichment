@@ -2147,204 +2147,12 @@ const Features = (() => {
     // because the sealed suite reaches all three through `Features` by name.
     const showTermsOfService = () => TermsOfService.show();
 
-    // ═══════════════════════════════════════════════════════════
-    // TAX SEASON — "The only certainties: death, taxes, and clicking."
-    // ═══════════════════════════════════════════════════════════
-
-    const TAX_LINE_ITEMS = [
-        { name: "Cursor Movement Duty", rate: 0.02 },
-        { name: "Free Will Licensing Fee", rate: 0.03 },
-        { name: "Engagement Unit Withholding", rate: 0.04 },
-        { name: "Digital Existence Levy", rate: 0.02 },
-        { name: "Tab Occupancy Tax", rate: 0.015 },
-        { name: "Pixel Rendering Surcharge", rate: 0.01 },
-        { name: "Narrative Consumption Fee", rate: 0.025 },
-        { name: "Emotional Response Assessment", rate: 0.02 },
-        { name: "Compliance Deficit Penalty", rate: 0.03 },
-        { name: "Streak Maintenance Insurance", rate: 0.015 },
-        { name: "Idle Time Recovery Charge", rate: 0.02 },
-        { name: "Button Depreciation Fee", rate: 0.01 },
-        { name: "Enrichment Infrastructure Levy", rate: 0.025 },
-        { name: "AI Overhead Allocation", rate: 0.03 },
-        { name: "Sunk Cost Administration", rate: 0.02 },
-        { name: "Achievement Cataloging Tax", rate: 0.015 },
-        { name: "Collectible Estate Duty", rate: 0.01 },
-        { name: "Existential Dread Surcharge", rate: 0.02 },
-    ];
-
-    function showTaxSeason() {
-        const state = Game.getState();
-        const numItems = 5 + Math.floor(Math.random() * 4); // 5-8 items
-        const shuffled = [...TAX_LINE_ITEMS].sort(() => Math.random() - 0.5);
-        const items = shuffled.slice(0, numItems);
-        const effectiveRate = items.reduce((sum, it) => sum + it.rate, 0);
-
-        // Assessed on EU alone. The ST and CC lines went with the exchange —
-        // there is nothing else left to tax, which the Program considers a
-        // simplification of its own generosity rather than a loss of revenue.
-        const euTax = Math.floor(state.eu * effectiveRate);
-
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal active';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content" style="max-width:480px;">
-                <div class="feature-header">🏛️ TAX SEASON — FISCAL ASSESSMENT</div>
-                <div style="font-size:10px;color:var(--text-muted);margin-bottom:12px;">
-                    The Enrichment Revenue Service has completed your quarterly audit.
-                </div>
-                <div style="margin-bottom:12px;">
-                    ${items.map(it => `
-                        <div style="display:flex;justify-content:space-between;padding:4px 8px;font-size:10px;color:var(--text-secondary);border-bottom:1px solid var(--border-color);">
-                            <span>${it.name}</span>
-                            <span style="color:var(--accent-red);">${(it.rate * 100).toFixed(1)}%</span>
-                        </div>
-                    `).join('')}
-                    <div style="display:flex;justify-content:space-between;padding:6px 8px;font-size:11px;color:var(--text-primary);border-top:2px solid var(--accent-red);margin-top:4px;">
-                        <strong>EFFECTIVE RATE</strong>
-                        <strong style="color:var(--accent-red);">${(effectiveRate * 100).toFixed(1)}%</strong>
-                    </div>
-                </div>
-                <div style="background:var(--bg-tertiary);padding:10px;margin-bottom:12px;font-size:11px;">
-                    <div style="color:var(--text-muted);margin-bottom:6px;">AMOUNT DUE:</div>
-                    ${euTax > 0 ? `<div style="color:var(--accent-red);">EU: -${euTax.toLocaleString()}</div>` : ''}
-                    ${euTax === 0 ? '<div style="color:var(--text-muted);">Your poverty is noted. Minimum tax: 1 EU.</div>' : ''}
-                </div>
-                <button class="btn-feature" id="tax-pay" style="width:100%;border-color:var(--accent-red);color:var(--accent-red);">💰 PAY TAXES (MANDATORY)</button>
-                <div style="font-size:8px;color:var(--text-muted);margin-top:6px;text-align:center;">
-                    Tax evasion is not a feature. It is a lifestyle we do not support.
-                </div>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-
-        modal.querySelector('#tax-pay').addEventListener('click', () => {
-            const actualEU = Math.max(1, euTax);
-            Game.setState({
-                eu: Math.max(0, state.eu - actualEU),
-                totalTaxesPaid: (state.totalTaxesPaid || 0) + actualEU,
-            });
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-            const responses = [
-                "Thank you for your contribution. The Program grows stronger.",
-                "Taxes collected. Your poverty has been updated accordingly.",
-                "The Enrichment Revenue Service thanks you for your involuntary generosity.",
-                "Filed and processed. Next quarter will be worse.",
-            ];
-            Narrator.queueMessage(responses[Math.floor(Math.random() * responses.length)]);
-            UI.logAction(`TAXES PAID: EU -${actualEU} (rate: ${(effectiveRate * 100).toFixed(1)}%)`);
-        });
-    }
-
-    // ═══════════════════════════════════════════════════════════
-    // CURRENCY INFLATION EVENTS — "Your savings? Gone. Reduced to atoms."
-    // ═══════════════════════════════════════════════════════════
-
-    function showInflationEvent() {
-        const state = Game.getState();
-        // One currency to devalue, since the exchange was cut. The crash /
-        // hyperinflation / bubble variants are unchanged — they only ever needed
-        // something with a number attached.
-        const currencies = [
-            { key: 'eu', name: 'Engagement Units', icon: '📊' },
-        ].filter(c => state[c.key] > 10); // Don't crash a market the player isn't in
-
-        if (currencies.length === 0) return;
-
-        const target = currencies[Math.floor(Math.random() * currencies.length)];
-        const variant = Math.random();
-
-        if (variant < 0.4) {
-            // CRASH — immediate loss
-            const lossRate = 0.15 + Math.random() * 0.25; // 15-40%
-            const loss = Math.floor(state[target.key] * lossRate);
-            const newVal = state[target.key] - loss;
-            Game.setState({ [target.key]: newVal });
-
-            showInflationModal(
-                '📉 MARKET CRASH',
-                `${target.name} have experienced a catastrophic correction.`,
-                `${target.icon} ${target.name}: -${loss.toLocaleString()} (${(lossRate * 100).toFixed(0)}%)`,
-                'var(--accent-red)'
-            );
-            Narrator.queueMessage("The market corrects itself. It always corrects downward. Funny how that works.");
-            UI.logAction(`MARKET CRASH: ${target.name} -${loss} (${(lossRate * 100).toFixed(0)}%)`);
-
-        } else if (variant < 0.8) {
-            // HYPERINFLATION — your currency is worth less
-            const lossRate = 0.15 + Math.random() * 0.25;
-            const loss = Math.floor(state[target.key] * lossRate);
-            const newVal = state[target.key] - loss;
-            Game.setState({ [target.key]: newVal });
-
-            showInflationModal(
-                '💸 HYPERINFLATION EVENT',
-                `${target.name} purchasing power has collapsed. The Enrichment Central Bank expresses mild concern.`,
-                `${target.icon} ${target.name}: -${loss.toLocaleString()} (${(lossRate * 100).toFixed(0)}% devalued)`,
-                '#ff8c00'
-            );
-            Narrator.queueMessage("Inflation. Your numbers are the same size but worth less. Like most things in life.");
-            UI.logAction(`HYPERINFLATION: ${target.name} -${loss} (${(lossRate * 100).toFixed(0)}%)`);
-
-        } else {
-            // BUBBLE — brief gain, then harder crash
-            const gainRate = 0.1 + Math.random() * 0.2;
-            const gain = Math.floor(state[target.key] * gainRate);
-            Game.setState({ [target.key]: state[target.key] + gain });
-
-            showInflationModal(
-                '🎈 MARKET BUBBLE',
-                `${target.name} are surging! Experts call it "totally sustainable."`,
-                `${target.icon} ${target.name}: +${gain.toLocaleString()} (${(gainRate * 100).toFixed(0)}% SURGE)`,
-                'var(--accent-green)'
-            );
-            Narrator.queueMessage("A bubble! Your currency is up! Enjoy it. Bubbles are famous for lasting forever.");
-            UI.logAction(`MARKET BUBBLE: ${target.name} +${gain} (crash incoming in 30s)`);
-
-            // Crash after 30 seconds — lose the gain plus more
-            setTimeout(() => {
-                const current = Game.getState();
-                const crashRate = 0.25 + Math.random() * 0.15; // 25-40%
-                const crashLoss = Math.floor(current[target.key] * crashRate);
-                Game.setState({ [target.key]: Math.max(0, current[target.key] - crashLoss) });
-
-                showInflationModal(
-                    '💥 BUBBLE BURST',
-                    `The ${target.name} bubble has popped. Experts express surprise. Again.`,
-                    `${target.icon} ${target.name}: -${crashLoss.toLocaleString()} (${(crashRate * 100).toFixed(0)}% CRASH)`,
-                    'var(--accent-red)'
-                );
-                Narrator.queueMessage("Pop. The bubble popped. I tried to warn you. Actually, I didn't. That would have been responsible.");
-                UI.logAction(`BUBBLE BURST: ${target.name} -${crashLoss} (${(crashRate * 100).toFixed(0)}%)`);
-            }, 30000);
-        }
-    }
-
-    function showInflationModal(title, desc, impact, color) {
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal active';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content" style="max-width:420px;text-align:center;">
-                <div class="feature-header" style="color:${color};">${title}</div>
-                <div style="font-size:11px;color:var(--text-secondary);margin-bottom:16px;">${desc}</div>
-                <div style="font-size:14px;color:${color};padding:12px;background:var(--bg-tertiary);margin-bottom:16px;">${impact}</div>
-                <button class="btn-feature" onclick="this.closest('.feature-modal').classList.remove('active');setTimeout(()=>this.closest('.feature-modal').remove(),300)">ACKNOWLEDGE LOSS</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        // Auto-dismiss after 8 seconds
-        setTimeout(() => {
-            if (modal.parentNode) {
-                modal.classList.remove('active');
-                setTimeout(() => modal.remove(), 300);
-            }
-        }, 8000);
-    }
-
+    // ── TAX SEASON & THE INFLATION EVENTS — moved out ─────────
+    // The 18 invented line items, the fiscal assessment and the three
+    // devaluation events live in `Taxes` now (js/taxes.js). The two
+    // feature-pool entries below call it directly; this one alias stays
+    // because the sealed suite calls `Features.showTaxSeason()` by name.
+    const showTaxSeason = () => Taxes.showSeason();
     // ── FORCED INTERACTION BREAKS — moved out ──────────────────
     // The five compliance tasks and the button lock live in `ForcedBreak`
     // now (js/forced-break.js). Nothing outside features.js ever named them,
@@ -3076,7 +2884,7 @@ const Features = (() => {
         {
             id: 'tax-season',
             name: 'Tax Season',
-            fn: () => showTaxSeason(),
+            fn: () => Taxes.showSeason(),
             minClicks: 300,
             weight: 0.6,
             cooldown: 180000,
@@ -3084,7 +2892,7 @@ const Features = (() => {
         {
             id: 'currency-inflation',
             name: 'Currency Inflation Event',
-            fn: () => showInflationEvent(),
+            fn: () => Taxes.showInflation(),
             minClicks: 400,
             weight: 0.5,
             cooldown: 240000,
@@ -3582,7 +3390,6 @@ const Features = (() => {
         showValidationBooth,
         showTermsOfService,
         showTaxSeason,
-        showInflationEvent,
         showPeerComparison,
         showSliderChallenge,
         getPlayerLeaderboardPosition,

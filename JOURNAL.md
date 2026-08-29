@@ -555,3 +555,37 @@ real and unexplained; both leads point at the exclusive `popup` layer, and Phase
 `Surface.unmount`) is the obvious suspect. It shares a root with the queued
 `Surface.prune()` item — worth doing them together. (3) Next queued seam is Tax
 Season + the inflation events (`js/features.js` 2151–2348).
+
+## 18 — 2026-08-29 — cut — Split js/features.js: extract Tax Season and the inflation events
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 681269b — the news-ticker
+seam). Then moved the fiscal assessment and the three devaluation events out of
+`js/features.js` (3,595 -> 3,402 ln) into `js/taxes.js` (265 ln) as
+`Taxes.showSeason()` / `Taxes.showInflation()`; `Features.showTaxSeason` stays as
+a delegating alias for the suite, `showInflationEvent` is dropped and both pool
+entries call the module. **Fixed inside the item — the stale-snapshot shape the
+queue named, at its most expensive:** the pay handler wrote
+`eu: snapshot.eu - tax` where `snapshot` was read when the modal OPENED. The
+workforce is passive, so paying the bill rolled the balance back to the moment
+the audit arrived and ate everything earned while it sat on screen, on top of the
+tax. The quote is still honoured to the unit; it comes out of the balance at
+click time now. Adjacent: a `paid` latch (a double-click billed twice and logged
+`TAXES PAID:` twice), and all four teardowns deregister through `Surface.unmount`
+— the inflation modal's inline `onclick="...remove()"` is a real listener now.
+Ruled: the 30s bubble burst stands down if `Game.isQuiet()`, because in
+retention/terminal the Surface suppressor denies the modal and the deduction was
+landing with no notice at all.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 158s.
+Sealed invariants: "All promises intact."; new Phase 8.35 block **7 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `TAX MODULE TEST`,
+which cannot satisfy the `TAXES PAID:` row by substring. The Phase 8.27 flake
+filed in iter 17 did NOT recur this run.
+**Result:** DONE
+**Next:** (1) `Surface.count()` is a bad assertion for "did this deregister" —
+ambient surfaces mount and unmount on their own clock, so a before/after count is
+flaky. Assert `Surface._registry.has(node)` on the specific node instead; 8.35
+does. (2) The stale-snapshot shape is now 2 for 2 on modals that spend currency,
+and the remaining seams (plugin popup, age verification) both have handlers that
+outlive their open. Grep for `state.` inside an `addEventListener` before
+touching either. (3) Next queued seam is the fake plugin popup
+(`js/features.js` 581–1036, ~455 ln, no alias owed).

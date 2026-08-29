@@ -48,6 +48,21 @@ js/mortality.js         — The mortality calculator: the human capital appraisa
                           sale per visit is module-local, which is what "this session" always claimed
                           to mean; the old `_liquidatedThisSession` save key never cleared and is now
                           deny-listed. Loads after forced-break.js, before features.js.
+js/taxes.js             — Tax Season and the currency inflation events: the 18 invented line items,
+                          the quarterly fiscal assessment and the crash / hyperinflation / bubble
+                          variants. Extracted from features.js (REVIEW.md §6). Public API
+                          `Taxes.showSeason()` / `Taxes.showInflation()`; `Features.showTaxSeason`
+                          stays as a delegating alias because the suite calls it by that name, and
+                          `Features.showInflationEvent` is gone (both feature-pool entries call the
+                          module). `TAXES PAID:` is a manifest row and moved verbatim. **The bill is
+                          quoted at open time and charged against the LIVE balance** — the handler
+                          used to write `eu: snapshot.eu - tax`, so paying rolled the balance back to
+                          what it was when the audit arrived and ate everything the passive workforce
+                          earned while the modal sat on screen. One signature per assessment (a `paid`
+                          latch; a double-click used to bill and log twice). The 30s bubble burst
+                          stands down if `Game.isQuiet()` — in retention/terminal the Surface
+                          suppressor denies the modal, so the deduction landed with no notice at all.
+                          Loads after mortality.js, before features.js.
 js/forced-break.js      — The forced interaction breaks: five compliance tasks (type the word, wait
                           timer, moving target, riddle, hold for exactly five seconds) and the button
                           LOCK they all hang on. Extracted from features.js (REVIEW.md §6). Public API is
@@ -248,7 +263,7 @@ make status / log / diff — git info
 - 9 sabotage effects (amplified per-phase): pixel drift, button dodge, color desat, text corruption, annoying hum, screen tilt, font chaos, z-index scramble, flashbang
 - Rigged reroll rewards (near-miss algorithm, never gives legendary)
 - Terms of Service (escalating, decline button is decorative)
-- Tax Season (mandatory fiscal assessment, takes your EU — log string `TAXES PAID:`)
+- Tax Season (mandatory fiscal assessment, takes your EU — log string `TAXES PAID:`; `js/taxes.js`)
 - Currency inflation events (market crash, hyperinflation, bubble burst)
 - Forced interaction breaks (5 variants: type word, hold button, riddle, wait timer, moving target)
 - Peer comparison (fabricated stats, you're always in the 20-49th percentile)

@@ -11,21 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract Tax Season and the inflation events.**
-      REVIEW.md §6. `TAX_LINE_ITEMS` / `showTaxSeason` / `showInflationEvent` /
-      `showInflationModal`, `js/features.js` 2154–2351 (~198 ln), one
-      self-contained block. `test-playthrough.js:1200` calls
-      `Features.showTaxSeason()`, so that name stays in the `Features` return
-      object as a delegating alias; `showInflationEvent` has no caller outside
-      the file (feature-pool entry `:3368` + the return object) so it needs no
-      alias and the pool entry should call the module directly. The
-      `TAXES PAID:` log string is a manifest row and must move verbatim.
-      **Grep the block for a latched `let ...Open/Shown/Active = false` and for
-      a handler closing over an open-time `Game.getState()` snapshot FIRST** —
-      those two shapes account for every bug the last four extractions found
-      (JOURNAL 13, 14). Move to `js/taxes.js` as an IIFE in house style, add the
-      script tag, run the cross-module leak check, verify.
-
 - [ ] **Split `js/features.js` — extract the fake plugin popup.**
       REVIEW.md §6. The largest self-contained block left in the file:
       OS/browser detection, the `PLUGIN_VARIANTS` fake-installer theatre and
@@ -157,6 +142,33 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/features.js` — extracted Tax Season and the inflation events** (iter 18,
+      cut). `js/features.js` 3,595 -> 3,402 ln; the 18 invented line items, the
+      quarterly fiscal assessment and the crash / hyperinflation / bubble
+      variants moved to `js/taxes.js` (265 ln) as `Taxes.showSeason()` /
+      `Taxes.showInflation()`. `Features.showTaxSeason` stays as a one-line
+      delegating alias because `test-playthrough.js:1200` calls it by that name;
+      `Features.showInflationEvent` is gone from the return object and both
+      feature-pool entries call the module directly. `TAXES PAID:` moved
+      verbatim. Leak check clean both ways; the block's only globals are
+      Game/Surface/Narrator/UI. **The queue's named shape was the bug, and it was
+      expensive:** the pay handler wrote `eu: snapshot.eu - tax` from the
+      `Game.getState()` read when the modal OPENED, so paying the bill rolled the
+      balance back to whatever it was when the audit arrived — every EU the
+      passive workforce earned while the assessment sat on screen was silently
+      eaten, on top of the tax. The quote is still honoured to the unit (quoting
+      one number and charging another is a different and worse joke); it is now
+      subtracted from the balance at click time. Two adjacent fixes: a `paid`
+      latch, because a double-click billed twice and logged `TAXES PAID:` twice;
+      and every teardown deregisters through `Surface.unmount` instead of
+      orphaning a registry entry (the inflation modal's inline
+      `onclick=...remove()` is a real listener now). **Ruled: the 30s bubble burst
+      stands down when `Game.isQuiet()`** — in retention/terminal the Surface
+      suppressor denies the modal, so the deduction was landing with no notice at
+      all, taking money during the part of the game where the numbers are
+      supposed to have stopped. New Phase 8.35 block, 7 assertions; the
+      live-balance one fails against the old code.
 
 - [x] **Ruled: the accessibility price pin gets one public sentence** (iter 13,
       cut). Not a seventh FAQ answer — a correction to the one that already

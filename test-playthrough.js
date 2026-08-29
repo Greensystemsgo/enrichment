@@ -7377,6 +7377,152 @@ async function main() {
     for (const r of pinPolicyResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.35: Tax Season + the inflation events (js/taxes.js)
+    // ════════════════════════════════════════════════════════
+    // Extracted from features.js in iter 18. The binding assertions are the
+    // third and fourth: the bill is quoted at open time but charged against
+    // the balance as it stands at the CLICK, and it is charged exactly once.
+    // Both used to be wrong — the pay handler wrote `eu: snapshot.eu - tax`,
+    // so paying rolled the balance back to whatever it was when the audit
+    // arrived and ate everything earned while the modal sat on screen.
+    console.log('\n  Phase 8.35: Tax season module...');
+    const taxSaved = await page.evaluate(() => {
+        const s = Game.getState();
+        return { eu: s.eu, totalTaxesPaid: s.totalTaxesPaid || 0 };
+    });
+    const taxModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweep = async () => {
+            document.querySelectorAll('.feature-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.parentNode) n.remove();
+            });
+            await sleep(60);
+        };
+
+        // ── The module exists, and the one alias the suite is owed resolves ──
+        try {
+            const ok = typeof Taxes === 'object'
+                && typeof Taxes.showSeason === 'function'
+                && typeof Taxes.showInflation === 'function'
+                && typeof Features.showTaxSeason === 'function'
+                && typeof Features.showInflationEvent === 'undefined';
+            if (ok) pass('Taxes.showSeason/showInflation exist; Features.showTaxSeason aliases, showInflationEvent dropped');
+            else fail('module surface', `season=${typeof Taxes?.showSeason} inflation=${typeof Taxes?.showInflation} alias=${typeof Features.showTaxSeason} stale=${typeof Features.showInflationEvent}`);
+        } catch (e) { fail('module surface', e.message); }
+
+        // ── The alias opens the assessment ──
+        try {
+            await sweep();
+            Features.showTaxSeason();
+            await sleep(120);
+            const btn = document.getElementById('tax-pay');
+            if (btn) pass('Features.showTaxSeason() still opens the fiscal assessment');
+            else fail('assessment opens', 'no #tax-pay in the DOM');
+        } catch (e) { fail('assessment opens', e.message); }
+
+        // ── THE BILL COMES OUT OF THE LIVE BALANCE, NOT THE SNAPSHOT ──
+        try {
+            await sweep();
+            Game.setState({ eu: 1000000, totalTaxesPaid: 0 });
+            Taxes.showSeason();
+            await sleep(120);
+            const btn = document.getElementById('tax-pay');
+            const modal = btn && btn.closest('.feature-modal');
+            const quoted = modal && /EU:\s*-([\d,]+)/.exec(modal.textContent);
+            if (!btn || !quoted) {
+                fail('bill charged against live balance', `btn=${!!btn} quoted=${!!quoted}`);
+            } else {
+                const bill = parseInt(quoted[1].replace(/,/g, ''), 10);
+                // Passive production while the audit sits on screen.
+                Game.setState({ eu: 1000000 + 250000 });
+                btn.click();
+                await sleep(60);
+                const after = Game.getState().eu;
+                if (after === 1250000 - bill)
+                    pass(`bill (${bill}) subtracted from the balance at click time, not the open-time snapshot`);
+                else
+                    fail('bill charged against live balance', `eu=${after} expected=${1250000 - bill} (snapshot bug would give ${1000000 - bill})`);
+            }
+        } catch (e) { fail('bill charged against live balance', e.message); }
+
+        // ── ONE SIGNATURE PER ASSESSMENT ──
+        try {
+            await sweep();
+            Game.setState({ eu: 500000, totalTaxesPaid: 0 });
+            Taxes.showSeason();
+            await sleep(120);
+            const btn = document.getElementById('tax-pay');
+            if (!btn) {
+                fail('assessment bills once', 'no #tax-pay');
+            } else {
+                btn.click(); btn.click(); btn.click();
+                await sleep(60);
+                const paid = Game.getState().totalTaxesPaid || 0;
+                const spent = 500000 - Game.getState().eu;
+                if (paid > 0 && paid === spent)
+                    pass(`three clicks bill once (totalTaxesPaid=${paid}, EU spent=${spent})`);
+                else
+                    fail('assessment bills once', `totalTaxesPaid=${paid} euSpent=${spent}`);
+            }
+        } catch (e) { fail('assessment bills once', e.message); }
+
+        // ── Teardown deregisters instead of orphaning a registry entry ──
+        try {
+            await sweep();
+            Taxes.showSeason();
+            await sleep(120);
+            const btn = document.getElementById('tax-pay');
+            const node = btn.closest('.feature-modal');
+            const registered = Surface._registry.has(node);
+            btn.click();
+            await sleep(450);
+            if (registered && !Surface._registry.has(node) && !node.parentNode)
+                pass('paying deregisters the assessment from Surface (no orphan left in the registry)');
+            else fail('no orphaned registration', `registeredOnMount=${registered} stillRegistered=${Surface._registry.has(node)} stillInDom=${!!node.parentNode}`);
+        } catch (e) { fail('no orphaned registration', e.message); }
+
+        // ── The inflation events still fire, and acknowledge closes cleanly ──
+        try {
+            await sweep();
+            Game.setState({ eu: 400000 });
+            Taxes.showInflation();
+            await sleep(120);
+            const ack = document.getElementById('inflation-ack');
+            if (!ack) {
+                fail('inflation event opens and closes', 'no #inflation-ack');
+            } else {
+                const node = ack.closest('.feature-modal');
+                const registered = Surface._registry.has(node);
+                ack.click();
+                await sleep(450);
+                if (registered && !Surface._registry.has(node) && !node.parentNode)
+                    pass('Taxes.showInflation() opens a devaluation modal that deregisters on ACKNOWLEDGE');
+                else fail('inflation event opens and closes', `registeredOnMount=${registered} stillRegistered=${Surface._registry.has(node)} stillInDom=${!!node.parentNode}`);
+            }
+        } catch (e) { fail('inflation event opens and closes', e.message); }
+
+        // ── The bubble-burst guard has something to ask ──
+        try {
+            if (typeof Game.isQuiet === 'function') pass('Game.isQuiet() is live, so the 30s bubble burst can stand down in the quiet modes');
+            else fail('bubble burst guard is live', `isQuiet=${typeof Game.isQuiet}`);
+        } catch (e) { fail('bubble burst guard is live', e.message); }
+
+        await sweep();
+        for (const r of results) {
+            UI.logAction(`TAX MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    await page.evaluate((s) => Game.setState({ eu: s.eu, totalTaxesPaid: s.totalTaxesPaid }), taxSaved);
+    console.log(`    Tax module tests: ${taxModuleResults.filter(r => r.ok).length} passed, ${taxModuleResults.filter(r => !r.ok).length} failed out of ${taxModuleResults.length}`);
+    for (const r of taxModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.
