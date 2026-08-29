@@ -8100,6 +8100,151 @@ async function main() {
     for (const r of boothModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.40: The absence tax (js/fomo.js)
+    // ════════════════════════════════════════════════════════
+    // Extracted from features.js in iter 23. The binding assertions are the
+    // last three: the guilt trip waits 3s before mounting, so the terminal
+    // guard must be re-read AT MOUNT (the old code checked it once, at emit
+    // time, and narrated and logged onto the tombstone); the pending timer
+    // must have an owner that cancels it on mode change; and both modals must
+    // leave through Surface rather than a bare inline remove().
+    console.log('\n  Phase 8.40: Absence tax module...');
+    const fomoModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweep = () => {
+            document.querySelectorAll('.feature-modal').forEach(n => { try { Surface.unmount(n); } catch (e) { n.remove(); } });
+        };
+        // Count only the rows the MutationObserver saw. The collector has TWO
+        // feeds — the observer and a monkey-patched UI.logAction that dedupes
+        // on exact text — so a log line whose text varies (a percentile, a
+        // minute count) lands twice while a fixed one lands once. The observer
+        // rows carry the log's own [HH:MM:SS] stamp; they are the honest count.
+        const logs = (needle) => (window._testLogCollector || [])
+            .filter(e => /^\[\d{2}:\d{2}:\d{2}\]/.test(String(e)) && String(e).includes(needle)).length;
+
+        const savedClicks = Game.getState().totalClicks;
+        try {
+            Game.setState({ phase7Choice: null, totalClicks: 7000 }); if (Game.refreshMode) Game.refreshMode();
+            sweep();
+
+            // ── The module exists and no alias was left behind on Features ──
+            try {
+                const ok = typeof Fomo === 'object'
+                    && typeof Fomo.showReturning === 'function'
+                    && typeof Fomo.showPeerComparison === 'function'
+                    && typeof Features.showPeerComparison === 'undefined'
+                    && typeof Features.showFomoReturning === 'undefined';
+                if (ok) pass('Fomo.showReturning/showPeerComparison exist; neither is left on Features (no alias owed)');
+                else fail('module surface', `ret=${typeof Fomo?.showReturning} peer=${typeof Fomo?.showPeerComparison} stale=${typeof Features.showPeerComparison}/${typeof Features.showFomoReturning}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── The feature-pool entry reaches the module, not features.js ──
+            try {
+                const { pool } = Features.getPoolState();
+                const entry = pool.find(f => f.id === 'peer-comparison');
+                const src = entry ? entry.fn.toString() : '';
+                if (entry && src.includes('Fomo.showPeerComparison')) pass('the peer-comparison pool entry calls the module directly');
+                else fail('pool entry wiring', `entry=${!!entry} fn=${src.slice(0, 60)}`);
+            } catch (e) { fail('pool entry wiring', e.message); }
+
+            // ── The review opens, is a registered Surface window, logs once ──
+            try {
+                const before = logs('PEER COMPARISON:');
+                const opened = Fomo.showPeerComparison();
+                await sleep(60);
+                const modal = document.querySelector('.feature-modal.active');
+                const registered = modal && Surface._registry.has(modal);
+                const layer = registered ? Surface._registry.get(modal).layer : null;
+                if (opened === true && registered && layer === 'popup' && logs('PEER COMPARISON:') === before + 1) {
+                    pass('the performance review mounts on the popup layer through Surface and logs exactly once');
+                } else fail('review opens', `opened=${opened} registered=${!!registered} layer=${layer} logs ${before}->${logs('PEER COMPARISON:')}`);
+            } catch (e) { fail('review opens', e.message); }
+
+            // ── Its button leaves through Surface, not a bare remove() ──
+            try {
+                const modal = document.querySelector('.feature-modal.active');
+                modal.querySelector('.btn-feature').click();
+                await sleep(450);   // 300ms fade + slack
+                if (!Surface._registry.has(modal) && !modal.isConnected) {
+                    pass('dismissing the review deregisters it from Surface and detaches the node');
+                } else fail('review closes', `registered=${Surface._registry.has(modal)} connected=${modal.isConnected}`);
+            } catch (e) { fail('review closes', e.message); }
+
+            // ── The 3s guilt trip arrives, once, and logs once ──
+            try {
+                sweep();
+                const before = logs('FOMO:');
+                const first = Fomo.showReturning({ absenceSeconds: 600 });
+                const second = Fomo.showReturning({ absenceSeconds: 600 });   // one absence, one bill
+                await sleep(3400);
+                const modal = document.querySelector('.feature-modal.active');
+                if (first === true && second === false && modal && logs('FOMO:') === before + 1) {
+                    pass('the guilt trip mounts after its 3s load delay and a second call while one is pending is refused');
+                } else fail('guilt trip opens', `first=${first} second=${second} modal=${!!modal} logs ${before}->${logs('FOMO:')}`);
+            } catch (e) { fail('guilt trip opens', e.message); }
+
+            // ── A walk-away INSIDE the 3s window silences it completely ──
+            // The old code read the guard once, at emit time, so the modal was
+            // denied by the suppressor while the narrator line and the FOMO:
+            // log landed on the tombstone anyway. phase7Choice is set WITHOUT
+            // refreshMode here, so Lifecycle never fires and this tests the
+            // re-read at mount on its own.
+            try {
+                sweep();
+                const before = logs('FOMO:');
+                const armed = Fomo.showReturning({ absenceSeconds: 600 });
+                Game.setState({ phase7Choice: 'walk_away' });   // no refreshMode: guard only
+                await sleep(3400);
+                const modal = document.querySelector('.feature-modal.active');
+                if (armed === true && !modal && logs('FOMO:') === before) {
+                    pass('walking away inside the load delay leaves no modal and no log line behind');
+                } else fail('guard re-read at mount', `armed=${armed} modal=${!!modal} logs ${before}->${logs('FOMO:')}`);
+            } catch (e) { fail('guard re-read at mount', e.message); }
+
+            // ── The pending timer has an owner: Lifecycle cancels it ──
+            try {
+                sweep();
+                Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+                const armed = Fomo.showReturning({ absenceSeconds: 600 });
+                const pendingBefore = Fomo._pending();
+                Game.setState({ phase7Choice: 'walk_away' }); if (Game.refreshMode) Game.refreshMode();
+                const pendingAfter = Fomo._pending();
+                if (armed === true && pendingBefore === true && pendingAfter === false) {
+                    pass('the mode change cancels the pending timer outright rather than letting it wake and bail');
+                } else fail('lifecycle owns the timer', `armed=${armed} pending ${pendingBefore}->${pendingAfter}`);
+            } catch (e) { fail('lifecycle owns the timer', e.message); }
+
+            // ── Terminal: neither surface dispenses anything ──
+            try {
+                sweep();
+                Surface._prune();
+                const beforeFomo = logs('FOMO:'), beforePeer = logs('PEER COMPARISON:');
+                const peer = Fomo.showPeerComparison();
+                const ret = Fomo.showReturning({ absenceSeconds: 600 });
+                await sleep(120);
+                const modal = document.querySelector('.feature-modal.active');
+                if (peer === false && ret === false && !modal && logs('FOMO:') === beforeFomo && logs('PEER COMPARISON:') === beforePeer) {
+                    pass('terminal: neither the review nor the guilt trip opens, narrates or logs');
+                } else fail('quiet on the tombstone', `peer=${peer} ret=${ret} modal=${!!modal}`);
+            } catch (e) { fail('quiet on the tombstone', e.message); }
+        } finally {
+            sweep();
+            Game.setState({ phase7Choice: null, totalClicks: savedClicks }); if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`ABSENCE MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Absence tax module tests: ${fomoModuleResults.filter(r => r.ok).length} passed, ${fomoModuleResults.filter(r => !r.ok).length} failed out of ${fomoModuleResults.length}`);
+    for (const r of fomoModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.
