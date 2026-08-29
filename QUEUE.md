@@ -31,6 +31,21 @@ The panel's rulings stand on their own authority. A human is not gating these.
       IIFE in house style, add the script tag, run the cross-module leak check
       iteration 3 describes, verify.
 
+- [ ] **Split `js/features.js` — extract the customer-service chatbot.** REVIEW.md
+      §6. The seam after the browser audit: `CHATBOT_AGENTS` /
+      `CHATBOT_RESPONSES` / `showChatbot` plus the `chatbotActive` flag,
+      `js/features.js` 2151–2351 (~200 ln), one self-contained block behind a
+      comment banner. Only internal callers (the feature-pool entry); the
+      suite touches it only through the `CHATBOT:` log string and the
+      `#chatbot-close` selector, both of which must survive verbatim. **Fix
+      inside the item:** `chatbotActive` is the same latched-flag trap iter 6
+      found on the trading desk — `if (chatbotActive) return;` at 2236 runs
+      BEFORE the DOM check, so any teardown that bypasses the close handler
+      (e.g. `Surface.prune()`, which does not fire `onClose`) makes the widget
+      unopenable for the rest of the session. Validate against the DOM.
+      Move to `js/chatbot.js` as an IIFE in house style, add the script tag,
+      run the cross-module leak check, verify.
+
 - [ ] **Decide whether the accessibility price pin gets one public sentence.**
       Flagged by iteration 1: the brief's "keep the accessibility one" named an
       FAQ answer that never existed, and REVIEW.md §2 calls the pin "part of
