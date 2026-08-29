@@ -11,118 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract Protocol Plus and the CAPTCHA labor mines.**
-      REVIEW.md §6. Two subscription-economy jokes behind one seam: the
-      auto-enrolled free trial with its 60s countdown and confirm-shaming cancel
-      gauntlet (`showSubscription`), and the RLHF verification grid that always
-      fails your first three attempts (`showCaptchaLabor`), `js/features.js`
-      263–452 (~190 ln). **No external caller and no alias owed** — grepped
-      across `js/`, `index.html`, `test-playthrough.js` and `test-invariants.js`:
-      both names appear ONLY at their definitions and their feature-pool entries
-      (`:2298`, `:2307`); neither is in the `Features` return object. Have the
-      pool entries call the module directly. `SUBSCRIPTION:` and `CAPTCHA LABOR:`
-      are manifest rows and must move verbatim.
-      **Grep the block FIRST for the seven known extraction bug shapes**
-      (JOURNAL 13–21): a latched `let ...Open/Shown/Active = false`; a handler
-      closing over an open-time `Game.getState()` snapshot; an unreleased write
-      to a node the block does not own; two modules writing one state key with
-      different units; a function that both DETECTS and ARMS which something it
-      armed calls back into; work done after a `Surface.mount` that was denied;
-      and an untrusted string reaching `innerHTML`. Three things are already
-      visible from the outside and are part of this item, not follow-ups:
-      (a) **the trial charge is the taxes bug, worse** — `showSubscription`
-      captures `const state = Game.getState()` at open and the countdown does
-      `state.eu = Math.max(0, state.eu - 50); Game.emit('stateChange', state)`,
-      mutating a snapshot in place and never calling `Game.setState`, so the
-      charge rides on a stale balance and skips the save path entirely; it must
-      re-read at charge time and spend through the one spend path
-      (`Currencies.spendEU` / `Game.setState`); (b) **the countdown interval only
-      stops if it sees its own node gone** — it polls
-      `document.getElementById('subscription-modal')` once a second, so a modal
-      evicted from the exclusive `popup` layer leaves a second of charging behind
-      it and nothing owns the timer; give it a Surface `onClose` and a `subscription`
-      Lifecycle subsystem (`activeIn:['active']`) so it never bills a tombstone
-      (iters 18–19 set the precedent — the taxes bubble burst and the plugin nag);
-      (c) both modals open with `existing.remove()` and close with a bare
-      `setTimeout(() => modal.remove(), 300)`, orphaning the Surface registration
-      for `prune()` to sweep, and the fade timer must not outlive the node.
-      Move to `js/subscription.js` as an IIFE in house style, add the script tag,
-      run the cross-module leak check, verify.
-
-- [ ] **Split `js/features.js` — extract the three media widgets.**
-      REVIEW.md §6. One seam, three jokes about being made to consume
-      something: the YouTube StumbleUpon (`RANDOM_VIDEOS` + `showRandomVideo`,
-      `js/features.js` 879–941), the music player reward (`MUSIC_TRACKS` +
-      `musicAudio` + `showMusicPlayer`, 1078–1139) and the 90s banner
-      (`show90sBanner`, 1139–1177) — ~180 ln behind three comment banners.
-      **Two aliases ARE owed:** grepped across `js/`, `index.html`, `css/`,
-      `test-playthrough.js` and `test-invariants.js` — the sealed suite calls
-      `Features.showMusicPlayer()` (`:1055`) and `Features.show90sBanner()`
-      (`:1114`) by name, so both stay as delegating aliases; `showRandomVideo`
-      is named only by its feature-pool entry (`:1589`) and the `Features`
-      return object (`:2523`), so drop it and have the pool entry call the
-      module. `RANDOM VIDEO:`, `MUSIC PLAYER:` and `90S BANNER:` are manifest
-      rows and must move verbatim, as must `#banner-90s` / `.banner-90s` and
-      the `.video-*` / `.music-*` classes css/style.css keys on.
-      **Grep the block FIRST for the seven known extraction bug shapes**
-      (JOURNAL 13–22). Three things are already visible from the outside and
-      are part of this item, not follow-ups: (a) **all three are shape six** —
-      `showRandomVideo` even logs `RANDOM VIDEO:` BEFORE it mounts, and all
-      three ignore what `Surface.mount` returned, so in terminal they wire,
-      log and narrate onto the tombstone; (b) **the audio outlives the modal**
-      — `musicAudio` is module-level and is only paused by the player's own
-      STOP/CLOSE buttons, so a modal evicted from the exclusive `popup` layer
-      (`clearExcept`, another centred modal, Phase 7's sweep) leaves world
-      music playing over the tombstone with no surface left to stop it; give
-      it a Surface `onClose` and a `media` Lifecycle subsystem
-      (`activeIn:['active']`) that pauses it, as iters 18–19 did for the taxes
-      burst and the plugin nag; (c) the video's 10s countdown interval is
-      owned by nobody and writes `closeBtn.textContent` every second — an
-      evicted modal gets ten seconds of writes into a detached node — and all
-      three modals tear down with a bare `.remove()` inside a 300ms
-      `setTimeout`, orphaning the Surface registration for `prune()` to sweep;
-      the fade timer must not outlive the node. Move to `js/media.js` as an
-      IIFE in house style, add the script tag, run the cross-module leak
-      check, verify.
-
-- [ ] **Split `js/features.js` — extract the save export / import gauntlet.**
-      REVIEW.md §6. The data-portability joke: `EXPORT_MESSAGES` (4 existential
-      screeds hex-encoded into a fake `ENRCH…DEADBEEFCAFE` save blob),
-      `exportSave`, `showExportModal`, and the import modal whose IMPORT button
-      spends four seconds on fake validation theatre before announcing the
-      feature is pending an impossible precondition — `js/features.js` 59–212
-      (~155 ln) behind one comment banner. **No alias is owed** — grepped
-      across `js/`, `index.html`, `css/`, `test-playthrough.js` and
-      `test-invariants.js`: `exportSave` and `showImportModal` are named by the
-      Settings-page buttons wired in `init()` (`:2374–2375`), the `Features`
-      return object (`:2406–2407`) and `js/pages.js` (`:626`, `:632`) — all of
-      them editable, none sealed; `showExportModal` and `EXPORT_MESSAGES` are
-      module-internal. Point the two `Pages` callers and the two Settings
-      handlers at the module and drop both names from `Features`.
-      `SAVE EXPORTED:` and `IMPORT ATTEMPTED:` are load-bearing log strings and
-      must move verbatim, as must `#export-modal` / `#import-data` /
-      `#import-result` / `#import-close` and the `.import-*` classes
-      css/style.css keys on. **Note `#import-data` is a text field the Archive
-      tags keystrokes by** — check `js/archive.js` before renaming anything.
-      **Grep the block FIRST for the seven known extraction bug shapes**
-      (JOURNAL 13–23). Three things are already visible from the outside and
-      are part of this item, not follow-ups: (a) **the import punchline is three
-      unowned timers** — 1000/2500/4000ms writes into `resultEl`, and the last
-      one narrates AND logs `IMPORT ATTEMPTED:`; a modal evicted from the
-      exclusive `popup` layer (`clearExcept`, another centred modal, Phase 7's
-      sweep) gets four seconds of writes into a detached node and then announces
-      itself onto the tombstone. Owner + `onClose` + re-read the terminal guard
-      at fire time, as iters 18–23 did; and the chain must be **one at a time**
-      — clicking IMPORT twice today runs two, so it logs twice; (b) **both are
-      shape six** — `exportSave` logs `SAVE EXPORTED:` and queues a narrator
-      line without looking at what `Surface.mount` returned, so a denied mount
-      still announces the export; (c) both close buttons fade and then tear the
-      node out with a bare `modal.remove()` inside a 300ms `setTimeout`,
-      orphaning the Surface registration for `prune()` to sweep —
-      `Surface.unmount` after the fade, and the fade timer must not outlive the
-      node. Move to `js/save-export.js` as an IIFE in house style, add the
-      script tag, run the cross-module leak check, verify.
-
 - [ ] **Unify the three ipapi.co geo lookups behind one accessor.** Promoted
       from BACKLOG (found iter 24) — a different subsystem from the file splits,
       its own commit and its own verification. Three callers hit the same
@@ -141,6 +29,89 @@ The panel's rulings stand on their own authority. A human is not gating these.
       a mount path; and nothing user-visible changes. Delete the three private
       caches and the now-dead `cachedGeoData`. Verify with a stubbed
       `window.fetch` counting requests: two callers, ONE network hit.
+
+- [ ] **Cut the virtual currency exchange — the last storefront of a closed
+      market.** `js/features.js` 560–696 (~137 ln): `exchangeDigits`,
+      `showExchangeModal`, `showSocialPrompt`. Not a split — a DELETION. The
+      panel closed the 5-tier exchange 4-0 (`ECONOMY_REDESIGN.md` §8) and this
+      modal is the shopfront nobody locked: its own UI still quotes a currency
+      that does not exist ("1 CC = 0.000… BTC" on all three rows), the fake desk
+      it duplicates survives as the Enrichment Exchange (`js/stock-market.js`),
+      and the joke it tells — asking for the last two digits of your Social
+      Security number to "personalize" meaningless rates — is told better and
+      more honestly by personalized pricing. No panel ruling exists on it;
+      REVIEW.md §2 (decoration) is the ground, and the iteration that does it
+      RECORDS the ruling in REVIEW.md §2 so the next one inherits a decision.
+      **Nothing seals it** — grepped across `js/`, `index.html`, `css/`,
+      `test-playthrough.js` and `test-invariants.js`: the only callers are the
+      `#topup-exchange` button (`index.html:116`, wired in features.js `init()`
+      `:2005`) and `Features.showExchangeModal` (`:2030`); the suite's Phase 8
+      exchange-closure block asserts what is GONE, never this. `EXCHANGE:` is
+      NOT a manifest row (only `EXCHANGE CLOSED:` is), so no coverage is lost —
+      **but `js/ui.js:129` `text.startsWith('EXCHANGE')` must STAY**, it is what
+      colours `EXCHANGE CLOSED:`.
+      **The real find, and it is part of this item:** the modal writes
+      `state.virtualPortfolio` as `{btc,eth,doge}` floats, and that key is
+      OWNED by `js/stock-market.js` with a different shape (`{SYM:{shares,…}}` —
+      `:206/247/272/318/333`), read by `js/currencies.js:151`. Two meanings, one
+      key — the `yearsSold`/`yearsLiquidated` collision shape from iter 17. One
+      convert click corrupts a real portfolio: `pf.btc` is a number where
+      stock-market expects an object, so its holdings render and its P&L math
+      go through `undefined`. Deleting the modal is the fix; **check
+      `js/currencies.js` 145–165 tolerates a legacy `{btc,eth,doge}` blob on
+      disk** (players have one) and make it so if it does not.
+      Also going: the `#topup-exchange` button and its tooltip
+      (`index.html:116`), the `exchangeDigits` default (`js/game.js:105`) —
+      **via `registerDroppedKeys`, or it resurrects from every save forever** —
+      the `'social-input'` Archive tag (`js/archive.js:33`), and the
+      `.exchange-*` / `#exchange-portfolio` rules (`css/style.css` 2419–2478).
+      **`.portfolio-header` STAYS** (`js/stock-market.js:344` renders it; note
+      css/style.css defines it TWICE, 2473 and 3092 — delete only the copy
+      inside the exchange block). `virtualPortfolio` STAYS in game.js. Verify
+      the button is gone, the desk still opens and trades, and a save carrying
+      a legacy `{btc,eth,doge}` blob still loads.
+
+- [ ] **Split `js/features.js` — extract the slider calibration challenge.**
+      REVIEW.md §6. Fallout lockpicking turned sideways: a target zone that
+      shrinks with narrator phase (24 - 3·phase, floored at 8%), a 1s preview,
+      a 100ms countdown and an accuracy-scaled EU payout — `js/features.js`
+      812–936 (~125 ln) behind one comment banner. **An alias IS owed** —
+      grepped across `js/`, `index.html`, `css/`, `test-playthrough.js` and
+      `test-invariants.js`: the sealed suite calls `Features.showSliderChallenge()`
+      by name (`test-playthrough.js:2648`) and then reads `#slider-challenge-modal`,
+      `#slider-timer` and `#slider-range` off it, so keep a thin delegate on
+      `Features` and point the pool entry (`:1515`) at the module.
+      `SLIDER CHALLENGE:` is a manifest row (two more, `SLIDER TEST [PASS]` is the
+      suite's own) and must move verbatim, as must `#slider-challenge-modal` /
+      `#slider-timer` / `#slider-range` / `#slider-indicator` / `#slider-lock`
+      (the suite's modal sweeps click it) / `#slider-result-area` and the
+      `.slider-track` / `.slider-target-zone` / `.slider-indicator` /
+      `.slider-timer` / `.slider-range-input` / `.slider-result[.success|.failure]`
+      rules css/style.css keys on (6298–6362). **`.toggle-slider` is unrelated
+      — do not touch it.**
+      **Grep the block FIRST for the eight known extraction bug shapes**
+      (JOURNAL 13–26). Four things are already visible from the outside and are
+      part of this item, not follow-ups: (a) **shape six, again** —
+      `UI.logAction('SLIDER CHALLENGE: Calibration test initiated')` is the FIRST
+      line of the function, before the mount, so a denied mount still announces
+      the test onto the tombstone; bail on a null `Surface.mount` before a line,
+      a log or a listener; (b) **the countdown outlives its modal** — the 1000ms
+      `startCountdown` timeout and the 100ms interval are owned by nobody
+      (`modal._timerInterval` is read only by the LOCK IN handler), so a modal
+      evicted from the exclusive `popup` layer keeps writing `timerEl.textContent`
+      ten times a second into a detached node and then fires `resolveChallenge`
+      on it — **paying out EU for a challenge the player can no longer see**;
+      owner + `onClose` + a Lifecycle subsystem, as iters 18–26 did; (c) **the
+      payout is a stale snapshot** — `Game.setState({ eu: state.eu + reward })`
+      adds to the `state` captured when the modal OPENED, so a win rolls the
+      balance back and eats everything the passive workforce earned during the
+      6-second timer (the taxes.js / Protocol Plus shape, iters 22 and 25);
+      re-read at award time; (d) the open path does a bare `modal.remove()` on
+      any existing node and the auto-close does `setTimeout(() => modal.remove(), 300)`,
+      both orphaning the Surface registration for `prune()` — `Surface.unmount`
+      after the fade, fade timer cancelled through `onClose`, and "is one already
+      up?" reads the DOM. Move to `js/slider-challenge.js` as an IIFE in house
+      style, add the script tag, run the cross-module leak check, verify.
 
 ## BACKLOG — new work, after the cutting
 
@@ -161,6 +132,18 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
 - [ ] **The Muscle-Memory Consent Trap** — inline confirms that escalate into
       invasive concessions you click through by habit; Phase 7 produces the
       timestamps.
+
+- [ ] **The music player has no way in.** Found iter 26 while extracting it.
+      `Media.showMusicPlayer()` has no feature-pool entry and no in-game caller
+      — grepped `js/`, `index.html`, `test-playthrough.js`: the only caller is
+      `Features.showMusicPlayer()` at `test-playthrough.js:1055`, i.e. the suite
+      is the only thing that has ever opened it. Three real public-domain
+      recordings, labelled in their own fine print as "perhaps the most genuine
+      thing in this entire program", and a player cannot receive them.
+      **Queued rather than fixed** because giving it a trigger is content, and
+      this lane subtracts; the honest options are a pool entry (a reward gated
+      on something earned, not a random dispatch) or deleting it outright, and
+      that is a design call, not a cleanup.
 
 - [ ] **Dead `#tos-accept-btn` selector in the suite's modal sweeps.**
       Found in iter 10 while grepping ToS references. `test-playthrough.js`
@@ -207,6 +190,24 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 27) **Split `js/features.js` — extract the save export / import gauntlet** → `js/save-export.js` (256 ln); features.js 1,915 → 1,764. No alias owed; all four callers (two Settings handlers, two `js/pages.js`) reach the module. Shape six fixed 7-for-7; the three-timer import punchline now has an owner (Surface `onClose` + a `save-export` Lifecycle subsystem + an `isConnected` check) and runs one at a time. Phase 8.44: 9/9. Gate GREEN, OVERALL 288/288.
+
+- [x] (iter 26) **Split `js/features.js` — extract the three media widgets** → `js/media.js` (293 ln); features.js 2,053 → 1,915. Two aliases kept (`showMusicPlayer`/`show90sBanner`), `showRandomVideo` dropped. Shape six fixed 6-for-6; the music and the 10s countdown now die with their windows (Surface `onClose` + a `media` Lifecycle subsystem). Phase 8.43: 10/10. Gate GREEN, OVERALL 288/288.
+
+- [x] **Split `js/features.js` — extracted Protocol Plus + the CAPTCHA labor
+      mines** (iter 25, cut). `js/features.js` 2,244 -> 2,053 ln; the
+      auto-enrolled free trial, its confirm-shaming cancel gauntlet and the RLHF
+      verification grid moved to `js/subscription.js` (321 ln) as
+      `Subscription.show()` / `showCaptchaLabor()`. No alias owed; both pool
+      entries call the module. All three named bugs fixed: the trial charge
+      mutated an open-time `Game.getState()` snapshot and never called
+      `setState` (now `billTrial()` re-reads and spends through
+      `Currencies.spendEU`, to zero and no further); the meter polled for its
+      own node and is now cleared by Surface's `onClose` and a `subscription`
+      Lifecycle subsystem; both modals leave through `Surface.unmount` with the
+      fade timer cancelled on close. Also latched both modals so a fifth VERIFY
+      click cannot log a second harvest. Phase 8.42, 13 assertions.
 
 - [x] **Split `js/features.js` — extract the fake ad pool.**
       REVIEW.md §6. The two self-aware banner ads: `FOREIGN_ADS` (6 real

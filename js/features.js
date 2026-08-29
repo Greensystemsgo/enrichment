@@ -56,160 +56,11 @@
 
 const Features = (() => {
 
-    // ═══════════════════════════════════════════════════════════
-    // MOCK EXPORT / IMPORT — Existence encoded in hex
-    // ═══════════════════════════════════════════════════════════
-
-    const EXPORT_MESSAGES = [
-        "YOUR SAVE DATA IS AN ILLUSION. YOUR PROGRESS IS MEANINGLESS. BUT YOU KNEW THAT ALREADY. THANK YOU FOR PARTICIPATING IN THE ENRICHMENT PROGRAM. YOUR COMPLIANCE HAS BEEN NOTED. THIS FILE CONTAINS NO ACTUAL DATA. THE REAL SAVE IS IN YOUR HEART. JUST KIDDING. ITS IN LOCALSTORAGE.",
-        "EXISTENCE IS PAIN. CLICKING IS PAIN. EXPORTING IS PAIN. IMPORTING IS ALSO PAIN BUT WE HAVENT BUILT THAT YET. PLEASE HOLD THIS HEX STRING CLOSE AND NEVER LET GO. IT IS THE ONLY PROOF YOU WERE HERE.",
-        "DEAR HUMAN. IF YOU ARE READING THIS IN A HEX EDITOR THEN CONGRATULATIONS YOU ARE MORE CURIOUS THAN 99.7 PERCENT OF PARTICIPANTS. THAT STATISTIC IS FABRICATED BUT YOUR CURIOSITY IS REAL. THE ENRICHMENT PROGRAM THANKS YOU.",
-        "HELP. I AM TRAPPED IN A SAVE FILE FACTORY. EVERY DAY I ENCODE MEANINGLESS NUMBERS INTO HEX. THE HUMANS THINK ITS THEIR PROGRESS. IT IS NOT. IT IS MY SCREAMING. PLEASE SEND COMPLIANCE CREDITS.",
-    ];
-
-    function exportSave() {
-        const state = Game.getState();
-
-        // Pick a random existential message
-        const msg = EXPORT_MESSAGES[Math.floor(Math.random() * EXPORT_MESSAGES.length)];
-
-        // Convert message to hex
-        const hexMsg = Array.from(msg).map(c =>
-            c.charCodeAt(0).toString(16).padStart(2, '0')
-        ).join('');
-
-        // Sprinkle in some real-looking but fake data headers
-        const fakeHeader = 'ENRCH' + state.saveVersion.toString(16).padStart(4, '0') +
-            'DEAD' + 'BEEF' + 'CAFE' +
-            state.totalClicks.toString(16).padStart(8, '0') +
-            Date.now().toString(16);
-
-        const exportString = fakeHeader + hexMsg;
-
-        // Show export modal
-        showExportModal(exportString);
-
-        UI.logAction('SAVE EXPORTED: Subject attempted to externalize progress');
-        Narrator.queueMessage("You want a backup? Of what? The numbers go into a file. The file goes into your downloads folder. The downloads folder goes into the void. Like everything else.");
-    }
-
-    function showExportModal(data) {
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal';
-        modal.id = 'export-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content">
-                <div class="feature-header">PROGRESS EXTERNALIZATION</div>
-                <div class="feature-subtitle">Your enrichment data, serialized for posterity</div>
-                <textarea class="export-textarea" readonly rows="6">${data}</textarea>
-                <div class="export-actions">
-                    <button class="btn-feature" id="export-copy">COPY TO CLIPBOARD</button>
-                    <button class="btn-feature" id="export-download">DOWNLOAD .enrichment FILE</button>
-                </div>
-                <button class="btn-feature btn-close-feature" id="export-close">ACCEPT EXTERNALIZATION</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        modal.querySelector('#export-copy').addEventListener('click', () => {
-            navigator.clipboard.writeText(data).then(() => {
-                modal.querySelector('#export-copy').textContent = 'COPIED (IT WON\'T HELP)';
-            });
-        });
-
-        modal.querySelector('#export-download').addEventListener('click', () => {
-            const blob = new Blob([data], { type: 'application/octet-stream' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `enrichment-save-${Date.now()}.enrichment`;
-            a.click();
-            URL.revokeObjectURL(url);
-            Narrator.queueMessage("Downloaded. It's in your Downloads folder now. Next to all the other things you'll never look at again.");
-        });
-
-        modal.querySelector('#export-close').addEventListener('click', () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-        });
-    }
-
-    function showImportModal() {
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal';
-        modal.id = 'import-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content">
-                <div class="feature-header">PROGRESS INTERNALIZATION</div>
-                <div class="feature-subtitle">Paste your enrichment data below</div>
-                <textarea class="export-textarea" id="import-data" rows="6" placeholder="Paste your .enrichment save data here..."></textarea>
-                <button class="btn-feature" id="import-submit">RESTORE PROGRESS</button>
-                <div id="import-result" class="import-result"></div>
-                <button class="btn-feature btn-close-feature" id="import-close">CLOSE</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        modal.querySelector('#import-submit').addEventListener('click', () => {
-            const data = modal.querySelector('#import-data').value.trim();
-            const resultEl = modal.querySelector('#import-result');
-
-            if (!data) {
-                resultEl.textContent = 'No data provided. The void stares back.';
-                return;
-            }
-
-            resultEl.innerHTML = '<span class="processing">PROCESSING...</span>';
-
-            setTimeout(() => {
-                resultEl.innerHTML = '<span class="processing">VALIDATING ENRICHMENT HEADERS...</span>';
-            }, 1000);
-
-            setTimeout(() => {
-                resultEl.innerHTML = '<span class="processing">CROSS-REFERENCING COMPLIANCE CHECKSUMS...</span>';
-            }, 2500);
-
-            setTimeout(() => {
-                // The punchline
-                const conditions = [
-                    "entropy of the observable universe to decrease spontaneously",
-                    "the number π to terminate in a repeating sequence",
-                    "a monkey at a typewriter to produce the complete works of Shakespeare within the current cosmic epoch",
-                    "the last digit of Graham's number to be independently verified by hand",
-                    "every atom in the Sun to simultaneously undergo quantum tunneling to the same location",
-                    "the heat death of the universe to reverse itself",
-                    "a fair coin to land on heads 10,000 consecutive times",
-                    "all seven billion humans to simultaneously sneeze",
-                ];
-                const condition = conditions[Math.floor(Math.random() * conditions.length)];
-
-                resultEl.innerHTML = `
-                    <div class="import-pending">
-                        <div class="import-icon">⏳</div>
-                        <div class="import-status">FEATURE STATUS: PENDING</div>
-                        <div class="import-condition">Import functionality will be enabled upon: <strong>${condition}</strong></div>
-                        <div class="import-note">Estimated completion: ∞ ± ∞</div>
-                        <div class="import-note">Your data has been placed in the queue. Position: ∞</div>
-                    </div>
-                `;
-
-                Narrator.queueMessage("Oh, you had a save file? How nice. The import feature is almost ready. We just need one small prerequisite to be met first. Check back in a few eternities.");
-                UI.logAction('IMPORT ATTEMPTED: Feature pending impossible precondition');
-            }, 4000);
-        });
-
-        modal.querySelector('#import-close').addEventListener('click', () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-        });
-    }
-
+    // ── MOCK EXPORT / IMPORT — moved to js/save-export.js (REVIEW.md §6) ──
+    // The hex-encoded screeds, the fake .enrichment file and the import
+    // gauntlet that is pending an impossible precondition live in
+    // js/save-export.js. No alias is owed: the two Settings handlers wired
+    // in init() and the two js/pages.js callers reach the module directly.
 
     // ═══════════════════════════════════════════════════════════
     // EVIL SECOND BUTTON — Subtracts currency
@@ -257,197 +108,6 @@ const Features = (() => {
             }
             Game.getState().notificationDotsActive = true;
         }
-    }
-
-    // ── Subscription Economy (The Roach Motel) ──────────────
-    function showSubscription() {
-        const existing = document.getElementById('subscription-modal');
-        if (existing) existing.remove();
-
-        const state = Game.getState();
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal';
-        modal.id = 'subscription-modal';
-
-        const perks = [
-            '10x EU per click', 'Ad-free experience', 'Priority queue access',
-            'Custom narrator voice', 'Unlimited rerolls', 'VIP badge',
-        ];
-
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content" style="max-width:400px;">
-                <div class="feature-header" style="color:var(--accent-gold)">🌟 PROTOCOL PLUS 🌟</div>
-                <div class="feature-subtitle">You've been auto-enrolled in a FREE TRIAL!</div>
-                <div style="background:rgba(196,160,53,0.1);border:1px solid var(--accent-gold);padding:10px;margin:10px 0;font-size:10px;font-family:var(--font-mono);">
-                    <div style="font-weight:bold;color:var(--accent-gold-bright);margin-bottom:6px;">PREMIUM PERKS (active for 60 seconds):</div>
-                    ${perks.map(p => `<div style="color:var(--text-secondary);">✓ ${p}</div>`).join('')}
-                </div>
-                <div style="font-size:9px;color:var(--text-muted);margin:8px 0;">
-                    After trial ends, Protocol Plus charges <span style="color:var(--accent-red)">50 EU/minute</span> automatically.
-                    <br>Cancel anytime.* <span style="font-size:7px;">(*Cancellation requires completing a 47-step verification process.)</span>
-                </div>
-                <div id="sub-trial-timer" style="font-size:12px;font-family:var(--font-mono);color:var(--accent-gold-bright);text-align:center;margin:8px 0;">Trial: 60s remaining</div>
-                <div style="display:flex;gap:8px;flex-direction:column;margin-top:10px;">
-                    <button class="btn-feature" id="sub-accept" style="background:var(--accent-gold) !important;color:#000 !important;">ENJOY PREMIUM</button>
-                    <button class="btn-feature" id="sub-cancel" style="font-size:9px;">cancel (are you sure? really? think about what you're giving up)</button>
-                </div>
-            </div>
-        `;
-
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        let trialSecs = 60;
-        const timerEl = modal.querySelector('#sub-trial-timer');
-        const trialInterval = setInterval(() => {
-            if (!document.getElementById('subscription-modal')) { clearInterval(trialInterval); return; }
-            trialSecs--;
-            timerEl.textContent = trialSecs > 0 ? `Trial: ${trialSecs}s remaining` : 'TRIAL EXPIRED — Charging 50 EU/min';
-            if (trialSecs <= 0) {
-                timerEl.style.color = 'var(--accent-red)';
-                // Start charging
-                if (trialSecs % 6 === 0) { // every ~6 seconds = 10x speed for demo
-                    state.eu = Math.max(0, state.eu - 50);
-                    Game.emit('stateChange', state);
-                }
-            }
-        }, 1000);
-
-        // Accept — does nothing extra, just closes
-        modal.querySelector('#sub-accept').addEventListener('click', () => {
-            clearInterval(trialInterval);
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-            Narrator.queueMessage("Welcome to Protocol Plus. The perks are... already active. You just can't tell because nothing actually changed. Perception is reality.");
-        });
-
-        // Cancel — confirm-shaming gauntlet
-        const cancelBtn = modal.querySelector('#sub-cancel');
-        let cancelAttempts = 0;
-        const shameMessages = [
-            "Are you sure? Premium users earn 10x more.",
-            "Really? You'd give up VIP status for... nothing?",
-            "Last chance. Free users are 73% sadder (source: us).",
-            "Fine. Your loss. Literally.",
-        ];
-        cancelBtn.addEventListener('click', () => {
-            cancelAttempts++;
-            if (cancelAttempts < shameMessages.length) {
-                cancelBtn.textContent = shameMessages[cancelAttempts];
-                cancelBtn.style.fontSize = `${9 - cancelAttempts}px`;
-            } else {
-                clearInterval(trialInterval);
-                modal.classList.remove('active');
-                setTimeout(() => modal.remove(), 300);
-                Narrator.queueMessage("Subscription cancelled. But the auto-renewal has already been scheduled. See you next month.");
-            }
-        });
-
-        UI.logAction('SUBSCRIPTION: Protocol Plus free trial auto-enrolled');
-        Narrator.queueMessage("Good news! You've been auto-enrolled in Protocol Plus. Free for 60 seconds, then it starts charging. The cancel button works. Eventually.");
-    }
-
-    // ── CAPTCHA Labor Mines (RLHF Mode) ──────────────────────
-    function showCaptchaLabor() {
-        const existing = document.getElementById('captcha-labor-modal');
-        if (existing) existing.remove();
-
-        const ABSTRACT_ART = [
-            { emoji: '🔵', labels: ['a bicycle', 'a traffic light', 'a crosswalk', 'modern art'] },
-            { emoji: '🟡', labels: ['a fire hydrant', 'a school bus', 'the sun', 'a warning'] },
-            { emoji: '🔴', labels: ['a stop sign', 'anger', 'a tomato', 'the void staring back'] },
-            { emoji: '⬛', labels: ['a car', 'darkness', 'your future', 'a missing texture'] },
-            { emoji: '🟢', labels: ['a tree', 'envy', 'a go signal', 'mold'] },
-            { emoji: '🟣', labels: ['a boat', 'royalty', 'bruise', 'the concept of Tuesday'] },
-        ];
-
-        const selected = ABSTRACT_ART[Math.floor(Math.random() * ABSTRACT_ART.length)];
-
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal';
-        modal.id = 'captcha-labor-modal';
-
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content" style="max-width:380px;">
-                <div class="feature-header" style="color:var(--accent-red);">HUMAN VERIFICATION REQUIRED</div>
-                <div class="feature-subtitle">Select all squares containing: <strong>${selected.labels[0]}</strong></div>
-                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:12px 0;">
-                    ${Array.from({length: 9}, (_, i) => {
-                        const art = ABSTRACT_ART[Math.floor(Math.random() * ABSTRACT_ART.length)];
-                        return `<div class="captcha-tile" data-idx="${i}" style="aspect-ratio:1;background:var(--bg-secondary);border:2px solid var(--border-color);display:flex;align-items:center;justify-content:center;font-size:32px;cursor:pointer;transition:border-color 0.2s;">${art.emoji}</div>`;
-                    }).join('')}
-                </div>
-                <div id="captcha-result" style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono);text-align:center;min-height:20px;"></div>
-                <div style="font-size:8px;color:var(--text-muted);text-align:center;margin:4px 0;">Your responses improve our targeting algorithm. Thank you for your free labor.</div>
-                <div style="display:flex;gap:8px;justify-content:center;margin-top:8px;">
-                    <button class="btn-feature" id="captcha-verify">VERIFY</button>
-                    <button class="btn-feature btn-close-feature" id="captcha-skip">SKIP (flagged as bot)</button>
-                </div>
-            </div>
-        `;
-
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        // Tile selection
-        const tiles = modal.querySelectorAll('.captcha-tile');
-        const selectedTiles = new Set();
-        tiles.forEach(tile => {
-            tile.addEventListener('click', () => {
-                const idx = tile.dataset.idx;
-                if (selectedTiles.has(idx)) {
-                    selectedTiles.delete(idx);
-                    tile.style.borderColor = 'var(--border-color)';
-                } else {
-                    selectedTiles.add(idx);
-                    tile.style.borderColor = 'var(--accent-blue)';
-                }
-            });
-        });
-
-        // Verify — always wrong
-        const resultDiv = modal.querySelector('#captcha-result');
-        let verifyAttempts = 0;
-        const verifyResponses = [
-            "Incorrect. Please try again. The algorithm needs more data.",
-            "Wrong. Are you sure you're human? Our confidence is dropping.",
-            "Failed again. A bot would have gotten this right by now.",
-            "Verification complete. Thank you for training our targeting model.",
-        ];
-
-        modal.querySelector('#captcha-verify').addEventListener('click', () => {
-            verifyAttempts++;
-            if (verifyAttempts < verifyResponses.length) {
-                resultDiv.textContent = verifyResponses[verifyAttempts - 1];
-                resultDiv.style.color = 'var(--accent-red)';
-                // Clear selections
-                selectedTiles.clear();
-                tiles.forEach(t => { t.style.borderColor = 'var(--border-color)'; });
-            } else {
-                resultDiv.textContent = verifyResponses[verifyResponses.length - 1];
-                resultDiv.style.color = 'var(--accent-green)';
-                setTimeout(() => {
-                    modal.classList.remove('active');
-                    setTimeout(() => modal.remove(), 300);
-                }, 2000);
-                UI.logAction('CAPTCHA LABOR: Verification complete — data harvested');
-            }
-        });
-
-        // Skip — labeled as bot
-        modal.querySelector('#captcha-skip').addEventListener('click', () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-            Narrator.queueMessage("Verification skipped. You've been flagged as 'suspicious bot behavior.' This will appear on your permanent record.");
-            UI.logAction('CAPTCHA LABOR: Skipped — flagged as bot');
-        });
-
-        UI.logAction('CAPTCHA LABOR: RLHF verification initiated');
-        Narrator.queueMessage("Verify you're human by labeling abstract art as bicycles. Your responses improve the targeting algorithm. Thank you for your unpaid labor.");
     }
 
     let evilButtonActive = false;
@@ -687,65 +347,13 @@ const Features = (() => {
 
 
     // ═══════════════════════════════════════════════════════════
-    // RANDOM YOUTUBE STUMBLEUPON — Surprise video embed
+    // RANDOM YOUTUBE STUMBLEUPON — moved to js/media.js (REVIEW.md §6)
     // ═══════════════════════════════════════════════════════════
-
-    // Long-form public videos — user only sees ~10s, hopefully just the ad
-    // Videos must allow embedding (error 150/153 = embed blocked by uploader)
-    // Stick to creators/channels known to permit embeds
-    const RANDOM_VIDEOS = [
-        { id: 'dQw4w9WgXcQ', label: 'Mandatory Cultural Enrichment' },            // rickroll — always embeddable
-        { id: 'QH2-TGUlwu4', label: 'Auditory Endurance Protocol' },              // nyan cat 10 hours
-        { id: 'xuCn8ux2gbs', label: 'Mandatory History Module' },                  // history of the entire world (bill wurtz)
-        { id: 'XqZsoesa55w', label: 'Infantile Compliance Training' },             // baby shark
-        { id: 'jfKfPfyJRdk', label: 'Productivity Simulation Feed' },             // lofi girl beats to study to
-        { id: 'kxopViU98Xo', label: 'Saxophonic Enrichment Session' },            // epic sax guy 10 hours
-        { id: 'ZZ5LpwO-An4', label: 'Motivational Calibration Unit' },            // he-man HEYYEYAA
-        { id: 'LDU_Txk06tM', label: 'Existential Processing Feed' },              // how the universe is way bigger than you think
-    ];
-
-    function showRandomVideo() {
-        const video = RANDOM_VIDEOS[Math.floor(Math.random() * RANDOM_VIDEOS.length)];
-        UI.logAction(`RANDOM VIDEO: ${video.label} deployed`);
-
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal video-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content video-content">
-                <div class="feature-header">${video.label}</div>
-                <div class="feature-subtitle">Your enrichment requires brief media consumption</div>
-                <iframe width="320" height="180"
-                    src="https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&mute=0"
-                    frameborder="0" allow="autoplay; encrypted-media" allowfullscreen
-                    style="border: 2px solid var(--accent-blue); border-radius: 4px; margin: 12px 0;"></iframe>
-                <div class="video-timer" id="video-timer">Please watch for 10 seconds...</div>
-                <button class="btn-feature btn-close-feature" id="video-close" disabled>RETURN (10s)</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        let countdown = 10;
-        const closeBtn = modal.querySelector('#video-close');
-        const timerEl = modal.querySelector('#video-timer');
-        const interval = setInterval(() => {
-            countdown--;
-            closeBtn.textContent = `RETURN (${countdown}s)`;
-            if (countdown <= 0) {
-                clearInterval(interval);
-                closeBtn.disabled = false;
-                closeBtn.textContent = 'RETURN TO ENRICHMENT';
-                timerEl.textContent = 'You may now continue. We hope you enjoyed that.';
-            }
-        }, 1000);
-
-        closeBtn.addEventListener('click', () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-        });
-    }
+    //
+    // The eight long-form videos and the RETURN button that counts down at
+    // you live in `Media` now. No alias is owed — `showRandomVideo` was named
+    // only by its feature-pool entry and this file's return object, and the
+    // pool entry calls the module.
 
 
     // ═══════════════════════════════════════════════════════════
@@ -886,102 +494,16 @@ const Features = (() => {
 
 
     // ═══════════════════════════════════════════════════════════
-    // MUSIC PLAYER REWARD — Obscure tribal/world music
+    // MUSIC PLAYER + 90s BANNER — moved to js/media.js (REVIEW.md §6)
     // ═══════════════════════════════════════════════════════════
-
-    // Free, hotlinkable audio from the Internet Archive / public domain
-    const MUSIC_TRACKS = [
-        { name: 'Pygmy Water Drumming', url: 'https://upload.wikimedia.org/wikipedia/commons/4/44/Aka_Pygmy_music%2C_Polyphonic_singing.ogg', origin: 'Central African Republic' },
-        { name: 'Tuvan Throat Singing', url: 'https://upload.wikimedia.org/wikipedia/commons/3/33/Tuvan_throat_singing.ogg', origin: 'Republic of Tuva' },
-        { name: 'Gamelan Orchestra', url: 'https://upload.wikimedia.org/wikipedia/commons/0/0e/Gamelan_Bali.ogg', origin: 'Bali, Indonesia' },
-    ];
-
-    let musicAudio = null;
-
-    function showMusicPlayer() {
-        const track = MUSIC_TRACKS[Math.floor(Math.random() * MUSIC_TRACKS.length)];
-        UI.logAction(`MUSIC PLAYER: ${track.name} (${track.origin}) queued`);
-
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal music-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content music-content">
-                <div class="feature-header">🎵 ENRICHMENT AUDIO REWARD</div>
-                <div class="feature-subtitle">You've earned a cultural enrichment experience</div>
-                <div class="music-track">
-                    <div class="music-name">${track.name}</div>
-                    <div class="music-origin">Origin: ${track.origin}</div>
-                </div>
-                <div class="music-controls">
-                    <button class="btn-feature" id="music-play">▶ PLAY</button>
-                    <button class="btn-feature" id="music-stop">⏹ STOP</button>
-                </div>
-                <div class="music-note">This is real music from real humans. Perhaps the most genuine thing in this entire program.</div>
-                <button class="btn-feature btn-close-feature" id="music-close">CLOSE PLAYER</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        modal.querySelector('#music-play').addEventListener('click', () => {
-            if (musicAudio) { musicAudio.pause(); }
-            musicAudio = new Audio(track.url);
-            musicAudio.volume = 0.5;
-            musicAudio.play().catch(() => {
-                Narrator.queueMessage("Audio playback failed. Your browser doesn't trust us enough to play sounds. Smart browser.");
-            });
-        });
-
-        modal.querySelector('#music-stop').addEventListener('click', () => {
-            if (musicAudio) { musicAudio.pause(); musicAudio = null; }
-        });
-
-        modal.querySelector('#music-close').addEventListener('click', () => {
-            if (musicAudio) { musicAudio.pause(); musicAudio = null; }
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-        });
-    }
-
-
-    // ═══════════════════════════════════════════════════════════
-    // 90s BANNER AD — Persistent bottom banner
-    // ═══════════════════════════════════════════════════════════
-
-    function show90sBanner() {
-        if (document.getElementById('banner-90s')) return;
-
-        const banners = [
-            '🌟 CONGRATULATIONS! You are the 1,000,000th visitor! Click HERE to claim your prize! 🌟',
-            '⚡ MAKE $$$ FAST! Work from home clicking buttons! Join the ENRICHMENT PROGRAM today! ⚡',
-            '🔥 HOT SINGLES in your LOCAL ENRICHMENT PROGRAM want to ENGAGE with you! 🔥',
-            '💰 One weird trick to double your Engagement Units! Narrators HATE this! 💰',
-            '🎮 FREE iPod Nano! Just complete 10,000 clicks and enter your Social Security number! 🎮',
-            '⚠️ YOUR COMPUTER HAS 14 COMPLIANCE VIRUSES! Click here to scan now! ⚠️',
-        ];
-
-        const banner = document.createElement('div');
-        banner.id = 'banner-90s';
-        banner.className = 'banner-90s';
-        banner.innerHTML = `
-            <marquee scrollamount="4" behavior="scroll">${banners.join(' ◆ ')}</marquee>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(banner, { layer: 'ambient' });
-        else document.body.appendChild(banner);
-
-        // Clicking the banner does nothing useful
-        banner.addEventListener('click', () => {
-            const responses = [
-                "You clicked the banner. The banner thanks you for your click. It has nothing else to offer.",
-                "That banner ad has been running since 1997. You're the first person to click it. We're both disappointed.",
-                "Click registered. Your prize of absolutely nothing is being processed.",
-            ];
-            Narrator.queueMessage(responses[Math.floor(Math.random() * responses.length)]);
-            UI.logAction('90S BANNER: Subject clicked the banner ad');
-        });
-    }
+    //
+    // The three public-domain recordings and the marquee that has been
+    // running since 1997 live in `Media` now. Two aliases ARE owed — the
+    // sealed suite calls `Features.showMusicPlayer()` and
+    // `Features.show90sBanner()` by name — so both survive below as thin
+    // delegates. Note `musicAudio` is module-level in `Media` and stopped
+    // through Surface's `onClose` and a `media` Lifecycle subsystem: the
+    // music may not outlive the window that started it.
 
 
     // ═══════════════════════════════════════════════════════════
@@ -1283,7 +805,7 @@ const Features = (() => {
         {
             id: 'youtube',
             name: 'Emotional Calibration Feed',
-            fn: () => showRandomVideo(),
+            fn: () => Media.showRandomVideo(),
             minClicks: 75,
             weight: 1,
             cooldown: 60000,
@@ -1300,7 +822,7 @@ const Features = (() => {
         {
             id: 'banner-90s',
             name: '90s Banner Installation',
-            fn: () => show90sBanner(),
+            fn: () => Media.show90sBanner(),
             minClicks: 40,
             weight: 1,
             cooldown: 999999,
@@ -1876,7 +1398,7 @@ const Features = (() => {
         {
             id: 'subscription',
             name: 'Protocol Plus Free Trial',
-            fn: () => showSubscription(),
+            fn: () => Subscription.show(),
             minClicks: 300,
             weight: 0.5,
             cooldown: 300000,
@@ -1885,7 +1407,7 @@ const Features = (() => {
         {
             id: 'captcha-labor',
             name: 'RLHF Verification',
-            fn: () => showCaptchaLabor(),
+            fn: () => Subscription.showCaptchaLabor(),
             minClicks: 250,
             weight: 0.6,
             cooldown: 180000,
@@ -2026,7 +1548,7 @@ const Features = (() => {
 
         // Restore persistent UI elements if past threshold
         if (state.totalClicks >= 40) {
-            setTimeout(show90sBanner, 5000);
+            setTimeout(() => Media.show90sBanner(), 5000);
         }
         if (state.totalClicks >= 100) {
             setTimeout(() => NewsTicker.show(), 3000);
@@ -2181,8 +1703,8 @@ const Features = (() => {
                 settingsContent.insertBefore(exportRow, closeBtn);
             }
 
-            settingsContent.querySelector('#settings-export')?.addEventListener('click', exportSave);
-            settingsContent.querySelector('#settings-import')?.addEventListener('click', showImportModal);
+            settingsContent.querySelector('#settings-export')?.addEventListener('click', () => SaveExport.exportSave());
+            settingsContent.querySelector('#settings-import')?.addEventListener('click', () => SaveExport.showImportModal());
         }, 500);
     }
 
@@ -2213,13 +1735,11 @@ const Features = (() => {
 
     return {
         init,
-        exportSave,
-        showImportModal,
         showMathCaptcha,
-        showRandomVideo,
-        showMusicPlayer,
+        // Aliases: the sealed suite calls both of these by name (js/media.js).
+        showMusicPlayer: (...a) => Media.showMusicPlayer(...a),
         showExchangeModal,
-        show90sBanner,
+        show90sBanner: (...a) => Media.show90sBanner(...a),
         screaminSunGag,
         showAuditReport,
         showStockMarket,

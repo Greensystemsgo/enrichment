@@ -819,3 +819,133 @@ ipapi.co callers now cache three different ways (`js/ads.js` sessionStorage,
 `js/age-verification.js` module-local, `js/pages.js` uncached). Deliberately NOT
 unified here — it is a different subsystem and its own commit; filed below.
 (4) Next queued seam is Protocol Plus + the CAPTCHA labor mines.
+
+## 25 — 2026-08-29 — cut — Split js/features.js: extract Protocol Plus + the CAPTCHA labor mines
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 931a06b — promoted the
+ipapi.co unification out of BACKLOG). Then moved the auto-enrolled free trial,
+its four-round confirm-shaming cancel gauntlet and the RLHF verification grid
+out of `js/features.js` (2,244 -> 2,053 ln) into `js/subscription.js` (321 ln)
+as `Subscription.show()` / `Subscription.showCaptchaLabor()`; no alias owed,
+both pool entries call the module. **All three queue-named bugs fixed inside the
+item:** (a) the trial charge captured `const state = Game.getState()` at open,
+wrote `state.eu = state.eu - 50` into that snapshot and hand-emitted
+`stateChange` — so it never reached `Game.setState` or the save, and the first
+tick erased every EU the passive workforce earned while the modal sat there;
+`billTrial()` is module-level, re-reads at charge time and spends through
+`Currencies.spendEU`, down to zero and never below; (b) the meter polled
+`document.getElementById('subscription-modal')` once a second and stopped only
+when it saw its own node gone — it is now cleared by Surface's `onClose` AND by
+a `subscription` Lifecycle subsystem (activeIn:['active']), with the DOM poll
+kept as a watchdog for teardowns that bypass Surface; (c) both modals opened
+with `existing.remove()` and closed with a bare `setTimeout(…remove(), 300)`,
+orphaning the Surface registration — every exit is `Surface.unmount` after the
+fade, the fade timer dies with the node, and shape six is now 5 for 5 (both
+entry points bail on a denied mount before a line or a log). **Also fixed
+inside the item:** a fifth VERIFY click re-ran the success branch, logging a
+second `data harvested` and stacking a second close timer; accept/cancel/skip
+are all latched now.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 294s.
+Sealed invariants: "All promises intact."; new Phase 8.42 block **13 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), exit 0. Manifest ceiling
+unchanged at 288 — the new log string is `ROACH MODULE TEST`, checked
+programmatically with all 13 assertion names against all 175 manifest
+`pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **The log-count helper needs a sleep, not just a filter.** First
+gate run was green overall but my one harvest-count assertion read `0->0`: the
+`[HH:MM:SS]` observer feed iter 23 taught us to filter on is a MutationObserver,
+so it lands a tick LATER than the click that caused it. Every other counting
+assertion in 8.42 happened to have an `await sleep()` between the action and the
+read; that one did not. Read counts after a sleep, always. (2) A charge worth
+testing must be reachable without waiting for its timer — hoisting the billing
+out of the modal closure into a module-level `billTrial()` is what made the
+snapshot bug directly assertable in three lines. Do that for any seam whose bug
+lives inside a 60-second countdown. (3) Next queued seam is the three media
+widgets, and its (b) — `musicAudio` outliving the modal — is the same
+ownership shape as this item's meter, so the `media` Lifecycle subsystem can be
+copied from `js/subscription.js` almost verbatim.
+
+## 26 — 2026-08-29 — cut — Split js/features.js: extract the three media widgets
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 5fc6e66 — cutting the dead
+virtual currency exchange, `js/features.js` 560–696, which still quotes "1 CC ="
+on all three rows and writes `state.virtualPortfolio` in a shape
+`js/stock-market.js` does not expect). Then moved the YouTube StumbleUpon, the
+music player reward and the 90s marquee out of `js/features.js` (2,053 -> 1,915
+ln) into `js/media.js` (293 ln) as `Media.showRandomVideo()` /
+`showMusicPlayer()` / `show90sBanner()`; two aliases kept on `Features` (the
+sealed suite calls `showMusicPlayer` and `show90sBanner` by name),
+`showRandomVideo` dropped and its pool entry pointed at the module. **All three
+queue-named bugs fixed inside the item:** (a) shape six, 6 for 6 — all three
+ignored what `Surface.mount` returned and `showRandomVideo` logged
+`RANDOM VIDEO:` BEFORE it even mounted, so a denied mount still announced
+itself; a shared `raise()` returns null and every entry point bails before a
+line, a log or a listener; (b) `musicAudio` was module-level and paused only by
+the player's own STOP/CLOSE buttons, so a modal evicted from the exclusive
+`popup` layer left world music playing over the tombstone — it is stopped
+through Surface's `onClose` and by a `media` Lifecycle subsystem
+(activeIn:['active']); (c) the video's 10s countdown was owned by nobody and
+wrote `closeBtn.textContent` every second into whatever was left of the node —
+it is per-window now and dies with the window, and all three exits go through
+`Surface.unmount` after the fade with the fade timer cancelled by `onClose`.
+Cross-module leak check clean in both directions (the only hits are the two
+moved-to comment banners and the qualified `Media.` calls).
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 211s.
+Sealed invariants: "All promises intact."; new Phase 8.43 block **10 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `MEDIA MODULE TEST`,
+checked programmatically with all 10 assertion names as they appear in the
+logged line against all 175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **The countdown bug is directly assertable by NOT clicking**:
+open, sleep past one tick, read `#video-close`'s text, `Surface.unmount`, sleep
+past another tick, assert the text did not move. No spy, no instrumentation —
+the detached node IS the evidence. Copy that shape for any seam whose timer
+writes into its own DOM. (2) `showMusicPlayer` has **no feature-pool entry and
+no in-game caller** — it is reachable only through `Features.showMusicPlayer()`,
+i.e. only the suite ever opens it. It is the one honest gift in the file and a
+player can never receive it. Filed to BACKLOG rather than fixed: giving it a
+trigger is content, not subtraction, and this lane cuts. (3) Next queued seam is
+the save export / import gauntlet, and its (a) — three unowned timers, the last
+of which logs — is the same ownership shape as this item's countdown.
+
+## 27 — 2026-08-29 — cut — Split js/features.js: extract the save export / import gauntlet
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 297a9d3 — the slider
+calibration challenge, whose payout adds to a `state` snapshot captured when
+the modal opened). Then moved `EXPORT_MESSAGES`, the fake `.enrichment` blob
+and the import gauntlet out of `js/features.js` (1,915 -> 1,764 ln) into
+`js/save-export.js` (256 ln) as `SaveExport.exportSave()` /
+`showImportModal()`; no alias owed, and all four callers — the two Settings
+handlers in features.js `init()` and `js/pages.js:626/632` — now name the
+module. **All three queue-named bugs fixed inside the item:** (a) the import
+punchline was 1000/2500/4000ms timers owned by nobody, the last of which
+narrated AND logged, so an evicted modal got four seconds of writes into a
+detached node and then announced itself onto the tombstone — the chain is owned
+by Surface's `onClose`, by a `save-export` Lifecycle subsystem
+(activeIn:['active']) and by an `isConnected` check at fire time, re-reads
+`isTerminalPhase7()` before it speaks, and is ONE at a time (three IMPORT
+clicks used to run three chains and file three attempts); (b) shape six, 7 for
+7 — `exportSave` logged `SAVE EXPORTED:` and queued its line without reading
+what `Surface.mount` returned; both entry points bail on a denied mount before
+a node, a line or a log; (c) both close buttons faded and then bare-`remove()`d,
+orphaning the Surface registration — every exit is `Surface.unmount` after the
+fade, fade timer cancelled through `onClose`. **Also fixed inside the item:**
+the COPY handler wrote `copyBtn.textContent` from a clipboard promise that can
+settle after the modal is gone; guarded on `isConnected`. `#import-data` kept
+verbatim — `js/archive.js:164` matches that exact id to SKIP capture, so a
+rename would have started archiving pasted save blobs.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 205s.
+Sealed invariants: "All promises intact."; new Phase 8.44 block **9 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is
+`PORTABILITY MODULE TEST`, checked programmatically with all 9 assertion names
+against all 175 manifest `pattern:` values (0 collisions).
+**Next:** (1) **`SAVE EXPORTED:` and `IMPORT ATTEMPTED:` are NOT manifest rows**
+— the queue entry said they were. Grep `test-playthrough.js` for the row before
+trusting a "load-bearing log string" claim; they were still moved verbatim
+(cheap, and `js/ui.js` colours on prefixes), but the manifest ceiling never
+moved. (2) **Assert the payload by re-encoding, not by decoding.** My first cut
+sliced the hex body by counting header characters and was brittle against
+`Date.now().toString(16)` changing length; `blob.includes(hex(message))` is
+exact and cannot drift. (3) Next queued seam is the ipapi.co unification — a
+different subsystem, and the first item in a while that is not a file split.
+**Result:** DONE

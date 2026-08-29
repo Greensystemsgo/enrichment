@@ -37,7 +37,103 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           verification satire to js/age-verification.js, the news ticker to
                           js/news-ticker.js, the validation booth to js/validation-booth.js,
                           the FOMO / sunk-cost absence tax to js/fomo.js, the two banner
-                          ads to js/ads.js.
+                          ads to js/ads.js, Protocol Plus + the CAPTCHA labor mines to
+                          js/subscription.js, the three media widgets to js/media.js, the save export /
+                          import gauntlet to js/save-export.js.
+js/save-export.js       — The data-portability joke: the fake `.enrichment` file (an
+                          `ENRCH…DEADBEEFCAFE` header and one of four existential screeds
+                          hex-encoded so it looks like save data) and the import gauntlet,
+                          whose four seconds of validation theatre end in a feature that is
+                          pending an impossible precondition. Extracted from features.js
+                          (REVIEW.md §6). Public API `SaveExport.exportSave()` /
+                          `showImportModal()`; **no alias is owed** — both names were reached
+                          only by the two Settings handlers in features.js `init()`, the
+                          `Features` return object and js/pages.js, all four of which now call
+                          the module; the suite names neither. `SAVE EXPORTED:` and
+                          `IMPORT ATTEMPTED:` moved verbatim, as did `#export-modal` /
+                          `#import-data` / `#import-result` / `#import-close` and the
+                          `.export-*` / `.import-*` classes css/style.css keys on.
+                          **`#import-data` is load-bearing OUTSIDE this file** — js/archive.js
+                          matches that exact id to SKIP capture, so renaming it would start
+                          archiving pasted save blobs. **The punchline had three unowned
+                          timers** — 1000/2500/4000ms writes into `#import-result`, the last of
+                          which narrated and logged, so a modal evicted from the exclusive
+                          `popup` layer got four seconds of writes into a detached node and
+                          then announced the attempt onto the tombstone; the chain is owned by
+                          Surface's `onClose`, by a `save-export` Lifecycle subsystem
+                          (activeIn:['active']) and by an `isConnected` check at fire time,
+                          re-reads the terminal guard before it speaks, and is **one at a
+                          time** (three IMPORT clicks used to run three chains and log three
+                          attempts). Nothing is externalized to a tombstone: `exportSave` used
+                          to log and narrate without reading what `Surface.mount` returned, and
+                          both entry points now bail on a denied mount before a node, a line or
+                          a log. Both close buttons faded and then tore the node out with a
+                          bare `modal.remove()`, orphaning the Surface registration; every exit
+                          is `Surface.unmount` after the fade, with the fade timer cancelled
+                          through `onClose`. Loads after media.js, before features.js.
+js/media.js             — The three media widgets: the YouTube StumbleUpon (eight long-form
+                          public videos behind a RETURN button that counts down at you), the
+                          music player reward (three real public-domain recordings, the one
+                          honest gift in the file) and the 90s marquee banner that has been
+                          running since 1997 and has nothing to offer the first person who
+                          clicks it. Extracted from features.js (REVIEW.md §6). Public API
+                          `Media.showRandomVideo()` / `showMusicPlayer()` / `show90sBanner()`;
+                          **two aliases ARE owed** — the sealed suite calls
+                          `Features.showMusicPlayer()` and `Features.show90sBanner()` by name,
+                          so both survive as thin delegates, while `showRandomVideo` is gone
+                          from `Features` (its pool entry calls the module). `RANDOM VIDEO:`,
+                          `MUSIC PLAYER:` and `90S BANNER:` are manifest rows and moved
+                          verbatim, as did `#banner-90s` / `.banner-90s` and the `.video-*` /
+                          `.music-*` classes css/style.css keys on. **The music does not
+                          outlive its player** — `musicAudio` is module-level by design (one
+                          track at a time) and used to be paused only by the player's own
+                          STOP/CLOSE buttons, so a modal evicted from the exclusive `popup`
+                          layer (`clearExcept`, another centred modal, Phase 7's sweep) left
+                          world music playing over the tombstone with no surface left to stop
+                          it; it is stopped through Surface's `onClose` and by a `media`
+                          Lifecycle subsystem (activeIn:['active']). **The countdown does not
+                          outlive its modal** — the video's 10s interval was owned by nobody
+                          and wrote `closeBtn.textContent` every second, so an evicted modal
+                          got ten seconds of writes into a detached node; it is per-window and
+                          dies with the window. **Nothing is broadcast to a tombstone:** all
+                          three ignored what `Surface.mount` returned (`showRandomVideo` even
+                          logged `RANDOM VIDEO:` BEFORE mounting), so a denied mount still
+                          announced itself; every entry point now bails before a line, a log
+                          or a listener. All three tore down with a bare `.remove()` inside a
+                          300ms `setTimeout`, orphaning the Surface registration for `prune()`;
+                          every exit is `Surface.unmount` after the fade, with the fade timer
+                          cancelled through `onClose`. The banner's "is one already up?" reads
+                          the DOM — it is a persistent bar, not a popup. Loads after ads.js,
+                          before features.js.
+js/subscription.js      — The roach motel: Protocol Plus (auto-enrolled free trial, a 60s
+                          countdown, then 50 EU on a loop, with a cancel button that argues
+                          four times and then schedules the auto-renewal anyway) and the
+                          CAPTCHA Labor Mines (label abstract art as bicycles, fail three
+                          times on principle, thank you for the free training data).
+                          Extracted from features.js (REVIEW.md §6). Public API
+                          `Subscription.show()` / `Subscription.showCaptchaLabor()`; **no
+                          alias is owed** — neither name was in the `Features` return object
+                          and both pool entries call the module. `SUBSCRIPTION:` and
+                          `CAPTCHA LABOR:` are manifest rows and moved verbatim, as did
+                          `#sub-accept` / `#captcha-skip` (the suite's modal sweeps click
+                          both). **The trial bills the LIVE balance through the one spend
+                          path** — the charge captured `Game.getState()` at open and wrote
+                          `state.eu` into that snapshot, emitting `stateChange` by hand and
+                          never calling `Game.setState`, so the first tick erased everything
+                          the passive workforce earned while the modal sat on screen and the
+                          deduction never reached the save; `billTrial()` re-reads at charge
+                          time and spends through `Currencies.spendEU`, down to zero and no
+                          further. **The meter has an owner** — it used to poll for its own
+                          node once a second and stop only when it saw it gone, so an evicted
+                          modal left a second of billing behind it; it is cleared through
+                          Surface's `onClose` and by a `subscription` Lifecycle subsystem
+                          (activeIn:['active']), with the DOM poll surviving as a watchdog for
+                          teardowns that bypass Surface. Nothing is sold to a tombstone
+                          (both entry points bail on a denied mount, before a line or a log),
+                          every exit goes through `Surface.unmount` after the fade, and one
+                          signature per grid — a fifth VERIFY click used to log a second
+                          harvest and stack a second close timer. Loads after news-ticker.js,
+                          before validation-booth.js.
 js/fomo.js              — The absence tax: the returning guilt trip (16 fabricated lines about
                           what the Program did without you) and the peer performance review that
                           puts you in the 20th–49th percentile whatever you did. Extracted from

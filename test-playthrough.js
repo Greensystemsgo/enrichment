@@ -8406,6 +8406,623 @@ async function main() {
     for (const r of adsModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    console.log('\n  Phase 8.42: Roach motel module...');
+    const subModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweep = () => {
+            ['subscription-modal', 'captcha-labor-modal'].forEach(id => {
+                const n = document.getElementById(id);
+                if (n) { try { Surface.unmount(n); } catch (e) { n.remove(); } }
+            });
+        };
+        // Observer rows only — the collector's other feed dedupes on exact
+        // text, so a line that VARIES lands twice while a fixed one lands once.
+        // See Phase 8.40.
+        const logs = (needle) => (window._testLogCollector || [])
+            .filter(e => /^\[\d{2}:\d{2}:\d{2}\]/.test(String(e)) && String(e).includes(needle)).length;
+
+        const savedClicks = Game.getState().totalClicks;
+        const savedEU = Game.getState().eu;
+        try {
+            Game.setState({ phase7Choice: null, phase7Triggered: false, totalClicks: 7000 });
+            if (Game.refreshMode) Game.refreshMode();
+            sweep();
+
+            // ── The module exists and no alias was left behind on Features ──
+            try {
+                const ok = typeof Subscription === 'object'
+                    && typeof Subscription.show === 'function'
+                    && typeof Subscription.showCaptchaLabor === 'function'
+                    && typeof Features.showSubscription === 'undefined'
+                    && typeof Features.showCaptchaLabor === 'undefined';
+                if (ok) pass('Subscription.show/showCaptchaLabor exist; neither is left on Features (no alias owed)');
+                else fail('module surface', `show=${typeof Subscription?.show} captcha=${typeof Subscription?.showCaptchaLabor} stale=${typeof Features.showSubscription}/${typeof Features.showCaptchaLabor}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── Both feature-pool entries reach the module, not features.js ──
+            try {
+                const { pool } = Features.getPoolState();
+                const sEntry = pool.find(p => p.id === 'subscription');
+                const cEntry = pool.find(p => p.id === 'captcha-labor');
+                const ss = sEntry ? sEntry.fn.toString() : '', cs = cEntry ? cEntry.fn.toString() : '';
+                if (ss.includes('Subscription.show(') && cs.includes('Subscription.showCaptchaLabor')) {
+                    pass('both pool entries call the module directly');
+                } else fail('pool entry wiring', `sub=${ss.slice(0, 50)} captcha=${cs.slice(0, 50)}`);
+            } catch (e) { fail('pool entry wiring', e.message); }
+
+            // ── The trial opens on the exclusive popup layer, logs once ──
+            try {
+                const before = logs('SUBSCRIPTION:');
+                const opened = Subscription.show();
+                await sleep(60);
+                const node = document.getElementById('subscription-modal');
+                const registered = node && Surface._registry.has(node);
+                const layer = registered ? Surface._registry.get(node).layer : null;
+                if (opened === true && registered && layer === 'popup' && logs('SUBSCRIPTION:') === before + 1) {
+                    pass('Protocol Plus mounts on the popup layer through Surface and logs exactly once');
+                } else fail('trial opens', `opened=${opened} registered=${!!registered} layer=${layer} logs ${before}->${logs('SUBSCRIPTION:')}`);
+            } catch (e) { fail('trial opens', e.message); }
+
+            // ── THE BILL IS AGAINST THE LIVE BALANCE ──
+            // The old charge captured Game.getState() when the modal opened and
+            // wrote state.eu into that snapshot, so everything the passive
+            // workforce earned while the modal sat on screen was erased by the
+            // first tick, and Game.setState was never called at all. Move the
+            // balance AFTER opening and bill: the deduction must be off the new
+            // number, and it must land in state.
+            try {
+                Game.setState({ eu: 1000 });
+                Subscription.show();           // opens with eu = 1000 in view
+                await sleep(40);
+                Game.setState({ eu: 300 });    // the workforce earns / a purchase lands
+                const billed = Subscription._bill();
+                const after = Game.getState().eu;
+                if (billed === 50 && after === 250) {
+                    pass('the trial bills the balance as it stands at charge time, through Game state — not an open-time snapshot');
+                } else fail('bill is live', `billed=${billed} eu=${after} (snapshot bug would give 950)`);
+            } catch (e) { fail('bill is live', e.message); }
+
+            // ── A short balance is billed down to zero, never below ──
+            try {
+                Game.setState({ eu: 20 });
+                const billed = Subscription._bill();
+                const after = Game.getState().eu;
+                const again = Subscription._bill();
+                if (billed === 20 && after === 0 && again === 0 && Game.getState().eu === 0) {
+                    pass('a balance under the charge is taken to zero and no further, and zero is not billed again');
+                } else fail('no negative balance', `billed=${billed} eu=${after} again=${again}/${Game.getState().eu}`);
+            } catch (e) { fail('no negative balance', e.message); }
+
+            // ── The meter has an owner: closing the modal stops the billing ──
+            // It used to poll for its own node once a second and stop only when
+            // it saw it gone, so an evicted modal left a second of charging with
+            // nothing owning the timer.
+            try {
+                sweep();
+                Subscription.show();
+                await sleep(40);
+                const metering = Subscription._metering();
+                const node = document.getElementById('subscription-modal');
+                Surface.unmount(node);
+                if (metering === true && Subscription._metering() === false) {
+                    pass('the countdown is cleared the moment Surface tears the modal down, not a second later');
+                } else fail('meter has an owner', `metering=${metering} after=${Subscription._metering()}`);
+            } catch (e) { fail('meter has an owner', e.message); }
+
+            // ── One enrolment at a time: a second modal never double-bills ──
+            try {
+                sweep();
+                Subscription.show();
+                await sleep(30);
+                Subscription.show();
+                await sleep(30);
+                const nodes = document.querySelectorAll('#subscription-modal').length;
+                const registered = [...Surface._registry.keys()].filter(n => n.id === 'subscription-modal').length;
+                if (nodes === 1 && registered === 1 && Subscription._metering() === true) {
+                    pass('re-opening leaves exactly one modal, one Surface registration and one meter');
+                } else fail('one meter', `nodes=${nodes} registered=${registered} metering=${Subscription._metering()}`);
+            } catch (e) { fail('one meter', e.message); }
+
+            // ── Accept leaves through Surface and stops the meter ──
+            try {
+                sweep();
+                Subscription.show();
+                await sleep(30);
+                const node = document.getElementById('subscription-modal');
+                node.querySelector('#sub-accept').click();
+                await sleep(450);   // 300ms fade + slack
+                if (!Surface._registry.has(node) && !node.isConnected && Subscription._metering() === false) {
+                    pass('ENJOY PREMIUM deregisters the modal from Surface, detaches it and stops the billing');
+                } else fail('accept closes', `registered=${Surface._registry.has(node)} connected=${node.isConnected} metering=${Subscription._metering()}`);
+            } catch (e) { fail('accept closes', e.message); }
+
+            // ── The cancel gauntlet still argues three times before it works ──
+            try {
+                sweep();
+                Subscription.show();
+                await sleep(30);
+                const node = document.getElementById('subscription-modal');
+                const btn = node.querySelector('#sub-cancel');
+                const seen = [];
+                for (let i = 0; i < 3; i++) { btn.click(); seen.push(btn.textContent); }
+                const stillUp = node.isConnected;
+                btn.click();
+                await sleep(450);
+                const gone = !node.isConnected && !Surface._registry.has(node);
+                if (stillUp && gone && seen[0].startsWith('Really?') && seen[2].startsWith('Fine.') && Subscription._metering() === false) {
+                    pass('cancel shames you three times before it cancels, and the fourth click closes through Surface');
+                } else fail('cancel gauntlet', `stillUp=${stillUp} gone=${gone} seen=${JSON.stringify(seen)}`);
+            } catch (e) { fail('cancel gauntlet', e.message); }
+
+            // ── The RLHF grid opens, fails you three times, harvests once ──
+            try {
+                sweep();
+                const beforeInit = logs('CAPTCHA LABOR: RLHF');
+                const beforeDone = logs('data harvested');
+                const opened = Subscription.showCaptchaLabor();
+                await sleep(40);
+                const node = document.getElementById('captcha-labor-modal');
+                const verify = node.querySelector('#captcha-verify');
+                const result = node.querySelector('#captcha-result');
+                const reds = [];
+                for (let i = 0; i < 3; i++) { verify.click(); reds.push(result.textContent); }
+                verify.click();                       // the fourth "succeeds"
+                const done = result.textContent;
+                verify.click(); verify.click();       // and the grid is spent
+                await sleep(60);                      // the observer feed is async
+                const okShape = opened === true
+                    && node.querySelectorAll('.captcha-tile').length === 9
+                    && reds[0].startsWith('Incorrect.') && reds[2].startsWith('Failed again.')
+                    && done.startsWith('Verification complete.')
+                    && logs('CAPTCHA LABOR: RLHF') === beforeInit + 1
+                    && logs('data harvested') === beforeDone + 1;
+                if (okShape) pass('the grid fails you three times, harvests on the fourth, and logs the harvest exactly once however many times you click');
+                else fail('captcha grid', `opened=${opened} reds=${JSON.stringify(reds)} done=${done} init ${beforeInit}->${logs('CAPTCHA LABOR: RLHF')} harvest ${beforeDone}->${logs('data harvested')}`);
+            } catch (e) { fail('captcha grid', e.message); }
+
+            // ── SKIP leaves through Surface ──
+            try {
+                sweep();
+                Subscription.showCaptchaLabor();
+                await sleep(30);
+                const before = logs('flagged as bot');
+                const node = document.getElementById('captcha-labor-modal');
+                node.querySelector('#captcha-skip').click();
+                node.querySelector('#captcha-skip').click();   // a second click is spent
+                await sleep(450);
+                if (!Surface._registry.has(node) && !node.isConnected && logs('flagged as bot') === before + 1) {
+                    pass('SKIP deregisters the grid from Surface and files the bot flag exactly once');
+                } else fail('captcha skip', `registered=${Surface._registry.has(node)} connected=${node.isConnected} logs ${before}->${logs('flagged as bot')}`);
+            } catch (e) { fail('captcha skip', e.message); }
+
+            // ── Terminal: nothing is sold to a tombstone ──
+            try {
+                sweep();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                Surface._prune();
+                const beforeS = logs('SUBSCRIPTION:'), beforeC = logs('CAPTCHA LABOR:');
+                const s = Subscription.show();
+                const c = Subscription.showCaptchaLabor();
+                await sleep(120);
+                const nodes = document.querySelectorAll('#subscription-modal, #captcha-labor-modal').length;
+                if (s === false && c === false && nodes === 0 && Subscription._metering() === false
+                    && logs('SUBSCRIPTION:') === beforeS && logs('CAPTCHA LABOR:') === beforeC) {
+                    pass('terminal: neither modal opens, meters, logs or narrates onto the tombstone');
+                } else fail('quiet on the tombstone', `sub=${s} captcha=${c} nodes=${nodes} metering=${Subscription._metering()} logs ${beforeS}->${logs('SUBSCRIPTION:')} / ${beforeC}->${logs('CAPTCHA LABOR:')}`);
+            } catch (e) { fail('quiet on the tombstone', e.message); }
+
+            // ── The mode change alone stops the meter (the Lifecycle subsystem) ──
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false });
+                if (Game.refreshMode) Game.refreshMode();
+                sweep();
+                Subscription.show();
+                await sleep(40);
+                const metering = Subscription._metering();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                if (metering === true && Subscription._metering() === false) {
+                    pass('the subscription Lifecycle subsystem stops the meter on the mode change itself');
+                } else fail('lifecycle suspends the meter', `metering=${metering} after=${Subscription._metering()}`);
+            } catch (e) { fail('lifecycle suspends the meter', e.message); }
+        } finally {
+            Game.setState({ phase7Choice: null, phase7Triggered: false, totalClicks: savedClicks, eu: savedEU });
+            if (Game.refreshMode) Game.refreshMode();
+            sweep();
+        }
+
+        for (const r of results) {
+            UI.logAction(`ROACH MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Roach motel module tests: ${subModuleResults.filter(r => r.ok).length} passed, ${subModuleResults.filter(r => !r.ok).length} failed out of ${subModuleResults.length}`);
+    for (const r of subModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.43: js/media.js — the three media widgets
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.43: Media widgets module...');
+    const mediaModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweep = () => {
+            Media._stopMusic();
+            document.querySelectorAll('.video-modal, .music-modal, #banner-90s').forEach(n => {
+                try { Surface.unmount(n); } catch (e) { n.remove(); }
+            });
+        };
+        // Observer rows only — the collector's other feed dedupes on exact
+        // text, so a line that VARIES lands twice while a fixed one lands
+        // once. See Phase 8.40. And read counts AFTER a sleep: the observer
+        // feed lands a tick later than the click that caused it (Phase 8.42).
+        const logs = (needle) => (window._testLogCollector || [])
+            .filter(e => /^\[\d{2}:\d{2}:\d{2}\]/.test(String(e)) && String(e).includes(needle)).length;
+
+        const savedClicks = Game.getState().totalClicks;
+        const hadBanner = !!document.getElementById('banner-90s');
+        try {
+            Game.setState({ phase7Choice: null, phase7Triggered: false, totalClicks: 7000 });
+            if (Game.refreshMode) Game.refreshMode();
+            sweep();
+
+            // ── The module exists; exactly the two owed aliases survive ──
+            try {
+                const ok = typeof Media === 'object'
+                    && typeof Media.showRandomVideo === 'function'
+                    && typeof Media.showMusicPlayer === 'function'
+                    && typeof Media.show90sBanner === 'function'
+                    && typeof Features.showRandomVideo === 'undefined'
+                    && typeof Features.showMusicPlayer === 'function'
+                    && typeof Features.show90sBanner === 'function';
+                if (ok) pass('Media exposes all three; Features keeps only the two aliases the suite calls by name');
+                else fail('module surface', `video=${typeof Media?.showRandomVideo} music=${typeof Media?.showMusicPlayer} banner=${typeof Media?.show90sBanner} stale=${typeof Features.showRandomVideo} alias=${typeof Features.showMusicPlayer}/${typeof Features.show90sBanner}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── Both pool entries reach the module, not features.js ──
+            try {
+                const { pool } = Features.getPoolState();
+                const v = pool.find(p => p.id === 'youtube'), b = pool.find(p => p.id === 'banner-90s');
+                const vs = v ? v.fn.toString() : '', bs = b ? b.fn.toString() : '';
+                if (vs.includes('Media.showRandomVideo') && bs.includes('Media.show90sBanner')) {
+                    pass('both feature-pool entries call the module directly');
+                } else fail('pool entry wiring', `video=${vs.slice(0, 50)} banner=${bs.slice(0, 50)}`);
+            } catch (e) { fail('pool entry wiring', e.message); }
+
+            // ── The video opens on the exclusive popup layer and logs once ──
+            try {
+                sweep();
+                const before = logs('RANDOM VIDEO:');
+                const opened = Media.showRandomVideo();
+                await sleep(80);
+                const node = document.querySelector('.video-modal');
+                const registered = node && Surface._registry.has(node);
+                const layer = registered ? Surface._registry.get(node).layer : null;
+                if (opened === true && registered && layer === 'popup' && logs('RANDOM VIDEO:') === before + 1) {
+                    pass('the video mounts on the popup layer through Surface and logs exactly once');
+                } else fail('video opens', `opened=${opened} registered=${!!registered} layer=${layer} logs ${before}->${logs('RANDOM VIDEO:')}`);
+            } catch (e) { fail('video opens', e.message); }
+
+            // ── THE COUNTDOWN DIES WITH ITS MODAL ──
+            // It used to be an interval owned by nobody, writing
+            // closeBtn.textContent once a second — so a modal evicted from the
+            // exclusive layer got ten seconds of writes into a detached node.
+            try {
+                sweep();
+                Media.showRandomVideo();
+                await sleep(1200);              // one tick has landed
+                const node = document.querySelector('.video-modal');
+                const btn = node.querySelector('#video-close');
+                const ticked = btn.textContent;
+                Surface.unmount(node);
+                await sleep(1400);              // another tick would have landed
+                if (ticked === 'RETURN (9s)' && btn.textContent === ticked) {
+                    pass('the RETURN countdown stops the moment Surface tears the modal down — no writes into a detached node');
+                } else fail('countdown has an owner', `ticked=${ticked} after=${btn.textContent}`);
+            } catch (e) { fail('countdown has an owner', e.message); }
+
+            // ── RETURN leaves through Surface, not a bare remove() ──
+            try {
+                sweep();
+                Media.showRandomVideo();
+                await sleep(40);
+                const node = document.querySelector('.video-modal');
+                const btn = node.querySelector('#video-close');
+                btn.disabled = false;
+                btn.click();
+                btn.click();                    // a second click is spent
+                await sleep(450);               // 300ms fade + slack
+                if (!Surface._registry.has(node) && !node.isConnected) {
+                    pass('RETURN deregisters the video from Surface and detaches it');
+                } else fail('video closes', `registered=${Surface._registry.has(node)} connected=${node.isConnected}`);
+            } catch (e) { fail('video closes', e.message); }
+
+            // ── The music player opens and logs once ──
+            try {
+                sweep();
+                const before = logs('MUSIC PLAYER:');
+                const opened = Media.showMusicPlayer();
+                await sleep(80);
+                const node = document.querySelector('.music-modal');
+                const registered = node && Surface._registry.has(node);
+                if (opened === true && registered && logs('MUSIC PLAYER:') === before + 1) {
+                    pass('the music player mounts through Surface and logs exactly once');
+                } else fail('music opens', `opened=${opened} registered=${!!registered} logs ${before}->${logs('MUSIC PLAYER:')}`);
+            } catch (e) { fail('music opens', e.message); }
+
+            // ── THE MUSIC DOES NOT OUTLIVE ITS PLAYER ──
+            // musicAudio was module-level and only ever paused by the player's
+            // own STOP/CLOSE buttons, so a modal evicted from the exclusive
+            // layer left world music playing over the tombstone.
+            try {
+                sweep();
+                Media.showMusicPlayer();
+                await sleep(40);
+                const node = document.querySelector('.music-modal');
+                node.querySelector('#music-play').click();
+                const playing = Media._playing();
+                Surface.unmount(node);          // evicted, not closed
+                if (playing === true && Media._playing() === false) {
+                    pass('an evicted player stops its own music through Surface onClose');
+                } else fail('music has an owner', `playing=${playing} after=${Media._playing()}`);
+            } catch (e) { fail('music has an owner', e.message); }
+
+            // ── The mode change alone stops it (the media Lifecycle subsystem) ──
+            try {
+                sweep();
+                Media.showMusicPlayer();
+                await sleep(40);
+                document.querySelector('.music-modal').querySelector('#music-play').click();
+                const playing = Media._playing();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                if (playing === true && Media._playing() === false) {
+                    pass('the media Lifecycle subsystem stops the music on the mode change itself');
+                } else fail('lifecycle suspends the music', `playing=${playing} after=${Media._playing()}`);
+            } catch (e) { fail('lifecycle suspends the music', e.message); }
+
+            // ── Terminal: nothing is broadcast to a tombstone ──
+            try {
+                sweep();
+                Surface._prune();
+                const bv = logs('RANDOM VIDEO:'), bm = logs('MUSIC PLAYER:'), bb = logs('90S BANNER:');
+                const v = Media.showRandomVideo();
+                const m = Media.showMusicPlayer();
+                const b = Media.show90sBanner();
+                await sleep(120);
+                const nodes = document.querySelectorAll('.video-modal, .music-modal, #banner-90s').length;
+                if (v === false && m === false && b === false && nodes === 0 && Media._playing() === false
+                    && logs('RANDOM VIDEO:') === bv && logs('MUSIC PLAYER:') === bm && logs('90S BANNER:') === bb) {
+                    pass('terminal: none of the three mounts, logs or narrates onto the tombstone');
+                } else fail('quiet on the tombstone', `video=${v} music=${m} banner=${b} nodes=${nodes} logs ${bv}->${logs('RANDOM VIDEO:')} / ${bm}->${logs('MUSIC PLAYER:')} / ${bb}->${logs('90S BANNER:')}`);
+            } catch (e) { fail('quiet on the tombstone', e.message); }
+
+            // ── The banner is one bar on the ambient layer, and it logs on click ──
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false });
+                if (Game.refreshMode) Game.refreshMode();
+                sweep();
+                const before = logs('90S BANNER:');
+                const first = Media.show90sBanner();
+                const second = Media.show90sBanner();   // already up: refused
+                const node = document.getElementById('banner-90s');
+                const layer = node && Surface._registry.has(node) ? Surface._registry.get(node).layer : null;
+                node.click();
+                await sleep(80);                        // the observer feed is async
+                const count = document.querySelectorAll('#banner-90s').length;
+                if (first === true && second === false && count === 1 && layer === 'ambient'
+                    && logs('90S BANNER:') === before + 1) {
+                    pass('the 90s banner is a single ambient bar through Surface, and a click on it files exactly one line');
+                } else fail('banner singleton', `first=${first} second=${second} count=${count} layer=${layer} logs ${before}->${logs('90S BANNER:')}`);
+            } catch (e) { fail('banner singleton', e.message); }
+        } finally {
+            Media._stopMusic();
+            document.querySelectorAll('.video-modal, .music-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) { n.remove(); }
+            });
+            Game.setState({ phase7Choice: null, phase7Triggered: false, totalClicks: savedClicks });
+            if (Game.refreshMode) Game.refreshMode();
+            if (hadBanner) Media.show90sBanner();
+        }
+
+        for (const r of results) {
+            UI.logAction(`MEDIA MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Media widgets module tests: ${mediaModuleResults.filter(r => r.ok).length} passed, ${mediaModuleResults.filter(r => !r.ok).length} failed out of ${mediaModuleResults.length}`);
+    for (const r of mediaModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.44: js/save-export.js — the data-portability joke
+    // ════════════════════════════════════════════════════════
+    // The extraction (REVIEW.md §6). Three things this asserts that the old
+    // features.js code got wrong: a denied mount used to announce the export
+    // anyway; the import punchline was three timers nobody owned, writing into
+    // a detached node for four seconds and then logging onto the tombstone;
+    // and clicking IMPORT twice ran two chains, so it logged twice.
+    console.log('\n  Phase 8.44: Save export / import module...');
+    const saveExportResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweep = () => {
+            document.querySelectorAll('#export-modal, #import-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) { n.remove(); }
+            });
+        };
+        // Observer rows only, and read counts AFTER a sleep — the observer feed
+        // lands a tick later than the click that caused it (Phase 8.42).
+        const logs = (needle) => (window._testLogCollector || [])
+            .filter(e => /^\[\d{2}:\d{2}:\d{2}\]/.test(String(e)) && String(e).includes(needle)).length;
+
+        const savedClicks = Game.getState().totalClicks;
+        try {
+            Game.setState({ phase7Choice: null, phase7Triggered: false, totalClicks: 7000 });
+            if (Game.refreshMode) Game.refreshMode();
+            sweep();
+
+            // ── The module exists and no alias was left behind ──
+            try {
+                const ok = typeof SaveExport === 'object'
+                    && typeof SaveExport.exportSave === 'function'
+                    && typeof SaveExport.showImportModal === 'function'
+                    && typeof Features.exportSave === 'undefined'
+                    && typeof Features.showImportModal === 'undefined';
+                if (ok) pass('SaveExport exposes both entry points and Features keeps neither');
+                else fail('module surface', `export=${typeof SaveExport?.exportSave} import=${typeof SaveExport?.showImportModal} stale=${typeof Features.exportSave}/${typeof Features.showImportModal}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── The export opens on the exclusive popup layer and logs once ──
+            try {
+                sweep();
+                const before = logs('SAVE EXPORTED:');
+                const opened = SaveExport.exportSave();
+                await sleep(80);
+                const node = document.getElementById('export-modal');
+                const registered = node && Surface._registry.has(node);
+                const layer = registered ? Surface._registry.get(node).layer : null;
+                if (opened === true && registered && layer === 'popup' && logs('SAVE EXPORTED:') === before + 1) {
+                    pass('the export mounts on the popup layer through Surface and logs exactly once');
+                } else fail('export opens', `opened=${opened} registered=${!!registered} layer=${layer} logs ${before}->${logs('SAVE EXPORTED:')}`);
+            } catch (e) { fail('export opens', e.message); }
+
+            // ── The hex blob is a real encoding of a real screed ──
+            try {
+                const ta = document.querySelector('#export-modal .export-textarea');
+                const blob = ta ? ta.value : '';
+                const hex = (m) => Array.from(m).map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+                const known = SaveExport._messages().some(m => blob.includes(hex(m)));
+                if (blob.startsWith('ENRCH') && blob.includes('DEADBEEFCAFE') && known) {
+                    pass('the .enrichment blob keeps its ENRCH…DEADBEEFCAFE header and hex-encodes one of the four screeds');
+                } else fail('export payload', `len=${blob.length} head=${blob.slice(0, 24)} known=${known}`);
+            } catch (e) { fail('export payload', e.message); }
+
+            // ── The close button deregisters instead of orphaning the node ──
+            try {
+                const node = document.getElementById('export-modal');
+                node.querySelector('#export-close').click();
+                await sleep(420);   // past the 300ms fade
+                if (!Surface._registry.has(node) && !node.isConnected) {
+                    pass('closing the export deregisters through Surface.unmount, not a bare remove()');
+                } else fail('export closes', `registered=${Surface._registry.has(node)} connected=${node.isConnected}`);
+            } catch (e) { fail('export closes', e.message); }
+
+            // ── #import-data survives verbatim: js/archive.js skips it by id ──
+            try {
+                sweep();
+                const opened = SaveExport.showImportModal();
+                await sleep(60);
+                const field = document.querySelector('#import-modal #import-data');
+                const skipped = field ? !Archive._isTrackable(field) : false;
+                if (opened === true && field && field.tagName === 'TEXTAREA' && skipped) {
+                    pass('#import-data keeps its id, and the Archive still refuses to capture what you paste into it');
+                } else fail('import field id', `opened=${opened} field=${!!field} skipped=${skipped}`);
+            } catch (e) { fail('import field id', e.message); }
+
+            // ── ONE QUEUE, ONE POSITION ──
+            // Clicking IMPORT twice used to start two 4s chains, so the attempt
+            // narrated and logged twice.
+            try {
+                sweep();
+                SaveExport.showImportModal();
+                await sleep(60);
+                const modal = document.getElementById('import-modal');
+                modal.querySelector('#import-data').value = 'ENRCH0001DEADBEEFCAFE';
+                const before = logs('IMPORT ATTEMPTED:');
+                modal.querySelector('#import-submit').click();
+                modal.querySelector('#import-submit').click();
+                modal.querySelector('#import-submit').click();
+                const pendingMid = SaveExport._importPending();
+                await sleep(4400);
+                const after = logs('IMPORT ATTEMPTED:');
+                const punchline = !!modal.querySelector('.import-pending');
+                if (pendingMid === true && after === before + 1 && punchline && SaveExport._importPending() === false) {
+                    pass('three IMPORT clicks run ONE validation chain and file exactly one attempt');
+                } else fail('import chain is one at a time', `pending=${pendingMid} logs ${before}->${after} punchline=${punchline} still=${SaveExport._importPending()}`);
+            } catch (e) { fail('import chain is one at a time', e.message); }
+
+            // ── THE CHAIN DIES WITH ITS MODAL ──
+            // Four seconds of writes into a detached node, and then a
+            // narrator line and a log for a window that is not there.
+            try {
+                sweep();
+                SaveExport.showImportModal();
+                await sleep(60);
+                const modal = document.getElementById('import-modal');
+                modal.querySelector('#import-data').value = 'ENRCH0001DEADBEEFCAFE';
+                const before = logs('IMPORT ATTEMPTED:');
+                modal.querySelector('#import-submit').click();
+                const pendingMid = SaveExport._importPending();
+                Surface.unmount(modal);          // evicted, not closed
+                const pendingAfter = SaveExport._importPending();
+                await sleep(4400);
+                if (pendingMid === true && pendingAfter === false && logs('IMPORT ATTEMPTED:') === before) {
+                    pass('an evicted import cancels its own validation chain through Surface onClose and files nothing');
+                } else fail('chain has an owner', `mid=${pendingMid} after=${pendingAfter} logs ${before}->${logs('IMPORT ATTEMPTED:')}`);
+            } catch (e) { fail('chain has an owner', e.message); }
+
+            // ── The mode change alone cancels it (the save-export subsystem) ──
+            try {
+                sweep();
+                SaveExport.showImportModal();
+                await sleep(60);
+                const modal = document.getElementById('import-modal');
+                modal.querySelector('#import-data').value = 'ENRCH0001DEADBEEFCAFE';
+                const before = logs('IMPORT ATTEMPTED:');
+                modal.querySelector('#import-submit').click();
+                const pendingMid = SaveExport._importPending();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const pendingAfter = SaveExport._importPending();
+                await sleep(4400);
+                if (pendingMid === true && pendingAfter === false && logs('IMPORT ATTEMPTED:') === before) {
+                    pass('walking away mid-validation cancels the chain on the mode change itself');
+                } else fail('lifecycle cancels the chain', `mid=${pendingMid} after=${pendingAfter} logs ${before}->${logs('IMPORT ATTEMPTED:')}`);
+            } catch (e) { fail('lifecycle cancels the chain', e.message); }
+
+            // ── Terminal: nothing is externalized to a tombstone ──
+            // Still walked away from the assertion above.
+            try {
+                sweep();
+                Surface._prune();
+                const be = logs('SAVE EXPORTED:'), bi = logs('IMPORT ATTEMPTED:');
+                const e1 = SaveExport.exportSave();
+                const i1 = SaveExport.showImportModal();
+                await sleep(120);
+                const nodes = document.querySelectorAll('#export-modal, #import-modal').length;
+                if (e1 === false && i1 === false && nodes === 0
+                    && logs('SAVE EXPORTED:') === be && logs('IMPORT ATTEMPTED:') === bi) {
+                    pass('in terminal Phase 7 both entry points bail before a node, a line or a log');
+                } else fail('terminal suppression', `export=${e1} import=${i1} nodes=${nodes} logs ${be}->${logs('SAVE EXPORTED:')} / ${bi}->${logs('IMPORT ATTEMPTED:')}`);
+            } catch (e) { fail('terminal suppression', e.message); }
+        } finally {
+            document.querySelectorAll('#export-modal, #import-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) { n.remove(); }
+            });
+            Game.setState({ phase7Choice: null, phase7Triggered: false, totalClicks: savedClicks });
+            if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`PORTABILITY MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Save export/import module tests: ${saveExportResults.filter(r => r.ok).length} passed, ${saveExportResults.filter(r => !r.ok).length} failed out of ${saveExportResults.length}`);
+    for (const r of saveExportResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

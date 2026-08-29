@@ -623,13 +623,13 @@ const Pages = (() => {
         const exportBtn = overlay.querySelector('#btn-export-save');
         if (exportBtn) {
             exportBtn.addEventListener('click', () => {
-                if (typeof Features !== 'undefined') Features.exportSave();
+                if (typeof SaveExport !== 'undefined') SaveExport.exportSave();
             });
         }
         const importBtn = overlay.querySelector('#btn-import-save');
         if (importBtn) {
             importBtn.addEventListener('click', () => {
-                if (typeof Features !== 'undefined') Features.showImportModal();
+                if (typeof SaveExport !== 'undefined') SaveExport.showImportModal();
             });
         }
     }
