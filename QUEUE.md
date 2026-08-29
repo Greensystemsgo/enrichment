@@ -77,6 +77,29 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `js/news-ticker.js` as an IIFE in house style, add the script tag, run the
       cross-module leak check, verify.
 
+- [ ] **Split `js/features.js` — extract the validation booth.**
+      REVIEW.md §6. The non-monetary compliment machine: `VALIDATION_COMPLIMENTS`
+      and `showValidationBooth`, plus the confetti canvas it mounts on the
+      `effect` layer and its 150-particle animation loop, `js/features.js`
+      1957–2082 (~126 ln). **No external caller and no alias owed** — grepped
+      across `js/`, `index.html`, `test-playthrough.js` and `test-invariants.js`:
+      `showValidationBooth` is named only by the feature-pool entry (`:2857`)
+      and the `Features` return object (`:3390`). Drop it from the return object
+      and have the pool entry call the module directly. The
+      `VALIDATION BOOTH:` log string is a manifest row and must move verbatim.
+      **Grep the block FIRST for the four known extraction bug shapes**
+      (JOURNAL 13–16): a latched `let ...Open/Shown/Active = false`, a handler
+      closing over an open-time `Game.getState()` snapshot, an unreleased write
+      to a node the block does not own, and two modules writing one state key
+      with different units. One thing is already visible from the outside and is
+      part of this item, not a follow-up: the confetti canvas is mounted through
+      `Surface` on the `effect` layer but its `requestAnimationFrame` loop and
+      its two nested `setTimeout` teardowns tear the node down with bare
+      `.remove()`, so the registration is left for `prune()` to sweep — and the
+      loop keeps running against a detached canvas until every particle dies.
+      Move to `js/validation-booth.js` as an IIFE in house style, add the script
+      tag, run the cross-module leak check, verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
