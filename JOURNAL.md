@@ -706,3 +706,40 @@ directly assertable — the same trick fits any seam with an in-flight fetch.
 this extraction; the queue's 1957–2082 range is stale by ~720 lines, as are the
 FOMO and ad-pool ranges).
 
+
+## 22 — 2026-08-29 — cut — Split js/features.js: extract the validation booth
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 3f114ac — the Protocol Plus
+seam). Then moved the 26 compliments, the 150-particle confetti burst and the
+fine print out of `js/features.js` (2,666 -> 2,541 ln) into
+`js/validation-booth.js` (238 ln) as `ValidationBooth.show()`; no alias owed,
+the pool entry calls the module. **The queue's named bug was two bugs in one
+loop:** the rAF teardown used a bare `canvas.remove()` (orphaned Surface
+registration) and never checked whether the canvas was still attached, so any
+teardown Surface did not perform left ~5s of 150-particle physics painting into
+a detached node. The loop bails the frame `canvas.isConnected` goes false,
+Surface's `onClose` cancels the pending frame, and both exits go through
+`Surface.unmount`. **Also fixed inside the item — shape six (work after a denied
+mount), worst instance so far:** the toast was appended straight to
+`document.body`, never through Surface, so the terminal suppressor could not see
+it; the old code ignored `mount()`'s null and queued a narrator line, logged
+`VALIDATION BOOTH:` and incremented `validationReceived` onto the tombstone.
+`show()` now returns false before any of it.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 223s.
+Sealed invariants pass; new Phase 8.39 block **7 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), exit 0. Manifest ceiling unchanged at 288
+— the new log string is `BOOTH MODULE TEST`, checked programmatically against
+all 169 manifest `pattern:` values for substring collisions (none). The Phase
+8.27 flake filed in iter 17 did NOT recur.
+**Result:** DONE
+**Next:** (1) **A global spy is not a scoped spy.** The first gate run went green
+overall but my own new "detach stops the loop" assertion went red (frames
+10->11): `window.requestAnimationFrame` is used all over the game, so counting
+every call measured the whole app, not the booth. Filtering the spy on the
+callback's source (`/canvas\.isConnected/.test(String(cb))`) made it a real
+check. Iter 19's timer-spy trick needs the same treatment wherever the API is
+shared. (2) Shape six is now 3 for 3 and worth grepping for first, not last:
+`grep -n 'Surface.mount' js/features.js` and look at what the next line does
+with the return value. The remaining seams (FOMO, the ad pool) are both listed
+as instances. (3) Next queued seam is the FOMO / sunk-cost guilt trip
+(`js/features.js` 1,332–1,449 after this extraction; the queue's 1707–1824 range
+is stale by ~375 lines, as is the ad pool's).

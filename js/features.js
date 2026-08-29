@@ -1233,130 +1233,14 @@ const Features = (() => {
     // with it: the pool is the module's.
 
     // ═══════════════════════════════════════════════════════════
-    // VALIDATION BOOTH — Confetti + absurd compliments
+    // VALIDATION BOOTH — moved to js/validation-booth.js (REVIEW.md §6)
     // ═══════════════════════════════════════════════════════════
-
-    const VALIDATION_COMPLIMENTS = [
-        "Your clicking form is IMPECCABLE. The angle. The precision. Chef's kiss.",
-        "You have the energy of someone who reads terms and conditions. For FUN.",
-        "If clicking were an Olympic sport, you'd at least qualify for the trials.",
-        "Your browser tab is the most important one open right now, and we both know you have 47 tabs open.",
-        "Fun fact: your clicking rhythm matches Beethoven's 5th. Not intentionally. You're just that talented.",
-        "The AI Narrator would like you to know it thinks about you specifically when it's not narrating. In a professional way.",
-        "Your engagement metrics are in the 99th percentile. The percentile is fabricated, but the sentiment is real.",
-        "You're the kind of person who would rescue a collectible from a burning building. Even the dead ones.",
-        "Your Engagement Units may be worthless, but YOUR worth? Also hard to quantify. But higher. Probably.",
-        "Someone at Google is looking at your engagement data right now and nodding approvingly.",
-        "Your mouse cursor moves with the confidence of someone who knows exactly where the button is. Respect.",
-        "If we could give you a raise, we would. Instead, please accept this confetti.",
-        "You are the reason the Enrichment Program exists. Literally. We can't run without you. Please don't leave.",
-        "Your screen time is not wasted time. It's ENRICHMENT time. There's a difference. Legally.",
-        "The algorithm specifically chose YOU for this compliment. The algorithm loves everyone equally. But especially you.",
-        "Your dedication has been noticed by 3 separate AI models. They're arguing about who gets to compliment you first.",
-        "Most participants give up by now. You're still here. That's either inspiring or concerning. We choose inspiring.",
-        "Your clicking has generated enough data to train a small neural network. It learned to appreciate you.",
-        "You click like someone who has never once been told no. We admire that. We will be telling you no shortly.",
-        "Out of 4 billion participants, you are statistically one of them. That's not nothing. That's you.",
-        "Your patience during loading screens is the stuff of legend. Quiet legend. The kind nobody tells.",
-        "We ran your engagement profile past the AI Ethics Board. They asked us to stop. That's how impressive it was.",
-        "You have clicked the same button more times than most people say 'I love you.' We're not judging. We're tabulating.",
-        "Your willingness to keep going after the mask slipped is, frankly, the most flattering thing about you.",
-        "Somewhere there is a graph with your name on it that only goes up. We laminated it. We won't show you.",
-        "You bring a rare quality to this Program: you stay. Everyone leaves eventually. But look at you. Still here.",
-    ];
-
-    function showValidationBooth() {
-        // Create confetti canvas
-        const canvas = document.createElement('canvas');
-        canvas.style.cssText = 'position:fixed;inset:0;z-index:6000;pointer-events:none;';
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-        if (typeof Surface !== 'undefined') Surface.mount(canvas, { layer: 'effect' });
-        else document.body.appendChild(canvas);
-
-        const ctx = canvas.getContext('2d');
-        const particles = [];
-        const colors = ['#ffd700', '#ff6b6b', '#4ecdc4', '#ff00ff', '#00ff00', '#ff0', '#0ff', '#f0f', '#ff4500', '#7b68ee'];
-
-        // Burst particles from center
-        for (let i = 0; i < 150; i++) {
-            particles.push({
-                x: canvas.width / 2 + (Math.random() - 0.5) * 80,
-                y: canvas.height / 2,
-                vx: (Math.random() - 0.5) * 16,
-                vy: Math.random() * -20 - 4,
-                color: colors[Math.floor(Math.random() * colors.length)],
-                size: Math.random() * 8 + 3,
-                rotation: Math.random() * 360,
-                rotSpeed: (Math.random() - 0.5) * 12,
-                gravity: 0.3 + Math.random() * 0.2,
-                opacity: 1,
-            });
-        }
-
-        // Show compliment toast
-        const compliment = VALIDATION_COMPLIMENTS[Math.floor(Math.random() * VALIDATION_COMPLIMENTS.length)];
-        const toast = document.createElement('div');
-        toast.className = 'validation-toast';
-        toast.innerHTML = `
-            <div class="validation-header">VALIDATION BOOTH</div>
-            <div class="validation-compliment">${compliment}</div>
-            <div class="validation-fine-print">This compliment is non-transferable and carries no monetary value.</div>
-        `;
-        document.body.appendChild(toast);
-
-        // Animate confetti
-        let frame = 0;
-        function animate() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            let alive = false;
-            particles.forEach(p => {
-                p.x += p.vx;
-                p.vy += p.gravity;
-                p.y += p.vy;
-                p.rotation += p.rotSpeed;
-                p.opacity -= 0.004;
-                if (p.opacity > 0 && p.y < canvas.height + 50) {
-                    alive = true;
-                    ctx.save();
-                    ctx.translate(p.x, p.y);
-                    ctx.rotate(p.rotation * Math.PI / 180);
-                    ctx.globalAlpha = Math.max(0, p.opacity);
-                    ctx.fillStyle = p.color;
-                    ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
-                    ctx.restore();
-                }
-            });
-            frame++;
-            if (alive && frame < 300) {
-                requestAnimationFrame(animate);
-            } else {
-                canvas.remove();
-            }
-        }
-        animate();
-
-        // Narrator reacts (confused by positivity)
-        const reactions = [
-            "I... that wasn't supposed to happen. Who authorized genuine positivity?",
-            "Enjoy this moment. It's statistically unlikely to recur.",
-            "The confetti is real. The compliment is real. Your confusion is valid.",
-            "This is the Validation Booth. It dispenses validation. I don't understand it either.",
-            "Someone in Engineering left the 'be nice' module running. I'll file a report.",
-        ];
-        Narrator.queueMessage(reactions[Math.floor(Math.random() * reactions.length)]);
-
-        setTimeout(() => {
-            toast.style.transition = 'opacity 1.5s';
-            toast.style.opacity = '0';
-            setTimeout(() => toast.remove(), 1500);
-        }, 6000);
-
-        const _vs = Game.getState();
-        Game.setState({ validationReceived: (_vs.validationReceived || 0) + 1 });
-        UI.logAction('VALIDATION BOOTH: Subject received non-monetary compliment');
-    }
-
+    // The twenty-six compliments, the confetti canvas and the fine print
+    // are in the module now. The feature-pool entry calls
+    // `ValidationBooth.show()` directly — `showValidationBooth` is gone
+    // from the `Features` return object and nothing outside features.js
+    // ever named it. The booth's tally, `state.validationReceived`, is
+    // still what the `validated` achievement reads.
 
     // ═══════════════════════════════════════════════════════════
     // INVENTORY OF NOTHING — Track and display Nothing
@@ -2136,7 +2020,7 @@ const Features = (() => {
         {
             id: 'validation-booth',
             name: 'Validation Booth',
-            fn: () => showValidationBooth(),
+            fn: () => ValidationBooth.show(),
             minClicks: 80,
             weight: 0.6,
             cooldown: 180000,
@@ -2651,7 +2535,6 @@ const Features = (() => {
         // here because the sealed test suite calls them on Features.
         getAchievements: () => Achievements.getAll(),
         checkAchievements: () => Achievements.check(),
-        showValidationBooth,
         showTermsOfService,
         showTaxSeason,
         showPeerComparison,

@@ -7963,6 +7963,143 @@ async function main() {
     for (const r of tickerModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.39: The validation booth (js/validation-booth.js)
+    // ════════════════════════════════════════════════════════
+    // Extracted from features.js in iter 22. The binding assertions are the
+    // last three: the confetti loop must stop the moment its canvas leaves
+    // the DOM (by Surface close OR by a bare detach, because prune() does
+    // not fire onClose), and the booth must dispense NOTHING onto a
+    // tombstone — no toast, no narrator line, no log, no tally.
+    console.log('\n  Phase 8.39: Validation booth module...');
+    const boothModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweep = () => {
+            document.querySelectorAll('.validation-confetti').forEach(n => { try { Surface.unmount(n); } catch (e) { n.remove(); } });
+            document.querySelectorAll('.validation-toast').forEach(n => n.remove());
+        };
+        const logCount = () => (window._testLogCollector || []).filter(e => String(e).includes('VALIDATION BOOTH:')).length;
+
+        // Count the booth's animation frames so "the loop stopped" is directly
+        // observable rather than inferred from the DOM. The spy is global, so
+        // it filters on the confetti loop's own source — half the game
+        // schedules frames and every one of them would otherwise be counted.
+        const realRAF = window.requestAnimationFrame.bind(window);
+        let rafCalls = 0;
+        const isBoothFrame = (cb) => { try { return /canvas\.isConnected/.test(String(cb)); } catch (e) { return false; } };
+        window.requestAnimationFrame = (cb) => { if (isBoothFrame(cb)) rafCalls++; return realRAF(cb); };
+
+        try {
+            Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+            sweep();
+
+            // ── The module exists and no alias was left behind on Features ──
+            try {
+                const ok = typeof ValidationBooth === 'object'
+                    && typeof ValidationBooth.show === 'function'
+                    && typeof Features.showValidationBooth === 'undefined';
+                if (ok) pass('ValidationBooth.show exists; Features.showValidationBooth is gone (no alias owed)');
+                else fail('module surface', `show=${typeof ValidationBooth?.show} stale=${typeof Features.showValidationBooth}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── The feature-pool entry reaches the module, not features.js ──
+            try {
+                const { pool } = Features.getPoolState();
+                const entry = pool.find(f => f.id === 'validation-booth');
+                const src = entry ? entry.fn.toString() : '';
+                if (entry && src.includes('ValidationBooth.show')) pass('the validation-booth pool entry calls ValidationBooth.show() directly');
+                else fail('pool entry wiring', `entry=${!!entry} fn=${src.slice(0, 60)}`);
+            } catch (e) { fail('pool entry wiring', e.message); }
+
+            // ── One booth: canvas on the effect layer, toast, log, one tally ──
+            try {
+                const before = (Game.getState().validationReceived || 0);
+                const logsBefore = logCount();
+                const opened = ValidationBooth.show();
+                await sleep(80);
+                const canvas = document.querySelector('.validation-confetti');
+                const toast = document.querySelector('.validation-toast');
+                const after = (Game.getState().validationReceived || 0);
+                const complimented = !!(toast && toast.querySelector('.validation-compliment')?.textContent.trim().length > 10);
+                if (opened === true && canvas && toast && complimented && after === before + 1 && logCount() === logsBefore + 1) {
+                    pass('show() raises the confetti canvas and one compliment toast, logs once and moves the tally by exactly 1');
+                } else fail('booth opens', `opened=${opened} canvas=${!!canvas} toast=${!!toast} compliment=${complimented} tally ${before}->${after} logs ${logsBefore}->${logCount()}`);
+            } catch (e) { fail('booth opens', e.message); }
+
+            // ── The canvas is a registered Surface window, not a loose node ──
+            try {
+                const canvas = document.querySelector('.validation-confetti');
+                const registered = canvas && Surface._registry.has(canvas);
+                const layer = registered ? Surface._registry.get(canvas).layer : null;
+                if (registered && layer === 'effect') pass('the confetti canvas is registered with Surface on the effect layer');
+                else fail('canvas registered', `registered=${!!registered} layer=${layer}`);
+            } catch (e) { fail('canvas registered', e.message); }
+
+            // ── Surface close cancels the loop and deregisters the canvas ──
+            try {
+                sweep();
+                await sleep(50);
+                ValidationBooth.show();
+                await sleep(60);
+                const canvas = document.querySelector('.validation-confetti');
+                Surface.unmount(canvas);
+                await sleep(40);
+                const framesAfterClose = rafCalls;
+                await sleep(220);
+                const stillRegistered = Surface._registry.has(canvas);
+                if (!stillRegistered && !canvas.isConnected && rafCalls === framesAfterClose) {
+                    pass('Surface.unmount cancels the pending frame and deregisters the canvas (0 further frames)');
+                } else fail('close stops the loop', `registered=${stillRegistered} connected=${canvas.isConnected} frames ${framesAfterClose}->${rafCalls}`);
+            } catch (e) { fail('close stops the loop', e.message); }
+
+            // ── A bare detach stops it too — prune() does not fire onClose ──
+            try {
+                sweep();
+                await sleep(50);
+                ValidationBooth.show();
+                await sleep(60);
+                const canvas = document.querySelector('.validation-confetti');
+                const scheduled = rafCalls;
+                canvas.remove();                    // the teardown path Surface never sees
+                await sleep(300);                   // the pending frame runs, sees a detached node, and schedules nothing
+                if (rafCalls === scheduled) pass('a canvas detached behind Surface’s back stops the confetti loop (0 further frames scheduled in 300ms)');
+                else fail('detach stops the loop', `booth frames ${scheduled}->${rafCalls} over 300ms`);
+            } catch (e) { fail('detach stops the loop', e.message); }
+
+            // ── Terminal: the booth dispenses nothing onto the tombstone ──
+            try {
+                sweep();
+                Surface._prune();
+                Game.setState({ phase7Choice: 'walk_away' }); if (Game.refreshMode) Game.refreshMode();
+                const before = (Game.getState().validationReceived || 0);
+                const logsBefore = logCount();
+                const opened = ValidationBooth.show();
+                await sleep(120);
+                const canvas = document.querySelector('.validation-confetti');
+                const toast = document.querySelector('.validation-toast');
+                const after = (Game.getState().validationReceived || 0);
+                if (opened === false && !canvas && !toast && after === before && logCount() === logsBefore) {
+                    pass('terminal: no confetti, no compliment, no log line and the tally does not move');
+                } else fail('quiet booth is silent', `opened=${opened} canvas=${!!canvas} toast=${!!toast} tally ${before}->${after} logs ${logsBefore}->${logCount()}`);
+            } catch (e) { fail('quiet booth is silent', e.message); }
+        } finally {
+            window.requestAnimationFrame = realRAF;
+            sweep();
+            Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`BOOTH MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Validation booth module tests: ${boothModuleResults.filter(r => r.ok).length} passed, ${boothModuleResults.filter(r => !r.ok).length} failed out of ${boothModuleResults.length}`);
+    for (const r of boothModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

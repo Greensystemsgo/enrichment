@@ -35,7 +35,32 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           js/forced-break.js, the mortality calculator to js/mortality.js, the fake
                           plugin popup + ad-block shakedown to js/plugin-popup.js, the age
                           verification satire to js/age-verification.js, the news ticker to
-                          js/news-ticker.js.
+                          js/news-ticker.js, the validation booth to js/validation-booth.js.
+js/validation-booth.js  — The validation booth: twenty-six absurd compliments, the 150-particle
+                          confetti burst and the fine print explaining the compliment is
+                          non-transferable and carries no monetary value. Extracted from
+                          features.js (REVIEW.md §6). Public API is one name,
+                          `ValidationBooth.show()`; **no alias is owed** —
+                          `showValidationBooth` is gone from `Features` and the pool entry
+                          reaches the module. `VALIDATION BOOTH:` is a manifest row and moved
+                          verbatim, as did the `.validation-toast`/`.validation-header`/
+                          `.validation-compliment`/`.validation-fine-print` classes
+                          css/style.css keys on, and `state.validationReceived` (the
+                          `validated` achievement reads it). **The confetti loop stops when
+                          its canvas does** — the old `requestAnimationFrame` loop tore the
+                          node down with a bare `.remove()`, orphaning the Surface
+                          registration for `prune()`, and kept painting into a detached
+                          canvas for up to five seconds after any other teardown. The loop
+                          bails the frame `canvas.isConnected` goes false, Surface's
+                          `onClose` cancels the pending frame, and every exit deregisters
+                          through `Surface.unmount`. **Nothing is dispensed onto a
+                          tombstone:** `Surface.mount` returns null in terminal and the old
+                          code carried on regardless — the toast went straight to
+                          `document.body` (never through Surface, so the suppressor never saw
+                          it), the narrator was queued, `VALIDATION BOOTH:` was logged and the
+                          tally moved. A denied mount now returns `false` before any of it.
+                          The TOAST stays off Surface by design, like every toast in the work.
+                          Loads after news-ticker.js, before features.js.
 js/news-ticker.js       — The news ticker: 30 satirical headlines, the building milestones that
                           get appended to them at runtime, and three real RSS feeds pulled through
                           rss2json so the invented news and the actual news scroll past in the same
