@@ -105,7 +105,7 @@ const Currencies = (() => {
     }
 
     // The stock market re-listed its lots in EU at 500 EU per old Ticket-lot
-    // (features.js EU_PER_LOT). Historical trade volume is rescaled by the same
+    // (stock-market.js EU_PER_LOT). Historical trade volume is rescaled by the same
     // factor so the volume/P&L achievements keep meaning what they meant.
     const TRADE_RESCALE = 500;
 

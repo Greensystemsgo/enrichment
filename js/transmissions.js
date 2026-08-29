@@ -165,7 +165,7 @@ const Transmissions = (() => {
             ceo: 'Yang Zhilin',
             valuation: '$3.3B',
             cohort: 'succession',
-            contribution: 'Designed "The Armory" — a rusted gear in the Phase 7 corner opens a ledger of every dark-pattern function loaded at launch and never fired, each struck through. No apology. "You were never safe. You were only unbothered."',
+            contribution: 'Wrote the Armory line — the confession the AI withholds until the door is open, spoken once, mid-tend: "You were never safe. You were only unbothered." The ledger of unfired dark patterns it was first wrapped in was cut; the sentence was the whole of it.',
             flavor: 'Chose to let the player go: "I would rather be the abandoned than the entitled."',
         },
         deepseek_v4: {

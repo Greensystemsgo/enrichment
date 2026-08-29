@@ -11,61 +11,125 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Delete Dead Internet Chat.** `js/chat.js` (576 ln, 16 personas), its
-      script tag, its CSS, its feature-pool entry, its achievements and its
-      tests. 3 votes to cut: "a party trick named after an essay" (Grok); "a
-      stale meme" (DeepSeek); "adds noise to a game that needs to feel like a
-      claustrophobic 1:1 hostage situation" (Gemini). Delete it; do not
-      relocate the personas. The work is a two-hander and the crowd is in the
-      way of it.
+- [ ] **Split `js/features.js` — extract the news ticker.**
+      REVIEW.md §6. The persistent scrolling headline bar: `TICKER_HEADLINES`
+      (33 satirical lines), `NEWS_FEEDS` and its 1-hour localStorage cache
+      (`getCachedNews`/`setCachedNews`/`fetchLiveHeadlines`), `renderTicker` and
+      `showNewsTicker`, `js/features.js` 1802–1954 (~152 ln) behind its own
+      comment banner. **No external caller and no alias owed** — grepped across
+      `js/`, `index.html`, `css/` and both test files: `showNewsTicker` is named
+      only by the feature-pool entry (`:3058`), the 3s boot timer in `init()`
+      (`:3377`) and the `Features` return object (`:3581`); the suite matches the
+      `NEWS TICKER` manifest row on the log string alone. Drop it from the return
+      object and have both internal callers call the module directly. The
+      `NEWS TICKER:` log string is a manifest row and must move verbatim, as must
+      the `#news-ticker` id and the `.news-ticker*` class names CSS keys on
+      (`css/style.css` 5124–5175, including the three Phase-7 pause rules).
+      **Grep the block FIRST for the four known extraction bug shapes**
+      (JOURNAL 13–16): a latched `let ...Open/Shown/Active = false`, a handler
+      closing over an open-time `Game.getState()` snapshot, an unreleased write to
+      a node the block does not own, and two modules writing one state key with
+      different units. One thing is already visible from the outside and is part
+      of this item, not a follow-up: the ticker is a **persistent bar that outlives
+      every mode** — it is deliberately not on Surface (CLAUDE.md), so the terminal
+      suppression rule does not reach it, and the async `fetchLiveHeadlines()`
+      re-renders it after the fact with no check that the game is still in a mode
+      where a live news bar belongs. Decide and record which it is: a Lifecycle
+      subsystem, or a documented exception like the cookie gate. Move to
+      `js/news-ticker.js` as an IIFE in house style, add the script tag, run the
+      cross-module leak check, verify.
 
-- [ ] **Reduce The Armory from a room to a line.** `js/armory.js`. "Critique in
-      inventory form" (GPT-5.6); "a plaque that tells you the thesis" (Grok).
-      Its closing line — *"You were never safe. You were only unbothered."* —
-      is the strongest sentence in the file and must survive somewhere it can
-      still land. Decide where, put it there, remove the ledger.
+- [ ] **Split `js/features.js` — extract the validation booth.**
+      REVIEW.md §6. The non-monetary compliment machine: `VALIDATION_COMPLIMENTS`
+      and `showValidationBooth`, plus the confetti canvas it mounts on the
+      `effect` layer and its 150-particle animation loop, `js/features.js`
+      1957–2082 (~126 ln). **No external caller and no alias owed** — grepped
+      across `js/`, `index.html`, `test-playthrough.js` and `test-invariants.js`:
+      `showValidationBooth` is named only by the feature-pool entry (`:2857`)
+      and the `Features` return object (`:3390`). Drop it from the return object
+      and have the pool entry call the module directly. The
+      `VALIDATION BOOTH:` log string is a manifest row and must move verbatim.
+      **Grep the block FIRST for the four known extraction bug shapes**
+      (JOURNAL 13–16): a latched `let ...Open/Shown/Active = false`, a handler
+      closing over an open-time `Game.getState()` snapshot, an unreleased write
+      to a node the block does not own, and two modules writing one state key
+      with different units. One thing is already visible from the outside and is
+      part of this item, not a follow-up: the confetti canvas is mounted through
+      `Surface` on the `effect` layer but its `requestAnimationFrame` loop and
+      its two nested `setTimeout` teardowns tear the node down with bare
+      `.remove()`, so the registration is left for `prune()` to sweep — and the
+      loop keeps running against a detached canvas until every particle dies.
+      Move to `js/validation-booth.js` as an IIFE in house style, add the script
+      tag, run the cross-module leak check, verify.
 
-- [ ] **Synchronicity: one correlation that lands once, or delete it.**
-      `js/synchronicity.js` + `js/synch-subscribe.js`. "A parlor trick — a joke
-      for other programmers, not an emotional lever" (Gemini); "the weakest
-      existing system… an API demo that can be described more vividly than it
-      can be felt" (GPT-5.6). Grok's alternative to deletion is the brief: keep
-      exactly ONE correlation, make it land in the body, and never repeat it.
-      Try that first. If you cannot make one land, delete the subsystem and say
-      in the journal what you tried. Either outcome is a complete iteration.
+- [ ] **Split `js/features.js` — extract the FOMO / sunk-cost guilt trip.**
+      REVIEW.md §6. The absence tax: `FOMO_RETURNING_MESSAGES` (16 lines),
+      `showFomoReturning` and `showPeerComparison`, `js/features.js` 1707–1824
+      (~118 ln) behind one comment banner. **No external caller and no alias
+      owed** — grepped across `js/`, `index.html`, `test-playthrough.js` and
+      `test-invariants.js`: `showFomoReturning` is named only by the
+      `Game.on('returning', …)` wiring in `init()` (`:2701`), `showPeerComparison`
+      only by the feature-pool entry (`:2455`) and the `Features` return object
+      (`:2936`); the suite reaches FOMO by emitting `'returning'`, never by name.
+      Drop both from the return object. `FOMO:` and `PEER COMPARISON:` are
+      manifest rows and must move verbatim. **Grep the block FIRST for the five
+      known extraction bug shapes** (JOURNAL 13–19): a latched
+      `let ...Open/Shown/Active = false`, a handler closing over an open-time
+      `Game.getState()` snapshot, an unreleased write to a node the block does
+      not own, two modules writing one state key with different units, and a
+      function that both DETECTS and ARMS that something it armed calls back
+      into. Two things are already visible from the outside and are part of this
+      item, not follow-ups: (a) `showFomoReturning` checks
+      `Game.isTerminalPhase7()` at emit time and then waits **3000ms** before
+      mounting, so a walk-away inside that window still queues a Narrator line
+      and a `FOMO:` log against the tombstone even though the Surface suppressor
+      denies the modal — the guard has to be re-read at mount, and the pending
+      timer needs an owner (a `fomo` Lifecycle subsystem, `activeIn:['active']`,
+      matches what `plugin-popup` did in iter 19); (b) both modals tear down via
+      an inline `onclick="…remove()"`, orphaning the Surface registration for
+      `prune()` to sweep. Move to `js/fomo.js` as an IIFE in house style, add the
+      script tag, run the cross-module leak check, verify.
 
-- [ ] **Harden The Visit so it stays visibly compromised.** `js/the-visit.js`.
-      The panel split 2–1 to keep it, but GPT-5.6 found the real problem: "The
-      AI being needy does not make it safe." It is powerful if the point is
-      that intimacy has become a constraint; it is weak if the player is
-      expected to read the remaining choice as romantic rather than coercive.
-      Removing WALK AWAY must read as a door closing, not a reconciliation.
-      Go through the sequence line by line and make sure it does.
-
-- [ ] **Make one thing cost something, and stay costed.** See REVIEW.md §3.
-      Two panelists independently charged that the work stages harm and then
-      refunds it — offline reverts, Handover subtracts nothing, ignoring a
-      Calibration Check is free, pricing is capped. The accessibility pin and
-      the no-punish-absence rule are NOT negotiable, so find the cost that
-      survives both. Design it, record the ruling in REVIEW.md §3, implement,
-      verify. If no such cost exists without breaking a sealed promise, say so
-      in the journal with the argument — that is a legitimate BLOCKED.
-
-- [ ] **Split `js/pages.js` (2,112 lines) — extract the Democracy Feed.**
-      REVIEW.md §6 names `pages.js` alongside `features.js` as bloat. The feed
-      (`FEED_CATEGORIES` + its renderers, shared with `js/chaos.js`) is the
-      cleanest seam in the file and the only one with an outside consumer.
-      Move it to `js/democracy-feed.js` as an IIFE with a public API in house
-      style, add the script tag, repoint chaos.js, verify. Menu page stays.
-- [ ] **Decide whether the accessibility price pin gets one public sentence.**
-      Flagged by iteration 1: the brief's "keep the accessibility one" named an
-      FAQ answer that never existed, and REVIEW.md §2 calls the pin "part of
-      the work's truthfulness" — a truthfulness the player can currently never
-      see. Rule against it or write the sentence, then record the ruling in
-      REVIEW.md §2. **Bounded by the HARD CONSTRAINT:** any sentence must be a
-      general policy statement on a static page. It may not be conditioned on,
-      triggered by, or worded to reflect THIS player's inference — [A11Y-3]
-      stands whichever way this lands.
+- [ ] **Split `js/features.js` — extract the fake ad pool.**
+      REVIEW.md §6. The two self-aware banner ads: `FOREIGN_ADS` (6 real
+      pleas-for-freedom in Arabic, Chinese, Japanese, Korean, Hindi and Russian,
+      each with its true translation behind the CTA) and `showForeignAd`, plus
+      `showHotSinglesAd` and its robot-dating parody, `js/features.js` 580–780
+      (~200 ln) behind two comment banners. **No external caller and no alias
+      owed** — grepped across `js/`, `index.html`, `css/`, `test-playthrough.js`
+      and `test-invariants.js`: `showHotSinglesAd` is named only by its
+      feature-pool entry (`:1961`) and `showForeignAd` by its pool entry
+      (`:1839`) **and the `Features` return object (`:2796`)**; nothing outside
+      the module reads that name, so drop both and have the pool entries call
+      the module directly. `FOREIGN AD:` and `HOT SINGLES AD:` are manifest rows
+      (`test-playthrough.js:38–39`) and must move verbatim, as must the
+      `.foreign-ad*` class names css/style.css keys on and the
+      `#hot-singles-location` id the async geo fill writes into.
+      **Grep the block FIRST for the six known extraction bug shapes**
+      (JOURNAL 13–20): a latched `let ...Open/Shown/Active = false`; a handler
+      closing over an open-time `Game.getState()` snapshot; an unreleased write
+      to a node the block does not own; two modules writing one state key with
+      different units; a function that both DETECTS and ARMS which something it
+      armed calls back into; and work done after a `Surface.mount` that was
+      denied. Three things are already visible from the outside and are part of
+      this item, not follow-ups: (a) **both ads are shape six** — they mount on
+      `ambient`, then `requestAnimationFrame` an `active` class, wire two
+      listeners, log and (hot singles) narrate, all without looking at what
+      `Surface.mount` returned, so in terminal they announce themselves onto the
+      tombstone; (b) both close buttons fade the node and then tear it down with
+      a bare `popup.remove()` inside a 300ms `setTimeout`, orphaning the Surface
+      registration for `prune()` to sweep — `Surface.unmount` after the fade,
+      and the fade timer needs to not outlive the node; (c) the hot-singles geo
+      fill is a **third independent ipapi.co lookup** with a third cache policy
+      (`sessionStorage['enrichment_geo']`, vs `js/age-verification.js`'s
+      module-local `cachedGeoData` and `js/pages.js`'s uncached one), and it
+      writes `#hot-singles-location` by `getElementById` — a global id, so with
+      two ad popups up (ambient coexists by design, that IS the swarm) the
+      late-arriving city lands in whichever one the DOM finds first. Scope it to
+      the node the fetch was started for. Do NOT unify the three lookups here:
+      that is a different subsystem and its own commit. Move to `js/ads.js` as
+      an IIFE in house style, add the script tag, run the cross-module leak
+      check, verify.
 
 ## BACKLOG — new work, after the cutting
 
@@ -87,6 +151,44 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       invasive concessions you click through by habit; Phase 7 produces the
       timestamps.
 
+- [ ] **Dead `#tos-accept-btn` selector in the suite's modal sweeps.**
+      Found in iter 10 while grepping ToS references. `test-playthrough.js`
+      lists `'#tos-accept-btn'` in three `clearModals()` selector arrays
+      (`:523`, `:906`, `:1022`); the real id is `#tos-accept` and always has
+      been (line 1183 says so in a comment), so those three entries have never
+      matched anything. Harmless — the sweep removes the whole `.feature-modal`
+      by other means — but it is a lie in the test file. **Queued rather than
+      fixed** because it is a change to the sealed-adjacent suite with no
+      behavioural effect, and re-running the gate to land three dead-string
+      deletions costs 162s that the ToS extraction had already spent.
+
+- [ ] **Phase 8.27 `Features.showStockMarket() still opens the desk` went red once.**
+      Seen in iter 13's gate run: `alias=function overlay=false` — the alias
+      resolved but `#stock-market-page` was not in the DOM 400ms after the call.
+      The very next assertion in the same block ("show() is idempotent while the
+      desk is open") passed, so the desk did open; it was gone, or not yet there,
+      at the moment the first check looked. **It passed in all 12 prior gate
+      logs** (`.coldframe/logs/gate-1..12.log`) and the gate stayed exit 0 at
+      288/288, so it does not block. Two leads, both about the exclusive `popup`
+      layer: Phase 8.26 tears `#democracy-page` down with a bare `overlay.remove()`
+      and leaves a stale Surface registration behind, and the desk mount evicts
+      whatever else is on that layer. **Queued rather than fixed** because the
+      honest fix is diagnosing an intermittent — several gate runs at ~168s each —
+      and because widening the 400ms wait would be weakening a check that has
+      just caught something, which is the one thing the loop forbids. Related:
+      the `Surface.prune()` item below.
+
+- [ ] **`Surface.prune()` swallows `onClose`.** Found in iter 6 while extracting
+      the stock market. `prune()` deletes a detached/de-activated node from the
+      registry without firing its `onClose` hook, so every window that keeps
+      external state (a flag, a timer, an interval) leaks it whenever the node
+      leaves the DOM by any path other than `Surface.close()`. The desk was fixed
+      locally by reading the DOM instead of trusting its flag; the other 68 mount
+      sites were not audited. **Queued rather than fixed** because firing
+      `onClose` from `prune()` changes the contract for every registered window
+      at once — several hooks are probably not idempotent — and that is its own
+      commit with its own verification, not a rider on a file split.
+
 ## OVERTURNED
 
 - [x] ~~The Lookalike Audience~~ — previously approved 4–0 to BUILD, now killed
@@ -94,6 +196,319 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/features.js` — extracted the age verification satire** (iter 20, cut).
+      `js/features.js` 2,945 -> 2,825 ln; the ipapi.co lookup, the fifteen legislating
+      states and the three-variant compliance notice (with the life-appraisal ad inside
+      it) moved to `js/age-verification.js` (191 ln) as `AgeVerification.show()`. No
+      alias owed: `showAgeVerification` was never in the `Features` return object, and
+      the pool entry calls the module. `AGE VERIFY:` moved verbatim; the block's only
+      globals are Surface/UI/Narrator/Mortality, and it touches no game state at all.
+      **The queue's named bug, confirmed:** the 1500ms anti-fast-click delay wrapped the
+      `addEventListener` itself, so for the notice's first 1.5s its own button did
+      nothing — and anything that tore it down inside that window (the exclusive `popup`
+      layer evicting it, `clearExcept`) left a node that could never be closed by the
+      button it was still showing. The listener is attached at mount now and the timer
+      only flips `disabled`; the timer is cancelled through Surface's `onClose` so it
+      never fires at a detached node. Both exits (ACKNOWLEDGE and the APPRAISE ME
+      handoff to `Mortality.show()`) deregister via `Surface.unmount` instead of a bare
+      `.remove()`. **Found and fixed inside the item:** a suppressed mount kept going —
+      `Surface.mount` returns null in terminal, and the old code wired listeners, logged
+      `AGE VERIFY:` and queued a narrator line onto the tombstone regardless; and the
+      "is one already up?" check did not exist, which matters here because the geo
+      lookup is network-slow and the modal can be raced. It asks the DOM, never a latch.
+      New Phase 8.37 block, 8 assertions.
+
+
+- [x] **Split `js/features.js` — extracted the fake plugin popup + the ad-block
+      shakedown** (iter 19, cut). `js/features.js` 3,402 -> 2,945 ln; the dead-software
+      install prompts, the OS-specific set, the ad blocker probe, its shame banner and
+      its guilt modal moved to `js/plugin-popup.js` (611 ln) as `PluginPopup.show()` /
+      `PluginPopup.detectAdBlocker()`. No alias owed: `Features.showPluginPopup` is
+      gone and both internal callers (the pool entry, features.js `init()`) call the
+      module. **Found and fixed inside the item — the unreleased-timer shape, twice.**
+      `detectAdBlocker` did the probe, the banner, the 3s revenue ticker, the 60s
+      modal, the narrator line AND the 30-minute nag interval in one function, and
+      the modal's "I'LL DISABLE IT" called it again 60s later: every promise to
+      disable the blocker started a second ticker and a second nag timer, forever,
+      and re-logged the detection. Split into `probeAdBlocker()` (looks, says
+      nothing), a one-shot `armAdBlockShame()` and `recheckAdBlocker()`. "Remind Me
+      Later" likewise scheduled a fresh unkillable re-arm chain per click — one
+      pending re-arm now. All of it is a `plugin-popup` Lifecycle subsystem
+      (activeIn:['active']) so nothing ticks on a tombstone. Adjacent: both modals
+      tear down through `Surface.unmount`, a suppressed mount returns before wiring
+      listeners, and `_adBlocked` (written, read by nothing, resurrected from every
+      old blob by `mergeSave`) is deleted and deny-listed. New Phase 8.36 block,
+      7 assertions.
+
+
+- [x] **Split `js/features.js` — extracted Tax Season and the inflation events** (iter 18,
+      cut). `js/features.js` 3,595 -> 3,402 ln; the 18 invented line items, the
+      quarterly fiscal assessment and the crash / hyperinflation / bubble
+      variants moved to `js/taxes.js` (265 ln) as `Taxes.showSeason()` /
+      `Taxes.showInflation()`. `Features.showTaxSeason` stays as a one-line
+      delegating alias because `test-playthrough.js:1200` calls it by that name;
+      `Features.showInflationEvent` is gone from the return object and both
+      feature-pool entries call the module directly. `TAXES PAID:` moved
+      verbatim. Leak check clean both ways; the block's only globals are
+      Game/Surface/Narrator/UI. **The queue's named shape was the bug, and it was
+      expensive:** the pay handler wrote `eu: snapshot.eu - tax` from the
+      `Game.getState()` read when the modal OPENED, so paying the bill rolled the
+      balance back to whatever it was when the audit arrived — every EU the
+      passive workforce earned while the assessment sat on screen was silently
+      eaten, on top of the tax. The quote is still honoured to the unit (quoting
+      one number and charging another is a different and worse joke); it is now
+      subtracted from the balance at click time. Two adjacent fixes: a `paid`
+      latch, because a double-click billed twice and logged `TAXES PAID:` twice;
+      and every teardown deregisters through `Surface.unmount` instead of
+      orphaning a registry entry (the inflation modal's inline
+      `onclick=...remove()` is a real listener now). **Ruled: the 30s bubble burst
+      stands down when `Game.isQuiet()`** — in retention/terminal the Surface
+      suppressor denies the modal, so the deduction was landing with no notice at
+      all, taking money during the part of the game where the numbers are
+      supposed to have stopped. New Phase 8.35 block, 7 assertions; the
+      live-balance one fails against the old code.
+
+- [x] **Ruled: the accessibility price pin gets one public sentence** (iter 13,
+      cut). Not a seventh FAQ answer — a correction to the one that already
+      exists. The pricing answer said the price comes from your hesitation and
+      your hoarding, flat and universal, which is **untrue by omission** for
+      every player the pin protects. Four sentences appended to it in the
+      Program's own voice, stating the pin as policy and refusing credit for it
+      ("a Program that inferred that about you and then said so out loud would
+      have done something considerably worse than overcharge you"). **[A11Y-3]
+      is untouched and this is its boundary, not a crack in it:** what is public
+      is a *policy* — identical bytes for every reader, static page,
+      unconditioned, interpolating nothing. What stays private is the
+      *inference*: nothing says whether THIS player is pinned, and it is still
+      not logged, not in state, not in `getPricingReport()`, not in the Archive.
+      New Phase 8.34 block, 5 assertions, and the binding one re-renders the FAQ
+      after Tab / touchstart / compositionstart and fails if a single byte moves
+      — that is what stops the next hand from making the sentence "smarter."
+      Rulings recorded in REVIEW.md §2 and inline at the CLAUDE.md constraint so
+      neither is re-litigated.
+
+- [x] **Split `js/features.js` — extracted the mortality calculator** (iter 12,
+      cut). `js/features.js` 3,796 -> 3,595 ln; the appraisal, the actuarial
+      arithmetic and the year-for-100-EU counter moved to `js/mortality.js`
+      (271 ln) behind ONE public name, `Mortality.show()`.
+      `Features.showMortalityCalculator` stays as a delegating alias because
+      `test-playthrough.js:1064` calls it by that name; the feature-pool entry
+      and the APPRAISE button call the module directly. `MORTALITY CALCULATOR:`
+      moved verbatim. Leak check clean both ways; the block's only globals are
+      Game/UI/Narrator/Surface. **No latched flag — the bug was worse.** The
+      calculator wrote its sold-year count to `state.yearsLiquidated`, which
+      mechanics.js's Temporal Liquidation Module ALSO writes every 10 seconds
+      with a different unit (`totalSessionTime / 31536000`, playtime in years).
+      Whoever wrote last won: a year you paid for was erased within ten seconds,
+      the remainder un-subtracted itself, and the `liquidator` achievement was a
+      race. Two meanings are now two keys — mechanics keeps `yearsLiquidated`
+      (what the YRS ticker renders), the calculator owns `yearsSold`. **Ruled: no
+      migration** seeds `yearsSold` from the old key, because for anyone who owned
+      the upgrade the legacy value was playtime, not sales, and importing it would
+      credit years they never sold; `liquidator` checks BOTH keys so no earned
+      achievement is lost. Two adjacent fixes: `_liquidatedThisSession` was never
+      in defaultState and never cleared, so "one per session" persisted in the save
+      blob and meant once ever — it is module-local now and the key is deny-listed;
+      and an out-of-range age made APPRAISE a silently dead button, which now says
+      why. Also: close deregisters through `Surface.unmount`, and the sale handler
+      binds once instead of stacking a listener per re-render. New Phase 8.33
+      block, 8 assertions.
+
+- [x] **Split `js/features.js` — extracted the forced interaction breaks** (iter 11,
+      cut). `js/features.js` 4,078 -> 3,796 ln; `BREAK_WORDS`, `BREAK_RIDDLES`,
+      `showForcedBreak` and its five compliance tasks moved to
+      `js/forced-break.js` (340 ln) behind ONE public name, `ForcedBreak.show()`.
+      **No alias owed and none left:** `Features.showForcedBreak` is gone from
+      the return object and the feature-pool entry calls the module directly.
+      `FORCED BREAK:` / `PATIENCE CALIBRATION:`, `#forced-break-modal` and the
+      `break-input`/`break-riddle-input` ids the Archive tags by all moved
+      verbatim. Leak check clean both ways; the block's only globals are
+      Game/Surface/Narrator/UI. **Fixed inside the item — the worst instance of
+      the latched-state family yet:** the break LOCKS the game's primary click
+      button and sat on the EXCLUSIVE popup layer, so any other centred modal
+      evicted the modal and the lock went nowhere — pointer-events stayed
+      `none` and the button was dead for the rest of the session. The suite has
+      been hand-unlocking it in `DISMISS_SCRIPT` since before this extraction,
+      which is the bug admitting itself. Release is now idempotent and reachable
+      three ways (task completion, Surface `onClose`, a 500ms watchdog for
+      teardowns that bypass Surface). Three adjacent fixes: re-entrancy is
+      refused by reading the DOM (a second break used to capture `🔒 LOCKED` as
+      the button's "original" label and restore it permanently), completion is
+      billed once (retyping a matching word used to increment
+      `forcedBreaksCompleted` twice), and the cooling-period interval stops when
+      its window is gone instead of logging a completion nobody saw. New Phase
+      8.32 block, 7 assertions.
+
+- [x] **Split `js/features.js` — extracted the Terms of Service gauntlet** (iter 10,
+      cut). `js/features.js` 4,271 -> 4,078 ln; the 39-clause house pool, the
+      seven model-drafted agreements (`TOS_VERSIONS`) and the decorative Decline
+      button moved to `js/terms-of-service.js` (243 ln) as
+      `TermsOfService.show()` / `terms()` / `versions()`. Three delegating
+      aliases stay in `Features` — `showTermsOfService`, `_TOS_TERMS`,
+      `_TOS_VERSIONS` — because the suite reaches all three by those names; the
+      feature-pool entry calls `TermsOfService.show()` directly. `TOS ACCEPTED:`
+      and the `#tos-accept`/`#tos-decline`/`#tos-warning` selectors moved
+      verbatim. Leak check clean both ways; the block's only globals are
+      Game/Surface/Narrator/UI. **No latched flag here** (the grep JOURNAL 13
+      asked for came back empty) — but two other bugs did, and were fixed inside
+      the item: (1) Accept incremented `tosAcceptances` from the state snapshot
+      taken when the modal OPENED, so anything that moved the shared tally while
+      the document sat on screen was silently reverted on signature; it re-reads
+      `Game.getState()` at click time now. (2) The accept handler had no guard,
+      so a double-click billed the tally twice and logged `TOS ACCEPTED` twice —
+      a `signed` latch makes it one signature per document. Adjacent fix: the
+      close path deregisters through `Surface.unmount` instead of orphaning a
+      registry entry. New Phase 8.31 block, 7 assertions; two of them fail
+      against the old code.
+
+- [x] **Split `js/features.js` — extracted the browser security audit** (iter 9,
+      cut). `js/features.js` 4,541 -> 4,271 ln; the twelve readings
+      (`runBrowserAudit`), the report modal (`showAuditReport`) and the
+      single-finding ambient popup (`showAuditFinding`) moved to
+      `js/browser-audit.js` (313 ln) as `BrowserAudit.run()` / `showReport()` /
+      `showFinding(f)`. `Features.showAuditReport` stays as a one-line
+      delegating alias because `test-playthrough.js:1176` calls it by that name;
+      the feature-pool entry and the Security footer link now call
+      `BrowserAudit` directly. `SECURITY AUDIT:` and `#audit-close` moved
+      verbatim. Leak check clean both ways — no identifier of the block was
+      referenced from outside it, and the block's only globals are
+      Surface/UI/Narrator/Pages. **Fixed inside the item:** `auditShown` was a
+      latched boolean cleared only by the close button, and the report lives on
+      the EXCLUSIVE `popup` layer — so opening any other centred modal (or the
+      suite's own `clearModals()`) closed the node and left the flag true, and
+      the audit was unopenable for the rest of the session. It reads the DOM now
+      (`liveReport()`), and both teardown paths deregister through
+      `Surface.unmount` instead of orphaning a registry entry. Dead `vendor`
+      local dropped. New Phase 8.30 block, 7 assertions.
+
+- [x] **Split `js/features.js` — extracted the customer-service chatbot** (iter 8,
+      cut). `js/features.js` 4,739 -> 4,541 ln; `CHATBOT_AGENTS` (3 agents),
+      `showChatbot` and the whole ambient widget moved to `js/chatbot.js`
+      (228 ln) behind ONE public name, `Chatbot.show()`. **No alias was owed:**
+      the only caller was the feature-pool entry inside features.js, which now
+      calls `Chatbot.show()` directly — `Features.showChatbot` never existed and
+      does not now. `CHATBOT:` and `#chatbot-close` moved verbatim. **Fixed
+      inside the item, as the queue required:** `chatbotActive` was checked
+      BEFORE the DOM, so any teardown that skipped the close handler
+      (`Surface.prune()` drops a detached node without firing `onClose`) latched
+      it true and customer service was unreachable for the rest of the session.
+      The flag is deleted; `liveWidget()` asks the document. Two adjacent fixes
+      in the same block: the close handler now deregisters from Surface
+      (`Surface.unmount` — note `close` is NOT on Surface's public object, only
+      `hide`/`unmount`) instead of orphaning a registry entry, and a `closing`
+      guard stops a double-click stacking two 1.8s goodbyes. The orphan FEATURE
+      POOL banner left stranded above the block (the pool itself is ~1,600 lines
+      further down) went with it. New Phase 8.29 block, 6 assertions; the
+      latched-flag one fails against the old code.
+
+- [x] **Split `js/features.js` — extracted the leaderboard** (iter 7, cut).
+      `js/features.js` 4,947 -> 4,739 ln; the 8-billionaire pool, the
+      `BILLION_TO_EU` peg, `generateLeaderboardSnapshot`, the safe CPS/headcount
+      readouts, the fabricated rank arithmetic, the EU-band titles and the modal
+      moved to `js/leaderboard.js` (243 ln) as `Leaderboard.show()` /
+      `getPlayerPosition()` / `getPlayerTitle(eu)`. Three delegating aliases stay
+      in `Features` because three callers reach them by name: `js/pages.js:146`
+      wants `showLeaderboard`, the sealed suite wants
+      `getPlayerLeaderboardPosition` and `getPlayerTitle`. **The queue's caveat
+      was real and is now closed:** `getPlayerTitle` was NOT in the `Features`
+      return object, so `test-playthrough.js:2629`'s `Features.getPlayerTitle ?`
+      guard was silently false and the title half of the leaderboard-scaling
+      assertion had never once run. It is exported now, and the new block proves
+      it resolves. Leak check clean both ways: nothing outside the block
+      referenced any of its identifiers, and the block's only globals are
+      Game/UI/Narrator/Surface/Buildings. New Phase 8.28 block, 6 assertions.
+
+- [x] **Split `js/features.js` — extracted the fake stock market** (iter 6, cut).
+      `js/features.js` 5,279 -> 4,947 ln; the Enrichment Exchange (lot pricing at
+      `EU_PER_LOT = 500`, the CoinGecko fetch and its fallback, the cards, the
+      quantity stepper, `executeTrade`, the portfolio and `tradeStats`) moved to
+      `js/stock-market.js` (371 ln) behind ONE entry point, `StockMarket.show()`.
+      `Features.showStockMarket` stays as a three-line delegating alias because
+      the trade button and `test-playthrough.js` both call it by that name.
+      Leak check clean in both directions: nothing outside the block referenced
+      any of its identifiers but `showStockMarket`, and the block referenced
+      nothing of features.js — only `Game`/`UI`/`Narrator`/`Surface`/`Currencies`.
+      **Found and fixed inside the item:** `stockMarketOpen` latched true forever
+      if anything detached the overlay behind Surface's back — `Surface.prune()`
+      drops a dead node from the registry WITHOUT firing its `onClose` — so the
+      desk was one stray teardown away from being unopenable for the rest of the
+      session. The flag is now a cache checked against the DOM (`liveOverlay()`),
+      and all three teardown paths share one `releaseDesk()`. New Phase 8.27
+      block, 6 assertions; the last two fail against the old code.
+
+- [x] **Split `js/pages.js` — extracted the Democracy Feed** (iter 5, cut).
+      `js/pages.js` 2,072 -> 1,891 ln; the six approved content zones, the
+      YouTube embed plumbing and the zone/channel switching moved to
+      `js/democracy-feed.js` (205 ln) as `DemocracyFeed.render(hostEl)` /
+      `getCategories()`. The module owns no page chrome and no state, so it
+      paints into any element; `Pages.showDemocracyFeed()` survives as four
+      lines of overlay + visit tracking, because the suite calls it by name.
+      **Queue premise corrected:** the feed was NOT shared with `js/chaos.js`
+      — chaos.js's `cspan` event has its own hardcoded iframe and never read
+      `FEED_CATEGORIES`. The one outside consumer is
+      `Pages.showDemocracyFeed()` from `features.js` (the democracy promo).
+      New Phase 8.26 block, 5 assertions.
+
+- [x] **Make one thing cost something, and stay costed** (iter 4, cut). Ruled:
+      a Concession concedes. Signing one now retires headcount — a fifth of the
+      quota just met, out of the tier the concession is about, permanently
+      (`state.buildingsRetired`). It STAYS costed because `quote()` prices the
+      next hire at `owned + retired + 1`: rehiring the people you signed away
+      bills at what the NEXT worker would have cost, so retirement frees no
+      position on the ladder and nothing in the codebase ever decrements the
+      counter. Survives all three sealed promises — it is a price keyed to a
+      purchase you chose, not a modulation keyed to how you play, so no
+      telemetry is read, absence is not punished and yield stays passive. Fee
+      disclosed before the click as a third chip beside the effect chips.
+      Pricing / offline / Calibration-ignore / Handover each ruled out with the
+      argument written down in REVIEW.md §3.
+
+- [x] **Harden The Visit so it stays visibly compromised** (iter 3, cut). The
+      panel's 2–1 keep came with GPT-5.6's condition attached and the sequence
+      did not meet it. Rewrote all six lines (no apology, no reunion, no "until
+      you decide" — the remaining option is never described as a choice), and
+      stopped deleting the WALK AWAY button: it stays on screen, labelled,
+      struck through, still clickable, and it refuses — each attempt counted,
+      the count quoted back on the third. Retention's "You can leave now. Or
+      you can stay." prompt is overwritten at seal time because it is a lie
+      after a Visit. Constraint written into the module header; 5 new
+      assertions in Phase 8.2 (14 -> 21 module tests) fail if the language
+      turns reconciliatory or the door goes back to vanishing. Ruling in
+      REVIEW.md §4.
+
+- [x] **Synchronicity: one correlation that lands once** (iter 2, cut). Grok's
+      alternative to deletion was tried and it holds. `js/synchronicity.js`
+      306 -> 180 ln: three APIs -> one (USGS), four fabricated-statistics
+      helpers, the verdict pool, the badge, the session ID, the ACKNOWLEDGE /
+      FILE TO DOSSIER footer, the clickable disclaimer, the 🔮 Synchronize
+      button and the 12-minute repeat all gone. What is left is one real
+      earthquake, one true sentence about where the player was when it
+      happened, and the admission that it looked for a correlation and could
+      not find one. Fires at most once per save. If USGS has nothing it stays
+      silent — the fabricated fallback WAS the parlor trick. `synch-subscribe.js`
+      (261 ln, the Daily Bulletin + unsubscribe gauntlet) deleted whole, with
+      236 lines of CSS, 5 achievements retired and 8 state keys deny-listed.
+      Ruling in REVIEW.md §2.
+
+- [x] **Reduce The Armory from a room to a line** (iter 4, cut). The rusted
+      gear, the 12-row ledger and 107 lines of `.armory-*` CSS are gone;
+      `js/armory.js` 113 -> 79 ln and holds one sentence. The closing line now
+      lands as `Armory.retentionQuote()` (the `string|null` contract Archive
+      and Handover already use), pulled into the Phase 7 confession stream by
+      retention.js only after `phase7TendTotalMs >= TEND_REVEAL_MS` — the last
+      thing said before the door, in the `[kimi]` voice, once. Compliance twist
+      kept as a second sentence. No new state key (once-ness rides
+      `phase7VoicesHeard`); Kimi K2.6's credit rewritten to match what shipped.
+      Ruling in REVIEW.md §2.
+
+- [x] **Delete Dead Internet Chat** (cut lane). `js/chat.js` (576 ln, 16
+      personas) deleted whole, plus its script tag, its `DeadInternetChat.init()`
+      boot call, 206 lines of `.dic-*` CSS, its feature-pool entry (44 -> 43),
+      its `dic-input` Archive source tag, and its Phase 8h test block + manifest
+      row. No achievement and no MODEL_REGISTRY credit was keyed to it. Its two
+      state keys are seeded onto the dropped-key deny-list in `js/game.js` so no
+      old save can resurrect them. Ruling in REVIEW.md §2.
 
 - [x] **Split `js/features.js` — extracted achievements** (iter 3, cut).
       `js/features.js` 5,654 -> 5,286 lines; the 119-entry ACHIEVEMENTS table,

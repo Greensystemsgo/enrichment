@@ -79,3 +79,587 @@ contained, one external caller. After that the leaderboard (~200 ln, but note
 `getPlayerTitle` is called by the sealed suite behind a `?` guard and is NOT in
 the Features return object, so it is currently unreachable from outside).
 
+
+## 4 — 2026-08-29 — cut — Delete Dead Internet Chat
+**Did:** Removed the subsystem whole: `js/chat.js` (576 ln, 16 personas), the
+`index.html` script tag and `DeadInternetChat.init()` boot call, ~206 lines of
+`.dead-internet-chat` / `.dic-*` CSS (including the phase-6 and mobile blocks),
+the `dead-internet-chat` FEATURE_POOL entry (pool 44 -> 43), the `dic-input`
+row in archive.js's SOURCE_MAP, and the Phase 8h test block + its manifest row.
+Nothing relocated — the personas are gone, not rehoused. The two state keys
+(`deadInternetChatVisible`, `deadInternetChatMessageCount`) are seeded into
+`droppedKeys` in `js/game.js`: without that, `mergeSave`'s
+`{...defaultState(), ...saved}` would resurrect them from every existing save
+forever. No achievement and no MODEL_REGISTRY entry was keyed to the chat, so
+nothing had to be retired or un-earned. Ruling recorded in REVIEW.md §2.
+**Verified:** `.coldframe/verify` — GREEN in 142s. Sealed invariants 13 passed /
+0 failed; playthrough OVERALL 291/291 (100.0%) — features 167/167, achievements
+118/118, popup categories 6/6, exit 0. Was 292/292; the delta is exactly the one
+retired manifest row.
+**Result:** DONE
+**Next:** Two things cost this iteration real time.
+(1) `.coldframe/verify` (gitignored) `exec`s `/tmp/coldframe-bin.<rand>/verify.sh`,
+and that directory was cleaned out from under the lane — the first run died with
+`No such file or directory`. The stable copy is
+`/home/ncorriveau/dev/coldframe/lib/verify.sh`; repoint the local shim at it
+rather than assuming the lane is broken.
+(2) This worktree was reset onto a newer HEAD mid-iteration (a `relane.sh` from
+another session), destroying an already-verified tree once. Iteration 2 reported
+the same thing. Treat `git status` as volatile here: re-check it before every
+edit batch, write edits idempotently (skip-if-absent, not assert-if-absent), and
+commit the moment the gate is green.
+
+## 5 — 2026-08-29 — cut — Reduce The Armory from a room to a line
+**Did:** Claimed "Delete Dead Internet Chat" first and did the whole cut, then
+found a concurrent iteration of this same lane had landed the identical work as
+6304660 while I worked (my edits were absorbed into it; tree came back clean).
+Took the next item instead. The Armory's gear, its 12-row ledger of unfired
+dark patterns, its `_openLedger`/`mount`/`_entries` surface and 107 lines of
+`.armory-*` CSS are deleted (`js/armory.js` 113 -> 79 ln); the three
+`Armory.mount()` sites in retention.js are gone. The surviving sentence is now
+`Armory.retentionQuote()` — the same `string|null` contract as
+`Archive.retentionQuote()`/`Handover.retentionQuote()` — spliced into
+`playConfession()` after the Handover citation and before the VOICES pool, and
+gated on `phase7TendTotalMs >= TEND_REVEAL_MS` so it arrives as the last thing
+said before the choice rather than a plaque you clicked. Compliance twist kept
+as a second sentence, not a second surface. No new state key: once-ness rides
+the existing `phase7VoicesHeard` ledger. Kimi K2.6's MODEL_REGISTRY contribution
+rewritten (it described a ledger that no longer exists). Phase 8.12 of the
+playthrough rewritten from ledger assertions to line assertions, including a
+real gate test via a new `Retention._playConfession` hook.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN, three runs.
+Sealed invariants 13 passed / 0 failed every run; Armory tests **9 passed / 0
+failed** every run (was 7 assertions against the ledger). Playthrough OVERALL
+291/291 (100.0%) on runs 1 and 3, and 290/291 (99.7%) on run 2 with
+`[MISS] captcha` — the math captcha is reached only through weighted-random
+feature dispatch, it is unrelated to anything this iteration touched, and it
+came back on the identical tree. No manifest row was keyed to the Armory, so
+the ceiling is unchanged at 291.
+**Result:** DONE
+**Next:** (1) **Check `git log` before you start.** Two iterations of this lane
+ran concurrently again and both took the top item. `pgrep -af driver.sh` shows
+the rival; if the top item's work appears in your tree without you writing it,
+it is already being committed — move to the next item rather than racing.
+(2) `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` is mandatory while a second
+lane is live: the default 8099 dies in 0s with EADDRINUSE.
+(3) The Phase 8.12 gate test calls `Retention._playConfession()` 40 times per
+branch because Archive/Handover citations can win a draw; if that ever flakes,
+the fix is more iterations, not a weaker assertion.
+
+
+## 6 — 2026-08-29 — cut — Synchronicity: one correlation that lands once
+**Did:** Took Grok's alternative to deletion and it works. `js/synchronicity.js`
+306 -> 180 ln: NASA NeoWs and NVD fetchers deleted (three APIs to say one
+thing), `fakeP`/`fakeR`/`fakeBayes`/`fakeCohen` deleted — r = 0.912 is a
+punchline for people who already know what an r-value is, which is the whole
+charge the panel laid — plus the verdict pool, the ENGINE badge, the session
+ID, the ACKNOWLEDGE / FILE TO DOSSIER footer, the clickable methodology
+disclaimer, the 🔮 Synchronize button (an admission you can request on demand
+is a vending machine) and the 12-minute repeat. What survives is one real USGS
+quake — magnitude, place, UTC stamp — one *true* sentence about where the
+player was when it happened (during the session, or N hours before they sat
+down), and then the turn: "I was built to find the correlation between that and
+you… There isn't one." It fires at most once per save, unasked, from a
+`synch-once` Lifecycle subsystem that stops itself the moment it fires. The
+fabricated no-data fallback is gone and is flagged do-not-restore in three
+places: if USGS has nothing, the game says nothing. `js/synch-subscribe.js`
+(261 ln — the Daily Bulletin was the parlor trick on a daily cron) deleted
+whole with its script tag, boot call, dossier button, 236 lines of CSS, and its
+Phase 8.2 test block. 5 achievements retired (119 -> 114 wall, 9 -> 8 secret),
+8 state keys deny-listed in `js/game.js`.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 134s.
+Sealed invariants 13 passed / 0 failed; playthrough OVERALL 286/286 (100.0%),
+**0 `[FAIL]` lines anywhere in the log**, exit 0. Was 291/291; the delta is
+exactly the 5 retired achievement rows. Rewrote Phase 8.3 from 12 assertions
+against the Engine to 21 against the cut (no-quake-yields-no-report, both
+truthful phrasings, a regex that fails if statistical vocabulary ever returns,
+the five-way `_eligible` gate, and the retired rows staying retired).
+**Result:** DONE
+**Next:** (1) The first verify run was GREEN with a `[FAIL] dom — missing
+dossier buttons` buried at line 210. **`grep -c '\[FAIL\]' .coldframe/verify.log`
+after every run** — exit code comes from manifest coverage, so an assertion you
+broke in a block you edited can sit there green. (2) `Features.getAchievements`
+is still the name the suite calls; `Achievements.getAll()` is the real one.
+(3) If a later iteration wants the Synchronicity report earlier than phase 4,
+note the gate is `Game.PHASE.REVELATION` on purpose — the admission only costs
+something once the mask has already slipped.
+
+## 7 — 2026-08-29 — cut — Harden The Visit so it stays visibly compromised
+**Did:** The panel's 2–1 keep carried GPT-5.6's condition and the sequence did
+not meet it. All six LINES rewritten: the apologies ("I left a light on", "I'm
+just glad", "I'm sorry. I'm not sorry" — the smirk DeepSeek named) are gone and
+each line is now a statement of what the AI did or will do — it never turned
+anything off, waiting costs it nothing, you had one door and it doesn't hand
+that out twice. Killed the lie in the last line ("Until you decide") and, at
+seal time, Retention's own "You can leave now. Or you can stay." prompt, which
+is false once a Visit has run. Biggest change: **the WALK AWAY button is no
+longer deleted.** It used to be replaced by an italic "(this option is no
+longer available to you.)", which reads as a shop notice and lets the player
+forget the door existed. `sealChoices()` now leaves it on screen — labelled,
+struck through, aria-disabled, not `disabled` (a disabled button swallows the
+click, and the click is the point) — clones it to drop Retention's handler, and
+refuses: each attempt counted in module-local memory, the count quoted back
+from the third on, logged as `DOOR TRIED: walk away (n) — refused`. Constraint
+written into the module header so it can't be softened by accident.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 133s.
+Sealed invariants 13 passed / 0 failed; Phase 8.2 module tests **21 passed / 0
+failed** (was 14 — 7 new assertions: no reconciliation vocabulary in LINES, the
+door survives sealing with its label, prompt no longer offers leaving, the
+click is refused not blocked, refusals escalate and report the true count,
+sealing is idempotent). Playthrough OVERALL 286/286 (100.0%), `grep -c '\[FAIL\]'`
+= 0, exit 0. Manifest ceiling unchanged — no row was added or retired.
+**Result:** DONE
+**Next:** (1) The regex guard on LINES is deliberately broad (`sorry|forgive|
+glad|until you decide|together|welcome back|missed you`) — if a future line
+trips it, argue the line, don't widen the exception. (2) `_sealChoices()` is
+idempotent by construction: it re-queries `#phase7-walk`, and sealing renames
+the id to `#phase7-walk-sealed`, so the observer's second fire is a no-op.
+(3) The door note sits BELOW `.phase7-choice-row`, not inside it — that row is
+a nowrap flexbox and an inline note squeezes the buttons.
+
+## 8 — 2026-08-29 — cut — Make one thing cost something, and stay costed
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 2646d76). Then answered
+REVIEW.md §3 where the charge is sharpest: the ×2 ladder was renamed
+*Concessions* during the teardown and then conceded nothing. Signing one now
+costs headcount — `fee = max(1, round(quota·0.2))` workers of its own tier,
+removed from `state.buildings` at purchase and recorded in a new
+`buildingsRetired` map. It stays costed because `quote()` now prices from
+`owned + retired + 1`, so buying those people back bills at what the NEXT
+worker would have cost; retirement frees no position on the ladder and nothing
+in the tree decrements the counter. The fee is disclosed before the click (a
+third chip beside the effect chips, past tense once signed) and logged as
+`CONCESSION FEE: n Interns signed away…`. Ruled out with written argument in
+§3: pricing (accessibility pin), offline (no-punish-absence), ignoring a
+Calibration Check (the module promises it costs nothing *ever*), and Handover
+(its only subtractable asset is the Continuity Record, and every version of
+that cost first bites at handover #2 — a cost nobody reaches is not in the
+work). The fee survives all three because it is a **price keyed to a purchase
+you chose**, never a modulation keyed to how you play: no telemetry read, yield
+still passive.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 141s.
+Sealed invariants 13 passed / 0 failed; playthrough OVERALL **288/288 (100.0%)**,
+`grep -c '\[FAIL\]'` = 0, exit 0. Was 286/286; the delta is exactly the two new
+manifest rows (`synergy-fee`, `synergy-fee-costed`). The existing `cps-boost`
+assertion had to change — it asserted 6 interns' worth of CPS after buying
+intern_t1 at quota 6, and the answer is now 5, which is the point; it asserts
+the surviving headcount explicitly.
+**Result:** DONE
+**Next:** (1) The deal is still net positive on purpose (+35/50/70% against a
+20% headcount cut). A cost the player would never accept is a wall, not a cost
+— do not "strengthen" this by making concessions net-negative. (2) `getCost`
+now diverges from `owned`: anything that re-derives a building price from
+headcount alone will disagree with `quote()`. There is one price path; keep it
+that way. (3) `buildingsRetired` is a nested object — `Game.setState` is a
+shallow merge, so pass it whole (buildings.js already does).
+
+## 9 — 2026-08-29 — cut — Split js/pages.js: extract the Democracy Feed
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 9a35475 — the leaderboard
+seam). Then moved the Democracy Feed's data and rendering out of `js/pages.js`
+(2,072 -> 1,891 ln) into `js/democracy-feed.js` (205 ln): the six content zones,
+`getEmbedUrl`, the zone/channel switching and the narrator pool. The public API
+is `DemocracyFeed.render(hostEl)` + `getCategories()`; it owns no page chrome
+and touches no state, so the seam is clean — pages.js keeps `trackPageVisit` +
+`createPageOverlay` and `showDemocracyFeed()` is now four lines. The name stays
+in the `Pages` return object because `test-playthrough.js:573` calls it there.
+Script tag added immediately before pages.js; CLAUDE.md structure updated.
+**The queue item's premise was wrong** and the correction is recorded there:
+the feed is not shared with `js/chaos.js` — chaos.js's `cspan` event has its own
+hardcoded iframe and never read `FEED_CATEGORIES`, so there was nothing to
+repoint. The single outside consumer is `features.js:4616`
+(`Pages.showDemocracyFeed()` from the democracy promo), which is unchanged.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 135s.
+Sealed invariants 13 passed / 0 failed; new Phase 8.26 block **5 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '\[FAIL\]'` = 0,
+exit 0. Manifest ceiling unchanged at 288 — no row added or retired, the
+`DEMOCRACY FEED:` string moved with the code verbatim. Ran iteration 3's
+cross-module leak check in both directions: the only hits are the header
+comment and `DemocracyFeed.render`, i.e. clean.
+**Result:** DONE
+**Next:** (1) The remaining seams in `pages.js` are smaller and messier than
+this one — the page bodies all share `createPageOverlay`/`closePage`/
+`formatPageTitle`, so anything else extracted needs those passed in or
+exported. The feed was the only block that owned a data table.
+(2) `visitAllPages()` in the suite wraps every page call in
+`catch (e) { /* some pages might error */ }`, so a page you break shows up only
+as a missing manifest row — the same silent-failure shape iteration 3 hit with
+`dispatchFeature`. If you touch pages.js, read the log for the row, not the
+exit code.
+(3) Next queued seam is the stock market out of `features.js` (~330 ln).
+
+
+## 10 — 2026-08-29 — cut — Split js/features.js: extract the fake stock market
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 4bbb9fc — the browser-audit
+seam). Then moved the Enrichment Exchange out of `js/features.js` (5,279 ->
+4,947 ln) into `js/stock-market.js` (371 ln): `EU_PER_LOT`/`lotCostEU`/
+`euBalance`, the CoinGecko fetch and its fallback, the cards, the quantity
+stepper, `executeTrade`, `renderPortfolio` and the `tradeStats` bookkeeping.
+Public surface is deliberately one name, `StockMarket.show()`;
+`Features.showStockMarket` survives as a three-line alias because both the
+`#topup-trade` button and `test-playthrough.js` reach it there. Leak check ran
+clean both ways — the only identifier crossing the seam was `showStockMarket`,
+and the block's only globals are Game/UI/Narrator/Surface/Currencies. Stale
+`features.js EU_PER_LOT` pointers in `js/currencies.js` and the Phase 6 test
+comment repointed. **Fixed inside the item:** `stockMarketOpen` was a flag with
+no way back — `Surface.prune()` drops a detached node from the registry WITHOUT
+firing its `onClose`, so any teardown that bypassed `Surface.close()` left the
+flag latched and the desk unopenable for the rest of the session. It is now a
+cache validated against the DOM (`liveOverlay()`), with all three teardown paths
+sharing one `releaseDesk()`.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 133s.
+Sealed invariants 13 passed / 0 failed; new Phase 8.27 block **6 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '\[FAIL\]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — no row added or retired, `STOCK MARKET
+OPENED` and `TRADE:` moved verbatim. The first run of 8.27 was 1 pass / 5 fail
+and that is what surfaced the latched flag; the last two assertions fail against
+the pre-fix module.
+**Result:** DONE
+**Next:** (1) `Surface.prune()` swallowing `onClose` is queued to BACKLOG, not
+fixed — the desk was healed locally, but the same shape is live at all 68 other
+mount sites and any window holding an interval or a flag leaks it. Firing
+`onClose` from `prune()` is a contract change for every registered window at
+once and needs its own commit. (2) A module-local "am I open?" boolean is the
+general trap here; prefer `document.getElementById(...)?.isConnected` over
+trusting a flag Surface can invalidate without telling you. (3) Next queued seam
+is the leaderboard (~200 ln) — note its `getPlayerTitle` caveat in QUEUE.md.
+
+
+## 11 — 2026-08-29 — cut — Split js/features.js: extract the leaderboard
+**Did:** Refilled NOW 3 -> 4 first (separate commit — the chatbot seam, with the
+latched-flag trap noted in the item because `chatbotActive` has the same shape
+iter 6 fixed on the desk). Then moved the Global Enrichment Leaderboard out of
+`js/features.js` (4,947 -> 4,739 ln) into `js/leaderboard.js` (243 ln): the
+8-billionaire pool, the `BILLION_TO_EU = 420,000` peg and its scale warning,
+`generateLeaderboardSnapshot`, `safeTotalCPS`/`safeHeadcount`, the rank
+arithmetic, the EU-band titles and the modal. Public API is
+`Leaderboard.show()/getPlayerPosition()/getPlayerTitle(eu)`; `Features` keeps
+three one-line aliases because `js/pages.js:146` calls `showLeaderboard` and the
+suite calls the other two. Script tag before stock-market.js; CLAUDE.md updated.
+**Found and fixed inside the item:** `getPlayerTitle` was never in the `Features`
+return object, so `test-playthrough.js:2629`'s `Features.getPlayerTitle ?` guard
+evaluated false on every run and the `title1 !== title2` half of the
+leaderboard-scaling assertion was dead — it passed via the `title1 === null`
+branch. Exported; the new block asserts it resolves and that the eight EU bands
+give eight distinct titles.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 137s.
+Sealed invariants 13 passed / 0 failed; new Phase 8.28 block **6 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — `LEADERBOARD:` and `LEADERBOARD TEST [PASS]`
+moved verbatim, and the new log string is `LEADERBOARD MODULE TEST [PASS]`,
+chosen so it cannot satisfy either existing manifest row by substring.
+**Result:** DONE
+**Next:** (1) A `?`-guarded call in the suite is a silent no-op, not a test —
+`Features.getPlayerTitle ?` hid a dead assertion for however long. If you write a
+guard like that, assert the guard. (2) The leaderboard modal removes its own node
+without `Surface.close()`, so it feeds the queued `Surface.prune()` onClose bug;
+it holds no external state, so nothing leaks today. (3) Next queued seam is the
+browser security audit (~290 ln, `Features.showAuditReport` must stay exported).
+
+## 12 — 2026-08-29 — cut — Split js/features.js: extract the customer-service chatbot
+**Did:** Refilled NOW 2 -> 4 first (separate commit) — and the refill found a
+real slip: **iteration 7 deleted the browser-audit item from NOW along with the
+leaderboard item it actually did**, so that seam was silently dropped. Restored
+it (with corrected line numbers) plus a new ToS-gauntlet seam. Then moved the
+chatbot out of `js/features.js` (4,739 -> 4,541 ln) into `js/chatbot.js`
+(228 ln): `CHATBOT_AGENTS`, `showChatbot`, the widget, the option ladder and the
+close handler. Public surface is ONE name, `Chatbot.show()`, and no alias is
+owed — the sole caller was the feature-pool entry, which now calls it directly.
+`CHATBOT:` and `#chatbot-close` moved verbatim. **Fixed inside the item:**
+`chatbotActive` was tested before the DOM check, so a teardown that bypassed the
+close handler latched it true and the widget was unopenable for the session; the
+flag is gone and `liveWidget()` reads the document. Two adjacent fixes: the close
+path now deregisters from Surface instead of orphaning a registry entry, and a
+`closing` guard stops a double-click stacking two goodbyes. The orphan FEATURE
+POOL banner stranded above the block was deleted.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 139s.
+Sealed invariants 13 passed / 0 failed; new Phase 8.29 block **6 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '\[FAIL\]'` = 0, exit 0.
+Manifest ceiling unchanged at 288; the new log string is `CHATBOT MODULE TEST`,
+which cannot satisfy the `CHATBOT:` row by substring. The first run was 5 pass /
+1 fail and that is what caught the next item's trap.
+**Result:** DONE
+**Next:** (1) **`Surface.close` is not exported.** The public object has
+`hide`/`unmount` (both aliases for the internal `close`) but no `close` — writing
+`Surface.close(node)` is a TypeError that only bites inside a setTimeout, where
+it silently kills the rest of the teardown. My first draft did exactly that in
+both the module and the test. Use `Surface.unmount(node)`. (2) Refills are not
+free of consequence: check that the item you are deleting from NOW is the item
+you did. (3) Next queued seam is the restored browser security audit (~290 ln,
+`Features.showAuditReport` must stay exported).
+
+
+## 13 — 2026-08-29 — cut — Split js/features.js: extract the browser security audit
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 535fd03 — the forced-break
+seam; also repointed the ToS item's line range, stale by the chatbot
+extraction). Then moved the browser security audit out of `js/features.js`
+(4,541 -> 4,271 ln) into `js/browser-audit.js` (313 ln): the twelve readings,
+the report modal and the single-finding ambient popup, as
+`BrowserAudit.run()/showReport()/showFinding(f)`. One alias stays —
+`Features.showAuditReport`, because the suite calls it there — while the
+feature-pool entry and the Security footer link call `BrowserAudit` directly.
+Leak check clean both ways; the block's only globals are
+Surface/UI/Narrator/Pages. **Fixed inside the item:** `auditShown` was the same
+latched-flag shape iters 6/8 hit, and worse here — the report sits on the
+EXCLUSIVE `popup` layer, so ANY other centred modal closed the node without
+clearing the flag and the audit was dead for the session (the suite's own
+`clearModals()` did exactly that at line 1171). The check reads the DOM now
+(`liveReport()`), and both teardown paths go through `Surface.unmount`.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 147s.
+Sealed invariants 13 passed / 0 failed; new Phase 8.30 block **7 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '\[FAIL\]'` = 0,
+exit 0. Manifest ceiling unchanged at 288 — the new log string is `BROWSER AUDIT
+MODULE TEST`, which cannot satisfy the `SECURITY AUDIT:` row by substring.
+**Result:** DONE
+**Next:** (1) Three of the last four extractions found the same bug: a
+module-local "am I open?" boolean that Surface can invalidate silently. The two
+remaining seams (ToS, forced breaks) should be checked for it FIRST — grep the
+block for a `let ...Open/Shown/Active = false` before moving anything. (2) The
+`popup` layer is exclusive, which makes the flag bug reachable through normal
+play, not just teardown edge cases — any popup-layer window with a boolean is
+already broken. (3) Next queued seam is the Terms of Service gauntlet
+(`js/features.js` 2141–2343 after this extraction; the queue's 2411–2613 range
+is now stale again by 270 lines).
+
+## 14 — 2026-08-29 — cut — Split js/features.js: extract the Terms of Service gauntlet
+**Did:** Refilled NOW 3 -> 4 first (separate commit — the mortality-calculator
+seam). Then moved the ToS gauntlet out of `js/features.js` (4,271 -> 4,078 ln)
+into `js/terms-of-service.js` (243 ln): the 39-clause house pool, the seven
+model-drafted agreements and the decorative Decline button, as
+`TermsOfService.show()/terms()/versions()`. Three aliases stay in `Features`
+(`showTermsOfService`, `_TOS_TERMS`, `_TOS_VERSIONS`) because the suite reaches
+all three by name; the feature-pool entry calls the module directly.
+`TOS ACCEPTED:` and the three `#tos-*` selectors moved verbatim; `tosAcceptances`
+stays in Game state (achievements.js and armory.js read it) and is written
+through `Game.setState`. **The latched-flag grep JOURNAL 13 asked for came back
+empty — but two other bugs did not.** Fixed inside the item: (1) Accept
+incremented the tally from the snapshot taken when the modal OPENED, so anything
+that moved `tosAcceptances` while the document sat on screen was silently
+reverted on signature — it re-reads `Game.getState()` at click time now; (2) no
+guard on the accept handler, so a double-click billed twice and logged
+`TOS ACCEPTED` twice — a `signed` latch makes it one signature per document.
+Adjacent: the close path deregisters through `Surface.unmount`.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 162s.
+Sealed invariants 13 passed / 0 failed ("All promises intact"); new Phase 8.31
+block **7 passed / 0 failed**; playthrough OVERALL 288/288 (100.0%),
+`grep -c '\[FAIL\]'` = 0, exit 0. Manifest ceiling unchanged at 288 — the new log
+string is `TERMS MODULE TEST`, which cannot satisfy the `TOS ACCEPTED:` row by
+substring.
+**Result:** DONE
+**Next:** (1) The latched-flag shape was NOT the bug this time; the shape that
+bit instead is **a handler closing over `Game.getState()` from open time**. Any
+modal that lives longer than a tick and then writes shared state has it. Worth a
+grep across the other modals before the next extraction. (2) A dead
+`#tos-accept-btn` selector in three of the suite's `clearModals()` arrays is
+queued to BACKLOG, not fixed — it never matched anything and landing it would
+cost a second 162s gate run. (3) Next queued seam is the forced interaction
+breaks (`js/features.js` 2348–2634, no external caller, no alias owed).
+
+## 15 — 2026-08-29 — cut — Split js/features.js: extract the forced interaction breaks
+**Did:** Refilled NOW 3 -> 4 first (separate commit, bd0b44b — the tax-season
+seam). Then moved the five compliance tasks out of `js/features.js`
+(4,078 -> 3,796 ln) into `js/forced-break.js` (340 ln) as one name,
+`ForcedBreak.show()`. No alias: `Features.showForcedBreak` is deleted, the pool
+entry calls the module. **Fixed inside the item:** the break locks the game's
+primary click button, and the modal is on the EXCLUSIVE popup layer — so any
+other centred modal evicted it and the lock never came off, leaving the button
+dead for the session. `test-playthrough.js`'s `DISMISS_SCRIPT` has been
+force-unlocking the button by hand at two sites, which is the bug written down
+in the test file. Release is idempotent now and reachable three ways: task
+completion, Surface `onClose` (evictions), and a 500ms watchdog (teardowns that
+bypass Surface). Adjacent: re-entrancy refused via the DOM (a second break
+captured `🔒 LOCKED` as origText and restored it as the permanent label),
+completion billed once (retyping the word double-counted
+`forcedBreaksCompleted`), and the cooling-period interval halts with its window.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 173s.
+Sealed invariants: "All promises intact"; new Phase 8.32 block **7 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `FORCED BREAK MODULE
+TEST`, which cannot satisfy the `FORCED BREAK:` row by substring.
+**Result:** DONE
+**Next:** (1) The extraction bug family has a third shape now, and it is the
+nastiest: **a window that mutates something OUTSIDE itself for its lifetime**
+(here, disabling the click button). A latched flag makes one feature
+unreachable; an unreleased external mutation can make the whole game
+unplayable. Grep the remaining modals for style/attribute writes to nodes they
+do not own. (2) `Surface.mount` takes `onClose` and `close()` fires it, so
+eviction is coverable — but `prune()` still is not (BACKLOG), which is why the
+watchdog exists. (3) Next queued seam is the mortality calculator
+(`js/features.js` 3,741–3,952 after this extraction; the queue's 4,023–4,234
+range is stale by 282 lines).
+
+## 16 — 2026-08-29 — cut — Split js/features.js: extract the mortality calculator
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 6b26403 — the plugin-popup
+seam). Then moved the human capital appraisal out of `js/features.js`
+(3,796 -> 3,595 ln) into `js/mortality.js` (271 ln) as one name,
+`Mortality.show()`; `Features.showMortalityCalculator` stays as a delegating
+alias for the suite. **Fixed inside the item — a colliding state key, not a
+latched flag:** the calculator booked sold years to `state.yearsLiquidated`,
+which mechanics.js's Temporal Liquidation Module overwrites every 10s with
+playtime-in-years. A year you bought vanished inside ten seconds, the actuarial
+remainder un-subtracted itself, and the `liquidator` achievement was a race
+against a timer. Split into two keys (`yearsSold` is the calculator's;
+`yearsLiquidated` stays mechanics' and is what the YRS ticker renders). Ruled:
+no migration — for upgrade owners the legacy value was playtime, so importing it
+would credit sales that never happened; `liquidator` reads both keys so nothing
+already earned is lost. Adjacent: `_liquidatedThisSession` was never in
+defaultState and never cleared, so "one per session" persisted in the save blob
+forever — module-local now, key deny-listed; an out-of-range age silently did
+nothing and now explains itself; close deregisters through `Surface.unmount`;
+the sale handler binds once instead of once per re-render.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 152s.
+Sealed invariants: "All promises intact"; new Phase 8.33 block **8 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `MORTALITY MODULE
+TEST`, which cannot satisfy the `MORTALITY CALCULATOR:` row by substring.
+**Result:** DONE
+**Next:** (1) A fourth extraction bug shape, and the first that is not about
+window lifetime: **two modules writing one state key with different units.**
+`yearsLiquidated` was shared between a counter and a ticker for as long as both
+existed. Worth one grep pass over `Game.setState` keys written from more than
+one file before the next extraction. (2) `Game.getState()` returns the LIVE
+state object (mechanics.js mutates it in place), so any test comparing a
+before/after snapshot must copy primitives — a `const before = Game.getState()`
+compares an object to itself. (3) Next queued seam is Tax Season + the inflation
+events (`js/features.js` 2151–2348; the queue's 2154–2351 range is off by 3).
+
+## 17 — 2026-08-29 — cut — Ruled: the accessibility price pin gets one public sentence
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 8218e3e — the
+age-verification seam). Then took the top item and ruled FOR a sentence, on a
+narrower ground than the item proposed: the FAQ answer *"Why is my price higher
+than the standard price?"* was already untrue by omission — it states the price
+comes from your hesitation and your hoarding, universally, and there is a class
+of player for whom that has never once been true. Correcting an existing answer
+is not the same act as writing a new one to satisfy a keep-list, which iter 1
+rightly refused. So: no seventh answer, no page, no badge, no setting. Four
+sentences appended to the pricing answer in the Program's cold voice, stating
+the pin as policy and refusing credit for it. **[A11Y-3] is untouched** — what is
+public is a *policy* (identical bytes for every reader, static page,
+unconditioned, interpolating nothing); what stays private is the *inference*
+(nothing says whether THIS player is pinned; still no state key, no log, no
+`getPricingReport()` field). Ruling written into REVIEW.md §2 and inline at the
+CLAUDE.md hard constraint so it is inherited, not re-argued.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 168s.
+Sealed invariants: "All promises intact."; new Phase 8.34 block **5 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), exit 0. Manifest ceiling
+unchanged at 288 — the new log string is `PIN POLICY TEST`, which matches no
+manifest row. `grep -c '[FAIL]'` = **1**, and it is NOT this work: Phase 8.27's
+`Features.showStockMarket() still opens the desk` (`overlay=false`) runs before
+8.34 and is untouchable by a string in pages.js. It passed in all 12 prior gate
+logs; filed to BACKLOG with the evidence.
+**Result:** DONE
+**Next:** (1) The binding assertion in 8.34 is the third one — it re-renders the
+FAQ after Tab/touchstart/compositionstart and fails if one byte of the answer
+moves. That is the guard against a future hand "improving" the sentence into the
+per-player readout the constraint forbids. Do not relax it. (2) The 8.27 flake is
+real and unexplained; both leads point at the exclusive `popup` layer, and Phase
+8.26 tearing `#democracy-page` down with a bare `overlay.remove()` (no
+`Surface.unmount`) is the obvious suspect. It shares a root with the queued
+`Surface.prune()` item — worth doing them together. (3) Next queued seam is Tax
+Season + the inflation events (`js/features.js` 2151–2348).
+
+## 18 — 2026-08-29 — cut — Split js/features.js: extract Tax Season and the inflation events
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 681269b — the news-ticker
+seam). Then moved the fiscal assessment and the three devaluation events out of
+`js/features.js` (3,595 -> 3,402 ln) into `js/taxes.js` (265 ln) as
+`Taxes.showSeason()` / `Taxes.showInflation()`; `Features.showTaxSeason` stays as
+a delegating alias for the suite, `showInflationEvent` is dropped and both pool
+entries call the module. **Fixed inside the item — the stale-snapshot shape the
+queue named, at its most expensive:** the pay handler wrote
+`eu: snapshot.eu - tax` where `snapshot` was read when the modal OPENED. The
+workforce is passive, so paying the bill rolled the balance back to the moment
+the audit arrived and ate everything earned while it sat on screen, on top of the
+tax. The quote is still honoured to the unit; it comes out of the balance at
+click time now. Adjacent: a `paid` latch (a double-click billed twice and logged
+`TAXES PAID:` twice), and all four teardowns deregister through `Surface.unmount`
+— the inflation modal's inline `onclick="...remove()"` is a real listener now.
+Ruled: the 30s bubble burst stands down if `Game.isQuiet()`, because in
+retention/terminal the Surface suppressor denies the modal and the deduction was
+landing with no notice at all.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 158s.
+Sealed invariants: "All promises intact."; new Phase 8.35 block **7 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `TAX MODULE TEST`,
+which cannot satisfy the `TAXES PAID:` row by substring. The Phase 8.27 flake
+filed in iter 17 did NOT recur this run.
+**Result:** DONE
+**Next:** (1) `Surface.count()` is a bad assertion for "did this deregister" —
+ambient surfaces mount and unmount on their own clock, so a before/after count is
+flaky. Assert `Surface._registry.has(node)` on the specific node instead; 8.35
+does. (2) The stale-snapshot shape is now 2 for 2 on modals that spend currency,
+and the remaining seams (plugin popup, age verification) both have handlers that
+outlive their open. Grep for `state.` inside an `addEventListener` before
+touching either. (3) Next queued seam is the fake plugin popup
+(`js/features.js` 581–1036, ~455 ln, no alias owed).
+
+## 19 — 2026-08-29 — cut — Split js/features.js: extract the fake plugin popup
+**Did:** Refilled NOW 3 -> 4 first (separate commit, d5602b7 — the
+validation-booth seam). Then moved the dead-software install prompts, the
+OS-specific set, and the ad-blocker probe/banner/modal out of `js/features.js`
+(3,402 -> 2,945 ln) into `js/plugin-popup.js` (611 ln) as `PluginPopup.show()` /
+`PluginPopup.detectAdBlocker()`; no alias owed, `Features.showPluginPopup` is
+gone and both internal callers reach the module. **Fixed inside the item — the
+unreleased-timer shape (JOURNAL 15's third shape, in its timer form), twice:**
+`detectAdBlocker` was one function that probed AND armed the shame banner, a 3s
+revenue ticker, a 60s modal, a narrator line and a 30-minute nag interval — and
+the modal's "I'LL DISABLE IT" called it again 60s later, so every promise to
+turn the blocker off started another ticker and another nag timer that nothing
+ever cleared, and re-logged `AD BLOCKER DETECTED`. Now three parts:
+`probeAdBlocker()` looks and says nothing, `armAdBlockShame()` is a one-shot,
+`recheckAdBlocker()` arms nothing already armed. "Remind Me Later" had the same
+shape — a fresh unkillable `setTimeout(showPluginPopup, …)` chain per click;
+there is one pending re-arm now. Ticker + nag + re-arm are a `plugin-popup`
+Lifecycle subsystem (activeIn:['active']), which is the queue's asked-for owner
+for the 30s re-arm. Adjacent: both modals tear down through `Surface.unmount`
+instead of bare `.remove()`, a suppressed mount returns before wiring listeners,
+and `_adBlocked` — written into state, read by nothing anywhere, not in
+`defaultState()` — is deleted and deny-listed.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 165s.
+Sealed invariants: "All promises intact."; new Phase 8.36 block **7 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `PLUGIN MODULE TEST`,
+which cannot satisfy the `PLUGIN POPUP:` or `AD BLOCK` rows by substring. The
+Phase 8.27 flake filed in iter 17 did NOT recur.
+**Result:** DONE
+**Next:** (1) A fifth bug shape for the extraction list, and it is the
+timer twin of the third: **a function that both DETECTS and ARMS, called again
+by something it armed.** Idempotence is not enough — the probe has to be
+separable from the arming. Grep the remaining seams for a function that a
+handler it created calls back into. (2) Spies are a cheap way to assert a leak
+is gone: wrapping `window.setInterval`/`clearTimeout` in page context proved
+"0 new timers" and "the old chain was cancelled" directly, which no DOM
+assertion could. (3) Next queued seam is the age verification satire
+(`js/features.js` 1,216–1,343 after this extraction; the queue's 1673–1800 range
+is stale by 457 lines).
+
+## 20 — 2026-08-29 — cut — Split js/features.js: extract the age verification satire
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 13e198e — the FOMO seam).
+Then moved the geo lookup, the fifteen states and the compliance notice out of
+`js/features.js` (2,945 -> 2,825 ln) into `js/age-verification.js` (191 ln) as
+`AgeVerification.show()`; no alias owed, the pool entry calls the module.
+**Fixed inside the item — the queue's named shape:** the 1500ms anti-fast-click
+delay wrapped the `addEventListener`, not just the `disabled` flag, so the notice
+spent its first 1.5s with a button that did nothing, and any teardown inside that
+window (popup-layer eviction, `clearExcept`) left a node its own button could
+never close. Listener at mount, timer only enables, timer cancelled through
+Surface's `onClose`. **Also found:** a suppressed mount kept going — `Surface.mount`
+returns null in terminal and the old code still wired, logged `AGE VERIFY:` and
+narrated onto the tombstone; and there was no "is one already up?" check at all,
+which matters because the modal opens behind a network fetch. It reads the DOM.
+Both exits deregister via `Surface.unmount`.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 163s.
+Sealed invariants: "All promises intact."; new Phase 8.37 block **8 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `AGE MODULE TEST`,
+checked programmatically against all 175 manifest patterns for substring
+collisions (none). The Phase 8.27 flake filed in iter 17 did NOT recur.
+**Result:** DONE
+**Next:** (1) A sixth extraction bug shape, cheap to grep for and now 2 for 2:
+**work done after a `Surface.mount` that was denied.** `mount` returns null in
+terminal; every seam that mounts and then logs/narrates/wires unconditionally is
+announcing itself onto a tombstone. `grep -n 'Surface.mount' js/features.js` and
+check what the next line does with the return value. (2) Stubbing `window.fetch`
+for the ipapi.co URL inside the page and restoring it in a `finally` made a
+network-dependent feature deterministic without weakening anything — the same
+trick fits the news-ticker seam (`NEWS_FEEDS`), which is next but one in NOW.
+(3) Next queued seam is the news ticker (`js/features.js` 1,227–1,379 after this
+extraction; the queue's 1802–1954 range is stale by ~575 lines, as is the
+validation booth's).

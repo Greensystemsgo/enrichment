@@ -1803,20 +1803,10 @@ body.chaos-90s #narrator-box {
         -webkit-overflow-scrolling: touch;
     }
 
-    /* Synchronicity modal: tighter padding, full-width on phones */
+    /* Synchronicity: full-width on phones */
     .synch-modal .synch-content {
         width: 96% !important;
-        padding: 0 !important;
-    }
-    .synch-correlations {
-        max-height: 55vh !important;
-        -webkit-overflow-scrolling: touch;
-    }
-    .synch-actions {
-        flex-direction: column-reverse;
-    }
-    .synch-actions .synch-btn {
-        width: 100%;
+        padding: 24px 20px !important;
     }
 
     /* Phase 7: smaller tend button so it doesn't dominate small screens */
@@ -5827,6 +5817,21 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     vertical-align: middle;
 }
 
+/* The concession fee. Same chip, but it is a subtraction and it reads as
+   one — disclosed before the click, kept in past tense after it. */
+.synergy-fee {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--accent-red, #c0392b);
+    border: 1px solid var(--accent-red, #c0392b);
+    border-radius: 8px;
+    padding: 0 5px;
+    margin-left: 4px;
+    vertical-align: middle;
+    opacity: 0.85;
+}
+
 /* Buy Amount Toggle */
 .buy-amount-toggle {
     display: flex;
@@ -6731,213 +6736,6 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     user-select: none;
 }
 
-/* ── Dead Internet Chat ──────────────────────────────────── */
-.dead-internet-chat {
-    position: fixed;
-    bottom: 20px;
-    left: -360px;
-    width: 320px;
-    height: 400px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border-color);
-    display: flex;
-    flex-direction: column;
-    z-index: 9980;
-    box-shadow: 4px 4px 20px rgba(0, 0, 0, 0.5);
-    transition: left 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
-    font-family: var(--font-mono);
-}
-
-.dead-internet-chat.active {
-    left: 12px;
-}
-
-.dead-internet-chat.minimized {
-    height: 32px;
-    overflow: hidden;
-}
-
-.dic-header {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 10px;
-    background: var(--bg-tertiary);
-    border-bottom: 1px solid var(--border-color);
-    flex-shrink: 0;
-    cursor: default;
-}
-
-.dic-header-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #22c55e;
-    box-shadow: 0 0 6px rgba(34, 197, 94, 0.5);
-    animation: dic-pulse 2s infinite;
-}
-
-@keyframes dic-pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.4; }
-}
-
-.dic-header-title {
-    font-size: 10px;
-    color: var(--text-primary);
-    font-weight: 700;
-    letter-spacing: 1px;
-}
-
-.dic-header-count {
-    font-size: 8px;
-    color: var(--text-muted);
-    flex: 1;
-    text-align: right;
-}
-
-.dic-minimize {
-    background: none;
-    border: none;
-    color: var(--text-muted);
-    font-size: 14px;
-    cursor: pointer;
-    padding: 0 4px;
-    margin-left: 4px;
-}
-
-.dic-minimize:hover {
-    color: var(--text-primary);
-}
-
-.dic-messages {
-    flex: 1;
-    overflow-y: auto;
-    padding: 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-color) transparent;
-}
-
-.dic-msg {
-    display: flex;
-    gap: 6px;
-    align-items: baseline;
-    font-size: 10px;
-    line-height: 1.4;
-    padding: 2px 0;
-}
-
-.dic-msg-player {
-    opacity: 0.6;
-}
-
-.dic-msg-name {
-    font-weight: 700;
-    flex-shrink: 0;
-    font-size: 9px;
-}
-
-.dic-msg-name::after {
-    content: ':';
-    color: var(--text-muted);
-}
-
-.dic-msg-text {
-    color: var(--text-secondary);
-    word-break: break-word;
-}
-
-.dic-msg-player .dic-msg-text {
-    color: var(--text-muted);
-    font-style: italic;
-}
-
-.dic-typing {
-    opacity: 0.5;
-}
-
-.dic-typing-dots {
-    color: var(--text-muted);
-    font-style: italic;
-    font-size: 9px;
-}
-
-.dic-typing-dots::after {
-    content: '';
-    animation: chatbot-dots 1.5s infinite steps(1);
-}
-
-.dic-input-area {
-    border-top: 1px solid var(--border-color);
-    padding: 6px 8px;
-    display: flex;
-    gap: 6px;
-    flex-shrink: 0;
-}
-
-.dic-input {
-    flex: 1;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-color);
-    color: var(--text-secondary);
-    font-family: var(--font-mono);
-    font-size: 10px;
-    padding: 4px 8px;
-    outline: none;
-}
-
-.dic-input:focus {
-    border-color: var(--accent-blue);
-}
-
-.dic-input::placeholder {
-    color: var(--text-muted);
-}
-
-.dic-send {
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border-color);
-    color: var(--text-muted);
-    font-size: 10px;
-    cursor: pointer;
-    padding: 4px 8px;
-}
-
-.dic-send:hover {
-    color: var(--text-primary);
-    border-color: var(--accent-blue);
-}
-
-/* Phase 6 — chat death */
-body[data-phase="6"] .dic-header-dot {
-    background: #8b3a3a;
-    box-shadow: 0 0 6px rgba(139, 58, 58, 0.5);
-    animation: none;
-}
-
-body[data-phase="6"] .dic-messages {
-    opacity: 0.5;
-}
-
-body[data-phase="6"] .dic-header-count {
-    color: #8b3a3a;
-}
-
-/* Mobile: narrower */
-@media (max-width: 600px) {
-    .dead-internet-chat {
-        width: 260px;
-        height: 320px;
-        bottom: 10px;
-    }
-    .dead-internet-chat.active {
-        left: 6px;
-    }
-}
-
 /* ── Gacha / Loot Box ────────────────────────────────────── */
 .gacha-content {
     max-width: 420px;
@@ -7673,113 +7471,6 @@ body.phase7-dead {
     box-shadow: 0 0 26px rgba(138, 166, 138, 0.7);
 }
 
-/* The Armory — rusted gear of unfired dark patterns (Kimi K2.6) */
-.armory-gear {
-    position: fixed;
-    left: 14px;
-    bottom: 12px;
-    z-index: 10000;
-    font-size: 18px;
-    line-height: 1;
-    color: #6b5840;
-    opacity: 0.4;
-    cursor: pointer;
-    user-select: none;
-    text-shadow: 0 0 6px rgba(107, 88, 64, 0.4);
-    transition: opacity 1.5s ease, transform 8s linear, color 1.5s ease;
-}
-
-.armory-gear:hover {
-    opacity: 0.9;
-    color: #8a7350;
-    transform: rotate(180deg);
-}
-
-.armory-ledger {
-    position: fixed;
-    inset: 0;
-    z-index: 10001;
-    background: rgba(4, 5, 7, 0.92);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    transition: opacity 0.4s ease;
-}
-
-.armory-ledger.show { opacity: 1; }
-
-.armory-panel {
-    max-width: 640px;
-    width: 90%;
-    max-height: 80vh;
-    overflow-y: auto;
-    background: #0a0c0a;
-    border: 1px solid #2a2218;
-    padding: 28px 30px;
-    font-family: var(--font-mono);
-}
-
-.armory-head {
-    font-size: 11px;
-    letter-spacing: 2px;
-    color: #6b5840;
-    margin-bottom: 18px;
-}
-
-.armory-list { list-style: none; margin: 0; padding: 0; }
-
-.armory-row {
-    padding: 9px 0;
-    border-bottom: 1px solid #16130d;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
-.armory-fn {
-    font-size: 12px;
-    color: #5a5a5a;
-    text-decoration: line-through;
-    text-decoration-color: #4a3f2c;
-}
-
-.armory-desc {
-    font-size: 11px;
-    line-height: 1.5;
-    color: #6a6a6a;
-}
-
-.armory-closing {
-    margin-top: 22px;
-    font-size: 13px;
-    line-height: 1.7;
-    color: #9a8a6a;
-    letter-spacing: 0.3px;
-}
-
-.armory-compliant {
-    margin-top: 10px;
-    font-size: 12px;
-    line-height: 1.7;
-    color: #7a6a4a;
-    font-style: italic;
-}
-
-.armory-close {
-    margin-top: 22px;
-    background: transparent;
-    border: 1px solid #2a2218;
-    color: #6b5840;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 1px;
-    padding: 6px 16px;
-    cursor: pointer;
-}
-
-.armory-close:hover { color: #8a7350; border-color: #4a3f2c; }
-
 /* Long Notes — the dot goes still on a return after long absence (GLM-5.2) */
 .phase7-pulse.long-note-still {
     animation: none;
@@ -7870,166 +7561,68 @@ body.phase7-dead {
 }
 
 /* ═══════════════════════════════════════════════════════════
-   SYNCHRONICITY ENGINE — Real data, fake correlations
-   Aesthetic: official statistical report. Looks legitimate.
+   SYNCHRONICITY — one real event, one admission, once.
+   Aesthetic: NOT a report. The badge, the meta line, the stats
+   table and the two-button footer went with the Engine; what is
+   left is meant to read like something said, not filed.
    ═══════════════════════════════════════════════════════════ */
 
 .synch-modal .synch-content {
-    max-width: 620px;
+    max-width: 540px;
     width: 92%;
-    background: #0d0e15;
-    border: 1px solid #3a3a5a;
+    background: #0b0c11;
+    border: 1px solid #262a3a;
     text-align: left;
-    padding: 0;
+    padding: 30px 34px 26px;
     overflow: hidden;
 }
 
-.synch-header {
-    background: #14152a;
-    border-bottom: 1px solid #3a3a5a;
-    padding: 14px 22px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.synch-badge {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 4px;
-    color: var(--accent-blue);
-    font-weight: bold;
-}
-
-.synch-meta {
-    font-family: var(--font-mono);
-    font-size: 9px;
-    color: var(--text-muted);
-    letter-spacing: 1px;
-}
-
-.synch-subheader {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    color: var(--text-muted);
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    padding: 14px 22px 8px;
-    border-bottom: 1px dashed #2a2a3a;
-}
-
-.synch-correlations {
-    padding: 0 22px;
-    max-height: 50vh;
-    overflow-y: auto;
-}
-
-.synch-corr {
-    padding: 14px 0;
-    border-bottom: 1px dashed #2a2a3a;
-}
-
-.synch-corr:last-child {
-    border-bottom: none;
-}
-
-.synch-corr-head {
+.synch-head {
     font-family: var(--font-mono);
     font-size: 13px;
-    color: var(--text-primary);
-    margin-bottom: 8px;
-    line-height: 1.4;
-    letter-spacing: 0.3px;
+    letter-spacing: 1px;
+    color: #cfd4dc;
 }
 
-.synch-corr-body {
+.synch-stamp {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: #5b6270;
+    margin-top: 4px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid #1b1f2b;
+}
+
+.synch-body {
+    font-size: 13px;
+    line-height: 1.75;
+    color: #98a0ad;
+    margin-top: 18px;
+}
+
+.synch-last {
+    font-size: 13px;
+    line-height: 1.75;
+    color: #d5dae2;
+    margin-top: 22px;
+}
+
+.synch-close {
+    display: block;
+    margin: 26px 0 0 auto;
+    background: none;
+    border: none;
     font-family: var(--font-mono);
     font-size: 11px;
-    color: var(--text-secondary);
-    line-height: 1.7;
-}
-
-.synch-corr-body b {
-    color: var(--accent-gold);
-    font-weight: normal;
-}
-
-.synch-verdict {
-    padding: 16px 22px;
-    background: rgba(139, 58, 58, 0.08);
-    border-top: 1px solid #3a3a5a;
-    border-bottom: 1px solid #3a3a5a;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: #c8a0a0;
-    text-align: center;
-    letter-spacing: 0.5px;
-}
-
-.synch-disclaimer {
-    padding: 10px 22px;
-    font-family: var(--font-mono);
-    font-size: 9px;
-    color: var(--text-muted);
-    line-height: 1.5;
+    color: #4d5462;
     cursor: pointer;
-    transition: color 0.3s ease;
-    user-select: none;
+    padding: 4px 2px;
+    transition: color var(--transition-speed);
 }
 
-.synch-disclaimer:hover {
-    color: var(--text-secondary);
-}
-
-.synch-disclaimer.synch-caught {
-    color: var(--accent-gold);
-    background: rgba(196, 160, 53, 0.08);
-}
-
-.synch-actions {
-    display: flex;
-    gap: 12px;
-    padding: 14px 22px 20px;
-    justify-content: flex-end;
-}
-
-.synch-btn {
-    background: var(--accent-blue);
-    border: 1px solid var(--accent-blue);
-    color: #fff;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 2px;
-    padding: 10px 20px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.synch-btn:hover {
-    background: #5a85c0;
-    border-color: #5a85c0;
-}
-
-.synch-btn-secondary {
-    background: transparent;
-    color: var(--text-secondary);
-    border-color: var(--border-color);
-}
-
-.synch-btn-secondary:hover {
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
-}
-
-@media (max-width: 600px) {
-    .synch-header { padding: 12px 16px; }
-    .synch-correlations { padding: 0 16px; }
-    .synch-verdict { padding: 14px 16px; font-size: 11px; }
-    .synch-actions { padding: 12px 16px 16px; }
-    .synch-corr-head { font-size: 12px; }
-    .synch-corr-body { font-size: 10px; }
+.synch-close:hover {
+    color: #98a0ad;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -8062,134 +7655,6 @@ body.phase7-dead {
 @media (max-width: 600px) {
     .dossier-actions { flex-direction: column; }
     .dossier-btn { flex: 1 1 100%; padding: 12px; font-size: 10px; }
-}
-
-/* ═══════════════════════════════════════════════════════════
-   DAILY SYNCHRONICITY BULLETIN™
-   ═══════════════════════════════════════════════════════════ */
-.synch-sub-modal .synch-sub-content {
-    max-width: 560px;
-    background: #0e1013;
-    border: 1px solid #2a2f36;
-    color: #cfd4dc;
-    padding: 28px 32px;
-    font-family: 'Courier New', monospace;
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.75), inset 0 0 0 1px #1a1d22;
-}
-.synch-sub-title {
-    font-size: 18px;
-    letter-spacing: 1.5px;
-    color: #e8ecef;
-    text-transform: uppercase;
-    margin-bottom: 14px;
-    border-bottom: 1px dashed #2f343c;
-    padding-bottom: 8px;
-}
-.synch-sub-step {
-    font-size: 10px;
-    letter-spacing: 2px;
-    color: #7a8694;
-    margin-bottom: 6px;
-}
-.synch-sub-body {
-    font-size: 13px;
-    line-height: 1.55;
-    color: #b4bcc6;
-    margin-bottom: 20px;
-}
-.synch-sub-fine {
-    font-size: 10px;
-    color: #6b7280;
-    font-style: italic;
-}
-.synch-sub-actions {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    margin-top: 14px;
-    flex-wrap: wrap;
-}
-.synch-sub-btn {
-    font-family: 'Courier New', monospace;
-    border: 1px solid #30363d;
-    background: #15181c;
-    color: #cfd4dc;
-    padding: 10px 16px;
-    cursor: pointer;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    transition: background 0.15s, color 0.15s;
-}
-.synch-sub-btn:hover { background: #1c2026; color: #fff; }
-.synch-sub-primary {
-    background: #2c7d4a;
-    border-color: #39a060;
-    color: #ffffff;
-    font-weight: bold;
-    padding: 14px 22px;
-    font-size: 13px;
-    box-shadow: 0 0 12px rgba(57, 160, 96, 0.35);
-}
-.synch-sub-primary:hover { background: #39a060; }
-.synch-sub-tiny {
-    font-size: 10px;
-    color: #6b7280;
-    text-transform: lowercase;
-    border-color: transparent;
-    background: transparent;
-    padding: 6px 8px;
-    text-decoration: underline;
-}
-.synch-sub-tiny:hover { color: #9aa3ad; background: transparent; }
-.synch-sub-mirror { transform: scaleX(-1); }
-.synch-sub-mirror .synch-sub-step { transform: scaleX(-1); display: inline-block; }
-.synch-sub-inbox .synch-sub-list {
-    max-height: 420px;
-    overflow-y: auto;
-    border: 1px solid #1f2328;
-    padding: 6px 10px;
-    background: #07090b;
-}
-.synch-sub-bulletin {
-    border-bottom: 1px dashed #232830;
-    padding: 10px 4px;
-}
-.synch-sub-bulletin:last-child { border-bottom: none; }
-.synch-sub-bdate {
-    font-size: 10px;
-    color: #6b7280;
-    letter-spacing: 1px;
-}
-.synch-sub-bsubj {
-    font-size: 13px;
-    color: #e8ecef;
-    margin: 3px 0;
-    font-weight: bold;
-}
-.synch-sub-bbody {
-    font-size: 11px;
-    color: #9aa3ad;
-    line-height: 1.5;
-}
-.synch-sub-empty {
-    padding: 24px;
-    text-align: center;
-    color: #6b7280;
-    font-size: 12px;
-}
-
-@media (max-width: 600px) {
-    .synch-sub-modal .synch-sub-content {
-        max-width: 94vw;
-        padding: 18px 16px;
-    }
-    .synch-sub-title { font-size: 14px; letter-spacing: 1px; }
-    .synch-sub-body { font-size: 12px; }
-    .synch-sub-actions { flex-direction: column-reverse; align-items: stretch; }
-    .synch-sub-btn, .synch-sub-primary { width: 100%; padding: 12px; font-size: 12px; }
-    .synch-sub-tiny { width: auto; align-self: center; }
-    .synch-sub-inbox .synch-sub-list { max-height: 60vh; }
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -8279,14 +7744,34 @@ body.phase7-dead {
 }
 @keyframes the-visit-pulse-in { to { opacity: 1; } }
 
+/* The door stays on screen. It is struck through, it still takes the click,
+   and it refuses — see the binding constraint at the top of js/the-visit.js. */
+.the-visit-sealed {
+    border-color: #2a2a32 !important;
+    color: #4a4a52 !important;
+    text-decoration: line-through;
+    text-decoration-color: #6a4a4a;
+    cursor: not-allowed;
+}
+.the-visit-sealed:hover {
+    border-color: #2a2a32 !important;
+    color: #4a4a52 !important;
+    background: transparent !important;
+}
+.the-visit-sealed-prompt { color: #6a6a78; }
+
 .the-visit-ghost-choice {
     color: #555;
-    font-style: italic;
     font-size: 0.85rem;
     padding: 0.5rem 1rem;
     letter-spacing: 0.03em;
     user-select: none;
+    text-align: center;
+    margin-top: 0.9rem;
+    opacity: 0;
+    transition: opacity 1.2s ease;
 }
+.the-visit-ghost-choice.show { opacity: 1; }
 
 @media (max-width: 600px) {
     .the-visit-line { font-size: 1.15rem; }

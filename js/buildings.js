@@ -383,6 +383,30 @@ const Buildings = (() => {
     const PORTFOLIO_REQ = [0, 5, 15];     // concessions owned anywhere, before this tier opens
     const CONCESSION_COST_COEF = 1.1;     // priced off the capital already sunk into the quota
 
+    // ── THE CONCESSION FEE ──────────────────────────────────────
+    // A concession that concedes nothing is a discount with a grim name, and
+    // that is the exact charge the panel laid against this work (REVIEW.md §3:
+    // "theatre about harm that refuses to harm"). So signing one costs
+    // headcount: a fifth of the quota you just met, taken from the very tier
+    // the concession is about, permanently. Those workers stop producing and
+    // do not come back.
+    //
+    // It STAYS costed because the price curve does not forget them —
+    // `quote()` prices the next hire at `owned + retired + 1`. Rehiring the
+    // people you signed away costs what the NEXT worker would have cost, not
+    // what they did. There is no refund path, no upgrade that returns them and
+    // no Handover that carries them forward.
+    //
+    // It touches none of the sealed promises: nothing here reads player
+    // timing (the accessibility pin is untouched), nothing punishes absence,
+    // and yield stays passive — this is a PRICE keyed to a purchase you chose
+    // to make, never a modulation keyed to how you play.
+    const CONCESSION_FEE_RATE = 0.2;      // share of the quota signed away
+
+    function concessionFee(quota) {
+        return Math.max(1, Math.round(quota * CONCESSION_FEE_RATE));
+    }
+
     // headcount of `building` required before its tier-k concession opens
     function concessionQuota(buildingTier, k) {
         return Math.max(2, Math.round(QUOTA_BASE[k - 1] / Math.pow(QUOTA_DECAY, buildingTier - 1)));
@@ -486,6 +510,8 @@ const Buildings = (() => {
                 // renders "owned/threshold Name" from it, so it keeps the name.
                 threshold: quota,
                 quota,
+                // headcount permanently signed away on purchase
+                fee: concessionFee(quota),
                 // effect
                 ownShare: OWN_SHARE[k - 1],
                 workforceShare: WORKFORCE_SHARE,
@@ -607,9 +633,27 @@ const Buildings = (() => {
         const synergies = { ...(state.synergies || {}) };
         synergies[synergyId] = true;
 
-        const buildings = state.buildings || {};
+        // ── The fee ──
+        // Signing costs headcount out of the tier the concession is about.
+        // It is taken here, once, and it is permanent: `buildings` loses them
+        // for good, `buildingsRetired` remembers them for good, and the price
+        // curve keeps charging as if they were still on the ladder.
+        const buildings = { ...(state.buildings || {}) };
+        const retiredMap = { ...(state.buildingsRetired || {}) };
+        const have = buildings[syn.building] || 0;
+        const conceded = Math.min(have, syn.fee || 0);
+        if (conceded > 0) {
+            buildings[syn.building] = have - conceded;
+            retiredMap[syn.building] = (retiredMap[syn.building] || 0) + conceded;
+        }
+
         const cps = computeTotalCPS(buildings, synergies);
-        Game.setState({ synergies, totalBuildingsCPS: cps });
+        Game.setState({ synergies, buildings, buildingsRetired: retiredMap, totalBuildingsCPS: cps });
+
+        if (conceded > 0 && typeof UI !== 'undefined') {
+            const noun = BUILDINGS[syn.building].name + (conceded === 1 ? '' : 's');
+            UI.logAction(`CONCESSION FEE: ${conceded} ${noun} signed away. They do not come back, and their positions on the pay ladder do not reopen.`);
+        }
 
         // Narrator comment
         const lines = SYNERGY_NARRATOR[syn.tier] || SYNERGY_NARRATOR[1];
@@ -762,6 +806,16 @@ const Buildings = (() => {
         return isFinite(v) && v >= 1 ? Math.min(MAX_SURCHARGE, v) : 1;
     }
 
+    // Headcount signed away by Concessions. It never produces again, but the
+    // price curve still counts it — see CONCESSION FEE above. This is why the
+    // cost stays costed instead of being refunded by a cheaper rehire.
+    function retiredCount(id) {
+        const map = Game.getState().buildingsRetired;
+        if (!map) return 0;
+        const v = Math.floor(Number(map[id]));
+        return isFinite(v) && v > 0 ? v : 0;
+    }
+
     // The one place a price is computed. Everything else calls this.
     // Returns { standard, your, surcharge, frozen, units:[{n,standard,your}] }.
     // Pure — no state writes, safe to call from a render loop.
@@ -772,6 +826,9 @@ const Buildings = (() => {
 
         const state = Game.getState();
         const owned = (state.buildings && state.buildings[id]) || 0;
+        // The curve counts everyone you ever hired, including the ones you
+        // signed away. Retirement frees no position on the ladder.
+        const priced = owned + retiredCount(id);
         const frozen = isToleranceFrozen();
         const factor = surchargeFactor();
         const keep = 1 - workforceDiscount();
@@ -781,7 +838,7 @@ const Buildings = (() => {
         const units = [];
 
         for (let i = 0; i < count; i++) {
-            const n = owned + i + 1;
+            const n = priced + i + 1;
             const s = standardUnitPrice(id, n);
 
             // delta cap — on the factor, never on the curve (see above)
@@ -1275,6 +1332,8 @@ const Buildings = (() => {
         computeTotalCPS,
         getTotalCPS,
         getHeadcount,
+        getRetiredCount: retiredCount,   // headcount signed away, permanently
+        concessionFee,
         tickGeneration,
         getBuildingFlavor,
         getBuildingAxis,

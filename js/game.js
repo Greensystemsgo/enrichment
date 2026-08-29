@@ -105,7 +105,8 @@ const Game = (() => {
             exchangeDigits: null,
             virtualPortfolio: null,
             _evilButtonClicks: 0,
-            yearsLiquidated: 0,
+            yearsLiquidated: 0,      // playtime in years (mechanics.js Temporal Liquidation Module)
+            yearsSold: 0,            // years sold to the mortality calculator (js/mortality.js)
             tosAcceptances: 0,
             totalTaxesPaid: 0,
             lastQuizDate: null,
@@ -146,6 +147,11 @@ const Game = (() => {
             synergies: {},
             totalBuildingsCPS: 0,
             buildingLastFactor: {},
+            // Headcount signed away by Concessions. Permanent: these workers are
+            // gone from `buildings` and never produce again, but the price
+            // curve keeps counting them (js/buildings.js quote()), so rehiring
+            // never gets cheaper. This is the one cost the work does not refund.
+            buildingsRetired: {},
             gcaCollected: 0,
             wrathSuffered: 0,
 
@@ -185,10 +191,6 @@ const Game = (() => {
             _standingMultiplier: 1,
             _prestigeMultiplier: 1,
 
-            // Dead Internet Chat
-            deadInternetChatVisible: false,
-            deadInternetChatMessageCount: 0,
-
             // Gacha
             gachaPity: 0,
             gachaSpins: 0,
@@ -204,18 +206,8 @@ const Game = (() => {
             // CYOA
             cyoaCompleted: false,
 
-            // Synchronicity Engine
+            // Synchronicity — one correlation, once per save
             synchSeen: 0,
-            synchLastSeen: null,
-            synchSkepticClicks: 0,
-            lastClickTime: null,
-
-            // Synchronicity Bulletin (subscription)
-            synchSubscribed: false,
-            synchSubscribeDate: null,
-            synchUnsubscribed: false,
-            synchBulletins: [],
-            synchLastBulletinDate: null,
 
             // Behavioral Cohort Assignment
             cohortClicksPerHour: {},
@@ -327,7 +319,25 @@ const Game = (() => {
     // since Game.startSession() — which calls load() — runs after every init().
     const ECONOMY_VERSION_BASE = 1;   // floor: a save with >= this is post-redesign
     const migrationSteps = [];        // { from, to, name, fn }
-    const droppedKeys = new Set();    // keys that must never resurrect
+    const droppedKeys = new Set([
+        // Dead Internet Chat, deleted (panel ruling, REVIEW.md §2): the crowd
+        // was in the way of a two-hander. Its module is gone, so there is no
+        // module left to register these from — they are seeded here.
+        'deadInternetChatVisible',
+        'deadInternetChatMessageCount',
+        // The Synchronicity Engine's report machinery, cut to one correlation
+        // that fires once (panel ruling, REVIEW.md §2). The Daily Bulletin
+        // module that owned five of these is deleted outright, so — same as
+        // the chat — there is no module left to register them from.
+        'synchLastSeen',
+        'synchSkepticClicks',
+        'lastClickTime',
+        'synchSubscribed',
+        'synchSubscribeDate',
+        'synchUnsubscribed',
+        'synchBulletins',
+        'synchLastBulletinDate',
+    ]);                               // keys that must never resurrect
 
     // Register a migration from `fromVersion` to `fromVersion + 1`.
     // `fn(state, fromVersion)` mutates the passed state object in place.

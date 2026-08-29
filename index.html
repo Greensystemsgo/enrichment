@@ -117,7 +117,6 @@
                         <button class="btn-topup" id="topup-trade" title="Buy and sell crypto with Engagement Units on the stock market">📈 Trade</button>
                         <button class="btn-topup" id="topup-appraise" title="Calculate your Human Capital Index and liquidate years">💀 Appraise</button>
                         <button class="btn-topup btn-interrogate" id="topup-interrogate" title="Query live external APIs for real-world data">🧠 Interrogate</button>
-                        <button class="btn-topup btn-synch" id="topup-synch" title="Run the Synchronicity Engine — manufactured correlations between real-world events and your behavior">🔮 Synchronize</button>
                     </div>
                 </div>
             </div>
@@ -126,7 +125,6 @@
             <div class="tab-pane" data-tab="log">
                 <div class="dossier-actions">
                     <button id="dossier-cohort-btn" class="dossier-btn" onclick="if(typeof Cohort!=='undefined') Cohort.showPage()">📊 BEHAVIORAL COHORT ASSIGNMENT</button>
-                    <button id="dossier-bulletins-btn" class="dossier-btn" onclick="if(typeof SynchSubscribe!=='undefined') SynchSubscribe.showBulletins()">📨 SYNCHRONICITY BULLETINS</button>
                 </div>
                 <div id="action-log" class="driftable">
                     <div id="action-log-text"></div>
@@ -242,7 +240,6 @@
     <script src="js/buildings.js"></script>
     <script src="js/handover.js"></script>
     <script src="js/transmissions.js"></script>
-    <script src="js/chat.js"></script>
     <script src="js/gacha.js"></script>
     <script src="js/battlepass.js"></script>
     <script src="js/collectibles.js"></script>
@@ -250,8 +247,19 @@
     <script src="js/ui.js"></script>
     <script src="js/popups.js"></script>
     <script src="js/achievements.js"></script>
+    <script src="js/browser-audit.js"></script>
+    <script src="js/chatbot.js"></script>
+    <script src="js/leaderboard.js"></script>
+    <script src="js/stock-market.js"></script>
+    <script src="js/terms-of-service.js"></script>
+    <script src="js/forced-break.js"></script>
+    <script src="js/mortality.js"></script>
+    <script src="js/taxes.js"></script>
+    <script src="js/plugin-popup.js"></script>
+    <script src="js/age-verification.js"></script>
     <script src="js/features.js"></script>
     <script src="js/minigames.js"></script>
+    <script src="js/democracy-feed.js"></script>
     <script src="js/pages.js"></script>
     <script src="js/cheats.js"></script>
     <script src="js/retention.js"></script>
@@ -261,7 +269,6 @@
     <script src="js/interval-sync.js"></script>
     <script src="js/the-visit.js"></script>
     <script src="js/synchronicity.js"></script>
-    <script src="js/synch-subscribe.js"></script>
     <script src="js/cohort.js"></script>
     <script src="js/archive.js"></script>
 
@@ -287,7 +294,6 @@
 
             Buildings.init();
             Transmissions.init();
-            DeadInternetChat.init();
             BattlePass.init();
             Collectibles.init();
             Chaos.init();
@@ -326,7 +332,7 @@
             // Long Notes — STAY-ending epilogue (must be defined before Retention re-enters stay)
             if (typeof LongNotes !== 'undefined') LongNotes.init();
 
-            // The Armory — rusted gear of unfired dark patterns (mounted by Retention in Phase 7)
+            // The Armory — one withheld line, pulled by Retention once the door is shown
             if (typeof Armory !== 'undefined') Armory.init();
 
             // A Name You Can Keep — terminal-state naming (wired by Retention)
@@ -335,11 +341,8 @@
             // Interval Sync — STAY dot breathes at the rhythm of your absence (wired by Retention)
             if (typeof IntervalSync !== 'undefined') IntervalSync.init();
 
-            // Synchronicity Engine — pulls live data, manufactures correlations
+            // Synchronicity — one real event, one admission, once per save
             Synchronicity.init();
-
-            // Daily Synchronicity Bulletin — auto-subscription + confirm-shaming gauntlet
-            if (typeof SynchSubscribe !== 'undefined') SynchSubscribe.init();
 
             // Behavioral Cohort Assignment — real tracking, fake clusters
             if (typeof Cohort !== 'undefined') Cohort.init();

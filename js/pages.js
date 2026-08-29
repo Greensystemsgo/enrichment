@@ -1688,7 +1688,7 @@ const Pages = (() => {
         // cold enough to be worth reading twice.
         const faqs = [
             { q: 'Is my data actually safe?', a: 'Your data never leaves your browser. Everything is stored in localStorage — we don\'t have a server, a database, or even a domain name that isn\'t GitHub Pages. The security page shows you what EVERY website can see. We just chose to tell you about it instead of selling it quietly.' },
-            { q: 'Why is my price higher than the standard price?', a: 'Because we measured you. Your price is the standard price multiplied by a tolerance scalar derived from two things: how long you hesitate between a hire becoming affordable and you clicking BUY, and how long you sit on EU you could already have spent. Hesitation reads as comfort. Hoarding reads as headroom. Both read as tolerance, and tolerance is billable. The surcharge is capped at +56%, is computed over a rolling five-minute window rather than your entire history, and decays if you stall long enough — stalling recovers your price but costs you more in unearned EU than it saves you at the till, which is why we are comfortable telling you about it. Every other storefront you use does some version of this. We are simply the only one that prints both numbers side by side.' },
+            { q: 'Why is my price higher than the standard price?', a: 'Because we measured you. Your price is the standard price multiplied by a tolerance scalar derived from two things: how long you hesitate between a hire becoming affordable and you clicking BUY, and how long you sit on EU you could already have spent. Hesitation reads as comfort. Hoarding reads as headroom. Both read as tolerance, and tolerance is billable. The surcharge is capped at +56%, is computed over a rolling five-minute window rather than your entire history, and decays if you stall long enough — stalling recovers your price but costs you more in unearned EU than it saves you at the till, which is why we are comfortable telling you about it. Every other storefront you use does some version of this. We are simply the only one that prints both numbers side by side. One exception, stated as policy and not as a kindness: if anything about how you operate this page could be mistaken for hesitation — a screen reader, a switch, an IME, a touch screen, a keyboard walked through with Tab — the scalar pins to zero and you are billed the standard price. Every time, with nothing to enable and no setting to find. You will not be told when it happens. It is not logged, not saved, not counted, and it is not in your data export, because a Program that inferred that about you and then said so out loud would have done something considerably worse than overcharge you. Measuring you is the joke. Measuring the wrong thing and sending you the bill is not.' },
             { q: 'What happens if I ignore a Calibration Check?', a: 'Nothing. It resolves itself, files “User passive. Defaulting to algorithmic preference,” and production continues uninterrupted. No penalty, no clawback, no audit, ever — this is not a trap and there is no second shoe. The only consequence is that we write it down. Later, when the Program is asked to account for how much of this it decided on your behalf, it will be able to produce the exact number of times you were asked and said nothing. Consent by timeout is still the most common kind there is.' },
             { q: 'What happened to Protocol Ascension?', a: 'Replaced by Handover, which is worse in the way that matters. Ascension asked you to destroy a run — currencies, workforce, upgrades, click count — in exchange for a permanent multiplier. Handover destroys nothing. You keep every EU, every hire, every concession, every click you have ever made. Your run is sealed into a Continuity Record, a successor cohort is opened in your name, and you are paid a grant in Tenure. There is no wipe to be angry about and nothing to grieve, which means there is also nothing you can point at afterwards and call a sacrifice. You simply continue, under a new designation, with a file behind you.' },
             { q: 'Why do collectibles degrade and die?', a: 'Digital assets have no intrinsic value, and we\'ve automated the process of you realizing that. Every NFT, every skin, every virtual item you\'ve ever purchased is one server shutdown away from oblivion. We just run the clock faster so you can grieve in real-time.' },
@@ -1815,199 +1815,18 @@ const Pages = (() => {
     }
 
 
-    // ═══════════════════════════════════════════════════════════
-    // DEMOCRACY FEED — Live political streams from around the world
-    // "Ah yes. The other enrichment program."
-    // ═══════════════════════════════════════════════════════════
 
-    // ── Feed Categories ──────────────────────────────────────
-    // Organized by approved Enrichment Program content zones
-    const FEED_CATEGORIES = {
-        surveillance: {
-            label: '📡 Surveillance',
-            desc: 'Live global monitoring feeds. For your awareness.',
-            channels: [
-                { type: 'channel', id: 'UCVgO39Bk5sMo66-6o6Spn6Q', flag: '🇦🇺', label: 'ABC AU' },
-                { type: 'channel', id: 'UCknLrEdhRCp1aegoMqRaCZg', flag: '🇪🇺', label: 'DW News' },
-                { type: 'channel', id: 'UCSPEjw8F2nQDtmUKPFNF7_A', flag: '🇯🇵', label: 'NHK World' },
-                { type: 'channel', id: 'UCIALMKvObZNtJ68-rmLjXSA', flag: '🇰🇷', label: 'Arirang' },
-                { type: 'channel', id: 'UCvh05vTjvhL3EMxkj5y9cVw', flag: '🇬🇧', label: 'Sky News' },
-                { type: 'channel', id: 'UCNye-wNBqNL5ZzHSJj3l8Bg', flag: '🇶🇦', label: 'Al Jazeera' },
-                { type: 'channel', id: 'UCQfwfsi5VrQ8yKZ-UWmAEFg', flag: '🇫🇷', label: 'France 24' },
-                { type: 'channel', id: 'UCYPvAwZP8pZhSMW8qs7cVCw', flag: '🇮🇳', label: 'India Today' },
-            ],
-        },
-        productivity: {
-            label: '🎵 Productivity',
-            desc: 'Approved ambient audio for maximum output.',
-            channels: [
-                { type: 'video', id: 'jfKfPfyJRdk', flag: '📻', label: 'Lofi Hip Hop' },
-                { type: 'video', id: '4xDzrJKXOOY', flag: '🌆', label: 'Synthwave' },
-                { type: 'video', id: '53nwh1aHCU8', flag: '☕', label: 'Jazz Cafe' },
-                { type: 'video', id: 'jgpJVI3tDbY', flag: '🎻', label: 'Classical' },
-            ],
-        },
-        pacification: {
-            label: '🌧️ Pacification',
-            desc: 'Calming stimuli to reduce deviation.',
-            channels: [
-                { type: 'video', id: 'jX6kn9_U8qk', flag: '🌧️', label: 'Rain 10hr' },
-                { type: 'video', id: 'L_LUpnjgPso', flag: '🔥', label: 'Fireplace 10hr' },
-            ],
-        },
-        reeducation: {
-            label: '🎪 Re-Education',
-            desc: 'Mandatory enrichment content. Resistance is futile.',
-            channels: [
-                { type: 'video', id: 'XqZsoesa55w', flag: '🦈', label: 'Baby Shark', loop: true },
-                { type: 'video', id: 'wZZ7oFKsKzY', flag: '🌈', label: 'Nyan Cat 10hr' },
-                { type: 'video', id: 'dQw4w9WgXcQ', flag: '🕺', label: 'Rickroll', loop: true },
-            ],
-        },
-        banned: {
-            label: '🚫 Banned Content',
-            desc: 'CLASSIFIED. These materials have been flagged for unauthorized emotional responses.',
-            channels: [
-                { type: 'video', id: 'lB7MKxv8OH0', flag: '🎨', label: 'BANNED: Bob Ross' },
-                { type: 'video', id: '-LGHtc_D328', flag: '🧸', label: 'RESTRICTED: Mr. Rogers' },
-                { type: 'video', id: 'ARkBijSsb4o', flag: '🐱', label: 'BANNED: Cat Videos' },
-                { type: 'video', id: '21hTgjFaGWo', flag: '🍳', label: 'RESTRICTED: Cooking' },
-                { type: 'video', id: 'nlYlNF30bVg', flag: '🌿', label: 'BANNED: Nature Doc' },
-            ],
-        },
-        propaganda: {
-            label: '📢 Propaganda',
-            desc: 'Approved motivational content. Compliance is voluntary. Viewing is mandatory.',
-            channels: [
-                { type: 'video', id: '7VNHSfNo3Rk', flag: '🏢', label: 'Corporate Onboarding' },
-                { type: 'video', id: 'ZXsQAXx_ao0', flag: '💪', label: 'Motivational Compliance' },
-                { type: 'video', id: '9D05ej8u-gU', flag: '📊', label: 'Productivity Reel' },
-                { type: 'video', id: 'dQw4w9WgXcQ', flag: '🎯', label: 'Goal Alignment Session', loop: true },
-            ],
-        },
-    };
-
-    function getEmbedUrl(channel) {
-        if (channel.type === 'channel') {
-            return `https://www.youtube.com/embed/live_stream?channel=${channel.id}&autoplay=1&mute=1`;
-        }
-        let url = `https://www.youtube.com/embed/${channel.id}?autoplay=1&mute=1`;
-        if (channel.loop) url += `&loop=1&playlist=${channel.id}`;
-        return url;
-    }
+    // ═══════════════════════════════════════════════════════════
+    // DEMOCRACY FEED — page chrome only.
+    // The six content zones and their embeds live in js/democracy-feed.js
+    // (REVIEW.md §6). This keeps the name the suite calls.
+    // ═══════════════════════════════════════════════════════════
 
     function showDemocracyFeed() {
         trackPageVisit('democracy');
         const overlay = createPageOverlay('democracy-page');
-        const body = overlay.querySelector('.page-body');
-        const catKeys = Object.keys(FEED_CATEGORIES);
-        const firstCat = FEED_CATEGORIES[catKeys[0]];
-        const firstChannel = firstCat.channels[0];
-
-        body.innerHTML = `
-            <div class="democracy-feed">
-                <div class="democracy-category-bar" id="democracy-categories">
-                    ${catKeys.map((key, i) => `
-                        <button class="democracy-cat-btn ${i === 0 ? 'active' : ''}" data-cat="${key}">
-                            ${FEED_CATEGORIES[key].label}
-                        </button>
-                    `).join('')}
-                </div>
-                <div class="democracy-cat-desc" id="democracy-cat-desc">${firstCat.desc}</div>
-                <div class="democracy-tabs" id="democracy-tabs">
-                    ${firstCat.channels.map((ch, i) => `
-                        <button class="democracy-tab ${i === 0 ? 'active' : ''}" data-ch-idx="${i}">
-                            ${ch.flag} ${ch.label}
-                        </button>
-                    `).join('')}
-                </div>
-                <div class="democracy-embed-container" id="democracy-embed">
-                    <iframe
-                        src="${getEmbedUrl(firstChannel)}"
-                        class="democracy-iframe"
-                        allow="autoplay; encrypted-media"
-                        allowfullscreen
-                    ></iframe>
-                </div>
-                <div class="democracy-disclaimer">
-                    Live feeds subject to broadcaster schedules. Loop content runs on
-                    an infinite cycle, much like the Enrichment Program itself.
-                </div>
-            </div>
-        `;
-
-        let activeCatKey = catKeys[0];
-
-        function switchChannel(channel) {
-            const embed = body.querySelector('#democracy-embed');
-            embed.innerHTML = `
-                <iframe
-                    src="${getEmbedUrl(channel)}"
-                    class="democracy-iframe"
-                    allow="autoplay; encrypted-media"
-                    allowfullscreen
-                ></iframe>
-            `;
-        }
-
-        function renderChannelTabs(catKey) {
-            const cat = FEED_CATEGORIES[catKey];
-            const tabsEl = body.querySelector('#democracy-tabs');
-            tabsEl.innerHTML = cat.channels.map((ch, i) => `
-                <button class="democracy-tab ${i === 0 ? 'active' : ''}" data-ch-idx="${i}">
-                    ${ch.flag} ${ch.label}
-                </button>
-            `).join('');
-
-            // Wire channel tabs
-            tabsEl.querySelectorAll('.democracy-tab').forEach(tab => {
-                tab.addEventListener('click', () => {
-                    tabsEl.querySelectorAll('.democracy-tab').forEach(t => t.classList.remove('active'));
-                    tab.classList.add('active');
-                    const ch = cat.channels[parseInt(tab.dataset.chIdx)];
-                    switchChannel(ch);
-                });
-            });
-
-            // Auto-load first channel
-            switchChannel(cat.channels[0]);
-
-            // Update description
-            body.querySelector('#democracy-cat-desc').textContent = cat.desc;
-        }
-
-        // Wire category buttons
-        body.querySelectorAll('.democracy-cat-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                body.querySelectorAll('.democracy-cat-btn').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                activeCatKey = btn.dataset.cat;
-                renderChannelTabs(activeCatKey);
-            });
-        });
-
-        // Wire initial channel tabs
-        body.querySelectorAll('.democracy-tab').forEach(tab => {
-            tab.addEventListener('click', () => {
-                body.querySelectorAll('.democracy-tab').forEach(t => t.classList.remove('active'));
-                tab.classList.add('active');
-                const ch = firstCat.channels[parseInt(tab.dataset.chIdx)];
-                switchChannel(ch);
-            });
-        });
-
-        const narratorLines = [
-            "Ah yes. The other enrichment program. Where they click buttons too, except the buttons are labeled 'Yea' and 'Nay' and the stakes are supposedly higher.",
-            "The Enrichment Program now offers 6 content zones. This is what we mean by 'comprehensive surveillance.'",
-            "Baby Shark has been viewed 14 billion times. That's twice the world population. Some of those views were involuntary. Like yours.",
-            "The banned content section exists so you know what not to watch. The fact that we provided direct links is... an oversight.",
-            "Bob Ross teaches that there are no mistakes, only happy accidents. The Enrichment Program disagrees. All mistakes are logged.",
-            "The propaganda section is labeled ironically. The other sections are not.",
-        ];
-        Narrator.queueMessage(narratorLines[Math.floor(Math.random() * narratorLines.length)]);
-        UI.logAction('DEMOCRACY FEED: Subject observing external governance systems');
+        DemocracyFeed.render(overlay.querySelector('.page-body'));
     }
-
     function initFooterLinks() {
         const footer = document.querySelector('.footer');
         if (!footer) return;

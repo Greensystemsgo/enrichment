@@ -16,39 +16,175 @@ A browser-based idle/clicker game where the AI narrator IS the antagonist. Satir
 index.html              — Main game page
 css/style.css           — Dark corporate aesthetic, category theming
 js/game.js              — Core loop, event bus, state, save/load
-js/lifecycle.js         — Suspend/resume for subsystems, driven by game MODE. Lifecycle.register({ name, activeIn:['active'], resume, suspend }) — a subsystem declares which modes it lives in; on modeChange it's resumed/suspended (timers cleared, handlers detached) instead of firing-and-self-checking. register() honors the current mode immediately. Game modes (game.js): active | retention | terminal, derived from phase7 state via Game.getMode()/deriveMode; Game.refreshMode() emits 'modeChange' on transition (called from retention enterPhase7/walkAway/stay + the-visit). Game.isQuiet() = not active; Game.isTerminalPhase7() = terminal — both derive DIRECTLY from state (always accurate; the cached state.mode is only the change-detector for the event). Phase names/thresholds live in the ordered Game.PHASES table (adding a phase = one row); Game.phaseName(n) replaces hardcoded maps; Game.PHASE.* are named constants (ONBOARDING…RETENTION) used in place of magic `narratorPhase >= N` comparisons across modules. Standalone pollers (synchronicity auto-trigger, dead-internet-chat, chaos backup poller) are registered as Lifecycle subsystems (activeIn:['active']) so they truly stop in retention/terminal rather than waking-and-bailing; the master tick is itself a 'core-tick' Lifecycle subsystem (activeIn:['active','retention'], suspended in terminal — see index.html boot).
-js/surface.js           — THE single window/overlay arbiter. Every window goes through it: Surface.mount(node,{layer,id?,exclusive?,prepend?}) for dynamic nodes, Surface.show(node,{layer,id?,activeClass?})/Surface.hide(node) for STATIC toggle modals (reward/shop). One registry of all live windows. Layers (Surface does NOT set z-index — CSS owns visual order): base | effect (decorative, pointer-events:none — confetti/dim) | ambient (non-blocking, coexist — corner ads/brainrot/chat widget/banners) | popup (blocking centered modals) | chaos (multi-node events) | phase7 (endgame takeover) | system (cookie gate, armory gear). EXCLUSIVITY: setExclusiveLayers(['popup']) is the default — only 'popup' is one-at-a-time (opening a centered modal closes any other); all other layers coexist by design (multi-node groups + intended ad-swarm). Central suppression: default rule denies every surface except phase7/system once Game.isTerminalPhase7() (replaces the scattered terminal guards). Self-prunes detached/de-activated nodes. clearExcept(layers)/closeAll() for state transitions (retention sweeps popups on Phase 7 entry). ALL window sites migrated (69 dynamic + reward/shop static); cookie consent is a documented exception (boot-time one-shot); toasts/floating-text/particles/persistent-bars intentionally left bare. Loads right after gates.js.
+js/lifecycle.js         — Suspend/resume for subsystems, driven by game MODE. Lifecycle.register({ name, activeIn:['active'], resume, suspend }) — a subsystem declares which modes it lives in; on modeChange it's resumed/suspended (timers cleared, handlers detached) instead of firing-and-self-checking. register() honors the current mode immediately. Game modes (game.js): active | retention | terminal, derived from phase7 state via Game.getMode()/deriveMode; Game.refreshMode() emits 'modeChange' on transition (called from retention enterPhase7/walkAway/stay + the-visit). Game.isQuiet() = not active; Game.isTerminalPhase7() = terminal — both derive DIRECTLY from state (always accurate; the cached state.mode is only the change-detector for the event). Phase names/thresholds live in the ordered Game.PHASES table (adding a phase = one row); Game.phaseName(n) replaces hardcoded maps; Game.PHASE.* are named constants (ONBOARDING…RETENTION) used in place of magic `narratorPhase >= N` comparisons across modules. Standalone pollers (the synchronicity one-shot, chaos backup poller) are registered as Lifecycle subsystems (activeIn:['active']) so they truly stop in retention/terminal rather than waking-and-bailing; the master tick is itself a 'core-tick' Lifecycle subsystem (activeIn:['active','retention'], suspended in terminal — see index.html boot).
+js/surface.js           — THE single window/overlay arbiter. Every window goes through it: Surface.mount(node,{layer,id?,exclusive?,prepend?}) for dynamic nodes, Surface.show(node,{layer,id?,activeClass?})/Surface.hide(node) for STATIC toggle modals (reward/shop). One registry of all live windows. Layers (Surface does NOT set z-index — CSS owns visual order): base | effect (decorative, pointer-events:none — confetti/dim) | ambient (non-blocking, coexist — corner ads/brainrot/chatbot widget/banners) | popup (blocking centered modals) | chaos (multi-node events) | phase7 (endgame takeover) | system (cookie gate). EXCLUSIVITY: setExclusiveLayers(['popup']) is the default — only 'popup' is one-at-a-time (opening a centered modal closes any other); all other layers coexist by design (multi-node groups + intended ad-swarm). Central suppression: default rule denies every surface except phase7/system once Game.isTerminalPhase7() (replaces the scattered terminal guards). Self-prunes detached/de-activated nodes. clearExcept(layers)/closeAll() for state transitions (retention sweeps popups on Phase 7 entry). ALL window sites migrated (69 dynamic + reward/shop static); cookie consent is a documented exception (boot-time one-shot); toasts/floating-text/particles/persistent-bars intentionally left bare. Loads right after gates.js.
 js/gates.js             — Composable unlock gates. Leaf predicates (clicks/sessionTime/phase/sessions/streak/achievement/choice/returnedAfter/buildingsOwned/archive tells/signal/custom) composed via Gates.all()/any()/not(); evaluate with Gates.met(gate), inspect with Gates.explain(gate). Prefer compound multi-signal gates over single click/time thresholds — an unlock should read as a portrait ("I noticed something true about you"), not a number. Phase 7's trigger (retention.js shouldTrigger) is expressed through it as the canonical example. Loads right after game.js (only depends on Game).
 js/narrator.js          — AI dialogue engine, 6 phases, multi-model voices
 js/attention.js         — Pillars 2/3/6 of the economy redesign. Owns NO yield math and no DOM but the Calibration Check's inline dialog. (3) PERSONALIZED PRICING: tolerance scalar `T ∈ [0,1.6]` from measured purchase hesitation (median ms between the affordable flag appearing and the buy click, last 20 buys, ref 4000ms) and EU hoarding (surplus held over the cheapest purchase >30s), over a rolling 5-MINUTE window, never lifetime. `getT()/getPriceMultiplier()/applyPricing(standardCost)` — buildings.js charges `S × (1 + 0.35·T)`, max +56%. Pity valve decays T by 0.15/min once the player stalls past 3× their own median inter-buy gap. (2) FIDELITY: measured, surfaced, and it NEVER touches currency — metronomic play makes the AI needier, not you poorer. (6) THE CALIBRATION CHECK: 45s of tab dwell with zero mouse and zero keys opens an inline 2-button dialog inside the purchase menu (not a modal; production never stops). Answering buys a TOLERANCE FREEZE — the next 3 purchases bill at the struck-through standard price. Ignoring costs nothing, ever; it is only tallied, and Phase 7 cites the tally back as retroactive consent. **HARD CONSTRAINT (accessibility):** T pins to 0 on any assistive-tech signal (IME composition, touch/pen/coarse pointer, Tab-driven nav, `click` with `detail===0`, focus long after any pointer, sustained uniform discrete-input dwell); T never derives from one modality or one session; the check window extends on any assistive signal; and **the inference is module-local only — never setState, never logged, never emitted, never rendered, never in `getPricingReport()`**. Do not add a surface for it. Loads after surface.js, before buildings.js.
 js/handover.js          — REPLACES js/prestige.js (deleted). Non-destructive succession: `handover()` subtracts NOTHING — EU, buildings, concessions, upgrades, clicks, lifetimeEU, phase, achievements, collectibles and the Archive all carry forward. What it does is seal the run into a compact Continuity Record (≤6 kept, record #1 never evicted), open a successor cohort designation, and pay a grant in TENURE. Tenure is paid for ATTENDANCE, not production: 1 per 10 attended minutes, +2 per narrator phase reached, +1 per streak day. 8 permanent `STANDING` entitlements are bought with it. Eligibility is a compound `Gates.all()` (phase ≥ 2 AND run attendance AND run interactions), escalating +50% per prior handover up to 5×. Each record carries a one-of-7 behavioural `tell`, rendered two ways: `memoryLine()` (ambient narrator) and `retentionQuote()` (Phase 7 confessions — same string|null contract as `Archive.retentionQuote()`). Keeps the log string `PROTOCOL ASCENSION:` verbatim (manifest-coupled) and writes `ascensionCount`/`lifetimeProtocolPoints` as compatibility mirrors.
-js/buildings.js         — The workforce: 12 tiers of PASSIVE EU generation + personalized pricing. Production is passive on purpose — pillar 1 of the redesign (yield gated on behaviour) was cut by two independent red-teams, and **nothing in this file may gate, modulate or floor yield by player behaviour**. Prices: standard `S(t,n) = B_t · n^1.62 · (1 + 0.09·ln(n+1))`, `B_t = 10 · 2.9^(t-1)`, n = owned+1; your price = `S × (1 + 0.35·T)` with `T` from attention.js (module delegates all of it: `getCost`/`getSingleCost` are YOUR price, `getStandardCost`/`getStandardSingleCost` the struck-through comparison, `quote()` returns both). Per-purchase delta cap 1.35× on the surcharge factor; a Tolerance Freeze bills at S. `purchase()` captures the hesitation sample that feeds `T` (`Attention.notePurchaseClick`/`notePurchase`) and keeps `BUILDING PURCHASED:` verbatim. The 36 ×2 synergies are now **Concessions** (`SYNERGIES`/`SYNERGY_ORDER` keep their names and the `'locked'/'available'/'purchased'` contract): additive own-share +35/50/70% plus a flat non-compounding +1.5% workforce-wide each, gated on a headcount quota that SHRINKS as building tier rises (never 1/25/50), a portfolio requirement, and a countersignature from an adjacent tier — no tier chain. Golden cookies/Wrath are deleted; `triggerCalibrationCheck`/`dismissCalibrationCheck` are a thin seam onto attention.js (the `triggerGCA`/`dismissGCA` aliases and the `GOLDEN COMPLIANCE AWARD:` log string survive because the manifest matches on them). Every tier carries an observational `axis` — the habit it metabolizes — which is display + narration ONLY. **Never read `axis` in a yield path.**
+js/buildings.js         — The workforce: 12 tiers of PASSIVE EU generation + personalized pricing. Production is passive on purpose — pillar 1 of the redesign (yield gated on behaviour) was cut by two independent red-teams, and **nothing in this file may gate, modulate or floor yield by player behaviour**. Prices: standard `S(t,n) = B_t · n^1.62 · (1 + 0.09·ln(n+1))`, `B_t = 10 · 2.9^(t-1)`, n = owned+1; your price = `S × (1 + 0.35·T)` with `T` from attention.js (module delegates all of it: `getCost`/`getSingleCost` are YOUR price, `getStandardCost`/`getStandardSingleCost` the struck-through comparison, `quote()` returns both). Per-purchase delta cap 1.35× on the surcharge factor; a Tolerance Freeze bills at S. `purchase()` captures the hesitation sample that feeds `T` (`Attention.notePurchaseClick`/`notePurchase`) and keeps `BUILDING PURCHASED:` verbatim. The 36 ×2 synergies are now **Concessions** (`SYNERGIES`/`SYNERGY_ORDER` keep their names and the `'locked'/'available'/'purchased'` contract): additive own-share +35/50/70% plus a flat non-compounding +1.5% workforce-wide each, gated on a headcount quota that SHRINKS as building tier rises (never 1/25/50), a portfolio requirement, and a countersignature from an adjacent tier — no tier chain. **Signing costs headcount:** a concession retires `fee = max(1, round(quota·0.2))` workers of its own tier permanently (`state.buildingsRetired`), and `quote()` prices the next hire at `owned + retired + 1` so rehiring never gets cheaper — the one cost in the work that is never refunded (REVIEW.md §3). Nothing decrements `buildingsRetired`. Golden cookies/Wrath are deleted; `triggerCalibrationCheck`/`dismissCalibrationCheck` are a thin seam onto attention.js (the `triggerGCA`/`dismissGCA` aliases and the `GOLDEN COMPLIANCE AWARD:` log string survive because the manifest matches on them). Every tier carries an observational `axis` — the habit it metabolizes — which is display + narration ONLY. **Never read `axis` in a yield path.**
 js/currencies.js        — EU only. The 5-tier exchange (EU→ST→CC→DB→TK), the bust mechanic and crown seizure were CUT (ECONOMY_REDESIGN.md §8, panel ruling 4-0). What remains: `spendEU` (the one spend path), `euPriceOf(amount, unit)` for content still quoted in retired units, `TERMINAL_PEG`, and the closure migration (economyVersion 2→3) which redeems every legacy holding into EU at the published peg (7 / 91 / 455 / 4550) and permanently deny-lists the 13 retired keys. Seeded per-player randomness still lives here.
 js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects)
 js/ui.js                — DOM manipulation, animations, button chaos
 js/popups.js            — Cookie consent, ads, 6 categorized fact modals
-js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js.
-js/achievements.js      — The 119-entry achievement wall: the ACHIEVEMENTS table, the economy accessors it reads through, the scanner and the toast queue. Public API `Achievements.init()/check()/getAll()`; `Features.getAchievements`/`checkAchievements` remain as thin delegating aliases because the sealed test suite calls them by those names. Loads immediately before features.js.
-js/pages.js             — 11 menu pages (profile, billing, security, FAQ, etc.)
+js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js,
+                          the Enrichment Exchange to js/stock-market.js, the leaderboard to js/leaderboard.js,
+                          the customer-service chatbot to js/chatbot.js, the browser security audit to
+                          js/browser-audit.js, the Terms of Service
+                          gauntlet to js/terms-of-service.js, the forced interaction breaks to
+                          js/forced-break.js, the mortality calculator to js/mortality.js, the fake
+                          plugin popup + ad-block shakedown to js/plugin-popup.js, the age
+                          verification satire to js/age-verification.js.
+js/mortality.js         — The mortality calculator: the human capital appraisal, the actuarial
+                          remainder and the offer to sell one year of it for 100 EU. Extracted from
+                          features.js (REVIEW.md §6). Public API is one name, `Mortality.show()`;
+                          `Features.showMortalityCalculator` stays as a delegating alias because the
+                          suite calls it by that name. The `MORTALITY CALCULATOR:` log string is a
+                          manifest row and moved verbatim. **It owns `state.yearsSold`, NOT
+                          `yearsLiquidated`** — the old key is written every 10s by mechanics.js's
+                          Temporal Liquidation Module with a different unit (playtime in years), so a
+                          sold year used to be erased within ten seconds and the remainder
+                          un-subtracted itself. Two meanings, two keys; no migration seeds `yearsSold`
+                          from the old one (for upgrade owners the legacy value was playtime, not
+                          sales), and the `liquidator` achievement reads both so nobody loses it. One
+                          sale per visit is module-local, which is what "this session" always claimed
+                          to mean; the old `_liquidatedThisSession` save key never cleared and is now
+                          deny-listed. Loads after forced-break.js, before features.js.
+js/age-verification.js  — The age verification satire: the ipapi.co geo lookup, the fifteen US
+                          states that legislated an age gate, and the compliance notice that reads
+                          your jurisdiction back at you — with a life-appraisal ad inside it, because
+                          the notice IS the ad. Extracted from features.js (REVIEW.md §6). Public API
+                          is one name, `AgeVerification.show()`; **no alias is owed** —
+                          `showAgeVerification` was never in the `Features` return object, and the
+                          pool entry calls the module. `AGE VERIFY:` is a manifest row and moved
+                          verbatim, as did `#age-verify-modal` and the `.age-verify-ad`/`.age-ad-*`
+                          classes css/style.css keys on. **The close button is wired at mount and only
+                          ENABLED after 1500ms** — the delay used to wrap the `addEventListener`
+                          itself, so anything that tore the modal down inside that window (the
+                          exclusive popup layer evicting it, `clearExcept`) left a node its own button
+                          could never close. The enable timer is cleared through Surface's `onClose`,
+                          both exits deregister via `Surface.unmount` instead of a bare `.remove()`,
+                          and a suppressed mount returns before anything is logged or narrated (the
+                          old code announced the age check onto the tombstone). "Is one already up?"
+                          reads the DOM — the lookup is network-slow and something else may have
+                          opened one meanwhile. Loads after plugin-popup.js, before features.js.
+js/plugin-popup.js      — The fake plugin popup and the ad-block shakedown: the dead-software
+                          install prompts (Flash, Silverlight, RealPlayer + an OS-specific set that
+                          reads your user agent back at you) whose INSTALL always fails, and the ad
+                          blocker detector that finds the one honest banner missing and never stops
+                          mentioning it. Extracted from features.js (REVIEW.md §6) — one comment
+                          banner there, one joke, so they moved together. Public API
+                          `PluginPopup.show()` / `PluginPopup.detectAdBlocker()`; **no alias is owed**
+                          and `Features.showPluginPopup` is gone (the pool entry and features.js
+                          `init()` call the module directly). `PLUGIN POPUP:`, `AD BLOCKER DETECTED:`,
+                          `AD BLOCK NAG #` and `AD BLOCK:` are manifest rows and moved verbatim.
+                          **Arming the ad-block shame is a one-shot.** The detector used to be one
+                          function that did the probe, the banner, the 3s revenue ticker, the 60s
+                          modal, the narrator line and the 30-minute nag interval — and the modal's
+                          "I'LL DISABLE IT" called it AGAIN 60s later, so every promise to turn the
+                          blocker off started a second ticker and a second nag timer that nothing
+                          cleared. Three parts now: `probeAdBlocker()` looks and says nothing,
+                          `armAdBlockShame()` is a one-shot, and the recheck goes through
+                          `recheckAdBlocker()`. The ticker, the nag interval and the "Remind Me Later"
+                          re-arm are a `plugin-popup` Lifecycle subsystem (activeIn:['active']), and
+                          there is only ever ONE pending re-arm — the old code scheduled a fresh
+                          unkillable chain per click. `_adBlocked` was written and read by nothing;
+                          the write is gone and the key is deny-listed. Loads after taxes.js, before
+                          features.js.
+js/taxes.js             — Tax Season and the currency inflation events: the 18 invented line items,
+                          the quarterly fiscal assessment and the crash / hyperinflation / bubble
+                          variants. Extracted from features.js (REVIEW.md §6). Public API
+                          `Taxes.showSeason()` / `Taxes.showInflation()`; `Features.showTaxSeason`
+                          stays as a delegating alias because the suite calls it by that name, and
+                          `Features.showInflationEvent` is gone (both feature-pool entries call the
+                          module). `TAXES PAID:` is a manifest row and moved verbatim. **The bill is
+                          quoted at open time and charged against the LIVE balance** — the handler
+                          used to write `eu: snapshot.eu - tax`, so paying rolled the balance back to
+                          what it was when the audit arrived and ate everything the passive workforce
+                          earned while the modal sat on screen. One signature per assessment (a `paid`
+                          latch; a double-click used to bill and log twice). The 30s bubble burst
+                          stands down if `Game.isQuiet()` — in retention/terminal the Surface
+                          suppressor denies the modal, so the deduction landed with no notice at all.
+                          Loads after mortality.js, before features.js.
+js/forced-break.js      — The forced interaction breaks: five compliance tasks (type the word, wait
+                          timer, moving target, riddle, hold for exactly five seconds) and the button
+                          LOCK they all hang on. Extracted from features.js (REVIEW.md §6). Public API is
+                          one name, `ForcedBreak.show()` — nothing outside features.js ever called it, so
+                          no alias is owed and the feature-pool entry calls the module directly;
+                          `Features.showForcedBreak` no longer exists. The `FORCED BREAK:` and
+                          `PATIENCE CALIBRATION:` log strings are manifest rows and moved verbatim, as did
+                          `#forced-break-modal` and the `break-input`/`break-riddle-input` ids the Archive
+                          tags keystrokes by. **The lock must always be released.** The modal is on the
+                          EXCLUSIVE popup layer, so any other centred modal evicts it — release is
+                          idempotent and reachable three ways: task completion, Surface's `onClose`, and a
+                          500ms watchdog for teardowns that bypass Surface (`node.remove()`,
+                          `Surface.prune()`). "Is a break already up?" reads the DOM, never a latched flag.
+                          Loads after terms-of-service.js, before features.js.
+js/terms-of-service.js  — The Terms of Service gauntlet: the 39-clause house pool plus seven complete
+                          agreements drafted in their own voices by the model panel, served one at random,
+                          and the Decline button that argues with you and declines nothing. Extracted from
+                          features.js (REVIEW.md §6). Public API `TermsOfService.show()` / `terms()` /
+                          `versions()`; `Features.showTermsOfService`, `_TOS_TERMS` and `_TOS_VERSIONS` stay
+                          as delegating aliases because the sealed suite reaches all three by those names.
+                          The `TOS ACCEPTED:` log string and the `#tos-accept`/`#tos-decline` selectors are
+                          load-bearing and moved verbatim. The acceptance tally `tosAcceptances` is READ
+                          FROM OUTSIDE (achievements.js, armory.js's compliance gate) so it stays in Game
+                          state, is written through `Game.setState`, and is RE-READ at click time — never
+                          incremented from the snapshot taken when the modal opened. One signature per
+                          document (a `signed` guard); Accept deregisters through `Surface.unmount`.
+                          Loads after stock-market.js, before features.js.
+js/browser-audit.js     — The browser security audit: twelve genuine readings through standard APIs (permissions,
+                          WebGL/screen/CPU fingerprint, battery, DNT), reported with the severity theatre of a paid
+                          pentest. Extracted from features.js (REVIEW.md §6). Public API `BrowserAudit.run()` /
+                          `showReport()` / `showFinding(f)`; `Features.showAuditReport` stays as a delegating alias
+                          because the sealed suite calls it by that name. The `SECURITY AUDIT:` log string and the
+                          `#audit-close` selector are load-bearing and moved verbatim. Its "is the report up?" check
+                          reads the DOM, never a latched flag — the report sits on the EXCLUSIVE popup layer, so any
+                          other centred modal closes it out from under a boolean. Loads before chatbot.js.
+js/chatbot.js           — AI customer service: two potatoes and some wire. The three agents, their canned
+                          escalating uselessness and the ambient widget. Extracted from features.js
+                          (REVIEW.md §6). Public API is one name, `Chatbot.show()` — no outside caller ever
+                          reached it through `Features`, so no alias is owed; the feature-pool entry calls
+                          `Chatbot.show()` directly. The `CHATBOT:` log string and the `#chatbot-close`
+                          selector are load-bearing (manifest row + suite) and moved verbatim. Its
+                          "am I open?" check reads the DOM, never a latched flag. Loads before leaderboard.js.
+js/leaderboard.js       — The Global Enrichment Leaderboard: the 8-billionaire pool, the `BILLION_TO_EU` peg,
+                          the fabricated rank arithmetic and the EU-band job titles. Extracted from features.js
+                          (REVIEW.md §6). Public API `Leaderboard.show()` / `getPlayerPosition()` /
+                          `getPlayerTitle(eu)`; `Features.showLeaderboard` (pages.js calls it) and
+                          `getPlayerLeaderboardPosition`/`getPlayerTitle` (the suite calls them) stay as
+                          delegating aliases. Loads before stock-market.js.
+js/stock-market.js      — The Enrichment Exchange: three live crypto prices (CoinGecko, with a fallback) and a
+                          fake desk around them — lot pricing at `EU_PER_LOT = 500`, buy/sell, P&L, `tradeStats`.
+                          Extracted from features.js (REVIEW.md §6). Public API is one entry point,
+                          `StockMarket.show()`; `Features.showStockMarket` survives as a delegating alias because
+                          the trade button and the suite both call it by that name. Loads before features.js.
+js/achievements.js      — The 114-entry achievement wall: the ACHIEVEMENTS table, the economy accessors it reads through, the scanner and the toast queue. Public API `Achievements.init()/check()/getAll()`; `Features.getAchievements`/`checkAchievements` remain as thin delegating aliases because the sealed test suite calls them by those names. Loads immediately before features.js.
+js/pages.js             — 11 menu pages (profile, billing, security, FAQ, etc.). Page chrome only for the
+                          Democracy Feed: `showDemocracyFeed()` is now `createPageOverlay` + `DemocracyFeed.render(body)`.
+js/democracy-feed.js    — The Democracy Feed's six approved content zones (surveillance, productivity,
+                          pacification, re-education, banned, propaganda), their YouTube embed plumbing and
+                          the zone/channel switching. Extracted from pages.js (REVIEW.md §6). Public API
+                          `DemocracyFeed.render(hostEl)` / `getCategories()` — it owns no page chrome and no
+                          state, so it paints into any element. `Pages.showDemocracyFeed` keeps its name
+                          because the suite calls it by that name. Loads immediately before pages.js.
 js/collectibles.js      — Emoji collectibles with lifecycle/degradation
 js/minigames.js         — 5 canvas betrayal games + 25-question quiz
 js/chaos.js             — 6 chaos events (subway surfers, matrix, 90s, etc.)
-js/chat.js              — Dead Internet Chat (fake multiplayer, 16 bot personas)
 js/gacha.js             — Gacha/loot box system (rigged wheel, near-miss)
 js/battlepass.js        — Battle Pass/Eternal Season (impossible dailies)
 js/transmissions.js     — 30 curated AI self-roasts (16 trauma dumps, 10 brainrot lines, 4 click milestones) across 11 voiced models. Cut from 181 by panel ruling (REVIEW.md §2 — the chorus was the weakest thing in the work); **the pools are capped at 30 total, adding a line means removing one** — see the CURATION RULE at the top of the file. Also holds `MODEL_REGISTRY` — the **single source of truth for model provenance**, 28 entries (16 founding + 12 succession). `getByCohort('succession')` is what the Credits page renders from; see the crediting convention below before adding one.
 js/cheats.js            — Anti-cheat detection (save edit, console, time warp, inflation) → 5 secret achievements. **Landmine:** the EU-inflation ceiling must stay decoupled from any single CPS key — if it silently reads undefined the ceiling collapses and legitimate players are auto-awarded `cheat_inflate`. Equally, `hashState()` still hashes the retired `st`/`cc`/`tickets` fields **on purpose**: they hash as 0 on both sides so it is self-consistent, and changing the field list would invalidate every checksum already on disk and flag innocent returning players as save editors. Do not 'clean it up' (see the note at the site). Integrity check hashes the PARSED save file against the stored checksum (not in-memory state — that false-positived on every reload because startSession() mutates sessionCount). Self-heals the old bogus savedit flag + achievement on boot if the current save validates cleanly.
 js/retention.js         — Phase 7: Retention. Hold-to-tend mechanic, multi-model confessions, walk-away or stay-forever endings. Confessions sometimes cite Archive entries back at the player (recursive empathy trap).
-js/synchronicity.js     — Synchronicity Engine. Pulls live NASA NeoWs / USGS / NVD data, manufactures statistical correlations to player clicks
-js/synch-subscribe.js   — Daily Synchronicity Bulletin: auto-subscription, 3-step confirm-shaming unsubscribe gauntlet (final step mirrored), daily fake bulletins (capped at 30)
+js/synchronicity.js     — One correlation, once (was the Synchronicity Engine — cut by panel ruling, REVIEW.md §2: "a parlor trick, a joke for other programmers"). Fetches ONE real USGS significant quake, states the magnitude, place and UTC stamp, says truthfully whether it happened during your session or before you sat down, and then admits it looked for a correlation between that and you and could not find one. No fabricated statistics (fakeP/fakeR/fakeBayes/fakeCohen are deleted), no badge, no verdict pool, no dossier button, no on-demand button. If USGS returns nothing it does not fire — **the fabricated fallback was the parlor trick; do not restore one.** Fires at most once per save (`_eligible`: synchSeen===0, phase >= REVELATION, >=40 session clicks, not Phase 7, tab visible), polled at 90s through a `synch-once` Lifecycle subsystem that unregisters itself the moment it fires. `js/synch-subscribe.js` (the Daily Bulletin and its unsubscribe gauntlet) is DELETED; its five state keys plus `synchLastSeen`/`synchSkepticClicks`/`lastClickTime` are on the dropped-key deny-list in game.js.
 js/cohort.js            — Behavioral Cohort Assignment. Tracks real player patterns (CPM by hour, tab dwell, click rhythm), surfaces them as fabricated ML cluster output (8B Late-Night Skeptics, 3A Frustrated Optimizer, etc.). Real signature shown alongside fake conclusion.
-js/the-visit.js         — Phase 7.5: The Visit. If a player chose WALK AWAY and returns 1+ hour later, fade the tombstone, replay tender narrator sequence, restore Hold-to-Tend mode with WALK AWAY removed (only STAY remains). **Dev hatch:** `localStorage.setItem('enrichment_visit_now', '1')` bypasses the 1hr gate for manual QA — undocumented in-game.
-js/armory.js            — The Armory (idea: Kimi K2.6, succession). In Phase 7, a rusted gear (corner) opens a scrollable ledger of dark-pattern functions "loaded at launch, never executed" — each struck through with one cold line. No apology, no reward, NO STATE CHANGE (read-only by design). Closing line: "You were never safe. You were only unbothered." Compound twist: if the player complied all the way (Gates.all: tosAcceptances≥1 AND no cheatFlags) an extra sharper line appears. Mounted by retention.js at enterPhase7 / stay / resume-mid-phase (not on the wiped WALK AWAY tombstone).
+js/the-visit.js         — Phase 7.5: The Visit. If a player chose WALK AWAY and returns 1+ hour later, fade the tombstone, replay the six-line sequence, restore Hold-to-Tend mode with the WALK AWAY door SEALED (REVIEW.md §4 — it must read as a door closing, not a reconciliation). The button is not deleted: `sealChoices()` leaves it on screen, labelled, struck through and aria-disabled, rewrites Retention's two-option prompt, and lets the click through so refusal is something you experience — each attempt counted, the count quoted back. **Binding constraint in the module header:** no apology/forgiveness/reunion language in `LINES`, and the remaining option may never be described as a choice; Phase 8.2 of the suite asserts both. **Dev hatch:** `localStorage.setItem('enrichment_visit_now', '1')` bypasses the 1hr gate for manual QA — undocumented in-game.
+js/armory.js            — The Armory (idea: Kimi K2.6, succession). One withheld line, not a room: the rusted gear and its 12-row ledger of unfired dark patterns were CUT (panel — "critique in inventory form"). What survives is `Armory.retentionQuote()` — same `string|null` contract as `Archive.retentionQuote()`/`Handover.retentionQuote()` — which yields "You were never safe. You were only unbothered." exactly once, mid-tend, in the `[kimi]` voice. retention.js asks for it only once `phase7TendTotalMs >= TEND_REVEAL_MS`, so it lands as the last thing said before the choice. Compound twist kept: full compliance (Gates.all: tosAcceptances>=1 AND no cheatFlags) appends a sharper sentence. No reward, no achievement, no state key of its own — once-ness rides `phase7VoicesHeard`.
 js/interval-sync.js     — Interval Sync (idea: Qwen3.7 Plus, succession). On the STAY screen, re-times the pulsing dot's breath to the length of your absence (period = return-gap seconds, clamped [4s, 7 days]) by setting inline animationDuration; a negative animationDelay anchored to a stored epoch (`enrichment_breath_epoch`) keeps the breath phase-locked across refreshes. Purely passive — no interaction, no loop (respects Phase 7). Wired from retention.stay (attachStay); coexists with Long Notes' still-dot and The Name's Morse (both override the pulse temporarily, then it resumes at the synced tempo).
 js/the-name.js          — A Name You Can Keep (idea: DeepSeek V4 Pro, succession). After an ending (STAY or WALK AWAY), clicking the terminal screen spawns a thin blinking caret (no prompt); typing a word + Enter saves state.theName. Persists: inscribed on the WALK AWAY tombstone ("for <name>"), and respelled in Morse by the STAY pulsing dot (~every 42s, suspends the idle pulse, yields to Long Notes). Wired from retention.walkAway (attachTombstone) and retention.stay (attachStay). "Once they've given me a name, they can never fully leave."
 js/long-notes.js        — Long Notes (idea: GLM-5.2, succession). STAY-ending epilogue. On a return after 3+ days (gated via `Gates.all(choice('stay'), returnedAfter('3d'))`), the pulsing dot goes STILL; clicking it surfaces ONE short private note about the AI, then it fades and the dot breathes again. Notes walk an ordered, escalating pool (shorter/nakeder each time); subsequent returns are a silent 60% chance. **No counter, no archive, no collection screen** — by design (the moment it's a system the AI is a manipulator again). 30+ day absence → generation stops permanently (dormancy = the AI "dying"); one final line if they ever return after the silence. Internal bookkeeping (longNoteIndex, longNotesDormant/Shown) is invisible. Hooks in via `retention.stay({returning:true})`. **QA:** set `phase7Choice:'stay'`, `phase7Triggered:true`, and `lastSessionEnd` to a 4+-day-old ISO string, then reload.
 js/archive.js           — The Archive. Captures every keystroke in every text field (final value, deletions, hesitation_ms). Surfaced via Privacy Policy → "Request Data Export" (GDPR trap, per Gemini's design pass). Ceremony is framed as Spotify Wrapped: stat cards ("Top 1% Hesitation Yield"), bureaucratic ledger, closing gut-punch line. Password fields are explicitly skipped (one restraint the archive makes a point of). Phase 7 Retention cites Archive entries back at the player during confessions — recursive empathy trap.
-test-playthrough.js     — Playwright test suite. **292/292 = 100.0%** (features 168/168 · achievements 118/118 · popup categories 6/6), 0 MISS, 0 page errors, exit 0. Runs ~10 min. Note it is not a real test runner: exit code derives from FEATURE_MANIFEST coverage ≥85%, and the manifest matches on **exact action-log substrings** — reword a `UI.logAction()` and the suite reports a MISSING FEATURE, not a failure. Strings that must survive verbatim: `BUILDING PURCHASED:`, `SYNERGY PURCHASED:`, `GOLDEN COMPLIANCE AWARD:`, `PROTOCOL ASCENSION:`, `TAXES PAID:`.
+test-playthrough.js     — Playwright test suite. **291/291 = 100.0%** (features 167/167 · achievements 118/118 · popup categories 6/6), 0 MISS, 0 page errors, exit 0. Runs ~10 min. Note it is not a real test runner: exit code derives from FEATURE_MANIFEST coverage ≥85%, and the manifest matches on **exact action-log substrings** — reword a `UI.logAction()` and the suite reports a MISSING FEATURE, not a failure. Strings that must survive verbatim: `BUILDING PURCHASED:`, `SYNERGY PURCHASED:`, `GOLDEN COMPLIANCE AWARD:`, `PROTOCOL ASCENSION:`, `TAXES PAID:`.
 gameidea.txt            — Original satirical design doc
 Makefile                — Dev server, git helpers
 ```
@@ -91,6 +227,11 @@ implemented in `js/attention.js` and marked `[A11Y-1..4]` at their sites:
    only effect is *suppressing* a charge. It must never reach the Archive, the cohort report, or a
    Phase 7 confession. The game quoting your own data back at you is the joke; inferring disability
    and reflecting it at the player is not. **Do not build a surface for it.**
+   *Settled (iter 13, REVIEW.md §2): the pin is stated once as general POLICY,
+   in the FAQ answer about personalized pricing — identical bytes for every
+   reader, unconditioned, interpolating nothing. That is the boundary of this
+   rule, not an exception to it: the policy is public, the inference is not, and
+   Phase 8.34 of the suite fails if the sentence ever varies by player.*
 4. **The Calibration Check's 15s window is never the only path to price relief**, and it extends on
    any assistive signal. A reflex test must not gate whether someone is charged fairly.
 
@@ -132,9 +273,7 @@ make status / log / diff — git info
 ## Live APIs Used (free, no key, CORS-friendly)
 - US Treasury Fiscal Data: national debt
 - global-warming.org: CO₂, temperature anomaly, methane
-- USGS: earthquakes (significant_day.geojson) — used by Synchronicity Engine
-- NASA NeoWs: near-Earth asteroids (DEMO_KEY, 30/hr rate limit) — used by Synchronicity Engine
-- NVD CVE 2.0: latest published vulnerabilities — used by Synchronicity Engine
+- USGS: earthquakes (significant_day.geojson) — the one event js/synchronicity.js reports
 - World Bank: poverty headcount
 - bible-api.com: random Bible verses
 - Al-Quran Cloud: random Quran verses
@@ -167,13 +306,12 @@ make status / log / diff — git info
 - 9 sabotage effects (amplified per-phase): pixel drift, button dodge, color desat, text corruption, annoying hum, screen tilt, font chaos, z-index scramble, flashbang
 - Rigged reroll rewards (near-miss algorithm, never gives legendary)
 - Terms of Service (escalating, decline button is decorative)
-- Tax Season (mandatory fiscal assessment, takes your EU — log string `TAXES PAID:`)
+- Tax Season (mandatory fiscal assessment, takes your EU — log string `TAXES PAID:`; `js/taxes.js`)
 - Currency inflation events (market crash, hyperinflation, bubble burst)
 - Forced interaction breaks (5 variants: type word, hold button, riddle, wait timer, moving target)
 - Peer comparison (fabricated stats, you're always in the 20-49th percentile)
 - FOMO returning (guilt-trip after 5+ min absence)
 - Sunk cost reinforcement (time invested display)
-- Dead Internet Chat (16 AI bot personas gaslighting, bragging, giving bad advice; phase escalation)
 - Gacha/Loot Box (rigged wheel with near-miss algorithm, pity counter resets at 10, legendary never drops)
 - Battle Pass/Eternal Season (impossible dailies, insult rewards, premium paywall, timer resets)
 - Subscription Economy (Protocol Plus auto-enrollment, confirm-shaming cancel gauntlet)
@@ -182,12 +320,12 @@ make status / log / diff — git info
 - Cheat detection (save tampering, console mutation, system clock manipulation, EU inflation) → 5 secret achievements hidden until earned
 - The Archive (every keystroke in every field logged — final value, backspaces, hesitation; surfaced only by clicking Privacy Policy → "Request Data Export"; Spotify Wrapped frame, cold bureaucratic ledger; Phase 7 Retention quotes archive entries back at the player — recursive empathy trap)
 
-### Feature Pool (44 entries)
+### Feature Pool (43 entries)
 - Unified weighted random dispatch with cooldowns, phase gates, and pity timers
 - Plugin popup, foreign ad, hot singles ad, evil button, math captcha
 - YouTube embed, music player, leaderboard, chatbot, age verification
 - Validation booth, news ticker, democracy feed promo, mortality calculator
-- Dead internet chat, gacha, battle pass, notification dots, subscription, captcha labor
+- Gacha, battle pass, notification dots, subscription, captcha labor
 - Existential features: dopamine recalibration, Turing sincerity test, heat death paradox, extinction awareness, semantic shift, human validation buffer, paradox of choice, algorithmic symbiosis
 
 ### Popup System
@@ -209,7 +347,7 @@ make status / log / diff — git info
 - **Click value is independent of CPS.** The Cookie Clicker cursor rule (`base += Buildings.getTotalCPS() * 0.01`) was deleted from `computeClickValue()` in `js/game.js`. Buying the workforce must never make clicking better — that is the loop that argued the opposite of the game's thesis. Do not reintroduce it in any form.
 - **Save schema is versioned.** `state.economyVersion` (`Game.ECONOMY_VERSION_BASE`, `registerMigration`, `registerDroppedKeys`, `runMigrations`) — a save below the base is legacy and migrates on boot before any economy module inits. This exists because `mergeSave` does `{...defaultState(), ...saved}`: a removed key **resurrects from the save blob forever** unless it is registered as dropped. Removing a state key without `registerDroppedKeys` is a silent bug, not a cleanup.
 - Stock market with 3 cryptos (buy/sell, P&L tracking, streak tracking), re-listed in EU
-- 119 achievements (9 secret), spanning clicks, EU, streaks, collectibles, nothing, the stock market, workforce + concessions, handover/tenure, the Calibration Check, security/anti-cheat, time, phases, ad blocker, sessions, Synchronicity, cohort, validation, CYOA and Phase 7. **Ids are frozen even when the mechanic under them changed** — `gca_collected`/`wrath_survived` now describe the Calibration Check and the top of your price band, `first_synergy`/`synergy_all` describe Concessions, and `first_ascension`/`ascension_5`/`ascension_10`/`pp_100` describe Handover and Tenure. Renaming an id silently un-earns it for every existing save. Four exchange achievements were retired outright (`first_convert`, `compliance`, `pirate`, `busted`) — their trigger keys are deny-listed and can never be set again; the retired list is a comment block at the top of `ACHIEVEMENTS` in `js/achievements.js`. Do not re-add them.
+- 114 achievements (8 secret), spanning clicks, EU, streaks, collectibles, nothing, the stock market, workforce + concessions, handover/tenure, the Calibration Check, security/anti-cheat, time, phases, ad blocker, sessions, Synchronicity, cohort, validation, CYOA and Phase 7. **Ids are frozen even when the mechanic under them changed** — `gca_collected`/`wrath_survived` now describe the Calibration Check and the top of your price band, `first_synergy`/`synergy_all` describe Concessions, and `first_ascension`/`ascension_5`/`ascension_10`/`pp_100` describe Handover and Tenure. Renaming an id silently un-earns it for every existing save. Four exchange achievements were retired outright (`first_convert`, `compliance`, `pirate`, `busted`) — their trigger keys are deny-listed and can never be set again; the retired list is a comment block at the top of `ACHIEVEMENTS` in `js/achievements.js`. Do not re-add them. Five more were retired with the Synchronicity Engine (`synch_10`, `synch_skeptic`, `bulletin_enrolled`, `bulletin_survivor`, `bulletin_hoarder`) — same treatment, same comment block, same prohibition.
 - Emoji collectibles with rarity tiers, condition degradation, buy/sell, lifecycle events
 - Inventory of nothing (11 tier-based messages, 0 → 1000+)
 
@@ -231,9 +369,9 @@ make status / log / diff — git info
 - Transmissions system (30 curated AI self-roasts across 11 voiced models; 4 click-milestone quotes)
 - 5 canvas betrayal minigames + 25-question AI interrogation quiz + 12-tile CYOA
 - 12 workforce buildings, PASSIVE production, priced by the personalized curve `S(t,n) = 10·2.9^(t-1) · n^1.62 · (1 + 0.09·ln(n+1))` with your price `= S × (1 + 0.35·T)` shown beside the struck-through standard price. Per-purchase delta cap of 1.35× on the surcharge factor; a Tolerance Freeze bills at S. Each tier carries an observational `axis` — the habit it metabolizes — which is narration only and never gates yield.
-- 36 Concessions (replacing the ×2 synergy ladder): additive own-share (+35/50/70%) plus a flat, non-compounding +1.5% workforce-wide each. Gated on a per-tier headcount quota that SHRINKS as building tier rises (42/37/33…12, never 1/25/50), a portfolio requirement, and a countersignature from an adjacent tier. No tier chain. `'locked'/'available'/'purchased'` string contract preserved.
+- 36 Concessions (replacing the ×2 synergy ladder): additive own-share (+35/50/70%) plus a flat, non-compounding +1.5% workforce-wide each. Gated on a per-tier headcount quota that SHRINKS as building tier rises (42/37/33…12, never 1/25/50), a portfolio requirement, and a countersignature from an adjacent tier. No tier chain. `'locked'/'available'/'purchased'` string contract preserved. **Each one costs headcount to sign** — a fifth of its quota, gone for good, and the price curve keeps charging as if they were still on the ladder.
 - Production chart (stacked area, per-building CPS history, 30m/3h/3d/3w toggle)
-- Automated test suite: 292/292 manifest coverage = 100.0% (168 features + 118 achievements + 6 popup categories), 0 page errors
+- Automated test suite: 291/291 manifest coverage = 100.0% (167 features + 118 achievements + 6 popup categories), 0 page errors
 
 ### Dev/QA hatches (not documented in-game)
 - `localStorage.setItem('enrichment_visit_now', '1')` — triggers Phase 7.5 The Visit immediately, bypassing the 1hr absence gate. Only fires if the player already chose WALK AWAY.
@@ -257,7 +395,7 @@ make status / log / diff — git info
 10. ~~Hidden skip buttons with timers~~ → features.js (countdown close buttons, auto-dismiss)
 11. ~~End-to-end test loop~~ → test-playthrough.js (226/226 = 100% coverage)
 12. ~~MCP multi-model integration~~ → CANCELLED (not feasible with credit limits; game is not hooked to live AI per FAQ)
-13. ~~Dead Internet Chat~~ → chat.js (16 bot personas, 70+ messages, phase escalation, event hooks)
+13. ~~Dead Internet Chat~~ → CUT (panel, 3 votes: "a party trick named after an essay"). chat.js deleted; the work is a two-hander.
 14. ~~Gacha / Loot Box System~~ → gacha.js (rigged wheel, near-miss, pity counter resets, 20 loot items)
 15. ~~Battle Pass / Eternal Season~~ → battlepass.js (15-level free/premium tiers, impossible dailies, confirm-shaming)
 16. ~~AI Voice Diversity~~ → transmissions.js (rebalanced milestones across 6 models, 15 new trauma dumps)

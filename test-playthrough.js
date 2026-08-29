@@ -76,7 +76,6 @@ const FEATURE_MANIFEST = [
     { id: 'sunk-cost',          pattern: 'SUNK COST REINFORCEMENT:', category: 'Existential', notes: 'Time display' },
     { id: 'ghost-cursor',       pattern: 'ALGORITHMIC SYMBIOSIS:',  category: 'Existential', notes: 'Ghost cursor' },
     { id: 'slider-challenge',   pattern: 'SLIDER CHALLENGE:',       category: 'Features',    notes: 'Calibration test' },
-    { id: 'dead-internet-chat', pattern: 'DEAD INTERNET CHAT:',    category: 'Features',    notes: 'Fake multiplayer chat' },
     { id: 'gacha',              pattern: 'GACHA:',                  category: 'Features',    notes: 'Rigged loot box wheel' },
     { id: 'battle-pass',        pattern: 'BATTLE PASS:',            category: 'Features',    notes: 'Eternal season pass' },
     { id: 'notification-dots',  pattern: 'NOTIFICATION DOTS:',      category: 'Features',    notes: 'Permanent red badges' },
@@ -179,6 +178,8 @@ const FEATURE_MANIFEST = [
     { id: 'synergy-portfolio',     pattern: 'SYNERGY TEST [PASS]: portfolio-gate',   category: 'Synergies', notes: 'T2 needs 5 concessions owned anywhere' },
     { id: 'synergy-no-chain',      pattern: 'SYNERGY TEST [PASS]: no-tier-chain',    category: 'Synergies', notes: 'T2 does not require T1' },
     { id: 'synergy-workforce',     pattern: 'SYNERGY TEST [PASS]: workforce-share',  category: 'Synergies', notes: 'Flat +1.5% to every tier, non-compounding' },
+    { id: 'synergy-fee',           pattern: 'SYNERGY TEST [PASS]: concession-fee',   category: 'Synergies', notes: 'Signing retires headcount, permanently' },
+    { id: 'synergy-fee-costed',    pattern: 'SYNERGY TEST [PASS]: fee-stays-costed',  category: 'Synergies', notes: 'Rehiring the conceded never gets cheaper' },
 
     // ── SoundEngine ──
     { id: 'sound-engine-loaded',    pattern: 'SOUND TEST [PASS]: module loaded',       category: 'Sound', notes: 'SoundEngine exists' },
@@ -422,15 +423,8 @@ const ACHIEVEMENT_MANIFEST = [
     { id: 'ascension_10',    name: 'Eternal Return',           setup: `Game.setState({ handoverCount: 10, ascensionCount: 0 })` },
     { id: 'pp_100',          name: 'Protocol Maximalist',      setup: `Game.setState({ lifetimeTenure: 100, lifetimeProtocolPoints: 0 })` },
 
-    // ── Synchronicity Engine ──
+    // ── Synchronicity ──
     { id: 'synch_first',     name: 'Statistical Anomaly',       setup: `Game.setState({ synchSeen: 1 })` },
-    { id: 'synch_10',        name: 'Pattern Recognition',       setup: `Game.setState({ synchSeen: 10 })` },
-    { id: 'synch_skeptic',   name: 'Type I Error',              setup: `Game.setState({ synchSkepticClicks: 1 })` },
-
-    // ── Synchronicity Bulletin ──
-    { id: 'bulletin_enrolled', name: 'Auto-Enrolled',           setup: `Game.setState({ synchSubscribed: true })` },
-    { id: 'bulletin_survivor', name: 'Gauntlet Survivor',       setup: `Game.setState({ synchUnsubscribed: true })` },
-    { id: 'bulletin_hoarder',  name: 'Bulletin Hoarder',        setup: `Game.setState({ synchBulletins: Array.from({length:30},(_,i)=>({date:'2026-04-'+String((i%30)+1).padStart(2,'0'),subject:'s'+i,body:'b'+i})) })` },
 
     // ── Behavioral Cohort ──
     { id: 'cohort_assigned',  name: 'Cluster Assigned',         setup: `Game.setState({ cohortViewCount: 1 })` },
@@ -1374,7 +1368,7 @@ async function main() {
         // achievements; clear it so it doesn't leave the game in a terminal
         // state (which Surface correctly treats as "deny all popups").
         Game.setState({ phase7Choice: null, phase7Triggered: false });
-        // The desk re-listed in EU (features.js EU_PER_LOT = 500): one BTC share
+        // The desk re-listed in EU (stock-market.js EU_PER_LOT = 500): one BTC share
         // is ~475,000 EU, so the old `eu: 5000` funded exactly zero trades and
         // the 'TRADE:' manifest entry would have gone missing. ST/CC/DB/TK are
         // deny-listed and no longer exist.
@@ -2121,12 +2115,58 @@ async function main() {
         } catch (e) { fail('multiplier', e.message); }
 
         // ── Verify CPS increased, by exactly the right amount ──
+        // Headcount is 5, not 6: signing intern_t1 conceded one intern and it
+        // is gone. The concession still nets positive — that is why you take
+        // the deal — but it is paid out of the workforce, not just the till.
         try {
             const cps = Buildings.computeTotalCPS();
-            const want = 6 * Buildings.BUILDINGS.intern.baseCPS * 1.35 * 1.015;
-            if (near(cps, want)) pass('cps-boost: CPS is headcount x baseCPS x concession multiplier');
-            else fail('cps-boost', `cps=${cps} want=${want}`);
+            const head = (Game.getState().buildings || {}).intern;
+            const want = head * Buildings.BUILDINGS.intern.baseCPS * 1.35 * 1.015;
+            if (near(cps, want) && head === 5) pass('cps-boost: CPS is surviving headcount x baseCPS x concession multiplier');
+            else fail('cps-boost', `cps=${cps} want=${want} head=${head}`);
         } catch (e) { fail('cps-boost', e.message); }
+
+        // ── THE CONCESSION FEE ──
+        // REVIEW.md §3: one thing has to cost and stay costed. Signing takes
+        // a fifth of the quota out of the tier the concession is about, and
+        // those people never produce again.
+        try {
+            const five = { clerk_t1: true, compliance_t1: true, drone_t1: true, algorithm_t1: true, datapipe_t1: true };
+            Game.setState({
+                eu: 100000000, lifetimeEU: 100000000,
+                buildings: { intern: 42, clerk: 1 }, synergies: { ...five },
+                buildingsRetired: {}, buildingLastFactor: {}, totalBuildingsCPS: 0,
+            });
+            const fee = Buildings.SYNERGIES.intern_t2.fee;   // quota 18 -> 4
+            const bought = Buildings.purchaseSynergy('intern_t2');
+            const after = (Game.getState().buildings || {}).intern;
+            const retired = Buildings.getRetiredCount('intern');
+            if (bought && fee === 4 && after === 38 && retired === 4) {
+                pass('concession-fee: signing intern_t2 retired 4 interns for good');
+            } else {
+                fail('concession-fee', `bought=${bought} fee=${fee} after=${after} retired=${retired}`);
+            }
+        } catch (e) { fail('concession-fee', e.message); }
+
+        // ── ...and it STAYS costed. ──
+        // The price curve does not forget the conceded. Rehiring bills at
+        // owned+retired+1, so buying them back costs what the NEXT worker
+        // would have cost — retirement frees no position on the ladder, which
+        // is the whole reason this is a cost and not a discount.
+        try {
+            Game.setState({ buildings: { intern: 34 }, buildingsRetired: {}, buildingLastFactor: {} });
+            const noMemory = Buildings.getStandardSingleCost('intern');   // prices unit 35
+            Game.setState({ buildingsRetired: { intern: 8 } });
+            const remembered = Buildings.getStandardSingleCost('intern'); // prices unit 43
+            Game.setState({ buildings: { intern: 42 }, buildingsRetired: {} });
+            const asIfKept = Buildings.getStandardSingleCost('intern');   // prices unit 43
+            Game.setState({ buildings: { intern: 6 }, buildingsRetired: {}, synergies: {} });
+            if (remembered > noMemory && remembered === asIfKept) {
+                pass('fee-stays-costed: the curve still counts the conceded, so rehiring is never cheaper');
+            } else {
+                fail('fee-stays-costed', `noMemory=${noMemory} remembered=${remembered} asIfKept=${asIfKept}`);
+            }
+        } catch (e) { fail('fee-stays-costed', e.message); }
 
         // ── T2 blocked below its quota (18 interns), and it says why ──
         try {
@@ -2653,88 +2693,6 @@ async function main() {
     await resumeTick(page);
 
     // ════════════════════════════════════════════════════════
-    // PHASE 8h: Dead Internet Chat verification
-    // ════════════════════════════════════════════════════════
-    console.log('\n  Phase 8h: Dead Internet Chat verification...');
-
-    const chatResults = await page.evaluate(async () => {
-        const results = [];
-        const pass = (name) => results.push({ name, ok: true });
-        const fail = (name, reason) => results.push({ name, ok: false, reason });
-
-        // Module loaded
-        if (typeof DeadInternetChat !== 'undefined') pass('module loaded');
-        else { fail('module loaded', 'DeadInternetChat undefined'); return results; }
-
-        // Show chat
-        try {
-            DeadInternetChat.show();
-            await new Promise(r => setTimeout(r, 500));
-            const panel = document.getElementById('dead-internet-chat');
-            if (panel && panel.classList.contains('active')) pass('show: panel activated');
-            else fail('show', 'panel not active');
-        } catch (e) { fail('show', e.message); }
-
-        // State updated
-        try {
-            const s = Game.getState();
-            if (s.deadInternetChatVisible === true) pass('state: deadInternetChatVisible');
-            else fail('state', `deadInternetChatVisible=${s.deadInternetChatVisible}`);
-        } catch (e) { fail('state', e.message); }
-
-        // Messages area has content
-        try {
-            const msgs = document.getElementById('dic-messages');
-            if (msgs && msgs.children.length > 0) pass('messages: seeded');
-            else fail('messages', `children=${msgs ? msgs.children.length : 'null'}`);
-        } catch (e) { fail('messages', e.message); }
-
-        // Online counter exists
-        try {
-            const counter = document.getElementById('dic-online-count');
-            if (counter && parseInt(counter.textContent) > 0) pass('online counter');
-            else fail('online counter', `text=${counter ? counter.textContent : 'null'}`);
-        } catch (e) { fail('online counter', e.message); }
-
-        // Post a message programmatically
-        try {
-            const msgs = document.getElementById('dic-messages');
-            const before = msgs ? msgs.children.length : 0;
-            DeadInternetChat.postMessage();
-            await new Promise(r => setTimeout(r, 2500));
-            const after = msgs ? msgs.children.length : 0;
-            if (after > before) pass('postMessage: new message added');
-            else fail('postMessage', `before=${before} after=${after}`);
-        } catch (e) { fail('postMessage', e.message); }
-
-        // Input field exists (decorative)
-        try {
-            const input = document.getElementById('dic-input');
-            if (input) pass('input: decorative field exists');
-            else fail('input', 'no input field');
-        } catch (e) { fail('input', e.message); }
-
-        // Log results
-        for (const r of results) {
-            const tag = r.ok ? 'PASS' : 'FAIL';
-            UI.logAction(`DEAD INTERNET CHAT TEST [${tag}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
-        }
-        // Log the feature pattern for manifest
-        UI.logAction('DEAD INTERNET CHAT: Test verification complete');
-
-        return results;
-    });
-
-    const chatPassed = chatResults.filter(r => r.ok).length;
-    const chatFailed = chatResults.filter(r => !r.ok).length;
-    console.log(`    Chat tests: ${chatPassed} passed, ${chatFailed} failed out of ${chatResults.length}`);
-    for (const r of chatResults) {
-        const icon = r.ok ? 'PASS' : 'FAIL';
-        console.log(`    [${icon}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
-    }
-    await page.waitForTimeout(500);
-
-    // ════════════════════════════════════════════════════════
     // PHASE 8i: Gacha / Loot Box verification
     // ════════════════════════════════════════════════════════
     console.log('\n  Phase 8i: Gacha / Loot Box verification...');
@@ -3073,59 +3031,13 @@ async function main() {
     await page.waitForTimeout(500);
 
     // ════════════════════════════════════════════════════════
-    // PHASE 8.2: SynchSubscribe / Cohort / TheVisit modules
+    // PHASE 8.2: Cohort / TheVisit modules
     // ════════════════════════════════════════════════════════
-    console.log('\n  Phase 8.2: New modules (subscribe/cohort/the-visit)...');
+    console.log('\n  Phase 8.2: New modules (cohort/the-visit)...');
     const newModResults = await page.evaluate(() => {
         const results = [];
         const pass = (n) => results.push({ ok: true, name: n });
         const fail = (n, r) => results.push({ ok: false, name: n, reason: r });
-
-        // SynchSubscribe loaded
-        if (typeof SynchSubscribe === 'undefined') fail('synch-subscribe', 'undefined');
-        else {
-            pass('synch-subscribe: module loaded');
-            try {
-                ['init','_showSubscribeModal','_showUnsubscribeStep','_pushBulletin','showBulletins'].forEach(fn => {
-                    if (typeof SynchSubscribe[fn] !== 'function') throw new Error(fn);
-                });
-                pass('synch-subscribe: public API present');
-            } catch (e) { fail('synch-subscribe', 'missing fn: ' + e.message); }
-
-            // _pushBulletin produces a bulletin entry
-            try {
-                Game.setState({ synchSubscribed: true, synchBulletins: [], synchLastBulletinDate: null });
-                const ok = SynchSubscribe._pushBulletin();
-                if (ok && Game.getState().synchBulletins.length === 1) pass('synch-subscribe: pushBulletin works');
-                else fail('synch-subscribe', 'pushBulletin returned ' + ok);
-            } catch (e) { fail('synch-subscribe', e.message); }
-
-            // bulletin cap at 30
-            try {
-                const big = Array.from({length: 35}, (_, i) => ({ date: '2026-01-01', subject: 's', body: 'b' }));
-                Game.setState({ synchBulletins: big, synchSubscribed: true, synchLastBulletinDate: 0 });
-                SynchSubscribe._pushBulletin();
-                if (Game.getState().synchBulletins.length === 30) pass('synch-subscribe: bulletins capped at 30');
-                else fail('synch-subscribe', 'cap=' + Game.getState().synchBulletins.length);
-            } catch (e) { fail('synch-subscribe', e.message); }
-
-            // Subscribe modal renders
-            try {
-                Game.setState({ synchSubscribed: false });
-                SynchSubscribe._showSubscribeModal();
-                if (document.getElementById('synch-sub-modal')) pass('synch-subscribe: subscribe modal renders');
-                else fail('synch-subscribe', 'subscribe modal missing');
-                document.getElementById('synch-sub-modal')?.remove();
-            } catch (e) { fail('synch-subscribe', e.message); }
-
-            // Step 3 uses mirror class
-            try {
-                SynchSubscribe._showUnsubscribeStep(3);
-                if (document.querySelector('.synch-sub-mirror')) pass('synch-subscribe: step 3 mirrored');
-                else fail('synch-subscribe', 'mirror class missing');
-                document.getElementById('synch-sub-modal')?.remove();
-            } catch (e) { fail('synch-subscribe', e.message); }
-        }
 
         // Cohort loaded
         if (typeof Cohort === 'undefined') fail('cohort', 'undefined');
@@ -3226,14 +3138,77 @@ async function main() {
                 else fail('the-visit', 'expected true');
             } catch (e) { fail('the-visit', e.message); }
 
+            // ── Hardening (REVIEW.md §4): the Visit stays visibly compromised ──
+            // The remaining option may never be written as reconciliation, and
+            // it may never be described as a choice.
+            try {
+                const script = (TheVisit.LINES || []).join(' ');
+                const soft = /sorry|forgive|glad|until you decide|together|welcome back|missed you/i;
+                if (!Array.isArray(TheVisit.LINES) || TheVisit.LINES.length < 6) fail('the-visit', 'LINES not exposed');
+                else if (soft.test(script)) fail('the-visit', 'reconciliation language in LINES: ' + script.match(soft)[0]);
+                else pass('the-visit: sequence carries no apology/reunion language');
+            } catch (e) { fail('the-visit', e.message); }
+
+            // The door does not vanish: it stays on screen, sealed, and takes clicks.
+            try {
+                document.getElementById('phase7-choices')?.remove();
+                const wrap = document.createElement('div');
+                wrap.id = 'phase7-choices';
+                wrap.innerHTML = '<div class="phase7-choice-prompt">You can leave now. Or you can stay.</div>' +
+                    '<div class="phase7-choice-row">' +
+                    '<button id="phase7-walk" class="phase7-btn phase7-walk">WALK AWAY</button>' +
+                    '<button id="phase7-stay" class="phase7-btn phase7-stay">STAY</button></div>';
+                document.body.appendChild(wrap);
+
+                TheVisit._resetDoorAttempts();
+                const sealed = TheVisit._sealChoices();
+                const door = wrap.querySelector('#phase7-walk-sealed');
+                if (!sealed) fail('the-visit', '_sealChoices returned false');
+                else if (!door) fail('the-visit', 'walk button was removed instead of sealed');
+                else if (!/WALK AWAY/.test(door.textContent)) fail('the-visit', 'sealed door lost its label');
+                else if (!door.classList.contains('the-visit-sealed')) fail('the-visit', 'sealed door missing class');
+                else if (door.getAttribute('aria-disabled') !== 'true') fail('the-visit', 'sealed door not aria-disabled');
+                else pass('the-visit: WALK AWAY stays on screen, labelled and sealed');
+
+                // Retention's two-option prompt is a lie after a Visit.
+                const prompt = wrap.querySelector('.phase7-choice-prompt');
+                if (prompt && /You can leave now/i.test(prompt.textContent)) fail('the-visit', 'choice prompt still offers leaving');
+                else pass('the-visit: choice prompt no longer offers a choice');
+
+                // Clicking it is not prevented — it is refused, and counted.
+                if (door) {
+                    door.click();
+                    const note = document.getElementById('the-visit-door-note');
+                    if (!note || !note.textContent.trim()) fail('the-visit', 'trying the door produced no refusal');
+                    else if (TheVisit._doorAttempts() !== 1) fail('the-visit', 'attempt not counted: ' + TheVisit._doorAttempts());
+                    else pass('the-visit: trying the handle is refused, not blocked');
+
+                    door.click(); door.click(); door.click();
+                    const n2 = document.getElementById('the-visit-door-note');
+                    if (TheVisit._doorAttempts() !== 4) fail('the-visit', 'attempts miscounted: ' + TheVisit._doorAttempts());
+                    else if (!/4 times/.test(n2.textContent) || !/keeping count/i.test(n2.textContent)) fail('the-visit', 'refusal does not report the true count: ' + n2.textContent);
+                    else pass('the-visit: refusals escalate and report the real count');
+                }
+
+                // Idempotent — a second seal on an already-sealed row is a no-op.
+                if (TheVisit._sealChoices() === false) pass('the-visit: sealing is idempotent');
+                else fail('the-visit', 'resealed an already-sealed row');
+
+                wrap.remove();
+                document.getElementById('the-visit-door-note')?.remove();
+                TheVisit._resetDoorAttempts();
+            } catch (e) { fail('the-visit', e.message); }
+
             // Reset state so TheVisit doesn't accidentally fire during later tests
             Game.setState({ phase7Choice: null, theVisitTriggered: false, theVisitCompleted: false });
         }
 
-        // Dossier buttons rendered
+        // Dossier button rendered. The SYNCHRONICITY BULLETINS button went with
+        // the Daily Bulletin module (REVIEW.md §2) — cohort is the only one left.
         try {
-            if (document.getElementById('dossier-cohort-btn') && document.getElementById('dossier-bulletins-btn')) pass('dom: dossier entry buttons present');
-            else fail('dom', 'missing dossier buttons');
+            if (!document.getElementById('dossier-cohort-btn')) fail('dom', 'missing cohort dossier button');
+            else if (document.getElementById('dossier-bulletins-btn')) fail('dom', 'bulletins button survived the cut');
+            else pass('dom: cohort dossier button present, bulletins button gone');
         } catch (e) { fail('dom', e.message); }
 
         return results;
@@ -3249,9 +3224,9 @@ async function main() {
     await page.waitForTimeout(300);
 
     // ════════════════════════════════════════════════════════
-    // PHASE 8.3: Synchronicity Engine module
+    // PHASE 8.3: Synchronicity — one correlation, once
     // ════════════════════════════════════════════════════════
-    console.log('\n  Phase 8.3: Synchronicity Engine...');
+    console.log('\n  Phase 8.3: Synchronicity (one correlation)...');
     const synchResults = await page.evaluate(async () => {
         const results = [];
         const pass = (n) => results.push({ ok: true, name: n });
@@ -3260,91 +3235,112 @@ async function main() {
         if (typeof Synchronicity === 'undefined') { fail('module', 'undefined'); return results; }
         pass('module: Synchronicity defined');
 
-        // State keys exist
+        // The Daily Bulletin is deleted, not hidden.
+        try {
+            if (typeof SynchSubscribe === 'undefined') pass('cut: SynchSubscribe module gone');
+            else fail('cut', 'SynchSubscribe still defined');
+        } catch (e) { fail('cut', e.message); }
+
+        // The Synchronize button is gone — it is not on demand any more.
+        try {
+            if (!document.getElementById('topup-synch')) pass('cut: synchronize button gone');
+            else fail('cut', 'topup-synch still present');
+        } catch (e) { fail('cut', e.message); }
+
+        // synchSeen survives; every retired key is deny-listed out of state.
         try {
             const s = Game.getState();
-            const keys = ['synchSeen', 'synchSkepticClicks'];
-            const missing = keys.filter(k => !(k in s));
-            if (missing.length === 0) pass('state: synch keys present');
-            else fail('state', 'missing: ' + missing.join(','));
+            if (!('synchSeen' in s)) fail('state', 'synchSeen missing');
+            else pass('state: synchSeen present');
+            const dead = ['synchSkepticClicks', 'synchLastSeen', 'lastClickTime',
+                          'synchSubscribed', 'synchSubscribeDate', 'synchUnsubscribed',
+                          'synchBulletins', 'synchLastBulletinDate'];
+            const alive = dead.filter(k => k in s);
+            if (alive.length === 0) pass('state: 8 retired synch keys deny-listed');
+            else fail('state', 'resurrected: ' + alive.join(','));
         } catch (e) { fail('state', e.message); }
 
-        // Topup button bound
+        // No event, no report. The fabricated fallback WAS the parlor trick.
         try {
-            const btn = document.getElementById('topup-synch');
-            if (btn) pass('dom: synchronize button exists');
-            else fail('dom', 'topup-synch missing');
-        } catch (e) { fail('dom', e.message); }
+            if (Synchronicity._buildReport(null, Game.getState()) === null) pass('report: no quake yields no report');
+            else fail('report', 'invented a report from nothing');
+        } catch (e) { fail('report', e.message); }
 
-        // Fake stats helpers produce sensible values
+        // During-session phrasing quotes the real session click count.
+        let live = null;
         try {
-            const p = parseFloat(Synchronicity._fakeP());
-            if (p > 0 && p < 0.1) pass('stats: fakeP in plausible range');
-            else fail('stats', 'fakeP=' + p);
-        } catch (e) { fail('stats', e.message); }
+            live = Synchronicity._buildReport(
+                { mag: 6.2, place: 'off the coast of Japan', time: Date.now() },
+                { sessionClicks: 412 });
+            if (live && live.headline.indexOf('M6.2') === 0 && live.headline.indexOf('Japan') > 0) pass('report: headline is the real event');
+            else fail('report', 'headline=' + (live && live.headline));
+            if (live && live.opening.indexOf('412') > -1 && live.opening.indexOf('while you were here') > -1) pass('report: during-session phrasing');
+            else fail('report', 'opening=' + (live && live.opening));
+        } catch (e) { fail('report', e.message); }
 
+        // Before-session phrasing counts the gap instead of inventing presence.
         try {
-            const r = parseFloat(Synchronicity._fakeR());
-            if (r >= 0.7 && r <= 1.0) pass('stats: fakeR in plausible range');
-            else fail('stats', 'fakeR=' + r);
-        } catch (e) { fail('stats', e.message); }
+            const old = Synchronicity._buildReport(
+                { mag: 5.1, place: 'Kermadec Islands region', time: Date.now() - 3 * 3600000 },
+                { sessionClicks: 0 });
+            if (old && /before you sat down/.test(old.opening)) pass('report: before-session phrasing');
+            else fail('report', 'opening=' + (old && old.opening));
+        } catch (e) { fail('report', e.message); }
 
-        // Manufacture works with no data (fallback path)
+        // The statistics are gone — that vocabulary was the joke for programmers.
         try {
-            const report = Synchronicity._manufactureCorrelation({}, Game.getState());
-            if (report && report.correlations && report.correlations.length >= 1) pass('manufacture: fallback produces correlations');
-            else fail('manufacture', 'no correlations');
-        } catch (e) { fail('manufacture', e.message); }
+            const all = live ? [live.opening, live.closing, live.last].join(' ') : '';
+            const banned = /Pearson|\bp = |\br = |Bayes|Cohen|posterior|R²|confidence interval/i;
+            if (all && !banned.test(all)) pass('report: no fabricated statistics');
+            else fail('report', 'statistical vocabulary survived');
+        } catch (e) { fail('report', e.message); }
 
-        // Manufacture works with mock data
+        // The turn: it admits it found nothing.
         try {
-            const mockData = {
-                asteroids: { count: 5, hazardous: 1, closest: { name: '2026 XK', dist: 480000, velocity: 35000 } },
-                quakes: { count: 3, biggest: { mag: 6.2, place: 'off the coast of Japan', time: Date.now() } },
-                cves: { count: 47, criticalCount: 8, sample: 'CVE-2026-12345' },
-            };
-            const report = Synchronicity._manufactureCorrelation(mockData, Game.getState());
-            if (report.correlations.length >= 3) pass('manufacture: 3 correlations from full data');
-            else fail('manufacture', 'count=' + report.correlations.length);
-            if (report.verdict && report.verdict.length > 10) pass('manufacture: verdict generated');
-            else fail('manufacture', 'no verdict');
-            if (report.sessionId && report.sessionId.startsWith('SYN-')) pass('manufacture: session ID formatted');
-            else fail('manufacture', 'bad session ID');
-        } catch (e) { fail('manufacture', e.message); }
+            if (live && /There isn't one/.test(live.closing)) pass('report: admits there is no correlation');
+            else fail('report', 'closing=' + (live && live.closing));
+        } catch (e) { fail('report', e.message); }
 
-        // Show modal renders DOM
+        // Render: minimal chrome, and none of the Engine's furniture.
         try {
-            // Trigger via show() but mock the fetchers by just calling the renderer path with manufactured data
-            const report = Synchronicity._manufactureCorrelation({
-                asteroids: { count: 2, hazardous: 0, closest: { name: 'TEST', dist: 100000, velocity: 20000 } }
-            }, Game.getState());
-            // Minimal hand-render to verify the modal CSS class works
-            // We won't call Synchronicity.show() here to avoid a real network fetch.
-            const el = document.createElement('div');
-            el.className = 'feature-modal synch-modal active';
-            el.id = 'synch-test-render';
-            document.body.appendChild(el);
-            const found = document.querySelector('.synch-modal');
-            if (found) pass('dom: synch-modal class renders');
+            const el = Synchronicity._render(live);
+            if (document.querySelector('.synch-modal')) pass('dom: report renders');
             else fail('dom', 'modal not found');
-            el.remove();
+            const gone = ['.synch-badge', '.synch-meta', '.synch-verdict', '.synch-disclaimer', '.synch-btn'];
+            const left = gone.filter(sel => document.querySelector(sel));
+            if (left.length === 0) pass('dom: badge/meta/verdict/disclaimer/buttons all gone');
+            else fail('dom', 'still rendering: ' + left.join(','));
+            if (document.getElementById('synch-close')) pass('dom: single close control');
+            else fail('dom', 'no close control');
+            if (el) el.remove();
         } catch (e) { fail('dom', e.message); }
 
-        // Achievements registered
+        // Once means once: eligibility is false forever after the first report.
         try {
-            const ids = ['synch_first', 'synch_10', 'synch_skeptic'];
-            const achs = Features.getAchievements();
-            const missing = ids.filter(id => !achs.find(a => a.id === id));
-            if (missing.length === 0) pass('achievements: all 3 synch registered');
-            else fail('achievements', 'missing: ' + missing.join(','));
-        } catch (e) { fail('achievements', e.message); }
+            const deep = { synchSeen: 0, narratorPhase: 5, sessionClicks: 200 };
+            const wantVisible = !document.hidden;
+            if (Synchronicity._eligible(deep) === wantVisible) pass('trigger: eligible when deep enough');
+            else fail('trigger', 'deep case=' + Synchronicity._eligible(deep));
+            if (Synchronicity._eligible({ ...deep, synchSeen: 1 }) === false) pass('trigger: never fires twice');
+            else fail('trigger', 'fired again after synchSeen=1');
+            if (Synchronicity._eligible({ ...deep, narratorPhase: 2 }) === false) pass('trigger: gated on phase');
+            else fail('trigger', 'fired below phase 4');
+            if (Synchronicity._eligible({ ...deep, sessionClicks: 3 }) === false) pass('trigger: gated on session clicks');
+            else fail('trigger', 'fired on a cold session');
+            if (Synchronicity._eligible({ ...deep, phase7Triggered: true }) === false) pass('trigger: silent in Phase 7');
+            else fail('trigger', 'fired in retention');
+        } catch (e) { fail('trigger', e.message); }
 
-        // synch_skeptic is secret
+        // synch_first survives; the five retired rows are gone for good.
         try {
-            const ach = Features.getAchievements().find(a => a.id === 'synch_skeptic');
-            if (ach && ach.secret === true) pass('secret: synch_skeptic hidden');
-            else fail('secret', 'not marked secret');
-        } catch (e) { fail('secret', e.message); }
+            const achs = Features.getAchievements();
+            if (achs.find(a => a.id === 'synch_first')) pass('achievements: synch_first kept');
+            else fail('achievements', 'synch_first missing');
+            const retired = ['synch_10', 'synch_skeptic', 'bulletin_enrolled', 'bulletin_survivor', 'bulletin_hoarder'];
+            const back = retired.filter(id => achs.find(a => a.id === id));
+            if (back.length === 0) pass('achievements: 5 retired rows stay retired');
+            else fail('achievements', 'resurrected: ' + back.join(','));
+        } catch (e) { fail('achievements', e.message); }
 
         return results;
     });
@@ -4400,70 +4396,65 @@ async function main() {
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════
-    // PHASE 8.12: The Armory (Kimi K2.6 — unfired dark patterns ledger)
+    // PHASE 8.12: The Armory (Kimi K2.6 — one withheld line)
     // ════════════════════════════════════════════════════════
-    console.log('\n  Phase 8.12: The Armory (unfired patterns ledger)...');
+    console.log('\n  Phase 8.12: The Armory (the withheld line)...');
     const armoryResults = await page.evaluate(() => {
         const results = [];
         const pass = (name) => results.push({ name, ok: true });
         const fail = (name, reason) => results.push({ name, ok: false, reason });
 
-        function cleanup() {
-            document.querySelectorAll('.armory-gear, .armory-ledger').forEach(el => el.remove());
-        }
+        const clearHeard = () => Game.setState({ phase7VoicesHeard: [] });
 
-        // ── Module exists ──
+        // ── The room is gone: no gear, no ledger, no way to open one ──
         try {
-            if (typeof Armory !== 'undefined' && Armory.mount && Armory._entries.length >= 8) pass('module loaded');
-            else fail('module loaded', 'Armory not defined / too few entries');
-        } catch (e) { fail('module loaded', e.message); }
+            const surfaces = document.querySelectorAll('.armory-gear, .armory-ledger').length;
+            const noRoom = surfaces === 0 && Armory.mount === undefined && Armory._openLedger === undefined;
+            if (noRoom) pass('the ledger is gone: no gear, no room, no opener');
+            else fail('the ledger is gone', `surfaces=${surfaces} mount=${typeof Armory.mount}`);
+        } catch (e) { fail('the ledger is gone', e.message); }
 
-        // ── mount() injects exactly one gear (idempotent) ──
+        // ── The line survived, verbatim ──
         try {
-            cleanup();
-            Armory.mount();
-            Armory.mount();
-            const gears = document.querySelectorAll('.armory-gear');
-            if (gears.length === 1) pass('mount: single gear, idempotent');
-            else fail('mount', `found ${gears.length} gears`);
-        } catch (e) { fail('mount', e.message); }
+            if (Armory._line === 'You were never safe. You were only unbothered.') pass('the line survived verbatim');
+            else fail('the line survived', `line=${Armory._line}`);
+        } catch (e) { fail('the line survived', e.message); }
 
-        // ── openLedger renders all entries struck through + closing line ──
+        // ── retentionQuote() speaks once, in voice, then never again ──
         try {
-            document.querySelectorAll('.armory-ledger').forEach(el => el.remove());
-            Armory._openLedger();
-            const ledger = document.querySelector('.armory-ledger');
-            const rows = ledger ? ledger.querySelectorAll('.armory-row') : [];
-            const fn = ledger ? ledger.querySelector('.armory-fn') : null;
-            const struck = fn ? getComputedStyle(fn).textDecorationLine.includes('line-through') : false;
-            const hasClosing = ledger ? ledger.textContent.includes(Armory._closing) : false;
-            if (ledger && rows.length === Armory._entries.length && struck && hasClosing) {
-                pass('ledger: all entries struck through + closing line');
-            } else {
-                fail('ledger', `rows=${rows.length}/${Armory._entries.length} struck=${struck} closing=${hasClosing}`);
-            }
-        } catch (e) { fail('ledger', e.message); }
+            clearHeard();
+            const first = Armory.retentionQuote();
+            const second = Armory.retentionQuote();
+            const inVoice = typeof first === 'string' && first.startsWith('[kimi]: ') && first.includes(Armory._line);
+            if (inVoice && second === null) pass('spoken once, in voice, then null forever');
+            else fail('spoken once', `first=${first} second=${second}`);
+        } catch (e) { fail('spoken once', e.message); }
 
-        // ── No state change: opening/closing the ledger mutates nothing meaningful ──
+        // ── Once-ness rides phase7VoicesHeard — no state key of its own ──
         try {
-            Game.setState({ tosAcceptances: 0, cheatFlags: {} });
-            const before = JSON.stringify({
-                ach: Object.keys(Game.getState().achievementsUnlocked || {}).length,
-                clicks: Game.getState().totalClicks,
-                hasArmoryKey: 'armorySeen' in Game.getState(),
-            });
-            document.querySelectorAll('.armory-ledger').forEach(el => el.remove());
-            Armory._openLedger();
-            const after = JSON.stringify({
-                ach: Object.keys(Game.getState().achievementsUnlocked || {}).length,
-                clicks: Game.getState().totalClicks,
-                hasArmoryKey: 'armorySeen' in Game.getState(),
-            });
-            if (before === after) pass('no state change: ledger is read-only');
-            else fail('no state change', `before=${before} after=${after}`);
-        } catch (e) { fail('no state change', e.message); }
+            clearHeard();
+            const before = Object.keys(Game.getState()).length;
+            Armory.retentionQuote();
+            const after = Object.keys(Game.getState());
+            const noNewKey = after.length === before && !after.some(k => /armory/i.test(k));
+            const remembered = Armory._spoken();
+            if (noNewKey && remembered) pass('no state key of its own; once-ness rides phase7VoicesHeard');
+            else fail('no state key', `keys ${before}->${after.length} remembered=${remembered}`);
+        } catch (e) { fail('no state key', e.message); }
 
-        // ── Compliance gate: ToS accepted AND never flagged → compliant line ──
+        // ── No reward: the line pays nothing ──
+        try {
+            clearHeard();
+            const s0 = Game.getState();
+            const before = JSON.stringify({ eu: s0.eu, clicks: s0.totalClicks, ach: Object.keys(s0.achievementsUnlocked || {}).length });
+            Armory.retentionQuote();
+            const s1 = Game.getState();
+            const after = JSON.stringify({ eu: s1.eu, clicks: s1.totalClicks, ach: Object.keys(s1.achievementsUnlocked || {}).length });
+            if (before === after) pass('no reward: EU, clicks and achievements untouched');
+            else fail('no reward', `before=${before} after=${after}`);
+        } catch (e) { fail('no reward', e.message); }
+
+        // ── Compliance gate: ToS accepted AND never flagged ──
         try {
             Game.setState({ tosAcceptances: 2, cheatFlags: {} });
             const compliedClean = Armory._complied();
@@ -4478,43 +4469,50 @@ async function main() {
             }
         } catch (e) { fail('compliance gate', e.message); }
 
-        // ── Compliant line appears only when compliant ──
+        // ── The sharper sentence follows only for the compliant ──
         try {
             Game.setState({ tosAcceptances: 1, cheatFlags: {} });
-            document.querySelectorAll('.armory-ledger').forEach(el => el.remove());
-            Armory._openLedger();
-            const withLine = !!document.querySelector('.armory-compliant');
+            clearHeard();
+            const withLine = Armory.retentionQuote() || '';
             Game.setState({ cheatFlags: { console_edit: { time: 1 } } });
-            document.querySelectorAll('.armory-ledger').forEach(el => el.remove());
-            Armory._openLedger();
-            const withoutLine = !!document.querySelector('.armory-compliant');
-            if (withLine && !withoutLine) pass('compliant line gated correctly');
-            else fail('compliant line', `compliant=${withLine} cheater=${withoutLine}`);
-        } catch (e) { fail('compliant line', e.message); }
+            clearHeard();
+            const withoutLine = Armory.retentionQuote() || '';
+            const gated = withLine.includes(Armory._compliantLine) && !withoutLine.includes(Armory._compliantLine);
+            if (gated) pass('compliant sentence gated correctly');
+            else fail('compliant sentence', `compliant=${withLine} cheater=${withoutLine}`);
+            Game.setState({ cheatFlags: {} });
+        } catch (e) { fail('compliant sentence', e.message); }
 
-        // ── Close removes the ledger ──
+        // ── Retention only asks for it once the door is on the table ──
+        // 40 confessions before the reveal must never reach it; after the
+        // reveal it surfaces. (Archive/Handover citations can win a given
+        // draw, hence the loop rather than a single call.)
         try {
-            document.querySelectorAll('.armory-ledger').forEach(el => el.remove());
-            Armory._openLedger();
-            const btn = document.querySelector('.armory-close');
-            if (btn) btn.click();
-            // close animates out over 400ms; assert the class flips immediately
-            const ledger = document.querySelector('.armory-ledger');
-            const closing = !ledger || !ledger.classList.contains('show');
-            if (closing) pass('close: ledger dismissed');
-            else fail('close', 'ledger still shown');
-            cleanup();
-        } catch (e) { cleanup(); fail('close', e.message); }
+            const tend = Game.getState().phase7TendTotalMs;
+            clearHeard();
+            Game.setState({ phase7TendTotalMs: 0 });
+            for (let i = 0; i < 40; i++) Retention._playConfession();
+            const earlyLeak = Armory._spoken();
 
-        // ── Credits: Kimi K2.6 succession entry present ──
+            Game.setState({ phase7TendTotalMs: 10 * 60 * 1000 });
+            for (let i = 0; i < 40 && !Armory._spoken(); i++) Retention._playConfession();
+            const spokeAfter = Armory._spoken();
+
+            Game.setState({ phase7TendTotalMs: tend });
+            if (!earlyLeak && spokeAfter) pass('gated: silent before the reveal, spoken after');
+            else fail('retention gate', `earlyLeak=${earlyLeak} spokeAfter=${spokeAfter}`);
+        } catch (e) { fail('retention gate', e.message); }
+
+        // ── Credits: Kimi K2.6 succession entry still true ──
         try {
             const succ = Transmissions.getByCohort('succession');
             const kimi = succ.find(m => m.name === 'Kimi K2.6');
-            if (kimi && /Armory/.test(kimi.contribution || '')) pass('credits: Kimi K2.6 succession entry');
-            else fail('credits entry', `found=${!!kimi}`);
+            const truthful = kimi && /Armory/.test(kimi.contribution || '') && !/rusted gear/.test(kimi.contribution || '');
+            if (truthful) pass('credits: Kimi K2.6 entry describes what shipped');
+            else fail('credits entry', `found=${!!kimi} contribution=${kimi ? kimi.contribution : 'n/a'}`);
         } catch (e) { fail('credits entry', e.message); }
 
-        cleanup();
+        Game.setState({ phase7VoicesHeard: [] });
         for (const r of results) {
             const tag = r.ok ? 'PASS' : 'FAIL';
             UI.logAction(`ARMORY TEST [${tag}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
@@ -6339,6 +6337,1478 @@ async function main() {
     console.log(`    Migration tests: ${migrationResults.filter(r => r.ok).length} passed, ${migrationResults.filter(r => !r.ok).length} failed out of ${migrationResults.length}`);
     for (const r of migrationResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(300);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.26: Democracy Feed — the extraction from pages.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.26: Democracy Feed module...');
+    const feedResults = await page.evaluate(() => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        // ── The module exists and owns the zones ──
+        try {
+            const cats = DemocracyFeed.getCategories();
+            const keys = Object.keys(cats);
+            const allHaveChannels = keys.every(k => Array.isArray(cats[k].channels) && cats[k].channels.length > 0 && cats[k].desc);
+            if (keys.length === 6 && allHaveChannels) pass('six content zones, each with channels and a description');
+            else fail('six content zones', `keys=${keys.length} allHaveChannels=${allHaveChannels}`);
+        } catch (e) { fail('six content zones', e.message); }
+
+        // ── pages.js no longer holds the data ──
+        try {
+            if (typeof Pages.getCategories === 'undefined' && typeof Pages.showDemocracyFeed === 'function') pass('Pages keeps only the entry point');
+            else fail('Pages keeps only the entry point', `getCategories=${typeof Pages.getCategories} show=${typeof Pages.showDemocracyFeed}`);
+        } catch (e) { fail('Pages keeps only the entry point', e.message); }
+
+        // ── render() paints into any host, with no page chrome of its own ──
+        try {
+            const host = document.createElement('div');
+            document.body.appendChild(host);
+            DemocracyFeed.render(host);
+            const catBtns = host.querySelectorAll('.democracy-cat-btn').length;
+            const tabs = host.querySelectorAll('.democracy-tab').length;
+            const iframe = host.querySelector('.democracy-iframe');
+            const src = iframe ? iframe.getAttribute('src') : '';
+            if (catBtns === 6 && tabs > 0 && src.includes('youtube.com/embed') && src.includes('autoplay=1'))
+                pass('render() paints 6 zone buttons, channel tabs and a live embed');
+            else fail('render() paints the feed', `cats=${catBtns} tabs=${tabs} src=${src}`);
+
+            // ── Switching a zone re-tabs and re-embeds ──
+            const banned = Array.from(host.querySelectorAll('.democracy-cat-btn')).find(b => b.dataset.cat === 'banned');
+            banned.click();
+            const bannedTabs = host.querySelectorAll('.democracy-tab').length;
+            const bannedCount = DemocracyFeed.getCategories().banned.channels.length;
+            const desc = host.querySelector('#democracy-cat-desc').textContent;
+            if (bannedTabs === bannedCount && desc.includes('CLASSIFIED')) pass('switching a zone re-tabs and re-describes');
+            else fail('switching a zone', `tabs=${bannedTabs} expected=${bannedCount} desc=${desc.slice(0, 40)}`);
+
+            host.remove();
+        } catch (e) { fail('render() paints the feed', e.message); }
+
+        // ── The page entry point still logs the manifest string ──
+        try {
+            Pages.showDemocracyFeed();
+            const tracked = (Game.getState().pagesVisited || []).includes('democracy');
+            // Surface may deny a popup in terminal Phase 7; if it mounted, it must hold the feed.
+            const overlay = document.querySelector('#democracy-page');
+            const painted = !overlay || !!overlay.querySelector('.democracy-feed');
+            if (overlay) overlay.remove();
+            if (tracked && painted) pass('Pages.showDemocracyFeed() tracks the visit and paints the feed');
+            else fail('Pages.showDemocracyFeed() tracks the visit', `tracked=${tracked} painted=${painted}`);
+        } catch (e) { fail('Pages.showDemocracyFeed() tracks the visit', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`FEED TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Democracy Feed tests: ${feedResults.filter(r => r.ok).length} passed, ${feedResults.filter(r => !r.ok).length} failed out of ${feedResults.length}`);
+    for (const r of feedResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.27: Stock Market — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.27: Stock Market module...');
+    await page.evaluate(() => {
+        // The desk is a 'popup' surface; Surface denies every popup once the
+        // save reads as terminal Phase 7, and 8.x leaves it that way.
+        Game.setState({ phase7Choice: null, phase7Triggered: false, eu: 50_000_000 });
+    });
+    const deskResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const overlayOf = () => document.getElementById('stock-market-page');
+
+        // ── One entry point, and the desk internals left features.js ──
+        try {
+            const surface = Object.keys(StockMarket);
+            const featuresClean = typeof Features.executeTrade === 'undefined'
+                && typeof Features.lotCostEU === 'undefined'
+                && typeof Features.renderPortfolio === 'undefined';
+            if (typeof StockMarket.show === 'function' && surface.length === 1 && featuresClean)
+                pass('StockMarket exposes only show(); the desk internals left Features');
+            else fail('StockMarket exposes only show()', `surface=${surface.join(',')} featuresClean=${featuresClean}`);
+        } catch (e) { fail('StockMarket exposes only show()', e.message); }
+
+        // ── Features.showStockMarket survives as a delegating alias ──
+        try {
+            Features.showStockMarket();
+            await new Promise(r => setTimeout(r, 400));
+            if (typeof Features.showStockMarket === 'function' && overlayOf())
+                pass('Features.showStockMarket() still opens the desk');
+            else fail('Features.showStockMarket() still opens the desk', `alias=${typeof Features.showStockMarket} overlay=${!!overlayOf()}`);
+        } catch (e) { fail('Features.showStockMarket() still opens the desk', e.message); }
+
+        // ── show() is idempotent while the desk is open ──
+        try {
+            StockMarket.show();
+            const count = document.querySelectorAll('#stock-market-page').length;
+            if (count === 1) pass('show() is idempotent while the desk is open');
+            else fail('show() is idempotent', `overlays=${count}`);
+        } catch (e) { fail('show() is idempotent', e.message); }
+
+        // ── The lot pricing moved intact: every quote is a multiple of 500 EU ──
+        try {
+            // The cards paint only once fetchCryptoPrices() settles (CoinGecko,
+            // or the local fallback if it rate-limits); poll rather than guess.
+            for (let i = 0; i < 40 && !(overlayOf() && overlayOf().querySelector('.stock-card')); i++) {
+                await new Promise(r => setTimeout(r, 100));
+            }
+            const overlay = overlayOf();
+            const cards = overlay ? overlay.querySelectorAll('.stock-card').length : 0;
+            const costs = overlay ? Array.from(overlay.querySelectorAll('.stock-cost'))
+                .map(el => parseInt(el.textContent.replace(/[^0-9]/g, ''), 10)) : [];
+            const allLots = costs.length === 3 && costs.every(c => c > 0 && c % 500 === 0);
+            if (cards === 3 && allLots) pass('three cards, each quoted in whole 500-EU lots');
+            else fail('three cards quoted in lots', `cards=${cards} costs=${costs.join(',')}`);
+        } catch (e) { fail('three cards quoted in lots', e.message); }
+
+        // ── A BUY still runs through the extracted path ──
+        try {
+            const overlay = overlayOf();
+            const before = Number(Game.getState().eu);
+            const beforeBuys = (Game.getState().tradeStats || {}).totalBuys || 0;
+            const doge = overlay && overlay.querySelector('[data-action="buy"][data-sym="DOGE"]');
+            if (doge) doge.click();
+            await new Promise(r => setTimeout(r, 200));
+            const st = Game.getState();
+            const spent = before - Number(st.eu);
+            const held = st.virtualPortfolio && st.virtualPortfolio.DOGE ? st.virtualPortfolio.DOGE.shares : 0;
+            const buys = (st.tradeStats || {}).totalBuys || 0;
+            if (spent > 0 && spent % 500 === 0 && held > 0 && buys > beforeBuys)
+                pass('a BUY debits EU in lots and credits the portfolio');
+            else fail('a BUY debits EU and credits the portfolio', `spent=${spent} held=${held} buys=${buys}/${beforeBuys}`);
+        } catch (e) { fail('a BUY debits EU and credits the portfolio', e.message); }
+
+        // ── Closing releases the desk (flag reset + price poller cleared) ──
+        try {
+            const back = overlayOf() && overlayOf().querySelector('#stock-back');
+            if (back) back.click();
+            await new Promise(r => setTimeout(r, 400));
+            const closed = !document.getElementById('stock-market-page');
+            StockMarket.show();
+            await new Promise(r => setTimeout(r, 300));
+            const reopened = !!document.getElementById('stock-market-page');
+            const back2 = overlayOf() && overlayOf().querySelector('#stock-back');
+            if (back2) back2.click();
+            await new Promise(r => setTimeout(r, 400));
+            if (closed && reopened) pass('closing releases the desk so it can reopen');
+            else fail('closing releases the desk', `closed=${closed} reopened=${reopened}`);
+        } catch (e) { fail('closing releases the desk', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`DESK TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Stock Market tests: ${deskResults.filter(r => r.ok).length} passed, ${deskResults.filter(r => !r.ok).length} failed out of ${deskResults.length}`);
+    for (const r of deskResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.28: Leaderboard — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.28: Leaderboard module...');
+    await page.evaluate(() => {
+        // The ranking modal is a 'popup' surface, and Surface denies every popup
+        // once the save reads as terminal Phase 7. 8.x leaves it that way.
+        Game.setState({ phase7Choice: null, phase7Triggered: false });
+    });
+    const lbResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const modalOf = () => document.getElementById('leaderboard-modal');
+        const closeModal = async () => {
+            const btn = modalOf() && modalOf().querySelector('#lb-close');
+            if (btn) btn.click();
+            await new Promise(r => setTimeout(r, 400));
+            if (modalOf()) modalOf().remove();
+        };
+
+        // ── Three public names, and the pool itself left features.js ──
+        try {
+            const surface = Object.keys(Leaderboard).sort().join(',');
+            const featuresClean = typeof Features.generateLeaderboardSnapshot === 'undefined'
+                && typeof Features.LEADERBOARD_POOL === 'undefined'
+                && typeof Features.safeTotalCPS === 'undefined';
+            if (surface === 'getPlayerPosition,getPlayerTitle,show' && featuresClean)
+                pass('Leaderboard exposes show/getPlayerPosition/getPlayerTitle only');
+            else fail('Leaderboard public surface', `surface=${surface} featuresClean=${featuresClean}`);
+        } catch (e) { fail('Leaderboard public surface', e.message); }
+
+        // ── The three delegating aliases all still resolve through Features ──
+        // pages.js reaches showLeaderboard by name; the suite reaches the other
+        // two. getPlayerTitle was unreachable before the extraction — the guard
+        // in the leaderboard-scaling test above was silently false.
+        try {
+            const aliases = ['showLeaderboard', 'getPlayerLeaderboardPosition', 'getPlayerTitle']
+                .filter(k => typeof Features[k] === 'function');
+            const titleReachable = Features.getPlayerTitle(1_000_000) === 'Senior Vice Participant';
+            if (aliases.length === 3 && titleReachable)
+                pass('all three Features aliases resolve, incl. the once-unreachable getPlayerTitle');
+            else fail('Features aliases resolve', `found=${aliases.join(',')} title=${Features.getPlayerTitle && Features.getPlayerTitle(1_000_000)}`);
+        } catch (e) { fail('Features aliases resolve', e.message); }
+
+        // ── The title ladder is monotone across all eight EU bands ──
+        try {
+            const bands = [0, 1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000];
+            const titles = bands.map(eu => Leaderboard.getPlayerTitle(eu));
+            const distinct = new Set(titles).size === 8 && titles.every(t => typeof t === 'string' && t.length > 0);
+            if (distinct) pass('getPlayerTitle returns 8 distinct titles across the 8 EU bands');
+            else fail('getPlayerTitle bands', titles.join('|'));
+        } catch (e) { fail('getPlayerTitle bands', e.message); }
+
+        // ── The modal opens through Features and paints the player's own row ──
+        try {
+            await closeModal();
+            Game.setState({ lifetimeEU: 50_000_000, userProfile: { username: 'Subject_Test', avatar: '🥚' } });
+            Features.showLeaderboard();
+            await new Promise(r => setTimeout(r, 300));
+            const modal = modalOf();
+            const rows = modal ? modal.querySelectorAll('.lb-row.lb-rank-1, .lb-row.lb-rank-8').length : 0;
+            const you = modal && modal.querySelector('.lb-you .lb-title');
+            const rank = modal && modal.querySelector('.lb-you .lb-rank');
+            const okRank = !!rank && /^#[\d,]+$/.test(rank.textContent.trim());
+            if (modal && rows === 2 && you && you.textContent === 'Corporate Entity' && okRank)
+                pass('the modal paints the 8-name pool plus the player row at their own title');
+            else fail('modal paints pool + player row', `modal=${!!modal} poolRows=${rows} title=${you && you.textContent} rankOk=${okRank}`);
+        } catch (e) { fail('modal paints pool + player row', e.message); }
+
+        // ── Reopening does not stack modals, and closing really closes ──
+        try {
+            Features.showLeaderboard();
+            await new Promise(r => setTimeout(r, 200));
+            const stacked = document.querySelectorAll('#leaderboard-modal').length;
+            await closeModal();
+            const gone = !modalOf();
+            Leaderboard.show();
+            await new Promise(r => setTimeout(r, 200));
+            const reopened = !!modalOf();
+            await closeModal();
+            if (stacked === 1 && gone && reopened) pass('reopening replaces rather than stacks, and close reopens clean');
+            else fail('reopen/close', `stacked=${stacked} gone=${gone} reopened=${reopened}`);
+        } catch (e) { fail('reopen/close', e.message); }
+
+        // ── The rank arithmetic still moves with lifetime EU ──
+        try {
+            Game.setState({ lifetimeEU: 100 });
+            const low = Leaderboard.getPlayerPosition();
+            Game.setState({ lifetimeEU: 200_000_000 });
+            const high = Leaderboard.getPlayerPosition();
+            if (low.billionairesPassed === 0 && high.billionairesPassed === 8 && high.playerRank < low.playerRank)
+                pass('getPlayerPosition: 0/8 passed at 100 EU, 8/8 at 200M EU');
+            else fail('getPlayerPosition scaling', `low=${low.playerRank}/${low.billionairesPassed} high=${high.playerRank}/${high.billionairesPassed}`);
+        } catch (e) { fail('getPlayerPosition scaling', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`LEADERBOARD MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Leaderboard tests: ${lbResults.filter(r => r.ok).length} passed, ${lbResults.filter(r => !r.ok).length} failed out of ${lbResults.length}`);
+    for (const r of lbResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.29: Chatbot — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.29: Chatbot module...');
+    await page.evaluate(() => {
+        // Surface denies every non-phase7 surface once the save reads as terminal
+        // Phase 7, and the widget is an 'ambient' one. 8.x leaves the save clear.
+        Game.setState({ phase7Choice: null, phase7Triggered: false });
+    });
+    const botResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const widgetOf = () => document.getElementById('chatbot-widget');
+        const wipe = () => { document.querySelectorAll('#chatbot-widget').forEach(w => Surface.unmount(w)); };
+
+        // ── One public name, and nothing of the bot left behind in features.js ──
+        try {
+            wipe();
+            const surface = Object.keys(Chatbot).sort().join(',');
+            const featuresClean = typeof Features.showChatbot === 'undefined'
+                && typeof Features.CHATBOT_AGENTS === 'undefined';
+            if (surface === 'show' && featuresClean) pass('Chatbot exposes show() only; features.js keeps no alias');
+            else fail('Chatbot public surface', `surface=${surface} featuresClean=${featuresClean}`);
+        } catch (e) { fail('Chatbot public surface', e.message); }
+
+        // ── It deploys, on the ambient layer, with the load-bearing selector ──
+        try {
+            wipe();
+            Chatbot.show();
+            await new Promise(r => setTimeout(r, 100));
+            const w = widgetOf();
+            const close = w && w.querySelector('#chatbot-close');
+            const registered = w && Surface._registry.has(w);
+            const greeting = w && w.querySelector('.chatbot-msg-bot .chatbot-msg-text');
+            if (w && close && registered && greeting && greeting.textContent.length > 0)
+                pass('show() mounts the widget through Surface with #chatbot-close and a greeting');
+            else fail('widget deploys', `w=${!!w} close=${!!close} registered=${registered}`);
+        } catch (e) { fail('widget deploys', e.message); }
+
+        // ── A second show() while one is on screen is a no-op, not a stack ──
+        try {
+            Chatbot.show();
+            await new Promise(r => setTimeout(r, 100));
+            const n = document.querySelectorAll('#chatbot-widget').length;
+            if (n === 1) pass('a second show() while open does not stack a second widget');
+            else fail('no stacking', `widgets=${n}`);
+        } catch (e) { fail('no stacking', e.message); }
+
+        // ── THE LATCHED-FLAG REGRESSION ──
+        // The open-check used to be a module-local boolean tested BEFORE the DOM,
+        // so any teardown that skipped the close handler left it latched true and
+        // customer service was unreachable for the rest of the session.
+        // Surface.prune() is exactly such a teardown: it drops a detached node
+        // from the registry without firing onClose.
+        try {
+            const w = widgetOf();
+            if (w) w.remove();              // behind Surface's back
+            Surface._prune();               // registry forgets it, no onClose
+            Chatbot.show();
+            await new Promise(r => setTimeout(r, 100));
+            if (widgetOf()) pass('reopens after a teardown that bypassed the close handler (no latched flag)');
+            else fail('reopen after silent teardown', 'show() was a no-op — the open-check went stale');
+        } catch (e) { fail('reopen after silent teardown', e.message); }
+
+        // ── Picking an option speaks for you and takes the options away ──
+        try {
+            const w = widgetOf();
+            const opt = w && w.querySelector('.chatbot-option');
+            const before = w ? w.querySelectorAll('.chatbot-msg-user').length : -1;
+            if (opt) opt.click();
+            await new Promise(r => setTimeout(r, 100));
+            const after = w ? w.querySelectorAll('.chatbot-msg-user').length : -1;
+            const typing = w && w.querySelector('.chatbot-typing');
+            const hidden = w && w.querySelector('#chatbot-options').style.display === 'none';
+            if (after === before + 1 && typing && hidden)
+                pass('an option posts your message, hides the options and shows the typing beat');
+            else fail('option flow', `before=${before} after=${after} typing=${!!typing} hidden=${hidden}`);
+        } catch (e) { fail('option flow', e.message); }
+
+        // ── Closing closes once, and leaves the widget openable again ──
+        try {
+            const w = widgetOf();
+            const btn = w && w.querySelector('#chatbot-close');
+            btn.click();
+            btn.click();   // double-click must not stack a second goodbye
+            const goodbyes = [...w.querySelectorAll('.chatbot-msg-text')]
+                .filter(el => el.textContent.startsWith('Goodbye!')).length;
+            await new Promise(r => setTimeout(r, 2100));
+            const gone = !widgetOf();
+            const deregistered = !Surface._registry.has(w);
+            Chatbot.show();
+            await new Promise(r => setTimeout(r, 100));
+            const reopened = !!widgetOf();
+            wipe();
+            if (goodbyes === 1 && gone && deregistered && reopened)
+                pass('close says goodbye once, deregisters from Surface, and the bot can return');
+            else fail('close/reopen', `goodbyes=${goodbyes} gone=${gone} dereg=${deregistered} reopened=${reopened}`);
+        } catch (e) { fail('close/reopen', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`CHATBOT MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Chatbot tests: ${botResults.filter(r => r.ok).length} passed, ${botResults.filter(r => !r.ok).length} failed out of ${botResults.length}`);
+    for (const r of botResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.30: Browser audit — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.30: Browser audit module...');
+    const auditModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const modalOf = () => document.getElementById('audit-modal');
+        const wipe = () => {
+            document.querySelectorAll('#audit-modal, .audit-popup').forEach(n => Surface.unmount(n));
+        };
+
+        // ── Three public names, and one delegating alias left behind ──
+        try {
+            wipe();
+            const surface = Object.keys(BrowserAudit).sort().join(',');
+            const aliasKept = typeof Features.showAuditReport === 'function';
+            const featuresClean = typeof Features.runBrowserAudit === 'undefined'
+                && typeof Features.showAuditFinding === 'undefined';
+            if (surface === 'run,showFinding,showReport' && aliasKept && featuresClean)
+                pass('BrowserAudit exposes run/showReport/showFinding; Features keeps only showAuditReport');
+            else fail('BrowserAudit public surface', `surface=${surface} alias=${aliasKept} clean=${featuresClean}`);
+        } catch (e) { fail('BrowserAudit public surface', e.message); }
+
+        // ── run() reads the browser and returns well-formed findings ──
+        try {
+            const findings = await BrowserAudit.run();
+            const known = ['critical', 'high', 'medium', 'low', 'info'];
+            const shaped = findings.every(f => f.category && f.finding && known.includes(f.severity));
+            const fingerprint = findings.some(f => f.category === 'Browser Fingerprint');
+            if (findings.length >= 5 && shaped && fingerprint)
+                pass(`run() returned ${findings.length} shaped findings including the fingerprint reading`);
+            else fail('run() findings', `n=${findings.length} shaped=${shaped} fingerprint=${fingerprint}`);
+        } catch (e) { fail('run() findings', e.message); }
+
+        // ── The report mounts through Surface, one row per finding ──
+        try {
+            wipe();
+            BrowserAudit.showReport();
+            await new Promise(r => setTimeout(r, 500));
+            const m = modalOf();
+            const close = m && m.querySelector('#audit-close');
+            const registered = m && Surface._registry.has(m);
+            const rows = m ? m.querySelectorAll('.audit-item').length : 0;
+            const total = m && m.querySelector('.audit-total');
+            const counted = total && parseInt(total.textContent, 10) === rows;
+            if (m && close && registered && rows >= 5 && counted)
+                pass(`showReport() mounts #audit-modal through Surface with ${rows} findings and a matching count`);
+            else fail('report mounts', `m=${!!m} close=${!!close} registered=${registered} rows=${rows} counted=${counted}`);
+        } catch (e) { fail('report mounts', e.message); }
+
+        // ── A second showReport() while one is up is a no-op, not a stack ──
+        try {
+            BrowserAudit.showReport();
+            await new Promise(r => setTimeout(r, 500));
+            const n = document.querySelectorAll('#audit-modal').length;
+            if (n === 1) pass('a second showReport() while open does not stack a second modal');
+            else fail('no stacking', `modals=${n}`);
+        } catch (e) { fail('no stacking', e.message); }
+
+        // ── THE LATCHED-FLAG REGRESSION ──
+        // The open-check used to be a module-local `auditShown` boolean cleared
+        // only by the close button. The report lives on the EXCLUSIVE popup
+        // layer, so any other centred modal closed it out from under the flag —
+        // and Surface.prune() drops a detached node without firing onClose.
+        // Either path latched it true and the audit was unopenable for the rest
+        // of the session. The check reads the DOM now.
+        try {
+            const m = modalOf();
+            if (m) m.remove();              // behind Surface's back
+            Surface._prune();               // registry forgets it, no onClose
+            BrowserAudit.showReport();
+            await new Promise(r => setTimeout(r, 500));
+            const reopened = !!modalOf();
+            if (reopened) pass('reopens after a teardown that bypassed the close button (no latched flag)');
+            else fail('reopen after silent teardown', 'showReport() was a no-op — the open-check went stale');
+        } catch (e) { fail('reopen after silent teardown', e.message); }
+
+        // ── Closing deregisters, and the report can be opened again ──
+        try {
+            const m = modalOf();
+            m.querySelector('#audit-close').click();
+            await new Promise(r => setTimeout(r, 400));
+            const gone = !modalOf();
+            const deregistered = !Surface._registry.has(m);
+            BrowserAudit.showReport();
+            await new Promise(r => setTimeout(r, 500));
+            const reopened = !!modalOf();
+            wipe();
+            if (gone && deregistered && reopened)
+                pass('close removes the modal, deregisters it from Surface, and the audit can return');
+            else fail('close/reopen', `gone=${gone} dereg=${deregistered} reopened=${reopened}`);
+        } catch (e) { fail('close/reopen', e.message); }
+
+        // ── A single finding surfaces as an ambient popup with the escape hatch ──
+        try {
+            wipe();
+            BrowserAudit.showFinding({ category: 'Test', severity: 'high', finding: 'A single finding, surfaced alone.' });
+            await new Promise(r => setTimeout(r, 100));
+            const p = document.querySelector('.audit-popup');
+            const body = p && p.querySelector('.audit-popup-body');
+            const viewAll = p && p.querySelector('.audit-view-all');
+            const registered = p && Surface._registry.has(p);
+            const ok = p && body && body.textContent.includes('surfaced alone') && viewAll && registered;
+            if (p) p.querySelector('.audit-popup-close').click();
+            await new Promise(r => setTimeout(r, 400));
+            const dismissed = !document.querySelector('.audit-popup');
+            wipe();
+            if (ok && dismissed)
+                pass('showFinding() mounts an ambient popup with a VIEW ALL hatch and dismisses cleanly');
+            else fail('single finding popup', `mounted=${!!p} registered=${registered} dismissed=${dismissed}`);
+        } catch (e) { fail('single finding popup', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`BROWSER AUDIT MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Browser audit tests: ${auditModuleResults.filter(r => r.ok).length} passed, ${auditModuleResults.filter(r => !r.ok).length} failed out of ${auditModuleResults.length}`);
+    for (const r of auditModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.31: Terms of Service — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.31: Terms of Service module...');
+    const tosSaved = await page.evaluate(() => Game.getState().tosAcceptances || 0);
+    const tosModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const modalOf = () => {
+            const btn = document.getElementById('tos-accept');
+            return btn ? btn.closest('.feature-modal') : null;
+        };
+        const wipe = () => {
+            document.querySelectorAll('.feature-modal').forEach(n => Surface.unmount(n) || n.remove());
+        };
+        const open = async () => { wipe(); TermsOfService.show(); await new Promise(r => setTimeout(r, 150)); return modalOf(); };
+
+        // ── One module, three names; three delegating aliases left behind ──
+        try {
+            const surface = Object.keys(TermsOfService).sort().join(',');
+            const aliased = typeof Features.showTermsOfService === 'function'
+                && Features._TOS_TERMS === TermsOfService.terms()
+                && Features._TOS_VERSIONS === TermsOfService.versions();
+            if (surface === 'show,terms,versions' && aliased)
+                pass('TermsOfService exposes show/terms/versions; Features keeps the three aliases the suite calls');
+            else fail('TermsOfService public surface', `surface=${surface} aliased=${aliased}`);
+        } catch (e) { fail('TermsOfService public surface', e.message); }
+
+        // ── show() mounts a signable document through Surface ──
+        try {
+            Game.setState({ tosAcceptances: 4 });
+            const m = await open();
+            const registered = m && Surface._registry.has(m);
+            const clauses = m ? m.querySelectorAll('.feature-content > div > div[style*="border-left"]').length : 0;
+            const decline = m && m.querySelector('#tos-decline');
+            const warning = m && m.querySelector('#tos-warning');
+            // 1 + floor(4/2) = 3, capped at 3
+            if (m && registered && decline && warning && clauses === 3)
+                pass(`show() mounts the agreement through Surface with ${clauses} clauses, an Accept and a Decline`);
+            else fail('tos mounts', `m=${!!m} registered=${registered} clauses=${clauses} decline=${!!decline}`);
+        } catch (e) { fail('tos mounts', e.message); }
+
+        // ── The Decline button is decorative, and provably so ──
+        try {
+            const m = modalOf();
+            const before = Game.getState().tosAcceptances || 0;
+            const seen = [];
+            for (let i = 0; i < 3; i++) {
+                m.querySelector('#tos-decline').click();
+                seen.push(m.querySelector('#tos-warning').textContent);
+            }
+            await new Promise(r => setTimeout(r, 50));
+            const after = Game.getState().tosAcceptances || 0;
+            const stillUp = !!modalOf();
+            const escalates = new Set(seen).size === 3;
+            const shown = m.querySelector('#tos-warning').style.display === 'block';
+            if (after === before && stillUp && escalates && shown)
+                pass('declining three times changes nothing, closes nothing, and argues back with a different line each time');
+            else fail('decline is decorative', `before=${before} after=${after} up=${stillUp} escalates=${escalates}`);
+        } catch (e) { fail('decline is decorative', e.message); }
+
+        // ── Accepting writes the shared tally through Game.setState ──
+        try {
+            const m = modalOf();
+            const before = Game.getState().tosAcceptances || 0;
+            m.querySelector('#tos-accept').click();
+            await new Promise(r => setTimeout(r, 500));
+            const after = Game.getState().tosAcceptances || 0;
+            const gone = !modalOf();
+            const deregistered = !Surface._registry.has(m);
+            if (after === before + 1 && gone && deregistered)
+                pass('accepting increments tosAcceptances in Game state, closes the modal and deregisters it from Surface');
+            else fail('accept', `before=${before} after=${after} gone=${gone} dereg=${deregistered}`);
+        } catch (e) { fail('accept', e.message); }
+
+        // ── THE DOUBLE-SIGNATURE REGRESSION ──
+        // One document, one signature. The accept handler had no guard, so a
+        // double-click billed the tally twice and logged TOS ACCEPTED twice.
+        try {
+            const m = await open();
+            const before = Game.getState().tosAcceptances || 0;
+            const btn = m.querySelector('#tos-accept');
+            btn.click(); btn.click(); btn.click();
+            await new Promise(r => setTimeout(r, 500));
+            const after = Game.getState().tosAcceptances || 0;
+            if (after === before + 1) pass('three fast clicks on I ACCEPT sign the document once, not three times');
+            else fail('one signature per document', `before=${before} after=${after}`);
+        } catch (e) { fail('one signature per document', e.message); }
+
+        // ── THE STALE-SNAPSHOT REGRESSION ──
+        // The handler used to increment from the state snapshot taken when the
+        // modal opened, so anything that touched tosAcceptances while the
+        // document sat on screen was silently reverted on Accept.
+        try {
+            const m = await open();
+            Game.setState({ tosAcceptances: 9 });      // something else moves the tally
+            m.querySelector('#tos-accept').click();
+            await new Promise(r => setTimeout(r, 500));
+            const after = Game.getState().tosAcceptances || 0;
+            if (after === 10) pass('Accept increments the CURRENT tally (9 -> 10), not the one captured at open time');
+            else fail('stale snapshot', `expected 10, got ${after}`);
+        } catch (e) { fail('stale snapshot', e.message); }
+
+        // ── Nothing of the document is left in features.js ──
+        try {
+            const leaked = ['TOS_TERMS', 'TOS_VERSIONS', 'showTermsOfServiceModal']
+                .filter(k => typeof Features[k] !== 'undefined');
+            if (leaked.length === 0)
+                pass('features.js exports no internals of the agreement — only the three named aliases');
+            else fail('no leakage', `leaked=${leaked.join(',')}`);
+        } catch (e) { fail('no leakage', e.message); }
+
+        wipe();
+        for (const r of results) {
+            UI.logAction(`TERMS MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    await page.evaluate((n) => Game.setState({ tosAcceptances: n }), tosSaved);
+
+    console.log(`    Terms of Service tests: ${tosModuleResults.filter(r => r.ok).length} passed, ${tosModuleResults.filter(r => !r.ok).length} failed out of ${tosModuleResults.length}`);
+    for (const r of tosModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.32: Forced interaction breaks — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.32: Forced break module...');
+    const fbSaved = await page.evaluate(() => Game.getState().forcedBreaksCompleted || 0);
+    const breakModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const btn = () => document.getElementById('click-button');
+        const modalOf = () => document.getElementById('forced-break-modal');
+        const locked = () => btn().style.pointerEvents === 'none';
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        // Force a specific one of the five tasks, deterministically.
+        const showType = async (t) => {
+            const real = Math.random;
+            Math.random = () => [0.0, 0.25, 0.45, 0.65, 0.85][t];
+            try { ForcedBreak.show(); } finally { Math.random = real; }
+            await sleep(120);
+            return modalOf();
+        };
+        const wipe = async () => {
+            const m = modalOf();
+            if (m) Surface.unmount(m);
+            await sleep(650);            // let the watchdog run if unmount missed
+            const b = btn();
+            b.style.pointerEvents = ''; b.style.opacity = '';
+            if (b.textContent === '🔒 LOCKED') b.textContent = 'Click';
+        };
+
+        const ORIG_LABEL = btn().textContent;
+        await wipe();
+
+        // ── One module, one name, and no alias owed ──
+        try {
+            const surface = Object.keys(ForcedBreak).sort().join(',');
+            const aliasGone = typeof Features.showForcedBreak === 'undefined';
+            if (surface === 'show' && aliasGone)
+                pass('ForcedBreak exposes only show(); features.js keeps no alias, because nothing outside ever called one');
+            else fail('ForcedBreak public surface', `surface=${surface} aliasGone=${aliasGone}`);
+        } catch (e) { fail('ForcedBreak public surface', e.message); }
+
+        // ── All five tasks mount through Surface and lock the button ──
+        try {
+            const headers = [];
+            let allLocked = true, allRegistered = true;
+            for (let t = 0; t < 5; t++) {
+                const m = await showType(t);
+                if (!m) { allLocked = false; break; }
+                if (!locked()) allLocked = false;
+                if (!Surface._registry.has(m)) allRegistered = false;
+                headers.push(m.querySelector('.feature-header').textContent.trim());
+                await wipe();
+            }
+            const distinct = new Set(headers).size;
+            if (distinct === 5 && allLocked && allRegistered)
+                pass(`all five compliance tasks mount on the popup layer and lock the click button (${distinct} distinct headers)`);
+            else fail('five tasks', `distinct=${distinct} locked=${allLocked} registered=${allRegistered}`);
+        } catch (e) { fail('five tasks', e.message); }
+
+        // ── A second break cannot open over the first and steal its label ──
+        // origText is captured at lock time; a re-entrant call would capture
+        // '🔒 LOCKED' and restore that as the button's permanent label.
+        try {
+            await showType(1);
+            await showType(1);
+            const count = document.querySelectorAll('#forced-break-modal').length;
+            const m = modalOf();
+            if (m) Surface.unmount(m);
+            await sleep(60);
+            const label = btn().textContent;      // read BEFORE wipe, which papers over the label
+            await wipe();
+            if (count === 1 && label === ORIG_LABEL)
+                pass('a break already on screen refuses a second one, so the button label survives');
+            else fail('no re-entrant break', `count=${count} label=${label}`);
+        } catch (e) { fail('no re-entrant break', e.message); }
+
+        // ── THE EVICTION REGRESSION ──
+        // The break sits on the EXCLUSIVE popup layer, so ANY other centred
+        // modal closes it. The lock used to go nowhere: pointer-events stayed
+        // 'none' and the game's primary button was dead for the session.
+        try {
+            const m = await showType(1);
+            const before = locked();
+            const intruder = document.createElement('div');
+            intruder.className = 'feature-modal active';
+            Surface.mount(intruder, { layer: 'popup' });
+            await sleep(120);
+            const evicted = !m.isConnected;
+            const freed = !locked() && btn().textContent !== '🔒 LOCKED';
+            Surface.unmount(intruder);
+            await wipe();
+            if (before && evicted && freed)
+                pass('a rival popup evicting the break releases the button lock with it — the click button never dies');
+            else fail('eviction releases the lock', `lockedFirst=${before} evicted=${evicted} freed=${freed}`);
+        } catch (e) { fail('eviction releases the lock', e.message); }
+
+        // ── THE BYPASS-TEARDOWN REGRESSION ──
+        // Surface.prune() drops a detached node without firing onClose, and
+        // the suite's own dismiss script removes the modal by hand. The
+        // watchdog is what makes the lock survivable on those paths.
+        try {
+            const m = await showType(1);
+            const before = locked();
+            m.remove();                       // straight past Surface
+            await sleep(700);
+            const freed = !locked() && btn().textContent !== '🔒 LOCKED';
+            await wipe();
+            if (before && freed)
+                pass('removing the modal behind Surface’s back still gives the button back, via the watchdog');
+            else fail('watchdog releases the lock', `lockedFirst=${before} freed=${freed}`);
+        } catch (e) { fail('watchdog releases the lock', e.message); }
+
+        // ── THE DOUBLE-COMPLETION REGRESSION ──
+        // Retyping a matching word fires the input handler again, so the break
+        // used to bill forcedBreaksCompleted twice for one task.
+        try {
+            Game.setState({ forcedBreaksCompleted: 0 });
+            const m = await showType(0);
+            const word = m.querySelector('div[style*="letter-spacing:8px"]').textContent.trim();
+            const input = m.querySelector('#break-input');
+            input.value = word; input.dispatchEvent(new Event('input'));
+            input.value = word + 'X'; input.dispatchEvent(new Event('input'));
+            input.value = word; input.dispatchEvent(new Event('input'));
+            await sleep(800);
+            const after = Game.getState().forcedBreaksCompleted || 0;
+            const freed = !locked();
+            await wipe();
+            if (after === 1 && freed)
+                pass('typing the word twice completes the break once (forcedBreaksCompleted 0 -> 1) and unlocks the button');
+            else fail('one completion per break', `after=${after} freed=${freed}`);
+        } catch (e) { fail('one completion per break', e.message); }
+
+        // ── Nothing of the break is left in features.js ──
+        try {
+            const leaked = ['showForcedBreak', 'BREAK_WORDS', 'BREAK_RIDDLES']
+                .filter(k => typeof Features[k] !== 'undefined');
+            if (leaked.length === 0)
+                pass('features.js exports no internals of the break — the seam is zero names wide');
+            else fail('no leakage', `leaked=${leaked.join(',')}`);
+        } catch (e) { fail('no leakage', e.message); }
+
+        await wipe();
+        btn().textContent = ORIG_LABEL;
+        for (const r of results) {
+            UI.logAction(`FORCED BREAK MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    await page.evaluate((n) => Game.setState({ forcedBreaksCompleted: n }), fbSaved);
+
+    console.log(`    Forced break tests: ${breakModuleResults.filter(r => r.ok).length} passed, ${breakModuleResults.filter(r => !r.ok).length} failed out of ${breakModuleResults.length}`);
+    for (const r of breakModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.33: Mortality calculator — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.33: Mortality module...');
+    const mortSaved = await page.evaluate(() => {
+        const s = Game.getState();
+        return { sold: s.yearsSold || 0, liq: s.yearsLiquidated || 0, age: s.mortalityAge, date: s.mortalityAgeDate, eu: s.eu };
+    });
+    const mortalityModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const modalOf = () => document.getElementById('mortality-modal');
+        const wipe = async () => { const m = modalOf(); if (m) Surface.unmount(m), m.remove(); await sleep(60); };
+
+        const appraise = async (age) => {
+            await wipe();
+            Mortality.show();
+            await sleep(60);
+            const m = modalOf();
+            m.querySelector('#mortality-age').value = String(age);
+            m.querySelector('#mortality-submit').click();
+            await sleep(60);
+            return m;
+        };
+
+        await wipe();
+        Game.setState({ yearsSold: 0, yearsLiquidated: 0, mortalityAge: null, mortalityAgeDate: null });
+
+        // ── One name out, one alias kept (the suite calls it on Features) ──
+        try {
+            const surface = Object.keys(Mortality).sort().join(',');
+            const alias = typeof Features.showMortalityCalculator === 'function';
+            if (surface === 'show' && alias)
+                pass('Mortality exposes only show(); Features.showMortalityCalculator stays as a delegating alias');
+            else fail('Mortality public surface', `surface=${surface} alias=${alias}`);
+        } catch (e) { fail('Mortality public surface', e.message); }
+
+        // ── The appraisal mounts through Surface and does the arithmetic ──
+        try {
+            const m = await appraise(40);
+            const registered = Surface._registry.has(m);
+            const rows = m.querySelector('.mortality-result-phase').style.display === 'block';
+            const remainder = m.textContent.includes('38 years');   // 78 - 40
+            const stored = Game.getState().mortalityAge === 40;
+            await wipe();
+            if (registered && rows && remainder && stored)
+                pass('appraisal mounts on the popup layer, renders the 78-year remainder and stores the age');
+            else fail('appraisal renders', `registered=${registered} rows=${rows} remainder=${remainder} stored=${stored}`);
+        } catch (e) { fail('appraisal renders', e.message); }
+
+        // ── An out-of-range age used to make APPRAISE a silent dead button ──
+        try {
+            await wipe();
+            Mortality.show();
+            await sleep(60);
+            const m = modalOf();
+            m.querySelector('#mortality-age').value = '999';
+            m.querySelector('#mortality-submit').click();
+            await sleep(60);
+            const err = m.querySelector('#mortality-error');
+            const shown = err.style.display === 'block' && err.textContent.length > 0;
+            const stillInput = m.querySelector('.mortality-input-phase').style.display !== 'none';
+            await wipe();
+            if (shown && stillInput)
+                pass('an impossible age is refused out loud instead of silently doing nothing');
+            else fail('invalid age explains itself', `shown=${shown} stillInput=${stillInput}`);
+        } catch (e) { fail('invalid age explains itself', e.message); }
+
+        // ── THE COLLIDING-KEY REGRESSION ──
+        // A sale used to be written to `yearsLiquidated`, which mechanics.js's
+        // Temporal Liquidation Module overwrites every 10s with playtime-in-
+        // years. The sale evaporated and the remainder un-subtracted itself.
+        try {
+            Game.setState({ yearsSold: 0, yearsLiquidated: 0 });
+            const m = await appraise(40);
+            const euBefore = Game.getState().eu;
+            m.querySelector('#mortality-liquidate').click();
+            await sleep(60);
+            const s1 = Game.getState();
+            // now let the OTHER owner of the old key write its own meaning
+            Game.setState({ yearsLiquidated: 0.000123 });
+            const s2 = Game.getState();
+            const paid = s1.eu - euBefore === 100;
+            const survives = s2.yearsSold === 1;
+            const separate = s2.yearsLiquidated !== s2.yearsSold;
+            const shows = m.textContent.includes('37 years');   // 78 - 40 - 1
+            await wipe();
+            if (paid && survives && separate && shows)
+                pass('a sold year is booked to yearsSold, pays 100 EU, cuts the remainder to 37 and survives mechanics.js writing yearsLiquidated');
+            else fail('sale survives the playtime counter', `paid=${paid} survives=${survives} separate=${separate} shows=${shows}`);
+        } catch (e) { fail('sale survives the playtime counter', e.message); }
+
+        // ── The achievement reads both keys, so neither path un-earns it ──
+        try {
+            const chk = Features.getAchievements().find(a => a.id === 'liquidator').check;
+            const bySale = chk({ yearsSold: 1, yearsLiquidated: 0 });
+            const byLegacy = chk({ yearsSold: 0, yearsLiquidated: 1 });
+            const neither = chk({ yearsSold: 0, yearsLiquidated: 0.0004 });
+            if (bySale && byLegacy && !neither)
+                pass('the liquidator achievement fires on a real sale AND on the legacy key, but not on fractional playtime');
+            else fail('liquidator checks both keys', `bySale=${bySale} byLegacy=${byLegacy} neither=${neither}`);
+        } catch (e) { fail('liquidator checks both keys', e.message); }
+
+        // ── One sale per VISIT, and the second click cannot double-bill ──
+        try {
+            const m = await appraise(40);
+            // getState() hands back the live object, so snapshot the primitives.
+            const soldBefore = Game.getState().yearsSold, euBefore = Game.getState().eu;
+            const btn = m.querySelector('#mortality-liquidate');
+            const disabled = btn.disabled;
+            btn.disabled = false;                 // force the handler to run anyway
+            btn.click(); btn.click();
+            await sleep(60);
+            const soldAfter = Game.getState().yearsSold, euAfter = Game.getState().eu;
+            await wipe();
+            if (disabled && soldAfter === soldBefore && euAfter === euBefore)
+                pass('the second visit-sale is refused: the button is disabled and the handler pays nothing even when forced');
+            else fail('one sale per visit', `disabled=${disabled} sold ${soldBefore}->${soldAfter} eu ${euBefore}->${euAfter}`);
+        } catch (e) { fail('one sale per visit', e.message); }
+
+        // ── The per-visit gate is module-local, not a save key that outlives you ──
+        try {
+            const dropped = Game.getDroppedKeys().includes('_liquidatedThisSession');
+            if (dropped)
+                pass('_liquidatedThisSession is deny-listed — the "this session" gate can never come back from a save blob');
+            else fail('per-visit gate is not persisted', 'key not on the dropped list');
+        } catch (e) { fail('per-visit gate is not persisted', e.message); }
+
+        // ── Nothing of the calculator is left in features.js ──
+        try {
+            const leaked = ['showMortalityResults', 'MORTALITY_COMMENTS', 'LIQUIDATE_ESCALATION']
+                .filter(k => typeof Features[k] !== 'undefined');
+            if (leaked.length === 0)
+                pass('features.js exports no internals of the appraisal — the seam is one alias wide');
+            else fail('no leakage', `leaked=${leaked.join(',')}`);
+        } catch (e) { fail('no leakage', e.message); }
+
+        await wipe();
+        for (const r of results) {
+            UI.logAction(`MORTALITY MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    await page.evaluate((s) => Game.setState({ yearsSold: s.sold, yearsLiquidated: s.liq, mortalityAge: s.age, mortalityAgeDate: s.date, eu: s.eu }), mortSaved);
+    console.log(`    Mortality tests: ${mortalityModuleResults.filter(r => r.ok).length} passed, ${mortalityModuleResults.filter(r => !r.ok).length} failed out of ${mortalityModuleResults.length}`);
+    for (const r of mortalityModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.34: The accessibility pin's one public sentence
+    // ════════════════════════════════════════════════════════
+    // Ruled in iter 13 (REVIEW.md §2): the pin gets ONE sentence, appended to
+    // the pricing FAQ answer that already exists — not a seventh answer, not a
+    // new page, not a badge. These tests exist to stop the next hand from
+    // conditioning it on the reader, which would turn a policy statement into
+    // the surfaced inference [A11Y-3] forbids.
+    console.log('\n  Phase 8.34: The pin as public policy...');
+    const pinPolicyResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const MARK = 'the scalar pins to zero';
+        const openFAQ = async () => {
+            Pages.showFAQPage();
+            await sleep(80);
+            return document.getElementById('faq-page');
+        };
+        const wipe = async () => { const o = document.querySelector('.page-overlay'); if (o) o.remove(); await sleep(40); };
+
+        // ── The sentence exists, and it is in the pricing answer ──
+        try {
+            await wipe();
+            const page1 = await openFAQ();
+            const txt = page1 ? page1.textContent : '';
+            const inPricing = /Why is my price higher[\s\S]{0,4000}?the scalar pins to zero/.test(txt);
+            const once = txt.split(MARK).length - 1;
+            await wipe();
+            if (inPricing && once === 1)
+                pass('the pin is stated once, inside the answer about personalized pricing');
+            else fail('the pin has a public sentence', `inPricing=${inPricing} occurrences=${once}`);
+        } catch (e) { fail('the pin has a public sentence', e.message); }
+
+        // ── It is a correction to an existing answer, not a seventh surface ──
+        try {
+            await wipe();
+            const p = await openFAQ();
+            const count = p ? p.querySelectorAll('.contact-faq > details').length : -1;
+            await wipe();
+            if (count === 6)
+                pass('the FAQ still holds six answers — the ruling added a sentence, not a page');
+            else fail('no seventh answer', `answers=${count}`);
+        } catch (e) { fail('no seventh answer', e.message); }
+
+        // ── THE BINDING TEST: the sentence is unconditioned ──
+        // Identical bytes before and after signals that would pin a real player.
+        try {
+            await wipe();
+            const p1 = await openFAQ();
+            const before = p1.textContent;
+            await wipe();
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+            document.dispatchEvent(new Event('touchstart', { bubbles: true }));
+            document.dispatchEvent(new CustomEvent('compositionstart', { bubbles: true }));
+            await sleep(120);
+            const p2 = await openFAQ();
+            const after = p2.textContent;
+            await wipe();
+            if (before === after && before.includes(MARK))
+                pass('the sentence is identical after assistive signals — policy, never a readout of this player');
+            else fail('the sentence is unconditioned', `identical=${before === after} present=${before.includes(MARK)}`);
+        } catch (e) { fail('the sentence is unconditioned', e.message); }
+
+        // ── Saying it in public did not create a private channel ──
+        try {
+            const report = Attention.getPricingReport();
+            const blob = JSON.stringify(report);
+            const leaks = /assistive|screen reader|switch control|\ba11y\b/i.test(blob);
+            if (!leaks)
+                pass('getPricingReport() still carries no trace of the inference at runtime');
+            else fail('report stays clean', `report=${blob.slice(0, 160)}`);
+        } catch (e) { fail('report stays clean', e.message); }
+
+        // ── Nor a state key, nor a log line ──
+        try {
+            const stateLeak = Object.keys(Game.getState()).filter(k => /assistive|a11y/i.test(k));
+            const logEl = document.getElementById('action-log-text');
+            const logLeak = logEl ? /assistive|screen reader/i.test(logEl.textContent) : false;
+            if (stateLeak.length === 0 && !logLeak)
+                pass('no assistive key in state and no assistive line in the dossier');
+            else fail('inference stays module-local', `stateKeys=${stateLeak.join(',')} logLeak=${logLeak}`);
+        } catch (e) { fail('inference stays module-local', e.message); }
+
+        await wipe();
+        for (const r of results) {
+            UI.logAction(`PIN POLICY TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Pin policy tests: ${pinPolicyResults.filter(r => r.ok).length} passed, ${pinPolicyResults.filter(r => !r.ok).length} failed out of ${pinPolicyResults.length}`);
+    for (const r of pinPolicyResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.35: Tax Season + the inflation events (js/taxes.js)
+    // ════════════════════════════════════════════════════════
+    // Extracted from features.js in iter 18. The binding assertions are the
+    // third and fourth: the bill is quoted at open time but charged against
+    // the balance as it stands at the CLICK, and it is charged exactly once.
+    // Both used to be wrong — the pay handler wrote `eu: snapshot.eu - tax`,
+    // so paying rolled the balance back to whatever it was when the audit
+    // arrived and ate everything earned while the modal sat on screen.
+    console.log('\n  Phase 8.35: Tax season module...');
+    const taxSaved = await page.evaluate(() => {
+        const s = Game.getState();
+        return { eu: s.eu, totalTaxesPaid: s.totalTaxesPaid || 0 };
+    });
+    const taxModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweep = async () => {
+            document.querySelectorAll('.feature-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.parentNode) n.remove();
+            });
+            await sleep(60);
+        };
+
+        // ── The module exists, and the one alias the suite is owed resolves ──
+        try {
+            const ok = typeof Taxes === 'object'
+                && typeof Taxes.showSeason === 'function'
+                && typeof Taxes.showInflation === 'function'
+                && typeof Features.showTaxSeason === 'function'
+                && typeof Features.showInflationEvent === 'undefined';
+            if (ok) pass('Taxes.showSeason/showInflation exist; Features.showTaxSeason aliases, showInflationEvent dropped');
+            else fail('module surface', `season=${typeof Taxes?.showSeason} inflation=${typeof Taxes?.showInflation} alias=${typeof Features.showTaxSeason} stale=${typeof Features.showInflationEvent}`);
+        } catch (e) { fail('module surface', e.message); }
+
+        // ── The alias opens the assessment ──
+        try {
+            await sweep();
+            Features.showTaxSeason();
+            await sleep(120);
+            const btn = document.getElementById('tax-pay');
+            if (btn) pass('Features.showTaxSeason() still opens the fiscal assessment');
+            else fail('assessment opens', 'no #tax-pay in the DOM');
+        } catch (e) { fail('assessment opens', e.message); }
+
+        // ── THE BILL COMES OUT OF THE LIVE BALANCE, NOT THE SNAPSHOT ──
+        try {
+            await sweep();
+            Game.setState({ eu: 1000000, totalTaxesPaid: 0 });
+            Taxes.showSeason();
+            await sleep(120);
+            const btn = document.getElementById('tax-pay');
+            const modal = btn && btn.closest('.feature-modal');
+            const quoted = modal && /EU:\s*-([\d,]+)/.exec(modal.textContent);
+            if (!btn || !quoted) {
+                fail('bill charged against live balance', `btn=${!!btn} quoted=${!!quoted}`);
+            } else {
+                const bill = parseInt(quoted[1].replace(/,/g, ''), 10);
+                // Passive production while the audit sits on screen.
+                Game.setState({ eu: 1000000 + 250000 });
+                btn.click();
+                await sleep(60);
+                const after = Game.getState().eu;
+                if (after === 1250000 - bill)
+                    pass(`bill (${bill}) subtracted from the balance at click time, not the open-time snapshot`);
+                else
+                    fail('bill charged against live balance', `eu=${after} expected=${1250000 - bill} (snapshot bug would give ${1000000 - bill})`);
+            }
+        } catch (e) { fail('bill charged against live balance', e.message); }
+
+        // ── ONE SIGNATURE PER ASSESSMENT ──
+        try {
+            await sweep();
+            Game.setState({ eu: 500000, totalTaxesPaid: 0 });
+            Taxes.showSeason();
+            await sleep(120);
+            const btn = document.getElementById('tax-pay');
+            if (!btn) {
+                fail('assessment bills once', 'no #tax-pay');
+            } else {
+                btn.click(); btn.click(); btn.click();
+                await sleep(60);
+                const paid = Game.getState().totalTaxesPaid || 0;
+                const spent = 500000 - Game.getState().eu;
+                if (paid > 0 && paid === spent)
+                    pass(`three clicks bill once (totalTaxesPaid=${paid}, EU spent=${spent})`);
+                else
+                    fail('assessment bills once', `totalTaxesPaid=${paid} euSpent=${spent}`);
+            }
+        } catch (e) { fail('assessment bills once', e.message); }
+
+        // ── Teardown deregisters instead of orphaning a registry entry ──
+        try {
+            await sweep();
+            Taxes.showSeason();
+            await sleep(120);
+            const btn = document.getElementById('tax-pay');
+            const node = btn.closest('.feature-modal');
+            const registered = Surface._registry.has(node);
+            btn.click();
+            await sleep(450);
+            if (registered && !Surface._registry.has(node) && !node.parentNode)
+                pass('paying deregisters the assessment from Surface (no orphan left in the registry)');
+            else fail('no orphaned registration', `registeredOnMount=${registered} stillRegistered=${Surface._registry.has(node)} stillInDom=${!!node.parentNode}`);
+        } catch (e) { fail('no orphaned registration', e.message); }
+
+        // ── The inflation events still fire, and acknowledge closes cleanly ──
+        try {
+            await sweep();
+            Game.setState({ eu: 400000 });
+            Taxes.showInflation();
+            await sleep(120);
+            const ack = document.getElementById('inflation-ack');
+            if (!ack) {
+                fail('inflation event opens and closes', 'no #inflation-ack');
+            } else {
+                const node = ack.closest('.feature-modal');
+                const registered = Surface._registry.has(node);
+                ack.click();
+                await sleep(450);
+                if (registered && !Surface._registry.has(node) && !node.parentNode)
+                    pass('Taxes.showInflation() opens a devaluation modal that deregisters on ACKNOWLEDGE');
+                else fail('inflation event opens and closes', `registeredOnMount=${registered} stillRegistered=${Surface._registry.has(node)} stillInDom=${!!node.parentNode}`);
+            }
+        } catch (e) { fail('inflation event opens and closes', e.message); }
+
+        // ── The bubble-burst guard has something to ask ──
+        try {
+            if (typeof Game.isQuiet === 'function') pass('Game.isQuiet() is live, so the 30s bubble burst can stand down in the quiet modes');
+            else fail('bubble burst guard is live', `isQuiet=${typeof Game.isQuiet}`);
+        } catch (e) { fail('bubble burst guard is live', e.message); }
+
+        await sweep();
+        for (const r of results) {
+            UI.logAction(`TAX MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    await page.evaluate((s) => Game.setState({ eu: s.eu, totalTaxesPaid: s.totalTaxesPaid }), taxSaved);
+    console.log(`    Tax module tests: ${taxModuleResults.filter(r => r.ok).length} passed, ${taxModuleResults.filter(r => !r.ok).length} failed out of ${taxModuleResults.length}`);
+    for (const r of taxModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.36: The fake plugin popup + ad-block shakedown (js/plugin-popup.js)
+    // ════════════════════════════════════════════════════════
+    // Extracted from features.js in iter 19. The binding assertions are the
+    // fourth and fifth. (4) Arming the ad-block shame is a ONE-SHOT: the old
+    // detector re-ran itself in full from the modal's 60s "we always check",
+    // so every promise to disable the blocker started another 3s revenue
+    // ticker and another 30-minute nag interval that nothing ever cleared.
+    // (5) There is ONE pending plugin re-arm, ever: "Remind Me Later" used to
+    // schedule a fresh unkillable chain per click.
+    console.log('\n  Phase 8.36: Plugin popup module...');
+    const pluginModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweepPlugins = async () => {
+            document.querySelectorAll('.plugin-popup').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.parentNode) n.remove();
+            });
+            await sleep(60);
+        };
+
+        // ── The module exists and no alias was left behind on Features ──
+        try {
+            const ok = typeof PluginPopup === 'object'
+                && typeof PluginPopup.show === 'function'
+                && typeof PluginPopup.detectAdBlocker === 'function'
+                && typeof Features.showPluginPopup === 'undefined';
+            if (ok) pass('PluginPopup.show/detectAdBlocker exist; Features.showPluginPopup is gone (no alias owed)');
+            else fail('module surface', `show=${typeof PluginPopup?.show} detect=${typeof PluginPopup?.detectAdBlocker} stale=${typeof Features.showPluginPopup}`);
+        } catch (e) { fail('module surface', e.message); }
+
+        // ── show() mounts a plugin prompt on the ambient layer ──
+        try {
+            await sweepPlugins();
+            PluginPopup.show();
+            await sleep(120);
+            const node = document.querySelector('.plugin-popup');
+            const meta = node && Surface._registry.get(node);
+            if (node && meta && meta.layer === 'ambient') pass('PluginPopup.show() mounts a prompt on the ambient layer');
+            else fail('show mounts', `node=${!!node} layer=${meta && meta.layer}`);
+        } catch (e) { fail('show mounts', e.message); }
+
+        // ── "Remind Me Later" deregisters instead of orphaning the registry ──
+        try {
+            await sweepPlugins();
+            PluginPopup.show();
+            await sleep(120);
+            const node = document.querySelector('.plugin-popup');
+            const registered = Surface._registry.has(node);
+            node.querySelector('#plugin-later').click();
+            await sleep(450);
+            if (registered && !Surface._registry.has(node) && !node.parentNode)
+                pass('dismissing deregisters the prompt from Surface (no orphan left in the registry)');
+            else fail('no orphaned registration', `registeredOnMount=${registered} stillRegistered=${Surface._registry.has(node)} stillInDom=${!!node.parentNode}`);
+        } catch (e) { fail('no orphaned registration', e.message); }
+
+        // ── ONE PENDING RE-ARM, EVER ──
+        // Each "Remind Me Later" must cancel the previous chain. Spy on
+        // clearTimeout: the second dismissal has to clear the first handle.
+        try {
+            await sweepPlugins();
+            PluginPopup.show();
+            await sleep(120);
+            document.querySelector('.plugin-popup').querySelector('#plugin-later').click();
+            const first = PluginPopup._rearmHandle();
+            const cleared = [];
+            const origClear = window.clearTimeout;
+            window.clearTimeout = function (id) { cleared.push(id); return origClear.call(window, id); };
+            await sweepPlugins();
+            PluginPopup.show();
+            await sleep(120);
+            document.querySelector('.plugin-popup').querySelector('#plugin-later').click();
+            const second = PluginPopup._rearmHandle();
+            window.clearTimeout = origClear;
+            if (first && second && second !== first && cleared.includes(first))
+                pass('a second "Remind Me Later" cancels the first re-arm (one chain, not one per click)');
+            else fail('one pending re-arm', `first=${first} second=${second} clearedFirst=${cleared.includes(first)}`);
+            origClear.call(window, second);
+        } catch (e) { fail('one pending re-arm', e.message); }
+
+        // ── ARMING THE AD-BLOCK SHAME IS A ONE-SHOT ──
+        // Blank the ad frame so the probe reads BLOCKED, arm once, then call
+        // the detector five more times while counting new intervals. The old
+        // code created two per call and cleared none of them.
+        const frame = document.getElementById('frame');
+        const frameHtml = frame ? frame.innerHTML : null;
+        try {
+            if (!frame) {
+                fail('ad-block shame arms once', 'no #frame on the page');
+            } else {
+                frame.innerHTML = '';
+                PluginPopup.detectAdBlocker();
+                await sleep(60);
+                let opened = 0;
+                const origSetInterval = window.setInterval;
+                window.setInterval = function (...a) { opened++; return origSetInterval.apply(window, a); };
+                for (let i = 0; i < 5; i++) PluginPopup.detectAdBlocker();
+                await sleep(60);
+                window.setInterval = origSetInterval;
+                const banners = document.querySelectorAll('.adblock-shame-banner').length;
+                if (PluginPopup._armed() && opened === 0 && banners <= 1)
+                    pass('five more detector calls open 0 new timers and leave 1 shame banner (old code: 2 timers per call)');
+                else fail('ad-block shame arms once', `armed=${PluginPopup._armed()} newIntervals=${opened} banners=${banners}`);
+            }
+        } catch (e) { fail('ad-block shame arms once', e.message); }
+        if (frame && frameHtml !== null) frame.innerHTML = frameHtml;
+
+        // ── The guilt timers are owned by Lifecycle, so the quiet modes stop them ──
+        try {
+            const mod = (Lifecycle._mods || []).find(m => m && m.name === 'plugin-popup');
+            if (mod && Array.isArray(mod.activeIn) && mod.activeIn.length === 1 && mod.activeIn[0] === 'active')
+                pass('the revenue ticker, the nag interval and the re-arm are a Lifecycle subsystem (activeIn: active)');
+            else fail('Lifecycle owns the timers', `mod=${!!mod} activeIn=${mod && JSON.stringify(mod.activeIn)}`);
+        } catch (e) { fail('Lifecycle owns the timers', e.message); }
+
+        // ── The dead `_adBlocked` key cannot come back from an old save ──
+        try {
+            const dropped = Game.getDroppedKeys ? Game.getDroppedKeys() : [];
+            if (dropped.includes('_adBlocked')) pass('`_adBlocked` (written, never read) is on the dropped-key deny-list');
+            else fail('_adBlocked deny-listed', `dropped=${dropped.length} entries, not including it`);
+        } catch (e) { fail('_adBlocked deny-listed', e.message); }
+
+        await sweepPlugins();
+        for (const r of results) {
+            UI.logAction(`PLUGIN MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Plugin module tests: ${pluginModuleResults.filter(r => r.ok).length} passed, ${pluginModuleResults.filter(r => !r.ok).length} failed out of ${pluginModuleResults.length}`);
+    for (const r of pluginModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.37: The age verification satire (js/age-verification.js)
+    // ════════════════════════════════════════════════════════
+    // Extracted from features.js in iter 20. The binding assertions are the
+    // third and fourth. (3) The close button is WIRED at mount and only
+    // ENABLED after 1500ms: the delay used to wrap the addEventListener, so
+    // anything that tore the modal down inside that window left a node whose
+    // own button could never close it. (4) A suppressed mount says nothing —
+    // the old code logged `AGE VERIFY:` and queued a narrator line onto the
+    // tombstone even though Surface had denied the modal.
+    console.log('\n  Phase 8.37: Age verification module...');
+    const ageModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweepAge = async () => {
+            document.querySelectorAll('#age-verify-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.parentNode) n.remove();
+            });
+            await sleep(60);
+        };
+        // Deterministic geo: the real lookup already ran in Phase 3, but if
+        // ipapi.co was unreachable the module correctly says nothing, and
+        // that must not read as a regression here.
+        const realFetch = window.fetch;
+        window.fetch = (url, ...rest) => {
+            if (String(url).includes('ipapi.co')) {
+                return Promise.resolve({ json: () => Promise.resolve({
+                    country_code: 'US', region_code: 'TX', region: 'Texas', country_name: 'United States',
+                }) });
+            }
+            return realFetch(url, ...rest);
+        };
+
+        try {
+            await sweepAge();
+
+            // ── The module exists and no alias was left behind on Features ──
+            try {
+                const ok = typeof AgeVerification === 'object'
+                    && typeof AgeVerification.show === 'function'
+                    && typeof Features.showAgeVerification === 'undefined';
+                if (ok) pass('AgeVerification.show exists; Features.showAgeVerification is gone (no alias owed)');
+                else fail('module surface', `show=${typeof AgeVerification?.show} stale=${typeof Features.showAgeVerification}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── The feature-pool entry reaches the module, not features.js ──
+            try {
+                const { pool } = Features.getPoolState();
+                const entry = pool.find(f => f.id === 'age-verify');
+                const src = entry ? entry.fn.toString() : '';
+                if (entry && src.includes('AgeVerification.show')) pass('the age-verify pool entry calls AgeVerification.show() directly');
+                else fail('pool entry wiring', `entry=${!!entry} fn=${src.slice(0, 60)}`);
+            } catch (e) { fail('pool entry wiring', e.message); }
+
+            // ── show() mounts the notice and registers it on the popup layer ──
+            try {
+                Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+                await AgeVerification.show();
+                await sleep(80);
+                const m = document.getElementById('age-verify-modal');
+                if (m && Surface._registry.has(m)) pass('show() mounts #age-verify-modal and registers it with Surface');
+                else fail('show() mounts', `node=${!!m} registered=${m && Surface._registry.has(m)}`);
+            } catch (e) { fail('show() mounts', e.message); }
+
+            // ── The close button is wired at mount, disabled for 1500ms ──
+            // The old code attached the listener INSIDE the delay timer.
+            try {
+                const m = document.getElementById('age-verify-modal');
+                const btn = m && m.querySelector('#age-verify-close');
+                const disabledFirst = !!(btn && btn.disabled);
+                if (btn) { btn.disabled = false; btn.click(); }   // well inside the 1500ms window
+                await sleep(420);
+                const gone = !document.getElementById('age-verify-modal');
+                if (disabledFirst && gone) pass('close button is listening from mount (disabled 1500ms, but wired); click tears the notice down');
+                else fail('close wired at mount', `disabledFirst=${disabledFirst} gone=${gone}`);
+            } catch (e) { fail('close wired at mount', e.message); }
+
+            // ── Teardown deregisters instead of orphaning the registration ──
+            try {
+                await sweepAge();
+                await AgeVerification.show();
+                await sleep(80);
+                const m = document.getElementById('age-verify-modal');
+                const wasRegistered = !!(m && Surface._registry.has(m));
+                const btn = m && m.querySelector('#age-verify-close');
+                if (btn) { btn.disabled = false; btn.click(); }
+                await sleep(420);
+                const deregistered = m && !Surface._registry.has(m);
+                if (wasRegistered && deregistered) pass('teardown goes through Surface.unmount — no orphaned registration for prune() to sweep');
+                else fail('teardown deregisters', `wasRegistered=${wasRegistered} deregistered=${deregistered}`);
+            } catch (e) { fail('teardown deregisters', e.message); }
+
+            // ── Closing early cancels the pending enable timer ──
+            try {
+                await sweepAge();
+                const realClear = window.clearTimeout;
+                let cleared = 0;
+                window.clearTimeout = (id) => { cleared++; return realClear.call(window, id); };
+                await AgeVerification.show();
+                await sleep(80);
+                const m = document.getElementById('age-verify-modal');
+                const before = cleared;
+                Surface.unmount(m);                     // evicted well inside the 1500ms window
+                const after = cleared;
+                window.clearTimeout = realClear;
+                if (m && after > before) pass('Surface onClose clears the pending enable timer (no timer left firing at a detached node)');
+                else fail('enable timer cancelled', `node=${!!m} clearTimeout calls ${before}->${after}`);
+            } catch (e) { fail('enable timer cancelled', e.message); }
+
+            // ── Two overlapping calls produce ONE notice (asks the DOM) ──
+            try {
+                await sweepAge();
+                await Promise.all([AgeVerification.show(), AgeVerification.show()]);
+                await sleep(120);
+                const count = document.querySelectorAll('#age-verify-modal').length;
+                if (count === 1) pass('overlapping calls open ONE notice — the guard reads the DOM, not a latched flag');
+                else fail('one notice at a time', `count=${count}`);
+            } catch (e) { fail('one notice at a time', e.message); }
+
+            // ── A suppressed mount says nothing at all ──
+            try {
+                await sweepAge();
+                Game.setState({ phase7Choice: 'walk_away' }); if (Game.refreshMode) Game.refreshMode();
+                const logOf = () => (window._testLogCollector || []).filter(e => String(e).includes('AGE VERIFY:')).length;
+                const before = logOf();
+                await AgeVerification.show();
+                await sleep(120);
+                const node = document.getElementById('age-verify-modal');
+                const after = logOf();
+                Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+                if (!node && after === before) pass('terminal: the mount is denied and nothing is logged or narrated onto the tombstone');
+                else fail('suppressed mount is silent', `node=${!!node} logs ${before}->${after}`);
+            } catch (e) { fail('suppressed mount is silent', e.message); }
+
+            await sweepAge();
+            Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+        } finally {
+            window.fetch = realFetch;
+        }
+
+        for (const r of results) {
+            UI.logAction(`AGE MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Age verification module tests: ${ageModuleResults.filter(r => r.ok).length} passed, ${ageModuleResults.filter(r => !r.ok).length} failed out of ${ageModuleResults.length}`);
+    for (const r of ageModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
 
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
