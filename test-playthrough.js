@@ -6417,6 +6417,10 @@ async function main() {
         // The desk is a 'popup' surface; Surface denies every popup once the
         // save reads as terminal Phase 7, and 8.x leaves it that way.
         Game.setState({ phase7Choice: null, phase7Triggered: false, eu: 50_000_000 });
+        // Clearing the state is not enough on its own: the cached mode is the
+        // change-detector Lifecycle reads, so without this the subsystems stay
+        // suspended in terminal and the desk never gets a surface to open on.
+        if (Game.refreshMode) Game.refreshMode();
     });
     const deskResults = await page.evaluate(async () => {
         const results = [];
