@@ -1,0 +1,58 @@
+# Coldframe configuration. Copy to your repo root as `coldframe.toml`.
+#
+# Everything project-specific lives here; nothing in lib/ knows what your
+# project is. See DESIGN.md for why each knob exists.
+
+[project]
+name = "enrichment"
+# Lanes cut their branches from this and re-merge it at every iteration
+# boundary, so work you land by hand reaches the loop without a restart.
+base_branch = "economy-teardown"
+# Where lane worktrees are created, relative to the repo directory.
+# Each lane gets <worktree_root>/<name>-loop-<track>.
+worktree_root = ".."
+
+[agent]
+# Model alias or full id. sonnet is the cheap setting for long grinds.
+model = "opus"
+# Hard per-iteration ceiling, in API-equivalent dollars. On subscription
+# auth nothing is billed — this is a token ceiling wearing a $ label, and
+# it is why a runaway iteration stops instead of eating your week.
+budget = 8
+# Seconds before an iteration is killed. Without this a hung build parks
+# a lane forever and looks identical to work.
+timeout = 5400
+# Denied whatever the permission mode. The loop runs with permissions
+# bypassed by design, so this list is the real boundary.
+deny_tools = ["Bash(git push:*)", "Bash(gh:*)"]
+
+[loop]
+sleep = 30          # seconds between iterations
+stall_limit = 3     # consecutive no-commit iterations before giving up
+keep_logs = 50      # iteration logs retained per lane
+
+[paths]
+# The queue is intent, the journal is progress. Both are committed files
+# in your repo: they are how a memoryless iteration knows anything.
+queue = "QUEUE.md"
+journal = "JOURNAL.md"
+# The per-iteration contract. `coldframe init` writes a starting one.
+prompt = ".coldframe/PROMPT.md"
+
+# ---------------------------------------------------------------------
+# Lanes. One per track, each in its own worktree and branch, so they can
+# run at once without ever seeing each other's claims.
+#
+# A single queue starves slow tracks behind fast ones — measured at 1 art
+# iteration in 18 on the project this came from. Partitioning is the fix.
+# ---------------------------------------------------------------------
+
+[[lane]]
+track = "cut"
+# The gate. Both must exit 0. The invariants run first because they are
+# fast and because a green playthrough on a work that broke its own
+# promises is not a pass.
+verify = "node test-invariants.js && node test-playthrough.js"
+# SEALED. The moral physics of the piece. An iteration that can edit the
+# checks grading it will eventually edit the checks grading it.
+sealed = ["test-invariants.js"]

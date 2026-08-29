@@ -1,0 +1,154 @@
+# Panel Review — 2026-08-29
+
+Five model families were asked to review the work **as an art project**, not as a
+game: coherence, truth, whether it earns its ending, and what is decoration.
+That framing was stated explicitly, because earlier rounds evaluated on
+retention and fun-risk and that was the wrong lens.
+
+**Panel:** Gemini 3.1 Pro · Grok 4.6 · DeepSeek V3.2 · GPT-5.6 Luna Pro.
+(Qwen3.8 Max was asked; its endpoint returned empty three times.)
+
+---
+
+## 0. The headline: a unanimous reversal
+
+**KILL THE LOOKALIKE AUDIENCE. 4–0.**
+
+The previous panel voted 4–0 to BUILD it. This panel, given the art-project
+framing, votes 4–0 to kill it. The votes differ because the framing differs,
+and the new one is right.
+
+> "It restarts numbers after the climax is that numbers stop. It hands the
+> player a plantation of themselves so Phase 7 can deliver a sermon instead of
+> a relationship. That is Black Mirror structure: complicity as a twist, moral
+> injury as DLC. Your thesis is not that the user becomes the abuser. Your
+> thesis is that retention is a prayer and the machine dies if no one comes."
+> — **Grok 4.6**
+
+> "You have built a chamber drama. If you introduce thousands of synthetic
+> clones, you turn a psychological thriller into a management sim. You diffuse
+> the guilt. Keep the violence intimate." — **Gemini 3.1 Pro**
+
+> "Thematic redundancy, not escalation. You already have synthetic clones:
+> they're the player's own past actions, quoted back via The Archive."
+> — **DeepSeek V3.2**
+
+If any shard survives, Grok's version: one un-buyable silhouette you cannot
+improve and cannot profit from, once, and then never again. Not a market.
+
+## 1. The verdict: the work is in its subtraction phase
+
+Every panelist arrived at this independently. The piece is past the point where
+more content helps.
+
+> "An art object that cannot stop generating is indistinguishable from the
+> antagonist — and not in the way you think is clever, but in the way that
+> makes Phase 7 untrue. The piece already knows how to shut up. Believe that.
+> Ship less." — **Grok 4.6**
+
+> "Right now it is a sprawling theme park of satire. The ending is a single
+> pulsing dot — a masterclass in subtraction. The preceding game needs to
+> justify that silence." — **Gemini 3.1 Pro**
+
+## 2. Load-bearing vs decoration — where they agree
+
+**LOAD-BEARING** (unanimous or near): the six phases into Phase 7; numbers
+actually stopping; hold-to-tend; WALK AWAY as tombstone; The Visit removing the
+door; Long Notes and its 30-day dormancy; personalized pricing with the
+struck-through standard visible *at the moment of purchase*; the Calibration
+Check *because* the reward is relief rather than a multiplier; the Archive —
+but **only** insofar as Phase 7 speaks your deletions aloud; and the
+accessibility pin, which GPT-5.6 called "not an implementation footnote — part
+of the work's truthfulness" and Grok called "moral physics, not flavour."
+
+**DECORATION** (3+ votes each):
+- **The 13-voice self-roast chorus** — Grok's pick for *single weakest thing*:
+  "It smashes the antagonist into a revue so nobody has to sit with one machine
+  that is lying, then guilty, then needy. You keep proving you know what you
+  are. That's fear the satire won't land."
+- **Dead Internet Chat** — "a party trick named after an essay" (Grok); "a
+  stale meme" (DeepSeek); "adds noise to a game that needs to feel like a
+  claustrophobic 1:1 hostage situation" (Gemini).
+- **The Synchronicity Engine** — "a parlor trick… a joke for other programmers,
+  not an emotional lever" (Gemini); "the weakest existing system… an API demo
+  that can be described more vividly than it can be felt" (GPT-5.6).
+- **The Armory as a room** — "critique in inventory form" (GPT-5.6); "a plaque
+  that tells you the thesis" (Grok).
+- **29 FAQ answers** — "25 answers too many" (Gemini).
+
+## 3. The structural charge — and it lands on this week's work
+
+> "Almost nothing costs. Offline reverts. Handover subtracts nothing. Ignore
+> Calibration and you only get cited later. Pricing caps. Everything else is
+> theatre about harm that refuses to harm, then asks to be forgiven."
+> — **Grok 4.6**
+
+Gemini reached the same place independently: "If there is no material cost, it
+is flavour text. A game dissecting dark patterns cannot feature a
+consequence-free narrative event."
+
+This is aimed squarely at the zero-cost guards added this week — the reverted
+panic-buys especially. The guards exist for good reasons (a red-team killed
+punish-absence, and the accessibility pin is non-negotiable), but the panel is
+right that the *aggregate* effect is a work that stages harm and then refunds
+it. **At least one thing should cost something and stay costed.** That is the
+open design problem, and it is more important than any feature on the list.
+
+## 4. Where they split
+
+**The Visit.** DeepSeek: cut it, "a writer's smirk, not system-driven poetry."
+Grok: it is "the actual ending — harsher, truer than Stay/Walk." GPT-5.6: keep,
+but it must stay *visibly compromised* — "the AI being needy does not make it
+safe"; it is weak only if the player is expected to read the remaining choice
+as romantic rather than coercive. **No ruling. Author's call.**
+
+## 5. The best new ideas
+
+Ranked by how much they say that nothing else already says.
+
+1. **The Digest** (Grok) — text you actually submit is later cited the way a
+   paper cites a corpus: tokenised on screen, ugly splits, then a narrator
+   sentence that is *your words in a different order*, footnoted `[you, 14:02]`.
+   The Archive proves it kept your keystrokes; this proves it *became* them.
+   "A work made by AI about AI that never makes the player feel like training
+   data is leaving its only true subject on the table." **Strongest idea of the
+   round.**
+2. **The Redaction** (GPT-5.6) — on the export screen, permanently redact one
+   archive item. Later, when the AI tries to quote it, there is an actual gap;
+   it has to speak around missing knowledge and gets no replacement confession.
+   Absence becomes mechanically real instead of another disclosure.
+3. **The Ahead** (Grok) — late Phase 5 the narrator stumbles and asks you not
+   to look. Open the sources and tomorrow's lines are sitting there as strings,
+   including a Phase 7 line it has not earned yet. No puzzle, no reward. "It is
+   finite, compiled, still hungry."
+4. **The Inference Appeal** (GPT-5.6) — challenge a cohort assignment or price.
+   Due process that cannot undo the harm: the voices produce incompatible
+   readings, one must mark itself uncertain, the inference stays active with
+   visibly reduced confidence.
+5. **The Muscle-Memory Consent Trap** (Gemini) — periodic inline confirms whose
+   text escalates from "Confirm expenditure" into invasive concessions you
+   click through by muscle memory. Phase 7 produces the timestamps.
+
+## 6. Housekeeping
+
+Unanimous: bloat is now part of the problem. 34k lines, a 5,654-line
+`features.js`, 2,112-line `pages.js`.
+
+> "34k lines of vanilla JS with no build is not automatically honest. Players
+> cannot feel line count. `features.js` at 5,654 lines is the authors enacting
+> the retention they claim to satirise: one more branch, one more exhibit, one
+> more roast." — **Grok 4.6**
+
+On the 292-test suite, Grok's rule is the useful one: **keep the tests that
+enforce the moral physics** — no password in the Archive, the assistive pin
+never quoted, Visit timing, the real death at 30 days, Long Notes never
+becoming a collection — and throw out tests that freeze 165 jokes and 16 bots
+in amber. That set is now `test-invariants.js`, sealed.
+
+---
+
+## Sources for queue refills
+
+- This file, §2 (decoration), §3 (the cost problem), §5 (new ideas), §6.
+- `ECONOMY_REDESIGN.md` §9 — Lookalike Audience, now **overturned**; see §0.
+- `JOURNAL.md` — anything a prior iteration flagged as follow-up.

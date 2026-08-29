@@ -20,3 +20,9 @@ Desktop.ini
 .vscode/
 .idea/
 node_modules/
+
+# coldframe run state (logs, receipts, lock)
+.coldframe/logs/
+.coldframe/*.json
+.coldframe/*.log
+.coldframe/STOP
