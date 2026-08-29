@@ -126,6 +126,44 @@ The panel's rulings stand on their own authority. A human is not gating these.
       IIFE in house style, add the script tag, run the cross-module leak
       check, verify.
 
+- [ ] **Split `js/features.js` — extract the save export / import gauntlet.**
+      REVIEW.md §6. The data-portability joke: `EXPORT_MESSAGES` (4 existential
+      screeds hex-encoded into a fake `ENRCH…DEADBEEFCAFE` save blob),
+      `exportSave`, `showExportModal`, and the import modal whose IMPORT button
+      spends four seconds on fake validation theatre before announcing the
+      feature is pending an impossible precondition — `js/features.js` 59–212
+      (~155 ln) behind one comment banner. **No alias is owed** — grepped
+      across `js/`, `index.html`, `css/`, `test-playthrough.js` and
+      `test-invariants.js`: `exportSave` and `showImportModal` are named by the
+      Settings-page buttons wired in `init()` (`:2374–2375`), the `Features`
+      return object (`:2406–2407`) and `js/pages.js` (`:626`, `:632`) — all of
+      them editable, none sealed; `showExportModal` and `EXPORT_MESSAGES` are
+      module-internal. Point the two `Pages` callers and the two Settings
+      handlers at the module and drop both names from `Features`.
+      `SAVE EXPORTED:` and `IMPORT ATTEMPTED:` are load-bearing log strings and
+      must move verbatim, as must `#export-modal` / `#import-data` /
+      `#import-result` / `#import-close` and the `.import-*` classes
+      css/style.css keys on. **Note `#import-data` is a text field the Archive
+      tags keystrokes by** — check `js/archive.js` before renaming anything.
+      **Grep the block FIRST for the seven known extraction bug shapes**
+      (JOURNAL 13–23). Three things are already visible from the outside and
+      are part of this item, not follow-ups: (a) **the import punchline is three
+      unowned timers** — 1000/2500/4000ms writes into `resultEl`, and the last
+      one narrates AND logs `IMPORT ATTEMPTED:`; a modal evicted from the
+      exclusive `popup` layer (`clearExcept`, another centred modal, Phase 7's
+      sweep) gets four seconds of writes into a detached node and then announces
+      itself onto the tombstone. Owner + `onClose` + re-read the terminal guard
+      at fire time, as iters 18–23 did; and the chain must be **one at a time**
+      — clicking IMPORT twice today runs two, so it logs twice; (b) **both are
+      shape six** — `exportSave` logs `SAVE EXPORTED:` and queues a narrator
+      line without looking at what `Surface.mount` returned, so a denied mount
+      still announces the export; (c) both close buttons fade and then tear the
+      node out with a bare `modal.remove()` inside a 300ms `setTimeout`,
+      orphaning the Surface registration for `prune()` to sweep —
+      `Surface.unmount` after the fade, and the fade timer must not outlive the
+      node. Move to `js/save-export.js` as an IIFE in house style, add the
+      script tag, run the cross-module leak check, verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
