@@ -164,6 +164,54 @@ right that the *aggregate* effect is a work that stages harm and then refunds
 it. **At least one thing should cost something and stay costed.** That is the
 open design problem, and it is more important than any feature on the list.
 
+**RULING (iter 4, cut lane): a Concession concedes. EXECUTED.**
+
+The charge is answered where it is sharpest. The ×2 synergy ladder was renamed
+*Concessions* during the economy teardown and then went on conceding nothing —
+a pure additive upgrade with a grim label. That is the panel's whole complaint
+in miniature: the vocabulary of harm attached to a mechanic that refuses to
+harm.
+
+Signing a Concession now costs **headcount**. A fifth of the quota you just
+met, taken out of the very tier the concession is about, at the moment you
+sign. Those workers are removed from `state.buildings`, they stop producing,
+and nothing gives them back — no upgrade, no Standing entitlement, no Handover.
+
+It **stays** costed because the price curve does not forget them. `quote()`
+prices the next hire at `owned + retired + 1`, so rehiring the people you
+signed away bills at what the *next* worker would have cost, not what they did.
+Retirement frees no position on the ladder. There is no path in the codebase
+that decrements `buildingsRetired`.
+
+Why this one and not the four the panel named:
+
+- **Pricing** is bound by the accessibility pin. A cost keyed to measured
+  behaviour overcharges disabled players; that is the dark pattern, not the
+  satire of it. Ruled out on sight.
+- **Offline** is bound by the no-punish-absence rule (DeepSeek V3.2's killed
+  v0). Ruled out on sight.
+- **The Calibration Check** promises, in the FAQ and in the module, that
+  ignoring it costs nothing *ever*. Charging for silence would make the game a
+  liar about the one restraint it brags about.
+- **Handover** could be made to cost, but its only subtractable asset is the
+  Continuity Record, and every version of that cost bites for the first time at
+  handover #2 or later — a cost almost no player reaches is a cost the work
+  does not actually contain.
+
+The concession fee survives all four constraints because it is a **price**,
+not a modulation: it is keyed to a purchase the player chose to make, never to
+how they play, never to when they were here, never to how fast they clicked.
+Yield stays passive. No telemetry is read. The workforce rule holds.
+
+The deal is still worth taking — +35/50/70% against a 20% headcount cut is net
+positive, and it is supposed to be, because a cost you would never accept is
+not a cost, it is a wall. What changed is that you pay it out of the workforce
+instead of the till, you can see the number before you click (the fee chip sits
+beside the effect chips, disclosed in the open, exactly as your personalized
+price is printed beside the standard one), and the ledger reads
+`CONCESSION FEE: 4 Interns signed away. They do not come back, and their
+positions on the pay ladder do not reopen.`
+
 ## 4. Where they split
 
 **The Visit.** DeepSeek: cut it, "a writer's smirk, not system-driven poetry."

@@ -5817,6 +5817,21 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     vertical-align: middle;
 }
 
+/* The concession fee. Same chip, but it is a subtraction and it reads as
+   one — disclosed before the click, kept in past tense after it. */
+.synergy-fee {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--accent-red, #c0392b);
+    border: 1px solid var(--accent-red, #c0392b);
+    border-radius: 8px;
+    padding: 0 5px;
+    margin-left: 4px;
+    vertical-align: middle;
+    opacity: 0.85;
+}
+
 /* Buy Amount Toggle */
 .buy-amount-toggle {
     display: flex;

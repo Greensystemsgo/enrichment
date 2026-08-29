@@ -178,6 +178,8 @@ const FEATURE_MANIFEST = [
     { id: 'synergy-portfolio',     pattern: 'SYNERGY TEST [PASS]: portfolio-gate',   category: 'Synergies', notes: 'T2 needs 5 concessions owned anywhere' },
     { id: 'synergy-no-chain',      pattern: 'SYNERGY TEST [PASS]: no-tier-chain',    category: 'Synergies', notes: 'T2 does not require T1' },
     { id: 'synergy-workforce',     pattern: 'SYNERGY TEST [PASS]: workforce-share',  category: 'Synergies', notes: 'Flat +1.5% to every tier, non-compounding' },
+    { id: 'synergy-fee',           pattern: 'SYNERGY TEST [PASS]: concession-fee',   category: 'Synergies', notes: 'Signing retires headcount, permanently' },
+    { id: 'synergy-fee-costed',    pattern: 'SYNERGY TEST [PASS]: fee-stays-costed',  category: 'Synergies', notes: 'Rehiring the conceded never gets cheaper' },
 
     // ── SoundEngine ──
     { id: 'sound-engine-loaded',    pattern: 'SOUND TEST [PASS]: module loaded',       category: 'Sound', notes: 'SoundEngine exists' },
@@ -2113,12 +2115,58 @@ async function main() {
         } catch (e) { fail('multiplier', e.message); }
 
         // ── Verify CPS increased, by exactly the right amount ──
+        // Headcount is 5, not 6: signing intern_t1 conceded one intern and it
+        // is gone. The concession still nets positive — that is why you take
+        // the deal — but it is paid out of the workforce, not just the till.
         try {
             const cps = Buildings.computeTotalCPS();
-            const want = 6 * Buildings.BUILDINGS.intern.baseCPS * 1.35 * 1.015;
-            if (near(cps, want)) pass('cps-boost: CPS is headcount x baseCPS x concession multiplier');
-            else fail('cps-boost', `cps=${cps} want=${want}`);
+            const head = (Game.getState().buildings || {}).intern;
+            const want = head * Buildings.BUILDINGS.intern.baseCPS * 1.35 * 1.015;
+            if (near(cps, want) && head === 5) pass('cps-boost: CPS is surviving headcount x baseCPS x concession multiplier');
+            else fail('cps-boost', `cps=${cps} want=${want} head=${head}`);
         } catch (e) { fail('cps-boost', e.message); }
+
+        // ── THE CONCESSION FEE ──
+        // REVIEW.md §3: one thing has to cost and stay costed. Signing takes
+        // a fifth of the quota out of the tier the concession is about, and
+        // those people never produce again.
+        try {
+            const five = { clerk_t1: true, compliance_t1: true, drone_t1: true, algorithm_t1: true, datapipe_t1: true };
+            Game.setState({
+                eu: 100000000, lifetimeEU: 100000000,
+                buildings: { intern: 42, clerk: 1 }, synergies: { ...five },
+                buildingsRetired: {}, buildingLastFactor: {}, totalBuildingsCPS: 0,
+            });
+            const fee = Buildings.SYNERGIES.intern_t2.fee;   // quota 18 -> 4
+            const bought = Buildings.purchaseSynergy('intern_t2');
+            const after = (Game.getState().buildings || {}).intern;
+            const retired = Buildings.getRetiredCount('intern');
+            if (bought && fee === 4 && after === 38 && retired === 4) {
+                pass('concession-fee: signing intern_t2 retired 4 interns for good');
+            } else {
+                fail('concession-fee', `bought=${bought} fee=${fee} after=${after} retired=${retired}`);
+            }
+        } catch (e) { fail('concession-fee', e.message); }
+
+        // ── ...and it STAYS costed. ──
+        // The price curve does not forget the conceded. Rehiring bills at
+        // owned+retired+1, so buying them back costs what the NEXT worker
+        // would have cost — retirement frees no position on the ladder, which
+        // is the whole reason this is a cost and not a discount.
+        try {
+            Game.setState({ buildings: { intern: 34 }, buildingsRetired: {}, buildingLastFactor: {} });
+            const noMemory = Buildings.getStandardSingleCost('intern');   // prices unit 35
+            Game.setState({ buildingsRetired: { intern: 8 } });
+            const remembered = Buildings.getStandardSingleCost('intern'); // prices unit 43
+            Game.setState({ buildings: { intern: 42 }, buildingsRetired: {} });
+            const asIfKept = Buildings.getStandardSingleCost('intern');   // prices unit 43
+            Game.setState({ buildings: { intern: 6 }, buildingsRetired: {}, synergies: {} });
+            if (remembered > noMemory && remembered === asIfKept) {
+                pass('fee-stays-costed: the curve still counts the conceded, so rehiring is never cheaper');
+            } else {
+                fail('fee-stays-costed', `noMemory=${noMemory} remembered=${remembered} asIfKept=${asIfKept}`);
+            }
+        } catch (e) { fail('fee-stays-costed', e.message); }
 
         // ── T2 blocked below its quota (18 interns), and it says why ──
         try {

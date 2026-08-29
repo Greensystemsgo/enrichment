@@ -216,3 +216,38 @@ idempotent by construction: it re-queries `#phase7-walk`, and sealing renames
 the id to `#phase7-walk-sealed`, so the observer's second fire is a no-op.
 (3) The door note sits BELOW `.phase7-choice-row`, not inside it — that row is
 a nowrap flexbox and an inline note squeezes the buttons.
+
+## 8 — 2026-08-29 — cut — Make one thing cost something, and stay costed
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 2646d76). Then answered
+REVIEW.md §3 where the charge is sharpest: the ×2 ladder was renamed
+*Concessions* during the teardown and then conceded nothing. Signing one now
+costs headcount — `fee = max(1, round(quota·0.2))` workers of its own tier,
+removed from `state.buildings` at purchase and recorded in a new
+`buildingsRetired` map. It stays costed because `quote()` now prices from
+`owned + retired + 1`, so buying those people back bills at what the NEXT
+worker would have cost; retirement frees no position on the ladder and nothing
+in the tree decrements the counter. The fee is disclosed before the click (a
+third chip beside the effect chips, past tense once signed) and logged as
+`CONCESSION FEE: n Interns signed away…`. Ruled out with written argument in
+§3: pricing (accessibility pin), offline (no-punish-absence), ignoring a
+Calibration Check (the module promises it costs nothing *ever*), and Handover
+(its only subtractable asset is the Continuity Record, and every version of
+that cost first bites at handover #2 — a cost nobody reaches is not in the
+work). The fee survives all three because it is a **price keyed to a purchase
+you chose**, never a modulation keyed to how you play: no telemetry read, yield
+still passive.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 141s.
+Sealed invariants 13 passed / 0 failed; playthrough OVERALL **288/288 (100.0%)**,
+`grep -c '\[FAIL\]'` = 0, exit 0. Was 286/286; the delta is exactly the two new
+manifest rows (`synergy-fee`, `synergy-fee-costed`). The existing `cps-boost`
+assertion had to change — it asserted 6 interns' worth of CPS after buying
+intern_t1 at quota 6, and the answer is now 5, which is the point; it asserts
+the surviving headcount explicitly.
+**Result:** DONE
+**Next:** (1) The deal is still net positive on purpose (+35/50/70% against a
+20% headcount cut). A cost the player would never accept is a wall, not a cost
+— do not "strengthen" this by making concessions net-negative. (2) `getCost`
+now diverges from `owned`: anything that re-derives a building price from
+headcount alone will disagree with `quote()`. There is one price path; keep it
+that way. (3) `buildingsRetired` is a nested object — `Game.setState` is a
+shallow merge, so pass it whole (buildings.js already does).

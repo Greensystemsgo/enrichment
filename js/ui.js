@@ -786,9 +786,20 @@ const UI = (() => {
             // the half that makes owning a broad portfolio matter.
             const ownPct = Math.round((syn.ownShare || (syn.multiplier - 1) || 0) * 100);
             const allPct = +(((syn.workforceShare || 0) * 100).toFixed(1));
-            const effectText = allPct
+            let effectText = allPct
                 ? `<span class="synergy-mult">+${ownPct}% here</span><span class="synergy-mult-all">+${allPct}% workforce</span>`
                 : `<span class="synergy-mult">+${ownPct}% here</span>`;
+
+            // The concession fee is disclosed BEFORE the click, for the same
+            // reason the standard price is printed beside your price: the game
+            // charges you unfairly in the open. Past tense once it is signed —
+            // those people are already gone.
+            if (syn.fee) {
+                const feeNoun = Buildings.BUILDINGS[syn.building].name + (syn.fee === 1 ? '' : 's');
+                effectText += synState === 'purchased'
+                    ? `<span class="synergy-fee">−${syn.fee} ${esc(feeNoun)} signed away</span>`
+                    : `<span class="synergy-fee">−${syn.fee} ${esc(feeNoun)}, permanently</span>`;
+            }
 
             div.innerHTML = `
                 ${tierBadge}

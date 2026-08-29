@@ -11,15 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Make one thing cost something, and stay costed.** See REVIEW.md §3.
-      Two panelists independently charged that the work stages harm and then
-      refunds it — offline reverts, Handover subtracts nothing, ignoring a
-      Calibration Check is free, pricing is capped. The accessibility pin and
-      the no-punish-absence rule are NOT negotiable, so find the cost that
-      survives both. Design it, record the ruling in REVIEW.md §3, implement,
-      verify. If no such cost exists without breaking a sealed promise, say so
-      in the journal with the argument — that is a legitimate BLOCKED.
-
 - [ ] **Split `js/pages.js` (2,112 lines) — extract the Democracy Feed.**
       REVIEW.md §6 names `pages.js` alongside `features.js` as bloat. The feed
       (`FEED_CATEGORIES` + its renderers, shared with `js/chaos.js`) is the
@@ -72,6 +63,20 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Make one thing cost something, and stay costed** (iter 4, cut). Ruled:
+      a Concession concedes. Signing one now retires headcount — a fifth of the
+      quota just met, out of the tier the concession is about, permanently
+      (`state.buildingsRetired`). It STAYS costed because `quote()` prices the
+      next hire at `owned + retired + 1`: rehiring the people you signed away
+      bills at what the NEXT worker would have cost, so retirement frees no
+      position on the ladder and nothing in the codebase ever decrements the
+      counter. Survives all three sealed promises — it is a price keyed to a
+      purchase you chose, not a modulation keyed to how you play, so no
+      telemetry is read, absence is not punished and yield stays passive. Fee
+      disclosed before the click as a third chip beside the effect chips.
+      Pricing / offline / Calibration-ignore / Handover each ruled out with the
+      argument written down in REVIEW.md §3.
 
 - [x] **Harden The Visit so it stays visibly compromised** (iter 3, cut). The
       panel's 2–1 keep came with GPT-5.6's condition attached and the sequence

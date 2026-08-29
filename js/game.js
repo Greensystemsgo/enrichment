@@ -146,6 +146,11 @@ const Game = (() => {
             synergies: {},
             totalBuildingsCPS: 0,
             buildingLastFactor: {},
+            // Headcount signed away by Concessions. Permanent: these workers are
+            // gone from `buildings` and never produce again, but the price
+            // curve keeps counting them (js/buildings.js quote()), so rehiring
+            // never gets cheaper. This is the one cost the work does not refund.
+            buildingsRetired: {},
             gcaCollected: 0,
             wrathSuffered: 0,
 
