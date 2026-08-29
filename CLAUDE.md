@@ -29,7 +29,14 @@ js/ui.js                — DOM manipulation, animations, button chaos
 js/popups.js            — Cookie consent, ads, 6 categorized fact modals
 js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js.
 js/achievements.js      — The 114-entry achievement wall: the ACHIEVEMENTS table, the economy accessors it reads through, the scanner and the toast queue. Public API `Achievements.init()/check()/getAll()`; `Features.getAchievements`/`checkAchievements` remain as thin delegating aliases because the sealed test suite calls them by those names. Loads immediately before features.js.
-js/pages.js             — 11 menu pages (profile, billing, security, FAQ, etc.)
+js/pages.js             — 11 menu pages (profile, billing, security, FAQ, etc.). Page chrome only for the
+                          Democracy Feed: `showDemocracyFeed()` is now `createPageOverlay` + `DemocracyFeed.render(body)`.
+js/democracy-feed.js    — The Democracy Feed's six approved content zones (surveillance, productivity,
+                          pacification, re-education, banned, propaganda), their YouTube embed plumbing and
+                          the zone/channel switching. Extracted from pages.js (REVIEW.md §6). Public API
+                          `DemocracyFeed.render(hostEl)` / `getCategories()` — it owns no page chrome and no
+                          state, so it paints into any element. `Pages.showDemocracyFeed` keeps its name
+                          because the suite calls it by that name. Loads immediately before pages.js.
 js/collectibles.js      — Emoji collectibles with lifecycle/degradation
 js/minigames.js         — 5 canvas betrayal games + 25-question quiz
 js/chaos.js             — 6 chaos events (subway surfers, matrix, 90s, etc.)

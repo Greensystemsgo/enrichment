@@ -11,12 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/pages.js` (2,112 lines) — extract the Democracy Feed.**
-      REVIEW.md §6 names `pages.js` alongside `features.js` as bloat. The feed
-      (`FEED_CATEGORIES` + its renderers, shared with `js/chaos.js`) is the
-      cleanest seam in the file and the only one with an outside consumer.
-      Move it to `js/democracy-feed.js` as an IIFE with a public API in house
-      style, add the script tag, repoint chaos.js, verify. Menu page stays.
 - [ ] **Split `js/features.js` — extract the fake stock market.** REVIEW.md §6
       (features.js is still 5,279 lines). Flagged as the next clean seam by
       iteration 3: `EU_PER_LOT` / `lotCostEU` / `euBalance` / `showStockMarket` /
@@ -71,6 +65,19 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/pages.js` — extracted the Democracy Feed** (iter 5, cut).
+      `js/pages.js` 2,072 -> 1,891 ln; the six approved content zones, the
+      YouTube embed plumbing and the zone/channel switching moved to
+      `js/democracy-feed.js` (205 ln) as `DemocracyFeed.render(hostEl)` /
+      `getCategories()`. The module owns no page chrome and no state, so it
+      paints into any element; `Pages.showDemocracyFeed()` survives as four
+      lines of overlay + visit tracking, because the suite calls it by name.
+      **Queue premise corrected:** the feed was NOT shared with `js/chaos.js`
+      — chaos.js's `cspan` event has its own hardcoded iframe and never read
+      `FEED_CATEGORIES`. The one outside consumer is
+      `Pages.showDemocracyFeed()` from `features.js` (the democracy promo).
+      New Phase 8.26 block, 5 assertions.
 
 - [x] **Make one thing cost something, and stay costed** (iter 4, cut). Ruled:
       a Concession concedes. Signing one now retires headcount — a fifth of the

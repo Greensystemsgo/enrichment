@@ -251,3 +251,38 @@ now diverges from `owned`: anything that re-derives a building price from
 headcount alone will disagree with `quote()`. There is one price path; keep it
 that way. (3) `buildingsRetired` is a nested object — `Game.setState` is a
 shallow merge, so pass it whole (buildings.js already does).
+
+## 9 — 2026-08-29 — cut — Split js/pages.js: extract the Democracy Feed
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 9a35475 — the leaderboard
+seam). Then moved the Democracy Feed's data and rendering out of `js/pages.js`
+(2,072 -> 1,891 ln) into `js/democracy-feed.js` (205 ln): the six content zones,
+`getEmbedUrl`, the zone/channel switching and the narrator pool. The public API
+is `DemocracyFeed.render(hostEl)` + `getCategories()`; it owns no page chrome
+and touches no state, so the seam is clean — pages.js keeps `trackPageVisit` +
+`createPageOverlay` and `showDemocracyFeed()` is now four lines. The name stays
+in the `Pages` return object because `test-playthrough.js:573` calls it there.
+Script tag added immediately before pages.js; CLAUDE.md structure updated.
+**The queue item's premise was wrong** and the correction is recorded there:
+the feed is not shared with `js/chaos.js` — chaos.js's `cspan` event has its own
+hardcoded iframe and never read `FEED_CATEGORIES`, so there was nothing to
+repoint. The single outside consumer is `features.js:4616`
+(`Pages.showDemocracyFeed()` from the democracy promo), which is unchanged.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 135s.
+Sealed invariants 13 passed / 0 failed; new Phase 8.26 block **5 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '\[FAIL\]'` = 0,
+exit 0. Manifest ceiling unchanged at 288 — no row added or retired, the
+`DEMOCRACY FEED:` string moved with the code verbatim. Ran iteration 3's
+cross-module leak check in both directions: the only hits are the header
+comment and `DemocracyFeed.render`, i.e. clean.
+**Result:** DONE
+**Next:** (1) The remaining seams in `pages.js` are smaller and messier than
+this one — the page bodies all share `createPageOverlay`/`closePage`/
+`formatPageTitle`, so anything else extracted needs those passed in or
+exported. The feed was the only block that owned a data table.
+(2) `visitAllPages()` in the suite wraps every page call in
+`catch (e) { /* some pages might error */ }`, so a page you break shows up only
+as a missing manifest row — the same silent-failure shape iteration 3 hit with
+`dispatchFeature`. If you touch pages.js, read the log for the row, not the
+exit code.
+(3) Next queued seam is the stock market out of `features.js` (~330 ln).
+

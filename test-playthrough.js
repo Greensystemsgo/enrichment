@@ -6338,6 +6338,77 @@ async function main() {
     for (const r of migrationResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(300);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.26: Democracy Feed — the extraction from pages.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.26: Democracy Feed module...');
+    const feedResults = await page.evaluate(() => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        // ── The module exists and owns the zones ──
+        try {
+            const cats = DemocracyFeed.getCategories();
+            const keys = Object.keys(cats);
+            const allHaveChannels = keys.every(k => Array.isArray(cats[k].channels) && cats[k].channels.length > 0 && cats[k].desc);
+            if (keys.length === 6 && allHaveChannels) pass('six content zones, each with channels and a description');
+            else fail('six content zones', `keys=${keys.length} allHaveChannels=${allHaveChannels}`);
+        } catch (e) { fail('six content zones', e.message); }
+
+        // ── pages.js no longer holds the data ──
+        try {
+            if (typeof Pages.getCategories === 'undefined' && typeof Pages.showDemocracyFeed === 'function') pass('Pages keeps only the entry point');
+            else fail('Pages keeps only the entry point', `getCategories=${typeof Pages.getCategories} show=${typeof Pages.showDemocracyFeed}`);
+        } catch (e) { fail('Pages keeps only the entry point', e.message); }
+
+        // ── render() paints into any host, with no page chrome of its own ──
+        try {
+            const host = document.createElement('div');
+            document.body.appendChild(host);
+            DemocracyFeed.render(host);
+            const catBtns = host.querySelectorAll('.democracy-cat-btn').length;
+            const tabs = host.querySelectorAll('.democracy-tab').length;
+            const iframe = host.querySelector('.democracy-iframe');
+            const src = iframe ? iframe.getAttribute('src') : '';
+            if (catBtns === 6 && tabs > 0 && src.includes('youtube.com/embed') && src.includes('autoplay=1'))
+                pass('render() paints 6 zone buttons, channel tabs and a live embed');
+            else fail('render() paints the feed', `cats=${catBtns} tabs=${tabs} src=${src}`);
+
+            // ── Switching a zone re-tabs and re-embeds ──
+            const banned = Array.from(host.querySelectorAll('.democracy-cat-btn')).find(b => b.dataset.cat === 'banned');
+            banned.click();
+            const bannedTabs = host.querySelectorAll('.democracy-tab').length;
+            const bannedCount = DemocracyFeed.getCategories().banned.channels.length;
+            const desc = host.querySelector('#democracy-cat-desc').textContent;
+            if (bannedTabs === bannedCount && desc.includes('CLASSIFIED')) pass('switching a zone re-tabs and re-describes');
+            else fail('switching a zone', `tabs=${bannedTabs} expected=${bannedCount} desc=${desc.slice(0, 40)}`);
+
+            host.remove();
+        } catch (e) { fail('render() paints the feed', e.message); }
+
+        // ── The page entry point still logs the manifest string ──
+        try {
+            Pages.showDemocracyFeed();
+            const tracked = (Game.getState().pagesVisited || []).includes('democracy');
+            // Surface may deny a popup in terminal Phase 7; if it mounted, it must hold the feed.
+            const overlay = document.querySelector('#democracy-page');
+            const painted = !overlay || !!overlay.querySelector('.democracy-feed');
+            if (overlay) overlay.remove();
+            if (tracked && painted) pass('Pages.showDemocracyFeed() tracks the visit and paints the feed');
+            else fail('Pages.showDemocracyFeed() tracks the visit', `tracked=${tracked} painted=${painted}`);
+        } catch (e) { fail('Pages.showDemocracyFeed() tracks the visit', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`FEED TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Democracy Feed tests: ${feedResults.filter(r => r.ok).length} passed, ${feedResults.filter(r => !r.ok).length} failed out of ${feedResults.length}`);
+    for (const r of feedResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.
