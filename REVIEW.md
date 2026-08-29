@@ -74,7 +74,18 @@ of the work's truthfulness" and Grok called "moral physics, not flavour."
   that can be described more vividly than it can be felt" (GPT-5.6).
 - **The Armory as a room** — "critique in inventory form" (GPT-5.6); "a plaque
   that tells you the thesis" (Grok).
-- **29 FAQ answers** — "25 answers too many" (Gemini).
+- ~~**29 FAQ answers**~~ — "25 answers too many" (Gemini). **CUT (iter 1, cut
+  lane).** Six survive, flat, no section labels: the localStorage-safety lie
+  the Archive exists to contradict; personalized pricing; ignoring a
+  Calibration Check ("consent by timeout"); Handover-not-Ascension; the
+  collectibles death clock; and "Can I actually win?". The "Why We Do What We
+  Do" thesis box went with them — it was the plaque, in the page whose whole
+  problem was explaining itself. **Ruling for the next iteration:** the brief
+  asked to keep "the accessibility one" and there was never an FAQ answer
+  about accessibility to keep. None was written; this is a subtraction lane
+  and inventing an answer to satisfy a keep-list is the failure mode it
+  exists to prevent. If the a11y price pin deserves a public sentence, that
+  is a new NOW item, not a rescue.
 
 ## 3. The structural charge — and it lands on this week's work
 

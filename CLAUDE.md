@@ -214,7 +214,7 @@ make status / log / diff — git info
 
 ### Pages (11 total)
 - Profile, Settings (denied), Billing, Security (threat landscape), Privacy Policy
-- Cloud Keys, API Keys, Contact Us, FAQ (29 questions, 6 sections), Credits, Democracy Feed
+- Cloud Keys, API Keys, Contact Us, FAQ (6 questions, flat — trimmed from 29), Credits, Democracy Feed
 - Avatar picker, 90s banner
 
 ### Chaos Events (6 types)

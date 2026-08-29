@@ -9,12 +9,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 ## NOW — cut
 
-- [ ] **Trim the FAQ from 29 answers to 6.** `js/pages.js`. Gemini: "25 answers
-      too many. Players read three, get the joke, and scroll past." Keep the
-      ones that do structural work — the Privacy Policy lie the Archive needs,
-      the accessibility one, and the four coldest. Delete the rest outright;
-      do not relocate them. Retire any test that froze a deleted answer.
-
 - [ ] **Curate the self-roast inventory down to ~30 lethal lines.**
       `js/transmissions.js` holds 165+ across 13 model voices. Grok named this
       the single weakest thing in the work: "you keep proving you know what you
@@ -88,6 +82,12 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Trim the FAQ from 29 answers to 6** (iter 1, cut). 28 answers + 6 section
+      labels + the "Why We Do What We Do" thesis box -> 6 flat answers; the
+      `.faq-section-label` CSS went with them. No test froze an answer's text
+      (the manifest only matches the `FAQ PAGE:` log string), so nothing was
+      retired. Ruling on the missing accessibility answer recorded in REVIEW.md §2.
 
 ## BLOCKED
 
