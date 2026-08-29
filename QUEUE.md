@@ -118,6 +118,42 @@ The panel's rulings stand on their own authority. A human is not gating these.
       Move to `js/subscription.js` as an IIFE in house style, add the script tag,
       run the cross-module leak check, verify.
 
+- [ ] **Split `js/features.js` — extract the three media widgets.**
+      REVIEW.md §6. One seam, three jokes about being made to consume
+      something: the YouTube StumbleUpon (`RANDOM_VIDEOS` + `showRandomVideo`,
+      `js/features.js` 879–941), the music player reward (`MUSIC_TRACKS` +
+      `musicAudio` + `showMusicPlayer`, 1078–1139) and the 90s banner
+      (`show90sBanner`, 1139–1177) — ~180 ln behind three comment banners.
+      **Two aliases ARE owed:** grepped across `js/`, `index.html`, `css/`,
+      `test-playthrough.js` and `test-invariants.js` — the sealed suite calls
+      `Features.showMusicPlayer()` (`:1055`) and `Features.show90sBanner()`
+      (`:1114`) by name, so both stay as delegating aliases; `showRandomVideo`
+      is named only by its feature-pool entry (`:1589`) and the `Features`
+      return object (`:2523`), so drop it and have the pool entry call the
+      module. `RANDOM VIDEO:`, `MUSIC PLAYER:` and `90S BANNER:` are manifest
+      rows and must move verbatim, as must `#banner-90s` / `.banner-90s` and
+      the `.video-*` / `.music-*` classes css/style.css keys on.
+      **Grep the block FIRST for the seven known extraction bug shapes**
+      (JOURNAL 13–22). Three things are already visible from the outside and
+      are part of this item, not follow-ups: (a) **all three are shape six** —
+      `showRandomVideo` even logs `RANDOM VIDEO:` BEFORE it mounts, and all
+      three ignore what `Surface.mount` returned, so in terminal they wire,
+      log and narrate onto the tombstone; (b) **the audio outlives the modal**
+      — `musicAudio` is module-level and is only paused by the player's own
+      STOP/CLOSE buttons, so a modal evicted from the exclusive `popup` layer
+      (`clearExcept`, another centred modal, Phase 7's sweep) leaves world
+      music playing over the tombstone with no surface left to stop it; give
+      it a Surface `onClose` and a `media` Lifecycle subsystem
+      (`activeIn:['active']`) that pauses it, as iters 18–19 did for the taxes
+      burst and the plugin nag; (c) the video's 10s countdown interval is
+      owned by nobody and writes `closeBtn.textContent` every second — an
+      evicted modal gets ten seconds of writes into a detached node — and all
+      three modals tear down with a bare `.remove()` inside a 300ms
+      `setTimeout`, orphaning the Surface registration for `prune()` to sweep;
+      the fade timer must not outlive the node. Move to `js/media.js` as an
+      IIFE in house style, add the script tag, run the cross-module leak
+      check, verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
