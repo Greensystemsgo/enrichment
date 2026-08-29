@@ -54,6 +54,26 @@ The panel's rulings stand on their own authority. A human is not gating these.
       as an IIFE in house style, add the script tag, run the cross-module leak
       check, verify.
 
+- [ ] **Split `js/features.js` — extract the age verification satire.**
+      REVIEW.md §6. `getGeoData`/`cachedGeoData`, `AGE_VERIFY_STATES` and
+      `showAgeVerification`, `js/features.js` 1673–1800 (~128 ln) behind its own
+      comment banner. **No external caller and no alias owed** — grepped across
+      `js/`, `index.html`, `test-playthrough.js` and `test-invariants.js`:
+      `showAgeVerification` is named only by the feature-pool entry (`:2720`),
+      and it is not in the `Features` return object at all. Have the pool entry
+      call the module directly. `AGE VERIFY:` is a manifest row and must move
+      verbatim. **Grep the block FIRST for the four known extraction bug shapes**
+      (JOURNAL 13–16): a latched `let ...Open/Shown/Active = false`, a handler
+      closing over an open-time `Game.getState()` snapshot, an unreleased write
+      to a node the block does not own, and two modules writing one state key
+      with different units. Two things are already visible from the outside and
+      are part of this item, not follow-ups: the modal tears down with a bare
+      `modal.remove()` instead of deregistering through `Surface.unmount`, and
+      its close button binds its click listener inside the 1500ms delay timer, so
+      a teardown before 1500ms leaves the node unclosable by its own button.
+      Move to `js/age-verification.js` as an IIFE in house style, add the script
+      tag, run the cross-module leak check, verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
