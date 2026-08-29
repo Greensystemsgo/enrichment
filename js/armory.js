@@ -52,7 +52,10 @@ const Armory = (() => {
 
     // Drop the rusted gear into the corner. Idempotent.
     function mount() {
-        if (mounted || document.querySelector('.armory-gear')) { mounted = true; return; }
+        // Idempotence comes from the DOM, not from a sticky flag: the gear can
+        // be swept (Surface.clearExcept, a phase transition, a test cleanup),
+        // and a stale `mounted` would then refuse to ever put it back.
+        if (document.querySelector('.armory-gear')) { mounted = true; return; }
         const gear = document.createElement('div');
         gear.className = 'armory-gear';
         gear.textContent = '⚙';
