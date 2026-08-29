@@ -33,6 +33,23 @@ Take the TOP unblocked item. Do not shop for an easier one.
       breaking a sealed promise, say so in the journal with the argument — that
       is a legitimate BLOCKED.
 
+- [ ] **Split `js/pages.js` (2,112 lines) — extract the Democracy Feed.**
+      REVIEW.md §6 names `pages.js` alongside `features.js` as bloat. The feed
+      (`FEED_CATEGORIES` + its renderers, shared with `js/chaos.js`) is the
+      cleanest seam in the file and the only one with an outside consumer.
+      Move it to `js/democracy-feed.js` as an IIFE with a public API in house
+      style, add the script tag, repoint chaos.js, verify. Menu page stays.
+
+- [ ] **Decide whether the accessibility price pin gets one public sentence.**
+      Flagged by iteration 1: the brief's "keep the accessibility one" named an
+      FAQ answer that never existed, and REVIEW.md §2 calls the pin "part of
+      the work's truthfulness" — a truthfulness the player can currently never
+      see. Rule against it or write the sentence, then record the ruling in
+      REVIEW.md §2. **Bounded by the HARD CONSTRAINT:** any sentence must be a
+      general policy statement on a static page. It may not be conditioned on,
+      triggered by, or worded to reflect THIS player's inference — [A11Y-3]
+      stands whichever way this lands.
+
 ## BACKLOG — needs a human ruling before it is claimed
 
 These delete whole subsystems. The panel recommends all three; deleting a
