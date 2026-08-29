@@ -26,6 +26,14 @@ The panel's rulings stand on their own authority. A human is not gating these.
       alias, and run the cross-module leak check iteration 3 describes before
       verifying — a moved identifier breaks silently through `dispatchFeature`.
 
+- [ ] **Split `js/features.js` — extract the leaderboard.** REVIEW.md §6.
+      Flagged by iteration 3 as the seam after the stock market (~200 ln).
+      Note `getPlayerTitle` is called by the sealed suite behind a `?` guard
+      and is NOT in the `Features` return object, so it is currently
+      unreachable from outside — the extraction must either export it or keep
+      the guard true. Move to `js/leaderboard.js` as an IIFE in house style,
+      add the script tag, run the cross-module leak check, verify.
+
 - [ ] **Decide whether the accessibility price pin gets one public sentence.**
       Flagged by iteration 1: the brief's "keep the accessibility one" named an
       FAQ answer that never existed, and REVIEW.md §2 calls the pin "part of
