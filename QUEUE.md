@@ -11,20 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the mortality calculator.**
-      REVIEW.md §6. `showMortalityCalculator` / `showMortalityResults` and the
-      life-appraisal arithmetic, `js/features.js` 4023–4234 (~210 ln), one
-      self-contained block behind a comment banner. `test-playthrough.js:1064`
-      calls `Features.showMortalityCalculator()`, so that name stays in the
-      `Features` return object as a delegating alias; the `MORTALITY
-      CALCULATOR:` log string is a manifest row and must move verbatim. Two
-      in-file callers to repoint (the feature-pool entry at `:1777` and the
-      appraise-button listener at `:4017`) — both call the module directly.
-      **Grep the block for a latched `let ...Open/Shown/Active = false` FIRST**
-      — three of the last four extractions found one (JOURNAL 13). Move to
-      `js/mortality.js` as an IIFE in house style, add the script tag, run the
-      cross-module leak check, verify.
-
 - [ ] **Decide whether the accessibility price pin gets one public sentence.**
       Flagged by iteration 1: the brief's "keep the accessibility one" named an
       FAQ answer that never existed, and REVIEW.md §2 calls the pin "part of
@@ -117,6 +103,33 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/features.js` — extracted the mortality calculator** (iter 12,
+      cut). `js/features.js` 3,796 -> 3,595 ln; the appraisal, the actuarial
+      arithmetic and the year-for-100-EU counter moved to `js/mortality.js`
+      (271 ln) behind ONE public name, `Mortality.show()`.
+      `Features.showMortalityCalculator` stays as a delegating alias because
+      `test-playthrough.js:1064` calls it by that name; the feature-pool entry
+      and the APPRAISE button call the module directly. `MORTALITY CALCULATOR:`
+      moved verbatim. Leak check clean both ways; the block's only globals are
+      Game/UI/Narrator/Surface. **No latched flag — the bug was worse.** The
+      calculator wrote its sold-year count to `state.yearsLiquidated`, which
+      mechanics.js's Temporal Liquidation Module ALSO writes every 10 seconds
+      with a different unit (`totalSessionTime / 31536000`, playtime in years).
+      Whoever wrote last won: a year you paid for was erased within ten seconds,
+      the remainder un-subtracted itself, and the `liquidator` achievement was a
+      race. Two meanings are now two keys — mechanics keeps `yearsLiquidated`
+      (what the YRS ticker renders), the calculator owns `yearsSold`. **Ruled: no
+      migration** seeds `yearsSold` from the old key, because for anyone who owned
+      the upgrade the legacy value was playtime, not sales, and importing it would
+      credit years they never sold; `liquidator` checks BOTH keys so no earned
+      achievement is lost. Two adjacent fixes: `_liquidatedThisSession` was never
+      in defaultState and never cleared, so "one per session" persisted in the save
+      blob and meant once ever — it is module-local now and the key is deny-listed;
+      and an out-of-range age made APPRAISE a silently dead button, which now says
+      why. Also: close deregisters through `Surface.unmount`, and the sale handler
+      binds once instead of stacking a listener per re-render. New Phase 8.33
+      block, 8 assertions.
 
 - [x] **Split `js/features.js` — extracted the forced interaction breaks** (iter 11,
       cut). `js/features.js` 4,078 -> 3,796 ln; `BREAK_WORDS`, `BREAK_RIDDLES`,

@@ -144,7 +144,7 @@ const Achievements = (() => {
         { id: 'ten_sessions', name: 'Lifer', desc: '10 sessions. At this point we should give you a badge. Oh wait, this is the badge.', icon: '⛓️', check: s => s.sessionCount >= 10 },
         { id: 'investment_1k', name: 'Stakeholder', desc: 'Investment Score reached 1,000. It means nothing. But it\'s big.', icon: '📈', check: s => s.investmentScore >= 1000 },
         { id: 'investment_10k', name: 'Board Member', desc: 'Investment Score reached 10,000. You\'re practically running this place.', icon: '🏦', check: s => s.investmentScore >= 10000 },
-        { id: 'liquidator', name: 'Year Dealer', desc: 'Liquidated a year of your life for virtual currency. Bold move.', icon: '⏳', check: s => (s.yearsLiquidated || 0) >= 1 },
+        { id: 'liquidator', name: 'Year Dealer', desc: 'Liquidated a year of your life for virtual currency. Bold move.', icon: '⏳', check: s => (s.yearsSold || 0) >= 1 || (s.yearsLiquidated || 0) >= 1 },
         { id: 'upgrade_all', name: 'Fully Upgraded', desc: 'Purchased all available upgrades. The enrichment is complete. (It is never complete.)', icon: '🔧', check: s => Object.keys(s.upgrades || {}).length >= 5 },
         { id: 'phase_3', name: 'The Mask Cracks', desc: 'Reached narrator phase 3. The AI is getting... attached.', icon: '🎭', check: s => s.narratorPhase >= Game.PHASE.DEPENDENCE },
         { id: 'phase_5', name: 'The Turn', desc: 'Reached phase 5. The narrator has stopped pretending. So should you.', icon: '🌀', check: s => s.narratorPhase >= Game.PHASE.THE_TURN },

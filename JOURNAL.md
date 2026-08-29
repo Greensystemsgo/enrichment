@@ -485,3 +485,38 @@ eviction is coverable — but `prune()` still is not (BACKLOG), which is why the
 watchdog exists. (3) Next queued seam is the mortality calculator
 (`js/features.js` 3,741–3,952 after this extraction; the queue's 4,023–4,234
 range is stale by 282 lines).
+
+## 16 — 2026-08-29 — cut — Split js/features.js: extract the mortality calculator
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 6b26403 — the plugin-popup
+seam). Then moved the human capital appraisal out of `js/features.js`
+(3,796 -> 3,595 ln) into `js/mortality.js` (271 ln) as one name,
+`Mortality.show()`; `Features.showMortalityCalculator` stays as a delegating
+alias for the suite. **Fixed inside the item — a colliding state key, not a
+latched flag:** the calculator booked sold years to `state.yearsLiquidated`,
+which mechanics.js's Temporal Liquidation Module overwrites every 10s with
+playtime-in-years. A year you bought vanished inside ten seconds, the actuarial
+remainder un-subtracted itself, and the `liquidator` achievement was a race
+against a timer. Split into two keys (`yearsSold` is the calculator's;
+`yearsLiquidated` stays mechanics' and is what the YRS ticker renders). Ruled:
+no migration — for upgrade owners the legacy value was playtime, so importing it
+would credit sales that never happened; `liquidator` reads both keys so nothing
+already earned is lost. Adjacent: `_liquidatedThisSession` was never in
+defaultState and never cleared, so "one per session" persisted in the save blob
+forever — module-local now, key deny-listed; an out-of-range age silently did
+nothing and now explains itself; close deregisters through `Surface.unmount`;
+the sale handler binds once instead of once per re-render.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 152s.
+Sealed invariants: "All promises intact"; new Phase 8.33 block **8 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `MORTALITY MODULE
+TEST`, which cannot satisfy the `MORTALITY CALCULATOR:` row by substring.
+**Result:** DONE
+**Next:** (1) A fourth extraction bug shape, and the first that is not about
+window lifetime: **two modules writing one state key with different units.**
+`yearsLiquidated` was shared between a counter and a ticker for as long as both
+existed. Worth one grep pass over `Game.setState` keys written from more than
+one file before the next extraction. (2) `Game.getState()` returns the LIVE
+state object (mechanics.js mutates it in place), so any test comparing a
+before/after snapshot must copy primitives — a `const before = Game.getState()`
+compares an object to itself. (3) Next queued seam is Tax Season + the inflation
+events (`js/features.js` 2151–2348; the queue's 2154–2351 range is off by 3).

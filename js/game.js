@@ -105,7 +105,8 @@ const Game = (() => {
             exchangeDigits: null,
             virtualPortfolio: null,
             _evilButtonClicks: 0,
-            yearsLiquidated: 0,
+            yearsLiquidated: 0,      // playtime in years (mechanics.js Temporal Liquidation Module)
+            yearsSold: 0,            // years sold to the mortality calculator (js/mortality.js)
             tosAcceptances: 0,
             totalTaxesPaid: 0,
             lastQuizDate: null,

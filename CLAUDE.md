@@ -32,7 +32,22 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           the customer-service chatbot to js/chatbot.js, the browser security audit to
                           js/browser-audit.js, the Terms of Service
                           gauntlet to js/terms-of-service.js, the forced interaction breaks to
-                          js/forced-break.js.
+                          js/forced-break.js, the mortality calculator to js/mortality.js.
+js/mortality.js         — The mortality calculator: the human capital appraisal, the actuarial
+                          remainder and the offer to sell one year of it for 100 EU. Extracted from
+                          features.js (REVIEW.md §6). Public API is one name, `Mortality.show()`;
+                          `Features.showMortalityCalculator` stays as a delegating alias because the
+                          suite calls it by that name. The `MORTALITY CALCULATOR:` log string is a
+                          manifest row and moved verbatim. **It owns `state.yearsSold`, NOT
+                          `yearsLiquidated`** — the old key is written every 10s by mechanics.js's
+                          Temporal Liquidation Module with a different unit (playtime in years), so a
+                          sold year used to be erased within ten seconds and the remainder
+                          un-subtracted itself. Two meanings, two keys; no migration seeds `yearsSold`
+                          from the old one (for upgrade owners the legacy value was playtime, not
+                          sales), and the `liquidator` achievement reads both so nobody loses it. One
+                          sale per visit is module-local, which is what "this session" always claimed
+                          to mean; the old `_liquidatedThisSession` save key never cleared and is now
+                          deny-listed. Loads after forced-break.js, before features.js.
 js/forced-break.js      — The forced interaction breaks: five compliance tasks (type the word, wait
                           timer, moving target, riddle, hold for exactly five seconds) and the button
                           LOCK they all hang on. Extracted from features.js (REVIEW.md §6). Public API is

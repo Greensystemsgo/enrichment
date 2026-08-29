@@ -7132,6 +7132,156 @@ async function main() {
     for (const r of breakModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.33: Mortality calculator — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.33: Mortality module...');
+    const mortSaved = await page.evaluate(() => {
+        const s = Game.getState();
+        return { sold: s.yearsSold || 0, liq: s.yearsLiquidated || 0, age: s.mortalityAge, date: s.mortalityAgeDate, eu: s.eu };
+    });
+    const mortalityModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const modalOf = () => document.getElementById('mortality-modal');
+        const wipe = async () => { const m = modalOf(); if (m) Surface.unmount(m), m.remove(); await sleep(60); };
+
+        const appraise = async (age) => {
+            await wipe();
+            Mortality.show();
+            await sleep(60);
+            const m = modalOf();
+            m.querySelector('#mortality-age').value = String(age);
+            m.querySelector('#mortality-submit').click();
+            await sleep(60);
+            return m;
+        };
+
+        await wipe();
+        Game.setState({ yearsSold: 0, yearsLiquidated: 0, mortalityAge: null, mortalityAgeDate: null });
+
+        // ── One name out, one alias kept (the suite calls it on Features) ──
+        try {
+            const surface = Object.keys(Mortality).sort().join(',');
+            const alias = typeof Features.showMortalityCalculator === 'function';
+            if (surface === 'show' && alias)
+                pass('Mortality exposes only show(); Features.showMortalityCalculator stays as a delegating alias');
+            else fail('Mortality public surface', `surface=${surface} alias=${alias}`);
+        } catch (e) { fail('Mortality public surface', e.message); }
+
+        // ── The appraisal mounts through Surface and does the arithmetic ──
+        try {
+            const m = await appraise(40);
+            const registered = Surface._registry.has(m);
+            const rows = m.querySelector('.mortality-result-phase').style.display === 'block';
+            const remainder = m.textContent.includes('38 years');   // 78 - 40
+            const stored = Game.getState().mortalityAge === 40;
+            await wipe();
+            if (registered && rows && remainder && stored)
+                pass('appraisal mounts on the popup layer, renders the 78-year remainder and stores the age');
+            else fail('appraisal renders', `registered=${registered} rows=${rows} remainder=${remainder} stored=${stored}`);
+        } catch (e) { fail('appraisal renders', e.message); }
+
+        // ── An out-of-range age used to make APPRAISE a silent dead button ──
+        try {
+            await wipe();
+            Mortality.show();
+            await sleep(60);
+            const m = modalOf();
+            m.querySelector('#mortality-age').value = '999';
+            m.querySelector('#mortality-submit').click();
+            await sleep(60);
+            const err = m.querySelector('#mortality-error');
+            const shown = err.style.display === 'block' && err.textContent.length > 0;
+            const stillInput = m.querySelector('.mortality-input-phase').style.display !== 'none';
+            await wipe();
+            if (shown && stillInput)
+                pass('an impossible age is refused out loud instead of silently doing nothing');
+            else fail('invalid age explains itself', `shown=${shown} stillInput=${stillInput}`);
+        } catch (e) { fail('invalid age explains itself', e.message); }
+
+        // ── THE COLLIDING-KEY REGRESSION ──
+        // A sale used to be written to `yearsLiquidated`, which mechanics.js's
+        // Temporal Liquidation Module overwrites every 10s with playtime-in-
+        // years. The sale evaporated and the remainder un-subtracted itself.
+        try {
+            Game.setState({ yearsSold: 0, yearsLiquidated: 0 });
+            const m = await appraise(40);
+            const euBefore = Game.getState().eu;
+            m.querySelector('#mortality-liquidate').click();
+            await sleep(60);
+            const s1 = Game.getState();
+            // now let the OTHER owner of the old key write its own meaning
+            Game.setState({ yearsLiquidated: 0.000123 });
+            const s2 = Game.getState();
+            const paid = s1.eu - euBefore === 100;
+            const survives = s2.yearsSold === 1;
+            const separate = s2.yearsLiquidated !== s2.yearsSold;
+            const shows = m.textContent.includes('37 years');   // 78 - 40 - 1
+            await wipe();
+            if (paid && survives && separate && shows)
+                pass('a sold year is booked to yearsSold, pays 100 EU, cuts the remainder to 37 and survives mechanics.js writing yearsLiquidated');
+            else fail('sale survives the playtime counter', `paid=${paid} survives=${survives} separate=${separate} shows=${shows}`);
+        } catch (e) { fail('sale survives the playtime counter', e.message); }
+
+        // ── The achievement reads both keys, so neither path un-earns it ──
+        try {
+            const chk = Features.getAchievements().find(a => a.id === 'liquidator').check;
+            const bySale = chk({ yearsSold: 1, yearsLiquidated: 0 });
+            const byLegacy = chk({ yearsSold: 0, yearsLiquidated: 1 });
+            const neither = chk({ yearsSold: 0, yearsLiquidated: 0.0004 });
+            if (bySale && byLegacy && !neither)
+                pass('the liquidator achievement fires on a real sale AND on the legacy key, but not on fractional playtime');
+            else fail('liquidator checks both keys', `bySale=${bySale} byLegacy=${byLegacy} neither=${neither}`);
+        } catch (e) { fail('liquidator checks both keys', e.message); }
+
+        // ── One sale per VISIT, and the second click cannot double-bill ──
+        try {
+            const m = await appraise(40);
+            // getState() hands back the live object, so snapshot the primitives.
+            const soldBefore = Game.getState().yearsSold, euBefore = Game.getState().eu;
+            const btn = m.querySelector('#mortality-liquidate');
+            const disabled = btn.disabled;
+            btn.disabled = false;                 // force the handler to run anyway
+            btn.click(); btn.click();
+            await sleep(60);
+            const soldAfter = Game.getState().yearsSold, euAfter = Game.getState().eu;
+            await wipe();
+            if (disabled && soldAfter === soldBefore && euAfter === euBefore)
+                pass('the second visit-sale is refused: the button is disabled and the handler pays nothing even when forced');
+            else fail('one sale per visit', `disabled=${disabled} sold ${soldBefore}->${soldAfter} eu ${euBefore}->${euAfter}`);
+        } catch (e) { fail('one sale per visit', e.message); }
+
+        // ── The per-visit gate is module-local, not a save key that outlives you ──
+        try {
+            const dropped = Game.getDroppedKeys().includes('_liquidatedThisSession');
+            if (dropped)
+                pass('_liquidatedThisSession is deny-listed — the "this session" gate can never come back from a save blob');
+            else fail('per-visit gate is not persisted', 'key not on the dropped list');
+        } catch (e) { fail('per-visit gate is not persisted', e.message); }
+
+        // ── Nothing of the calculator is left in features.js ──
+        try {
+            const leaked = ['showMortalityResults', 'MORTALITY_COMMENTS', 'LIQUIDATE_ESCALATION']
+                .filter(k => typeof Features[k] !== 'undefined');
+            if (leaked.length === 0)
+                pass('features.js exports no internals of the appraisal — the seam is one alias wide');
+            else fail('no leakage', `leaked=${leaked.join(',')}`);
+        } catch (e) { fail('no leakage', e.message); }
+
+        await wipe();
+        for (const r of results) {
+            UI.logAction(`MORTALITY MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    await page.evaluate((s) => Game.setState({ yearsSold: s.sold, yearsLiquidated: s.liq, mortalityAge: s.age, mortalityAgeDate: s.date, eu: s.eu }), mortSaved);
+    console.log(`    Mortality tests: ${mortalityModuleResults.filter(r => r.ok).length} passed, ${mortalityModuleResults.filter(r => !r.ok).length} failed out of ${mortalityModuleResults.length}`);
+    for (const r of mortalityModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

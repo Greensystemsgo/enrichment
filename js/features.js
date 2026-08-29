@@ -1774,7 +1774,7 @@ const Features = (() => {
                 modal.classList.remove('active');
                 setTimeout(() => {
                     modal.remove();
-                    showMortalityCalculator();
+                    Mortality.show();
                 }, 300);
             });
         }
@@ -3540,222 +3540,21 @@ const Features = (() => {
 
         if (exchangeBtn) exchangeBtn.addEventListener('click', showExchangeModal);
         if (tradeBtn) tradeBtn.addEventListener('click', showStockMarket);
-        if (appraiseBtn) appraiseBtn.addEventListener('click', showMortalityCalculator);
+        if (appraiseBtn) appraiseBtn.addEventListener('click', () => Mortality.show());
         if (interrogateBtn) interrogateBtn.addEventListener('click', () => {
             if (typeof MiniGames !== 'undefined') MiniGames.launchQuiz();
         });
     }
 
     // ═══════════════════════════════════════════════════════════
-    // MORTALITY CALCULATOR — "Your time is valued. Literally."
+    // MORTALITY CALCULATOR — moved to js/mortality.js (REVIEW.md §6)
     // ═══════════════════════════════════════════════════════════
-
-    const MORTALITY_COMMENTS = [
-        "Your time is valued. Literally. At 100 EU per year.",
-        "Most subjects don't liquidate past 30% of their remainder. You're... ambitious.",
-        "The actuarial tables were already depressing before you opened this.",
-        "Every year you sell, the Enrichment Program grows stronger. Thank you for your sacrifice.",
-        "We've filed this transaction with the Department of Existential Revenue.",
-        "Time is money. You just proved it. The exchange rate is... not great.",
-    ];
-
-    const LIQUIDATE_ESCALATION = [
-        "First year sold. The sensation fades quickly, they tell us.",
-        "Another year gone. You barely flinched. Noted.",
-        "You're developing a habit. The actuaries are concerned. (They're not.)",
-        "At this rate, your retirement plans are... simplified.",
-        "The Enrichment Program appreciates your ongoing contributions to non-existence.",
-        "We've stopped counting. Have you?",
-    ];
-
-    function showMortalityCalculator() {
-        UI.logAction('MORTALITY CALCULATOR: Human capital appraisal initiated');
-        // Remove existing modal if present
-        let modal = document.getElementById('mortality-modal');
-        if (modal) modal.remove();
-
-        const state = Game.getState();
-        const storedAge = state.mortalityAge;
-        const storedDate = state.mortalityAgeDate;
-        const isReturning = storedAge !== null && storedAge !== undefined;
-
-        // Determine welcome message for returning users
-        let welcomeMsg = 'For appraisal purposes, please enter your current age.';
-        if (isReturning) {
-            welcomeMsg = `Welcome back. Our records indicate you were ${storedAge} last time. Has anything... changed?`;
-        }
-
-        modal = document.createElement('div');
-        modal.id = 'mortality-modal';
-        modal.className = 'feature-modal active';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content mortality-content">
-                <div class="feature-header">💀 HUMAN CAPITAL APPRAISAL</div>
-                <div class="mortality-input-phase">
-                    <p class="mortality-prompt">${welcomeMsg}</p>
-                    <input type="number" class="mortality-age-input" id="mortality-age" min="1" max="120" placeholder="Age" ${isReturning ? `value="${storedAge}"` : ''}>
-                    <p class="mortality-fine-print">This information is used to calculate your Human Capital Index.</p>
-                    <p class="mortality-error" id="mortality-error" style="display:none;color:var(--accent-red);font-size:10px;margin-top:4px;"></p>
-                    <button class="btn-topup mortality-submit" id="mortality-submit">APPRAISE</button>
-                </div>
-                <div class="mortality-result-phase" style="display:none">
-                    <div class="mortality-result"></div>
-                    <div class="mortality-actions">
-                        <button class="btn-topup" id="mortality-close">CLOSE</button>
-                        <button class="btn-topup btn-liquidate" id="mortality-liquidate">LIQUIDATE 1 YEAR → 100 EU</button>
-                    </div>
-                </div>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-
-        modal.querySelector('#mortality-close')?.addEventListener('click', () => modal.remove());
-
-        modal.querySelector('#mortality-submit').addEventListener('click', () => {
-            const ageInput = modal.querySelector('#mortality-age');
-            const age = parseInt(ageInput.value);
-            if (!age || age < 1 || age > 120) return;
-
-            const errorEl = modal.querySelector('#mortality-error');
-
-            // Age validation for returning users
-            if (isReturning && storedDate) {
-                const daysSinceLast = (Date.now() - new Date(storedDate).getTime()) / (1000 * 60 * 60 * 24);
-
-                if (daysSinceLast < 365 && age < storedAge) {
-                    // Reject younger age within a year
-                    errorEl.textContent = "That's not what you entered last time. And you absolutely did not lie last time.";
-                    errorEl.style.display = 'block';
-                    Narrator.queueMessage("Time flows in one direction. Even here. Especially here.");
-                    return;
-                }
-
-                if (daysSinceLast < 365 && age > storedAge) {
-                    Narrator.queueMessage("Ah, a birthday. How... finite.");
-                }
-            }
-
-            // Save the age
-            Game.setState({
-                mortalityAge: age,
-                mortalityAgeDate: new Date().toISOString()
-            });
-            if (errorEl) errorEl.style.display = 'none';
-            showMortalityResults(modal, age);
-        });
-
-        // Submit on Enter
-        modal.querySelector('#mortality-age').addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') modal.querySelector('#mortality-submit').click();
-        });
-
-        // Focus the input
-        setTimeout(() => modal.querySelector('#mortality-age')?.focus(), 100);
-    }
-
-    function showMortalityResults(modal, age) {
-        const state = Game.getState();
-        const lifeExpectancy = 78;
-        const remainingYears = Math.max(0, lifeExpectancy - age);
-        const yearsLiquidated = state.yearsLiquidated || 0;
-        const adjustedRemaining = Math.max(0, remainingYears - yearsLiquidated);
-
-        // Total session time (saved value — updates on each auto-save)
-        const totalSeconds = state.totalSessionTime;
-        const hours = Math.floor(totalSeconds / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const timeStr = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
-
-        // % of remaining life allocated
-        const remainingSeconds = adjustedRemaining * 365.25 * 24 * 3600;
-        const lifePct = remainingSeconds > 0 ? ((totalSeconds / remainingSeconds) * 100) : 100;
-
-        // Human Capital Index — absurd multiplier
-        const hci = Math.floor(adjustedRemaining * 137.42 * (state.sessionCount || 1) + state.totalClicks * 0.03);
-
-        // Assessment commentary
-        let assessment;
-        if (age > lifeExpectancy) {
-            assessment = "You've exceeded statistical projections. The Enrichment Program salutes your defiance of mortality.";
-        } else if (lifePct > 1) {
-            assessment = "A significant portion of your remaining existence has been allocated to clicking. We're honored.";
-        } else if (lifePct > 0.1) {
-            assessment = "Your dedication registers on our instruments. Barely.";
-        } else if (yearsLiquidated > 0) {
-            assessment = `${yearsLiquidated} year(s) liquidated. The exchange rate remains non-negotiable.`;
-        } else {
-            assessment = "Preliminary assessment. Further engagement required for meaningful data.";
-        }
-
-        // Dark narrator comment
-        const comment = MORTALITY_COMMENTS[Math.floor(Math.random() * MORTALITY_COMMENTS.length)];
-
-        modal.querySelector('.mortality-input-phase').style.display = 'none';
-        const resultPhase = modal.querySelector('.mortality-result-phase');
-        resultPhase.style.display = 'block';
-
-        const resultDiv = resultPhase.querySelector('.mortality-result');
-        resultDiv.innerHTML = `
-            <div class="mortality-stats">
-                <div class="mortality-row"><span class="mortality-label">Subject Age:</span><span class="mortality-val">${age}</span></div>
-                <div class="mortality-row"><span class="mortality-label">Statistical Remainder:</span><span class="mortality-val">${adjustedRemaining} years</span></div>
-                <div class="mortality-row"><span class="mortality-label">Time Invested:</span><span class="mortality-val">${timeStr}</span></div>
-                <div class="mortality-row"><span class="mortality-label">Life Allocated:</span><span class="mortality-val">${lifePct.toFixed(4)}%</span></div>
-                ${yearsLiquidated > 0 ? `<div class="mortality-row mortality-liquidated"><span class="mortality-label">Years Liquidated:</span><span class="mortality-val">${yearsLiquidated}</span></div>` : ''}
-                <div class="mortality-divider"></div>
-                <div class="mortality-row mortality-hci"><span class="mortality-label">Human Capital Index:</span><span class="mortality-val">${hci.toLocaleString()}</span></div>
-            </div>
-            <div class="mortality-assessment">${assessment}</div>
-            <div class="mortality-comment">"${comment}"</div>
-        `;
-
-        // Update liquidate button state
-        const liqBtn = modal.querySelector('#mortality-liquidate');
-        if (adjustedRemaining <= 0) {
-            liqBtn.textContent = 'NOTHING LEFT TO LIQUIDATE';
-            liqBtn.disabled = true;
-            liqBtn.classList.add('btn-disabled');
-        } else if (state._liquidatedThisSession) {
-            liqBtn.textContent = 'ALREADY LIQUIDATED THIS SESSION';
-            liqBtn.disabled = true;
-            liqBtn.classList.add('btn-disabled');
-        }
-
-        liqBtn.addEventListener('click', () => {
-            const currentState = Game.getState();
-            const currentLiquidated = currentState.yearsLiquidated || 0;
-            const currentRemaining = Math.max(0, remainingYears - currentLiquidated);
-
-            if (currentRemaining <= 0) return;
-
-            // Only allow one liquidation per playthrough
-            if (currentState._liquidatedThisSession) {
-                liqBtn.textContent = 'ALREADY LIQUIDATED THIS SESSION';
-                liqBtn.disabled = true;
-                liqBtn.classList.add('btn-disabled');
-                Narrator.queueMessage("One year per visit. We have to pace the despair. It's in the guidelines.");
-                return;
-            }
-
-            // Grant 100 EU, increment yearsLiquidated, mark session
-            Game.setState({
-                eu: currentState.eu + 100,
-                yearsLiquidated: currentLiquidated + 1,
-                _liquidatedThisSession: true
-            });
-
-            // Narrator commentary escalates
-            const escIdx = Math.min(currentLiquidated, LIQUIDATE_ESCALATION.length - 1);
-            Narrator.queueMessage(LIQUIDATE_ESCALATION[escIdx]);
-            UI.logAction(`LIQUIDATION: 1 year → 100 EU (total liquidated: ${currentLiquidated + 1})`);
-            UI.spawnFloatingText('+100 EU', liqBtn);
-
-            // Re-render results
-            showMortalityResults(modal, age);
-        });
-    }
+    // The appraisal, the actuarial arithmetic and the year-for-100-EU counter
+    // all live in `Mortality` now. `showMortalityCalculator` survives below as
+    // a delegating alias only because test-playthrough.js calls it by name;
+    // the feature-pool entry and the APPRAISE button call the module directly.
+    // Note the counter it writes is `yearsSold` — `yearsLiquidated` belongs to
+    // mechanics.js's Temporal Liquidation Module and meant something else.
 
     return {
         init,
@@ -3772,7 +3571,7 @@ const Features = (() => {
         showAuditReport,
         showStockMarket,
         showLeaderboard,
-        showMortalityCalculator,
+        showMortalityCalculator: () => Mortality.show(),
         getPoolState,
         dispatchFeature,
         // Achievements moved to js/achievements.js; these two names are held
