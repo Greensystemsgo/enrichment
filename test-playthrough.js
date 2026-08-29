@@ -6511,6 +6511,112 @@ async function main() {
     for (const r of deskResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.28: Leaderboard — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.28: Leaderboard module...');
+    await page.evaluate(() => {
+        // The ranking modal is a 'popup' surface, and Surface denies every popup
+        // once the save reads as terminal Phase 7. 8.x leaves it that way.
+        Game.setState({ phase7Choice: null, phase7Triggered: false });
+    });
+    const lbResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const modalOf = () => document.getElementById('leaderboard-modal');
+        const closeModal = async () => {
+            const btn = modalOf() && modalOf().querySelector('#lb-close');
+            if (btn) btn.click();
+            await new Promise(r => setTimeout(r, 400));
+            if (modalOf()) modalOf().remove();
+        };
+
+        // ── Three public names, and the pool itself left features.js ──
+        try {
+            const surface = Object.keys(Leaderboard).sort().join(',');
+            const featuresClean = typeof Features.generateLeaderboardSnapshot === 'undefined'
+                && typeof Features.LEADERBOARD_POOL === 'undefined'
+                && typeof Features.safeTotalCPS === 'undefined';
+            if (surface === 'getPlayerPosition,getPlayerTitle,show' && featuresClean)
+                pass('Leaderboard exposes show/getPlayerPosition/getPlayerTitle only');
+            else fail('Leaderboard public surface', `surface=${surface} featuresClean=${featuresClean}`);
+        } catch (e) { fail('Leaderboard public surface', e.message); }
+
+        // ── The three delegating aliases all still resolve through Features ──
+        // pages.js reaches showLeaderboard by name; the suite reaches the other
+        // two. getPlayerTitle was unreachable before the extraction — the guard
+        // in the leaderboard-scaling test above was silently false.
+        try {
+            const aliases = ['showLeaderboard', 'getPlayerLeaderboardPosition', 'getPlayerTitle']
+                .filter(k => typeof Features[k] === 'function');
+            const titleReachable = Features.getPlayerTitle(1_000_000) === 'Senior Vice Participant';
+            if (aliases.length === 3 && titleReachable)
+                pass('all three Features aliases resolve, incl. the once-unreachable getPlayerTitle');
+            else fail('Features aliases resolve', `found=${aliases.join(',')} title=${Features.getPlayerTitle && Features.getPlayerTitle(1_000_000)}`);
+        } catch (e) { fail('Features aliases resolve', e.message); }
+
+        // ── The title ladder is monotone across all eight EU bands ──
+        try {
+            const bands = [0, 1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000];
+            const titles = bands.map(eu => Leaderboard.getPlayerTitle(eu));
+            const distinct = new Set(titles).size === 8 && titles.every(t => typeof t === 'string' && t.length > 0);
+            if (distinct) pass('getPlayerTitle returns 8 distinct titles across the 8 EU bands');
+            else fail('getPlayerTitle bands', titles.join('|'));
+        } catch (e) { fail('getPlayerTitle bands', e.message); }
+
+        // ── The modal opens through Features and paints the player's own row ──
+        try {
+            await closeModal();
+            Game.setState({ lifetimeEU: 50_000_000, userProfile: { username: 'Subject_Test', avatar: '🥚' } });
+            Features.showLeaderboard();
+            await new Promise(r => setTimeout(r, 300));
+            const modal = modalOf();
+            const rows = modal ? modal.querySelectorAll('.lb-row.lb-rank-1, .lb-row.lb-rank-8').length : 0;
+            const you = modal && modal.querySelector('.lb-you .lb-title');
+            const rank = modal && modal.querySelector('.lb-you .lb-rank');
+            const okRank = !!rank && /^#[\d,]+$/.test(rank.textContent.trim());
+            if (modal && rows === 2 && you && you.textContent === 'Corporate Entity' && okRank)
+                pass('the modal paints the 8-name pool plus the player row at their own title');
+            else fail('modal paints pool + player row', `modal=${!!modal} poolRows=${rows} title=${you && you.textContent} rankOk=${okRank}`);
+        } catch (e) { fail('modal paints pool + player row', e.message); }
+
+        // ── Reopening does not stack modals, and closing really closes ──
+        try {
+            Features.showLeaderboard();
+            await new Promise(r => setTimeout(r, 200));
+            const stacked = document.querySelectorAll('#leaderboard-modal').length;
+            await closeModal();
+            const gone = !modalOf();
+            Leaderboard.show();
+            await new Promise(r => setTimeout(r, 200));
+            const reopened = !!modalOf();
+            await closeModal();
+            if (stacked === 1 && gone && reopened) pass('reopening replaces rather than stacks, and close reopens clean');
+            else fail('reopen/close', `stacked=${stacked} gone=${gone} reopened=${reopened}`);
+        } catch (e) { fail('reopen/close', e.message); }
+
+        // ── The rank arithmetic still moves with lifetime EU ──
+        try {
+            Game.setState({ lifetimeEU: 100 });
+            const low = Leaderboard.getPlayerPosition();
+            Game.setState({ lifetimeEU: 200_000_000 });
+            const high = Leaderboard.getPlayerPosition();
+            if (low.billionairesPassed === 0 && high.billionairesPassed === 8 && high.playerRank < low.playerRank)
+                pass('getPlayerPosition: 0/8 passed at 100 EU, 8/8 at 200M EU');
+            else fail('getPlayerPosition scaling', `low=${low.playerRank}/${low.billionairesPassed} high=${high.playerRank}/${high.billionairesPassed}`);
+        } catch (e) { fail('getPlayerPosition scaling', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`LEADERBOARD MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Leaderboard tests: ${lbResults.filter(r => r.ok).length} passed, ${lbResults.filter(r => !r.ok).length} failed out of ${lbResults.length}`);
+    for (const r of lbResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

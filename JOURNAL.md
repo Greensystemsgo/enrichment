@@ -321,3 +321,35 @@ once and needs its own commit. (2) A module-local "am I open?" boolean is the
 general trap here; prefer `document.getElementById(...)?.isConnected` over
 trusting a flag Surface can invalidate without telling you. (3) Next queued seam
 is the leaderboard (~200 ln) — note its `getPlayerTitle` caveat in QUEUE.md.
+
+
+## 11 — 2026-08-29 — cut — Split js/features.js: extract the leaderboard
+**Did:** Refilled NOW 3 -> 4 first (separate commit — the chatbot seam, with the
+latched-flag trap noted in the item because `chatbotActive` has the same shape
+iter 6 fixed on the desk). Then moved the Global Enrichment Leaderboard out of
+`js/features.js` (4,947 -> 4,739 ln) into `js/leaderboard.js` (243 ln): the
+8-billionaire pool, the `BILLION_TO_EU = 420,000` peg and its scale warning,
+`generateLeaderboardSnapshot`, `safeTotalCPS`/`safeHeadcount`, the rank
+arithmetic, the EU-band titles and the modal. Public API is
+`Leaderboard.show()/getPlayerPosition()/getPlayerTitle(eu)`; `Features` keeps
+three one-line aliases because `js/pages.js:146` calls `showLeaderboard` and the
+suite calls the other two. Script tag before stock-market.js; CLAUDE.md updated.
+**Found and fixed inside the item:** `getPlayerTitle` was never in the `Features`
+return object, so `test-playthrough.js:2629`'s `Features.getPlayerTitle ?` guard
+evaluated false on every run and the `title1 !== title2` half of the
+leaderboard-scaling assertion was dead — it passed via the `title1 === null`
+branch. Exported; the new block asserts it resolves and that the eight EU bands
+give eight distinct titles.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 137s.
+Sealed invariants 13 passed / 0 failed; new Phase 8.28 block **6 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — `LEADERBOARD:` and `LEADERBOARD TEST [PASS]`
+moved verbatim, and the new log string is `LEADERBOARD MODULE TEST [PASS]`,
+chosen so it cannot satisfy either existing manifest row by substring.
+**Result:** DONE
+**Next:** (1) A `?`-guarded call in the suite is a silent no-op, not a test —
+`Features.getPlayerTitle ?` hid a dead assertion for however long. If you write a
+guard like that, assert the guard. (2) The leaderboard modal removes its own node
+without `Surface.close()`, so it feeds the queued `Surface.prune()` onClose bug;
+it holds no external state, so nothing leaks today. (3) Next queued seam is the
+browser security audit (~290 ln, `Features.showAuditReport` must stay exported).

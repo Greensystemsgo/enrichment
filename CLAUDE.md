@@ -28,7 +28,13 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects)
 js/ui.js                — DOM manipulation, animations, button chaos
 js/popups.js            — Cookie consent, ads, 6 categorized fact modals
 js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js,
-                          the Enrichment Exchange to js/stock-market.js.
+                          the Enrichment Exchange to js/stock-market.js, the leaderboard to js/leaderboard.js.
+js/leaderboard.js       — The Global Enrichment Leaderboard: the 8-billionaire pool, the `BILLION_TO_EU` peg,
+                          the fabricated rank arithmetic and the EU-band job titles. Extracted from features.js
+                          (REVIEW.md §6). Public API `Leaderboard.show()` / `getPlayerPosition()` /
+                          `getPlayerTitle(eu)`; `Features.showLeaderboard` (pages.js calls it) and
+                          `getPlayerLeaderboardPosition`/`getPlayerTitle` (the suite calls them) stay as
+                          delegating aliases. Loads before stock-market.js.
 js/stock-market.js      — The Enrichment Exchange: three live crypto prices (CoinGecko, with a fallback) and a
                           fake desk around them — lot pricing at `EU_PER_LOT = 500`, buy/sell, P&L, `tradeStats`.
                           Extracted from features.js (REVIEW.md §6). Public API is one entry point,

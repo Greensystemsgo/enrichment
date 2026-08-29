@@ -11,26 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the leaderboard.** REVIEW.md §6.
-      Flagged by iteration 3 as the seam after the stock market (~200 ln).
-      Note `getPlayerTitle` is called by the sealed suite behind a `?` guard
-      and is NOT in the `Features` return object, so it is currently
-      unreachable from outside — the extraction must either export it or keep
-      the guard true. Move to `js/leaderboard.js` as an IIFE in house style,
-      add the script tag, run the cross-module leak check, verify.
-
-- [ ] **Split `js/features.js` — extract the browser security audit.** REVIEW.md
-      §6. The seam after the leaderboard: `runBrowserAudit` / `showAuditReport` /
-      `showAuditFinding` plus `auditResults`/`auditShown`, `js/features.js`
-      1637–1928 (~290 ln), one self-contained block behind a comment banner.
-      Three internal callers (the audit feature-pool entry at ~4133, the Security
-      page link at ~4910, and `showAuditFinding`'s own "see full report" button)
-      and one external: `test-playthrough.js:1176` calls
-      `Features.showAuditReport()`, so that name must stay in the `Features`
-      return object as a delegating alias. Move to `js/browser-audit.js` as an
-      IIFE in house style, add the script tag, run the cross-module leak check
-      iteration 3 describes, verify.
-
 - [ ] **Split `js/features.js` — extract the customer-service chatbot.** REVIEW.md
       §6. The seam after the browser audit: `CHATBOT_AGENTS` /
       `CHATBOT_RESPONSES` / `showChatbot` plus the `chatbotActive` flag,
@@ -94,6 +74,23 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/features.js` — extracted the leaderboard** (iter 7, cut).
+      `js/features.js` 4,947 -> 4,739 ln; the 8-billionaire pool, the
+      `BILLION_TO_EU` peg, `generateLeaderboardSnapshot`, the safe CPS/headcount
+      readouts, the fabricated rank arithmetic, the EU-band titles and the modal
+      moved to `js/leaderboard.js` (243 ln) as `Leaderboard.show()` /
+      `getPlayerPosition()` / `getPlayerTitle(eu)`. Three delegating aliases stay
+      in `Features` because three callers reach them by name: `js/pages.js:146`
+      wants `showLeaderboard`, the sealed suite wants
+      `getPlayerLeaderboardPosition` and `getPlayerTitle`. **The queue's caveat
+      was real and is now closed:** `getPlayerTitle` was NOT in the `Features`
+      return object, so `test-playthrough.js:2629`'s `Features.getPlayerTitle ?`
+      guard was silently false and the title half of the leaderboard-scaling
+      assertion had never once run. It is exported now, and the new block proves
+      it resolves. Leak check clean both ways: nothing outside the block
+      referenced any of its identifiers, and the block's only globals are
+      Game/UI/Narrator/Surface/Buildings. New Phase 8.28 block, 6 assertions.
 
 - [x] **Split `js/features.js` — extracted the fake stock market** (iter 6, cut).
       `js/features.js` 5,279 -> 4,947 ln; the Enrichment Exchange (lot pricing at
