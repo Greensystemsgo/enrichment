@@ -50,6 +50,24 @@ The panel's rulings stand on their own authority. A human is not gating these.
       (JOURNAL 13, 14). Move to `js/taxes.js` as an IIFE in house style, add the
       script tag, run the cross-module leak check, verify.
 
+- [ ] **Split `js/features.js` — extract the fake plugin popup.**
+      REVIEW.md §6. The largest self-contained block left in the file:
+      OS/browser detection, the `PLUGIN_VARIANTS` fake-installer theatre and
+      `showPluginPopup`, `js/features.js` 581–1036 (~455 ln) behind its own
+      comment banner. **No external caller and no alias owed** — `showPluginPopup`
+      is called only from the feature-pool entry (`:2599`), its own 30s
+      re-arm (`:1029`) and the `Features` return object (`:3765`); nothing in
+      `test-playthrough.js`, `index.html` or any other module names it. Drop it
+      from the return object and have the pool entry call the module directly.
+      **Grep the block FIRST for all three known extraction bug shapes** (JOURNAL
+      13, 14, 15): a latched `let ...Open/Shown/Active = false`, a handler
+      closing over an open-time `Game.getState()` snapshot, and — the worst —
+      a write to a node the block does not own that is never released. The
+      self-rescheduling `setTimeout` at `:1029` needs a Lifecycle owner or a
+      guard so it does not fire in retention/terminal. Move to `js/plugin-popup.js`
+      as an IIFE in house style, add the script tag, run the cross-module leak
+      check, verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
