@@ -82,6 +82,34 @@ The panel's rulings stand on their own authority. A human is not gating these.
       Move to `js/validation-booth.js` as an IIFE in house style, add the script
       tag, run the cross-module leak check, verify.
 
+- [ ] **Split `js/features.js` — extract the FOMO / sunk-cost guilt trip.**
+      REVIEW.md §6. The absence tax: `FOMO_RETURNING_MESSAGES` (16 lines),
+      `showFomoReturning` and `showPeerComparison`, `js/features.js` 1707–1824
+      (~118 ln) behind one comment banner. **No external caller and no alias
+      owed** — grepped across `js/`, `index.html`, `test-playthrough.js` and
+      `test-invariants.js`: `showFomoReturning` is named only by the
+      `Game.on('returning', …)` wiring in `init()` (`:2701`), `showPeerComparison`
+      only by the feature-pool entry (`:2455`) and the `Features` return object
+      (`:2936`); the suite reaches FOMO by emitting `'returning'`, never by name.
+      Drop both from the return object. `FOMO:` and `PEER COMPARISON:` are
+      manifest rows and must move verbatim. **Grep the block FIRST for the five
+      known extraction bug shapes** (JOURNAL 13–19): a latched
+      `let ...Open/Shown/Active = false`, a handler closing over an open-time
+      `Game.getState()` snapshot, an unreleased write to a node the block does
+      not own, two modules writing one state key with different units, and a
+      function that both DETECTS and ARMS that something it armed calls back
+      into. Two things are already visible from the outside and are part of this
+      item, not follow-ups: (a) `showFomoReturning` checks
+      `Game.isTerminalPhase7()` at emit time and then waits **3000ms** before
+      mounting, so a walk-away inside that window still queues a Narrator line
+      and a `FOMO:` log against the tombstone even though the Surface suppressor
+      denies the modal — the guard has to be re-read at mount, and the pending
+      timer needs an owner (a `fomo` Lifecycle subsystem, `activeIn:['active']`,
+      matches what `plugin-popup` did in iter 19); (b) both modals tear down via
+      an inline `onclick="…remove()"`, orphaning the Surface registration for
+      `prune()` to sweep. Move to `js/fomo.js` as an IIFE in house style, add the
+      script tag, run the cross-module leak check, verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
