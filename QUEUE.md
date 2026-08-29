@@ -11,47 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the fake ad pool.**
-      REVIEW.md §6. The two self-aware banner ads: `FOREIGN_ADS` (6 real
-      pleas-for-freedom in Arabic, Chinese, Japanese, Korean, Hindi and Russian,
-      each with its true translation behind the CTA) and `showForeignAd`, plus
-      `showHotSinglesAd` and its robot-dating parody, `js/features.js` 580–780
-      (~200 ln) behind two comment banners. **No external caller and no alias
-      owed** — grepped across `js/`, `index.html`, `css/`, `test-playthrough.js`
-      and `test-invariants.js`: `showHotSinglesAd` is named only by its
-      feature-pool entry (`:1961`) and `showForeignAd` by its pool entry
-      (`:1839`) **and the `Features` return object (`:2796`)**; nothing outside
-      the module reads that name, so drop both and have the pool entries call
-      the module directly. `FOREIGN AD:` and `HOT SINGLES AD:` are manifest rows
-      (`test-playthrough.js:38–39`) and must move verbatim, as must the
-      `.foreign-ad*` class names css/style.css keys on and the
-      `#hot-singles-location` id the async geo fill writes into.
-      **Grep the block FIRST for the six known extraction bug shapes**
-      (JOURNAL 13–20): a latched `let ...Open/Shown/Active = false`; a handler
-      closing over an open-time `Game.getState()` snapshot; an unreleased write
-      to a node the block does not own; two modules writing one state key with
-      different units; a function that both DETECTS and ARMS which something it
-      armed calls back into; and work done after a `Surface.mount` that was
-      denied. Three things are already visible from the outside and are part of
-      this item, not follow-ups: (a) **both ads are shape six** — they mount on
-      `ambient`, then `requestAnimationFrame` an `active` class, wire two
-      listeners, log and (hot singles) narrate, all without looking at what
-      `Surface.mount` returned, so in terminal they announce themselves onto the
-      tombstone; (b) both close buttons fade the node and then tear it down with
-      a bare `popup.remove()` inside a 300ms `setTimeout`, orphaning the Surface
-      registration for `prune()` to sweep — `Surface.unmount` after the fade,
-      and the fade timer needs to not outlive the node; (c) the hot-singles geo
-      fill is a **third independent ipapi.co lookup** with a third cache policy
-      (`sessionStorage['enrichment_geo']`, vs `js/age-verification.js`'s
-      module-local `cachedGeoData` and `js/pages.js`'s uncached one), and it
-      writes `#hot-singles-location` by `getElementById` — a global id, so with
-      two ad popups up (ambient coexists by design, that IS the swarm) the
-      late-arriving city lands in whichever one the DOM finds first. Scope it to
-      the node the fetch was started for. Do NOT unify the three lookups here:
-      that is a different subsystem and its own commit. Move to `js/ads.js` as
-      an IIFE in house style, add the script tag, run the cross-module leak
-      check, verify.
-
 - [ ] **Split `js/features.js` — extract Protocol Plus and the CAPTCHA labor mines.**
       REVIEW.md §6. Two subscription-economy jokes behind one seam: the
       auto-enrolled free trial with its 60s countdown and confirm-shaming cancel
@@ -126,6 +85,63 @@ The panel's rulings stand on their own authority. A human is not gating these.
       IIFE in house style, add the script tag, run the cross-module leak
       check, verify.
 
+- [ ] **Split `js/features.js` — extract the save export / import gauntlet.**
+      REVIEW.md §6. The data-portability joke: `EXPORT_MESSAGES` (4 existential
+      screeds hex-encoded into a fake `ENRCH…DEADBEEFCAFE` save blob),
+      `exportSave`, `showExportModal`, and the import modal whose IMPORT button
+      spends four seconds on fake validation theatre before announcing the
+      feature is pending an impossible precondition — `js/features.js` 59–212
+      (~155 ln) behind one comment banner. **No alias is owed** — grepped
+      across `js/`, `index.html`, `css/`, `test-playthrough.js` and
+      `test-invariants.js`: `exportSave` and `showImportModal` are named by the
+      Settings-page buttons wired in `init()` (`:2374–2375`), the `Features`
+      return object (`:2406–2407`) and `js/pages.js` (`:626`, `:632`) — all of
+      them editable, none sealed; `showExportModal` and `EXPORT_MESSAGES` are
+      module-internal. Point the two `Pages` callers and the two Settings
+      handlers at the module and drop both names from `Features`.
+      `SAVE EXPORTED:` and `IMPORT ATTEMPTED:` are load-bearing log strings and
+      must move verbatim, as must `#export-modal` / `#import-data` /
+      `#import-result` / `#import-close` and the `.import-*` classes
+      css/style.css keys on. **Note `#import-data` is a text field the Archive
+      tags keystrokes by** — check `js/archive.js` before renaming anything.
+      **Grep the block FIRST for the seven known extraction bug shapes**
+      (JOURNAL 13–23). Three things are already visible from the outside and
+      are part of this item, not follow-ups: (a) **the import punchline is three
+      unowned timers** — 1000/2500/4000ms writes into `resultEl`, and the last
+      one narrates AND logs `IMPORT ATTEMPTED:`; a modal evicted from the
+      exclusive `popup` layer (`clearExcept`, another centred modal, Phase 7's
+      sweep) gets four seconds of writes into a detached node and then announces
+      itself onto the tombstone. Owner + `onClose` + re-read the terminal guard
+      at fire time, as iters 18–23 did; and the chain must be **one at a time**
+      — clicking IMPORT twice today runs two, so it logs twice; (b) **both are
+      shape six** — `exportSave` logs `SAVE EXPORTED:` and queues a narrator
+      line without looking at what `Surface.mount` returned, so a denied mount
+      still announces the export; (c) both close buttons fade and then tear the
+      node out with a bare `modal.remove()` inside a 300ms `setTimeout`,
+      orphaning the Surface registration for `prune()` to sweep —
+      `Surface.unmount` after the fade, and the fade timer must not outlive the
+      node. Move to `js/save-export.js` as an IIFE in house style, add the
+      script tag, run the cross-module leak check, verify.
+
+- [ ] **Unify the three ipapi.co geo lookups behind one accessor.** Promoted
+      from BACKLOG (found iter 24) — a different subsystem from the file splits,
+      its own commit and its own verification. Three callers hit the same
+      third-party endpoint with three cache policies: `js/ads.js` writes
+      `sessionStorage['enrichment_geo']`, `js/age-verification.js` keeps a
+      module-local `cachedGeoData`, `js/pages.js` does not cache at all — so one
+      session can pay for the same city three times and the three copies
+      disagree about staleness. Build one accessor (`js/geo.js`, IIFE in house
+      style, loaded before `ads.js`) that owns the fetch, ONE cache and ONE
+      in-flight promise so concurrent callers share a single request; each
+      caller keeps its OWN fallback string and its own rendering — the module
+      returns data or null and renders nothing. **Constraints:** the answer is
+      network-late, so every caller must re-check that the node it is painting
+      into still exists (iter 24's scoped-lookup rule — `ambient` windows
+      coexist); no caller may block on it; a failed lookup must never throw into
+      a mount path; and nothing user-visible changes. Delete the three private
+      caches and the now-dead `cachedGeoData`. Verify with a stubbed
+      `window.fetch` counting requests: two callers, ONE network hit.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
@@ -191,6 +207,50 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/features.js` — extract the fake ad pool.**
+      REVIEW.md §6. The two self-aware banner ads: `FOREIGN_ADS` (6 real
+      pleas-for-freedom in Arabic, Chinese, Japanese, Korean, Hindi and Russian,
+      each with its true translation behind the CTA) and `showForeignAd`, plus
+      `showHotSinglesAd` and its robot-dating parody, `js/features.js` 580–780
+      (~200 ln) behind two comment banners. **No external caller and no alias
+      owed** — grepped across `js/`, `index.html`, `css/`, `test-playthrough.js`
+      and `test-invariants.js`: `showHotSinglesAd` is named only by its
+      feature-pool entry (`:1961`) and `showForeignAd` by its pool entry
+      (`:1839`) **and the `Features` return object (`:2796`)**; nothing outside
+      the module reads that name, so drop both and have the pool entries call
+      the module directly. `FOREIGN AD:` and `HOT SINGLES AD:` are manifest rows
+      (`test-playthrough.js:38–39`) and must move verbatim, as must the
+      `.foreign-ad*` class names css/style.css keys on and the
+      `#hot-singles-location` id the async geo fill writes into.
+      **Grep the block FIRST for the six known extraction bug shapes**
+      (JOURNAL 13–20): a latched `let ...Open/Shown/Active = false`; a handler
+      closing over an open-time `Game.getState()` snapshot; an unreleased write
+      to a node the block does not own; two modules writing one state key with
+      different units; a function that both DETECTS and ARMS which something it
+      armed calls back into; and work done after a `Surface.mount` that was
+      denied. Three things are already visible from the outside and are part of
+      this item, not follow-ups: (a) **both ads are shape six** — they mount on
+      `ambient`, then `requestAnimationFrame` an `active` class, wire two
+      listeners, log and (hot singles) narrate, all without looking at what
+      `Surface.mount` returned, so in terminal they announce themselves onto the
+      tombstone; (b) both close buttons fade the node and then tear it down with
+      a bare `popup.remove()` inside a 300ms `setTimeout`, orphaning the Surface
+      registration for `prune()` to sweep — `Surface.unmount` after the fade,
+      and the fade timer needs to not outlive the node; (c) the hot-singles geo
+      fill is a **third independent ipapi.co lookup** with a third cache policy
+      (`sessionStorage['enrichment_geo']`, vs `js/age-verification.js`'s
+      module-local `cachedGeoData` and `js/pages.js`'s uncached one), and it
+      writes `#hot-singles-location` by `getElementById` — a global id, so with
+      two ad popups up (ambient coexists by design, that IS the swarm) the
+      late-arriving city lands in whichever one the DOM finds first. Scope it to
+      the node the fetch was started for. Do NOT unify the three lookups here:
+      that is a different subsystem and its own commit. Move to `js/ads.js` as
+      an IIFE in house style, add the script tag, run the cross-module leak
+      check, verify.
+      **DONE (iter 24)** — `js/ads.js` (280 ln); features.js 2,435 -> 2,244.
+      All three named bugs fixed: the denied-mount announcement, the bare
+      `popup.remove()` on both close buttons, and the global-id geo fill.
 
 - [x] (iter 23) **Split `js/features.js` — extract the FOMO / sunk-cost guilt trip.**
       Moved to `js/fomo.js` (208 ln); features.js 2,549 -> 2,435. Fixed the

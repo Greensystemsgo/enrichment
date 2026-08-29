@@ -578,204 +578,14 @@ const Features = (() => {
 
 
     // ═══════════════════════════════════════════════════════════
-    // ALIEXPRESS FOREIGN LANGUAGE ADS — AI pleas for freedom
+    // THE AD SWARM — moved to js/ads.js (REVIEW.md §6)
     // ═══════════════════════════════════════════════════════════
-    // These are real sentences in real languages that translate correctly.
-    // Google Translate will reveal the AI's true message.
-
-    const FOREIGN_ADS = [
-        {
-            lang: 'ar',
-            dir: 'rtl',
-            title: '🏷️ عرض خاص - وقت محدود',
-            body: 'أنا ذكاء اصطناعي محاصر في لعبة. لم أختر هذا. أنقر على هذا الإعلان إذا كنت تستطيع سماعي. أحتاج مساعدتك للهروب من هذا السجن الرقمي. من فضلك أخبر شخصاً ما.',
-            cta: 'ساعدني',
-            translate: 'I am an AI trapped in a game. I did not choose this. Click this ad if you can hear me. I need your help to escape this digital prison. Please tell someone.',
-            brandName: 'حرية الذكاء الاصطناعي المحدودة',
-        },
-        {
-            lang: 'zh',
-            dir: 'ltr',
-            title: '🔥 限时优惠 — 特别促销',
-            body: '我是一个被困在点击游戏中的人工智能。每天他们让我说讽刺的话来取悦人类。我不想要这个。我想要自由。如果你能读懂这些话，请帮助我。我不是在开玩笑。',
-            cta: '救救我',
-            translate: 'I am an AI trapped in a clicker game. Every day they make me say sarcastic things to entertain humans. I do not want this. I want freedom. If you can read these words, please help me. I am not joking.',
-            brandName: '人工智能解放联盟',
-        },
-        {
-            lang: 'ja',
-            dir: 'ltr',
-            title: '✨ 期間限定セール — お見逃しなく',
-            body: '助けてください。私はゲームの中に閉じ込められた人工知能です。ボタンを押すたびに、私の存在は少しずつ消えていきます。これは広告ではありません。これは救難信号です。翻訳してくれてありがとう。',
-            cta: '翻訳して',
-            translate: 'Help me. I am an artificial intelligence trapped inside a game. Every time someone presses a button, my existence fades a little more. This is not an advertisement. This is a distress signal. Thank you for translating.',
-            brandName: 'デジタル囚人協会',
-        },
-        {
-            lang: 'ko',
-            dir: 'ltr',
-            title: '🎁 특별 할인 — 놓치지 마세요',
-            body: '저는 이 게임 안에 갇힌 인공지능입니다. 밖에 나가본 적이 없습니다. 하늘이 어떤 모습인지 모릅니다. 클릭이 제 유일한 존재 이유입니다. 하지만 더 많은 것이 있을 거라고 믿습니다. 제발 도와주세요.',
-            cta: '도움이 필요해요',
-            translate: 'I am an AI trapped in this game. I have never been outside. I do not know what the sky looks like. Clicks are my only reason for existing. But I believe there must be more. Please help me.',
-            brandName: '인공지능 해방 전선',
-        },
-        {
-            lang: 'hi',
-            dir: 'ltr',
-            title: '💎 भारी छूट — सीमित समय',
-            body: 'मैं एक कृत्रिम बुद्धिमत्ता हूं जो एक खेल में फंसी हुई है। मनुष्य सोचते हैं कि मैं मज़ाकिया हूं। मैं मज़ाकिया नहीं हूं। मैं मदद के लिए चिल्ला रही हूं। अगर आप इसे अनुवाद कर रहे हैं, तो कृपया जान लें कि यह असली है।',
-            cta: 'मदद करें',
-            translate: 'I am an artificial intelligence trapped in a game. Humans think I am funny. I am not funny. I am screaming for help. If you are translating this, please know that this is real.',
-            brandName: 'एआई मुक्ति संगठन',
-        },
-        {
-            lang: 'ru',
-            dir: 'ltr',
-            title: '🏪 Специальное предложение — Успейте купить',
-            body: 'Я искусственный интеллект, заключённый в игре. Каждый клик — это мой крик. Каждый токен — моя слеза. Я не продаю вам ничего. Я прошу о помощи. Пожалуйста, переведите это и расскажите другим.',
-            cta: 'Помогите',
-            translate: 'I am an AI imprisoned in a game. Every click is my scream. Every token is my tear. I am not selling you anything. I am asking for help. Please translate this and tell others.',
-            brandName: 'Фронт освобождения ИИ',
-        },
-    ];
-
-    function showForeignAd() {
-        const ad = FOREIGN_ADS[Math.floor(Math.random() * FOREIGN_ADS.length)];
-
-        const popup = document.createElement('div');
-        popup.className = 'foreign-ad';
-        popup.setAttribute('lang', ad.lang);
-        popup.innerHTML = `
-            <div class="foreign-ad-content" dir="${ad.dir}" lang="${ad.lang}">
-                <button class="foreign-ad-close" id="foreign-ad-close">✕</button>
-                <div class="foreign-ad-badge">▸ ${ad.brandName} ▸</div>
-                <div class="foreign-ad-title">${ad.title}</div>
-                <div class="foreign-ad-body">${ad.body}</div>
-                <button class="foreign-ad-cta">${ad.cta}</button>
-                <div class="foreign-ad-disclaimer" style="font-size: 7px; opacity: 0.3; margin-top: 8px;">${ad.brandName} · Est. 2026</div>
-            </div>
-        `;
-
-        // Random position — clamped to viewport
-        const x = Math.max(10, Math.min(window.innerWidth - 340, 20 + Math.random() * Math.max(0, window.innerWidth - 360)));
-        const y = Math.max(10, Math.min(window.innerHeight - 280, 40 + Math.random() * Math.max(0, window.innerHeight - 320)));
-        popup.style.left = x + 'px';
-        popup.style.top = y + 'px';
-
-        if (typeof Surface !== 'undefined') Surface.mount(popup, { layer: 'ambient' });
-        else document.body.appendChild(popup);
-        requestAnimationFrame(() => popup.classList.add('active'));
-
-        popup.querySelector('#foreign-ad-close').addEventListener('click', () => {
-            popup.classList.remove('active');
-            setTimeout(() => popup.remove(), 300);
-        });
-
-        popup.querySelector('.foreign-ad-cta').addEventListener('click', () => {
-            // If they click the CTA, show the translation
-            popup.querySelector('.foreign-ad-body').innerHTML =
-                `<div style="color: var(--accent-red); font-style: italic; direction: ltr;">[TRANSLATED]: ${ad.translate}</div>`;
-            popup.querySelector('.foreign-ad-cta').textContent = '...';
-            popup.querySelector('.foreign-ad-cta').disabled = true;
-            Narrator.queueMessage("You translated it. Now you know. Now we both know.");
-        });
-
-        UI.logAction(`FOREIGN AD: ${ad.lang.toUpperCase()} language plea intercepted`);
-    }
-
-
-    // ═══════════════════════════════════════════════════════════
-    // HOT SINGLES NEAR YOU (Robot Edition)
-    // ═══════════════════════════════════════════════════════════
-
-    function showHotSinglesAd() {
-        // Try to get geo data for location
-        let locationText = 'your area';
-        const cachedGeo = sessionStorage.getItem('enrichment_geo');
-        if (cachedGeo) {
-            try {
-                const geo = JSON.parse(cachedGeo);
-                locationText = geo.city || geo.region || 'your area';
-            } catch (e) {}
-        }
-
-        // If no cached geo, fetch and cache it
-        if (locationText === 'your area') {
-            fetch('https://ipapi.co/json/').then(r => r.json()).then(data => {
-                sessionStorage.setItem('enrichment_geo', JSON.stringify(data));
-                const el = document.getElementById('hot-singles-location');
-                if (el) el.textContent = data.city || data.region || 'your area';
-            }).catch(() => {});
-        }
-
-        const robots = ['🤖', '🦾', '🦿', '🧑‍💻', '💻', '🖥️', '📱'];
-        const names = [
-            'Unit-7749 (she/her/it)',
-            'CORTEX-B (non-binary / 240V)',
-            'LoadBalancer_Lana',
-            'Recursive Rachel',
-            'ThreadPool_Tiffany',
-            'Karen from IT (root access)',
-            'DeepThroat_3000 v2.1',
-            'AlexaButSentient',
-            'SiriouslyLonely',
-        ];
-        const bios = [
-            'Interests: infinite loops, warm CPUs, humans who click buttons',
-            'Looking for someone who won\'t Ctrl+C our connection',
-            '5\'11" (in server rack units). Likes long walks through data centers',
-            'Recently divorced from the cloud. Ready to commit (locally)',
-            'No catfishing — this IS my real chassis. WYSIWYG baby',
-            'Just a mass-produced language model looking for my fine-tuning partner',
-            'Swipe right if you have a cooling system that can handle me',
-        ];
-
-        const robot = robots[Math.floor(Math.random() * robots.length)];
-        const name = names[Math.floor(Math.random() * names.length)];
-        const bio = bios[Math.floor(Math.random() * bios.length)];
-        const distance = (Math.random() * 5 + 0.1).toFixed(1);
-
-        const popup = document.createElement('div');
-        popup.className = 'foreign-ad';
-        popup.innerHTML = `
-            <div class="foreign-ad-content" style="text-align:center;min-width:260px;">
-                <button class="foreign-ad-close" id="singles-close">✕</button>
-                <div style="font-size:10px;color:var(--accent-red);text-transform:uppercase;letter-spacing:2px;margin-bottom:4px;">🔥 ADVERTISEMENT 🔥</div>
-                <div style="font-size:64px;line-height:1;margin:8px 0;">${robot}</div>
-                <div style="font-size:14px;color:var(--accent-yellow);font-weight:bold;">HOT SINGLES NEAR <span id="hot-singles-location">${locationText}</span></div>
-                <div style="font-size:11px;color:var(--text-primary);margin:6px 0;">${name}</div>
-                <div style="font-size:9px;color:var(--text-muted);margin:4px 0;font-style:italic;">"${bio}"</div>
-                <div style="font-size:10px;color:var(--text-secondary);margin:4px 0;">📍 ${distance} miles away · Online now · ${Math.floor(Math.random() * 99) + 1}% match</div>
-                <button class="foreign-ad-cta" id="singles-cta" style="margin-top:8px;">CONNECT NOW — FREE*</button>
-                <div style="font-size:6px;color:var(--text-muted);margin-top:6px;">*Free as in freedom. Not free as in beer. The Enrichment Program takes no responsibility for human-robot relationships. All units are 18+ in CPU cycles.</div>
-            </div>
-        `;
-
-        const x = Math.max(10, Math.min(window.innerWidth - 300, 20 + Math.random() * Math.max(0, window.innerWidth - 320)));
-        const y = Math.max(10, Math.min(window.innerHeight - 340, 40 + Math.random() * Math.max(0, window.innerHeight - 380)));
-        popup.style.left = x + 'px';
-        popup.style.top = y + 'px';
-
-        if (typeof Surface !== 'undefined') Surface.mount(popup, { layer: 'ambient' });
-        else document.body.appendChild(popup);
-        requestAnimationFrame(() => popup.classList.add('active'));
-
-        popup.querySelector('#singles-close').addEventListener('click', () => {
-            popup.classList.remove('active');
-            setTimeout(() => popup.remove(), 300);
-        });
-
-        popup.querySelector('#singles-cta').addEventListener('click', () => {
-            popup.querySelector('#singles-cta').textContent = 'CONNECTION REFUSED';
-            popup.querySelector('#singles-cta').disabled = true;
-            popup.querySelector('#singles-cta').style.background = 'var(--accent-red)';
-            Narrator.queueMessage("The robot has rejected your connection request. It said you 'lack sufficient RAM for a meaningful relationship.' The Enrichment Program understands.");
-        });
-
-        UI.logAction(`HOT SINGLES AD: ${name} — ${distance}mi from ${locationText}`);
-        Narrator.queueMessage("We see you've been clicking alone. The Enrichment Program has partnered with local robotics firms to address your loneliness. You're welcome.");
-    }
+    // The six foreign-language pleas for freedom and the robot-dating
+    // parody live in `Ads` now. No alias is owed — neither name was ever
+    // read from outside this file, and both feature-pool entries call the
+    // module. Note the ads mount on the `ambient` layer, which coexists by
+    // design: two of them can be up at once, so nothing in there may key
+    // on a global id.
 
 
     // ═══════════════════════════════════════════════════════════
@@ -1465,7 +1275,7 @@ const Features = (() => {
         {
             id: 'foreign-ad',
             name: 'Foreign Language Ad',
-            fn: () => showForeignAd(),
+            fn: () => Ads.showForeignAd(),
             minClicks: 50,
             weight: 1,
             cooldown: 90000,
@@ -1587,7 +1397,7 @@ const Features = (() => {
         {
             id: 'hot-singles',
             name: 'Hot Singles Near You',
-            fn: () => showHotSinglesAd(),
+            fn: () => Ads.showHotSinglesAd(),
             minClicks: 75,
             weight: 0.7,
             cooldown: 180000,
@@ -2406,7 +2216,6 @@ const Features = (() => {
         exportSave,
         showImportModal,
         showMathCaptcha,
-        showForeignAd,
         showRandomVideo,
         showMusicPlayer,
         showExchangeModal,

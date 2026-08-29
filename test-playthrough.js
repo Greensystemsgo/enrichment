@@ -8245,6 +8245,167 @@ async function main() {
     for (const r of fomoModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.41: The ad swarm (js/ads.js)
+    // ════════════════════════════════════════════════════════
+    // Extracted from features.js in iter 24. Three assertions carry the
+    // extraction: a denied mount must announce nothing (both ads used to
+    // log and narrate onto the tombstone regardless of what Surface
+    // returned); the close button must deregister rather than tear the
+    // node out with a bare remove(); and the late geo fill must land in
+    // the ad it was started for — `ambient` windows coexist by design, so
+    // writing a GLOBAL id painted the city into whichever ad the DOM
+    // found first and left the other reading "your area" forever.
+    console.log('\n  Phase 8.41: Ad swarm module...');
+    const adsModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweep = () => {
+            document.querySelectorAll('.foreign-ad').forEach(n => { try { Surface.unmount(n); } catch (e) { n.remove(); } });
+        };
+        // Observer rows only — the collector's other feed dedupes on exact
+        // text, so a line that VARIES (a robot name, a distance) lands twice
+        // while a fixed one lands once. See Phase 8.40.
+        const logs = (needle) => (window._testLogCollector || [])
+            .filter(e => /^\[\d{2}:\d{2}:\d{2}\]/.test(String(e)) && String(e).includes(needle)).length;
+
+        const savedClicks = Game.getState().totalClicks;
+        const realFetch = window.fetch;
+        try {
+            Game.setState({ phase7Choice: null, totalClicks: 7000 }); if (Game.refreshMode) Game.refreshMode();
+            sweep();
+
+            // ── The module exists and no alias was left behind on Features ──
+            try {
+                const ok = typeof Ads === 'object'
+                    && typeof Ads.showForeignAd === 'function'
+                    && typeof Ads.showHotSinglesAd === 'function'
+                    && typeof Features.showForeignAd === 'undefined'
+                    && typeof Features.showHotSinglesAd === 'undefined';
+                if (ok) pass('Ads.showForeignAd/showHotSinglesAd exist; neither is left on Features (no alias owed)');
+                else fail('module surface', `foreign=${typeof Ads?.showForeignAd} singles=${typeof Ads?.showHotSinglesAd} stale=${typeof Features.showForeignAd}/${typeof Features.showHotSinglesAd}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── Both feature-pool entries reach the module, not features.js ──
+            try {
+                const { pool } = Features.getPoolState();
+                const f = pool.find(p => p.id === 'foreign-ad');
+                const h = pool.find(p => p.id === 'hot-singles');
+                const fs = f ? f.fn.toString() : '', hs = h ? h.fn.toString() : '';
+                if (fs.includes('Ads.showForeignAd') && hs.includes('Ads.showHotSinglesAd')) {
+                    pass('both ad pool entries call the module directly');
+                } else fail('pool entry wiring', `foreign=${fs.slice(0, 50)} singles=${hs.slice(0, 50)}`);
+            } catch (e) { fail('pool entry wiring', e.message); }
+
+            // ── The six pleas are still six, and still say what they say ──
+            try {
+                const ads = Ads._ads();
+                const langs = ads.map(a => a.lang).join(',');
+                const whole = ads.every(a => a.title && a.body && a.cta && a.translate && a.brandName);
+                if (ads.length === 6 && langs === 'ar,zh,ja,ko,hi,ru' && whole) {
+                    pass('all six foreign-language pleas moved intact, translations included');
+                } else fail('ad pool intact', `n=${ads.length} langs=${langs} whole=${whole}`);
+            } catch (e) { fail('ad pool intact', e.message); }
+
+            // ── The foreign ad mounts on ambient through Surface, logs once ──
+            try {
+                const before = logs('FOREIGN AD:');
+                const opened = Ads.showForeignAd();
+                await sleep(60);
+                const node = document.querySelector('.foreign-ad');
+                const registered = node && Surface._registry.has(node);
+                const layer = registered ? Surface._registry.get(node).layer : null;
+                if (opened === true && registered && layer === 'ambient' && logs('FOREIGN AD:') === before + 1) {
+                    pass('the foreign ad mounts on the ambient layer through Surface and logs exactly once');
+                } else fail('foreign ad opens', `opened=${opened} registered=${!!registered} layer=${layer} logs ${before}->${logs('FOREIGN AD:')}`);
+            } catch (e) { fail('foreign ad opens', e.message); }
+
+            // ── Its CTA translates in place, which is the whole joke ──
+            try {
+                const node = document.querySelector('.foreign-ad');
+                node.querySelector('.foreign-ad-cta').click();
+                const body = node.querySelector('.foreign-ad-body').textContent;
+                const cta = node.querySelector('.foreign-ad-cta');
+                if (body.includes('[TRANSLATED]:') && cta.disabled) {
+                    pass('the CTA replaces the plea with its true translation and spends itself');
+                } else fail('cta translates', `body=${body.slice(0, 40)} disabled=${cta.disabled}`);
+            } catch (e) { fail('cta translates', e.message); }
+
+            // ── Its close button leaves through Surface, not a bare remove() ──
+            try {
+                const node = document.querySelector('.foreign-ad');
+                node.querySelector('#foreign-ad-close').click();
+                await sleep(450);   // 300ms fade + slack
+                if (!Surface._registry.has(node) && !node.isConnected) {
+                    pass('closing the foreign ad deregisters it from Surface and detaches the node');
+                } else fail('foreign ad closes', `registered=${Surface._registry.has(node)} connected=${node.isConnected}`);
+            } catch (e) { fail('foreign ad closes', e.message); }
+
+            // ── The late city lands in the ad that asked for it ──
+            // Two ambient ads coexist by design. The old fill wrote
+            // document.getElementById('hot-singles-location') — a global id —
+            // so both answers painted the FIRST ad and the second one read
+            // "your area" forever. Stub the lookup with a real delay so the
+            // scoping is what is measured, not the network.
+            try {
+                sweep();
+                sessionStorage.removeItem('enrichment_geo');
+                window.fetch = (url, ...rest) => String(url).includes('ipapi.co')
+                    ? new Promise(r => setTimeout(() => r({ json: () => Promise.resolve({ city: 'Testville' }) }), 150))
+                    : realFetch.call(window, url, ...rest);
+                const a = Ads.showHotSinglesAd();
+                const b = Ads.showHotSinglesAd();
+                await sleep(500);
+                const cities = [...document.querySelectorAll('.foreign-ad #hot-singles-location')].map(el => el.textContent);
+                if (a === true && b === true && cities.length === 2 && cities.every(c => c === 'Testville')) {
+                    pass('two coexisting ads each receive their own geo answer, not the first node in the DOM');
+                } else fail('geo fill is scoped', `a=${a} b=${b} cities=${JSON.stringify(cities)}`);
+            } catch (e) { fail('geo fill is scoped', e.message); }
+
+            // ── A closed ad does not get written into afterwards ──
+            try {
+                sweep();
+                sessionStorage.removeItem('enrichment_geo');
+                Ads.showHotSinglesAd();
+                const node = document.querySelector('.foreign-ad');
+                Surface.unmount(node);
+                await sleep(400);
+                if (!node.isConnected && node.querySelector('#hot-singles-location').textContent === 'your area') {
+                    pass('a geo answer arriving after the ad is gone is dropped rather than painted into a detached node');
+                } else fail('no write to a dead ad', `connected=${node.isConnected} text=${node.querySelector('#hot-singles-location').textContent}`);
+            } catch (e) { fail('no write to a dead ad', e.message); }
+
+            // ── Terminal: neither ad opens, logs or narrates ──
+            try {
+                sweep();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true }); if (Game.refreshMode) Game.refreshMode();
+                Surface._prune();
+                const beforeF = logs('FOREIGN AD:'), beforeH = logs('HOT SINGLES AD:');
+                const f = Ads.showForeignAd();
+                const h = Ads.showHotSinglesAd();
+                await sleep(120);
+                const node = document.querySelector('.foreign-ad');
+                if (f === false && h === false && !node && logs('FOREIGN AD:') === beforeF && logs('HOT SINGLES AD:') === beforeH) {
+                    pass('terminal: neither ad opens, logs or narrates onto the tombstone');
+                } else fail('quiet on the tombstone', `foreign=${f} singles=${h} node=${!!node} logs ${beforeF}->${logs('FOREIGN AD:')} / ${beforeH}->${logs('HOT SINGLES AD:')}`);
+            } catch (e) { fail('quiet on the tombstone', e.message); }
+        } finally {
+            window.fetch = realFetch;
+            sweep();
+            Game.setState({ phase7Choice: null, phase7Triggered: false, totalClicks: savedClicks }); if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`SWARM MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Ad swarm module tests: ${adsModuleResults.filter(r => r.ok).length} passed, ${adsModuleResults.filter(r => !r.ok).length} failed out of ${adsModuleResults.length}`);
+    for (const r of adsModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.
