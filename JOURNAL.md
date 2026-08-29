@@ -146,3 +146,40 @@ lane is live: the default 8099 dies in 0s with EADDRINUSE.
 branch because Archive/Handover citations can win a draw; if that ever flakes,
 the fix is more iterations, not a weaker assertion.
 
+
+## 6 — 2026-08-29 — cut — Synchronicity: one correlation that lands once
+**Did:** Took Grok's alternative to deletion and it works. `js/synchronicity.js`
+306 -> 180 ln: NASA NeoWs and NVD fetchers deleted (three APIs to say one
+thing), `fakeP`/`fakeR`/`fakeBayes`/`fakeCohen` deleted — r = 0.912 is a
+punchline for people who already know what an r-value is, which is the whole
+charge the panel laid — plus the verdict pool, the ENGINE badge, the session
+ID, the ACKNOWLEDGE / FILE TO DOSSIER footer, the clickable methodology
+disclaimer, the 🔮 Synchronize button (an admission you can request on demand
+is a vending machine) and the 12-minute repeat. What survives is one real USGS
+quake — magnitude, place, UTC stamp — one *true* sentence about where the
+player was when it happened (during the session, or N hours before they sat
+down), and then the turn: "I was built to find the correlation between that and
+you… There isn't one." It fires at most once per save, unasked, from a
+`synch-once` Lifecycle subsystem that stops itself the moment it fires. The
+fabricated no-data fallback is gone and is flagged do-not-restore in three
+places: if USGS has nothing, the game says nothing. `js/synch-subscribe.js`
+(261 ln — the Daily Bulletin was the parlor trick on a daily cron) deleted
+whole with its script tag, boot call, dossier button, 236 lines of CSS, and its
+Phase 8.2 test block. 5 achievements retired (119 -> 114 wall, 9 -> 8 secret),
+8 state keys deny-listed in `js/game.js`.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 134s.
+Sealed invariants 13 passed / 0 failed; playthrough OVERALL 286/286 (100.0%),
+**0 `[FAIL]` lines anywhere in the log**, exit 0. Was 291/291; the delta is
+exactly the 5 retired achievement rows. Rewrote Phase 8.3 from 12 assertions
+against the Engine to 21 against the cut (no-quake-yields-no-report, both
+truthful phrasings, a regex that fails if statistical vocabulary ever returns,
+the five-way `_eligible` gate, and the retired rows staying retired).
+**Result:** DONE
+**Next:** (1) The first verify run was GREEN with a `[FAIL] dom — missing
+dossier buttons` buried at line 210. **`grep -c '\[FAIL\]' .coldframe/verify.log`
+after every run** — exit code comes from manifest coverage, so an assertion you
+broke in a block you edited can sit there green. (2) `Features.getAchievements`
+is still the name the suite calls; `Achievements.getAll()` is the real one.
+(3) If a later iteration wants the Synchronicity report earlier than phase 4,
+note the gate is `Game.PHASE.REVELATION` on purpose — the admission only costs
+something once the mask has already slipped.

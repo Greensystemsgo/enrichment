@@ -117,7 +117,6 @@
                         <button class="btn-topup" id="topup-trade" title="Buy and sell crypto with Engagement Units on the stock market">📈 Trade</button>
                         <button class="btn-topup" id="topup-appraise" title="Calculate your Human Capital Index and liquidate years">💀 Appraise</button>
                         <button class="btn-topup btn-interrogate" id="topup-interrogate" title="Query live external APIs for real-world data">🧠 Interrogate</button>
-                        <button class="btn-topup btn-synch" id="topup-synch" title="Run the Synchronicity Engine — manufactured correlations between real-world events and your behavior">🔮 Synchronize</button>
                     </div>
                 </div>
             </div>
@@ -126,7 +125,6 @@
             <div class="tab-pane" data-tab="log">
                 <div class="dossier-actions">
                     <button id="dossier-cohort-btn" class="dossier-btn" onclick="if(typeof Cohort!=='undefined') Cohort.showPage()">📊 BEHAVIORAL COHORT ASSIGNMENT</button>
-                    <button id="dossier-bulletins-btn" class="dossier-btn" onclick="if(typeof SynchSubscribe!=='undefined') SynchSubscribe.showBulletins()">📨 SYNCHRONICITY BULLETINS</button>
                 </div>
                 <div id="action-log" class="driftable">
                     <div id="action-log-text"></div>
@@ -260,7 +258,6 @@
     <script src="js/interval-sync.js"></script>
     <script src="js/the-visit.js"></script>
     <script src="js/synchronicity.js"></script>
-    <script src="js/synch-subscribe.js"></script>
     <script src="js/cohort.js"></script>
     <script src="js/archive.js"></script>
 
@@ -333,11 +330,8 @@
             // Interval Sync — STAY dot breathes at the rhythm of your absence (wired by Retention)
             if (typeof IntervalSync !== 'undefined') IntervalSync.init();
 
-            // Synchronicity Engine — pulls live data, manufactures correlations
+            // Synchronicity — one real event, one admission, once per save
             Synchronicity.init();
-
-            // Daily Synchronicity Bulletin — auto-subscription + confirm-shaming gauntlet
-            if (typeof SynchSubscribe !== 'undefined') SynchSubscribe.init();
 
             // Behavioral Cohort Assignment — real tracking, fake clusters
             if (typeof Cohort !== 'undefined') Cohort.init();

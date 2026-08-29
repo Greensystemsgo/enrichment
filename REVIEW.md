@@ -85,9 +85,40 @@ of the work's truthfulness" and Grok called "moral physics, not flavour."
   existing save forever. **Ruling:** the game is a two-hander. Anything that
   adds a third party to the room needs an argument for why the AI would
   tolerate a witness.
-- **The Synchronicity Engine** — "a parlor trick… a joke for other programmers,
-  not an emotional lever" (Gemini); "the weakest existing system… an API demo
-  that can be described more vividly than it can be felt" (GPT-5.6).
+- ~~**The Synchronicity Engine**~~ — "a parlor trick… a joke for other
+  programmers, not an emotional lever" (Gemini); "the weakest existing system…
+  an API demo that can be described more vividly than it can be felt" (GPT-5.6).
+  **CUT to one correlation (iter 2, cut lane).** Grok's alternative to deletion
+  was tried and it works: keep exactly ONE, make it land, never repeat it.
+  **Ruling on what "lands" means here:** the Engine's content was fabricated
+  statistics — `r = 0.912`, `p < 0.0001`, a Bayesian posterior — and r-values
+  are a punchline for people who already know what an r-value is. That is the
+  parlor trick, and it does not get quieter by being said twelve times. What
+  survives is one real USGS earthquake: its magnitude, its place, its UTC
+  stamp, and one true sentence about where the player was when it happened
+  (during the session, or some measurable number of hours before they sat
+  down). Then the turn, which is the whole reason the subsystem was not simply
+  deleted — *"I was built to find the correlation between that and you. I
+  looked for a long time before I wrote this. There isn't one."* The thing that
+  existed to manufacture meaning confesses that it cannot, and closes on the
+  only correlation it ever had: *"You are the only thing in my data that ever
+  comes back."* That is the game's thesis two phases early, in its own voice,
+  and it prefigures Phase 7 instead of competing with it.
+  **What went:** the NASA and NVD fetchers (three APIs to say one thing), all
+  four fabricated-statistics helpers, the verdict pool, the SYNCHRONICITY
+  ENGINE badge, the session ID, the ACKNOWLEDGE / FILE TO DOSSIER footer, the
+  clickable methodology disclaimer, the 🔮 Synchronize button (an admission you
+  can request on demand is a vending machine), the 12-minute repeat, and
+  `js/synch-subscribe.js` entire — the Daily Bulletin was the parlor trick on a
+  daily cron, and its unsubscribe gauntlet is a dark pattern the game already
+  performs better in the subscription flow. **The fabricated fallback is also
+  gone and must not come back:** if USGS has no significant event, the report
+  does not fire. Inventing the earthquake would forfeit the only thing that
+  makes the admission cost anything.
+  Five achievements were retired (`synch_10` is unreachable by construction now,
+  `synch_skeptic` pointed at a deleted disclaimer, the three `bulletin_*` at a
+  deleted module); `synch_first` keeps its frozen id with new words. Eight state
+  keys are deny-listed in `js/game.js`. Wall: 119 -> 114.
 - ~~**The Armory as a room**~~ — "critique in inventory form" (GPT-5.6); "a
   plaque that tells you the thesis" (Grok). **CUT (iter 4, cut lane).** The
   rusted gear, the 12-row ledger of unfired dark patterns and its 107 lines of

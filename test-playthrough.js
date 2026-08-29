@@ -421,15 +421,8 @@ const ACHIEVEMENT_MANIFEST = [
     { id: 'ascension_10',    name: 'Eternal Return',           setup: `Game.setState({ handoverCount: 10, ascensionCount: 0 })` },
     { id: 'pp_100',          name: 'Protocol Maximalist',      setup: `Game.setState({ lifetimeTenure: 100, lifetimeProtocolPoints: 0 })` },
 
-    // ── Synchronicity Engine ──
+    // ── Synchronicity ──
     { id: 'synch_first',     name: 'Statistical Anomaly',       setup: `Game.setState({ synchSeen: 1 })` },
-    { id: 'synch_10',        name: 'Pattern Recognition',       setup: `Game.setState({ synchSeen: 10 })` },
-    { id: 'synch_skeptic',   name: 'Type I Error',              setup: `Game.setState({ synchSkepticClicks: 1 })` },
-
-    // ── Synchronicity Bulletin ──
-    { id: 'bulletin_enrolled', name: 'Auto-Enrolled',           setup: `Game.setState({ synchSubscribed: true })` },
-    { id: 'bulletin_survivor', name: 'Gauntlet Survivor',       setup: `Game.setState({ synchUnsubscribed: true })` },
-    { id: 'bulletin_hoarder',  name: 'Bulletin Hoarder',        setup: `Game.setState({ synchBulletins: Array.from({length:30},(_,i)=>({date:'2026-04-'+String((i%30)+1).padStart(2,'0'),subject:'s'+i,body:'b'+i})) })` },
 
     // ── Behavioral Cohort ──
     { id: 'cohort_assigned',  name: 'Cluster Assigned',         setup: `Game.setState({ cohortViewCount: 1 })` },
@@ -2990,59 +2983,13 @@ async function main() {
     await page.waitForTimeout(500);
 
     // ════════════════════════════════════════════════════════
-    // PHASE 8.2: SynchSubscribe / Cohort / TheVisit modules
+    // PHASE 8.2: Cohort / TheVisit modules
     // ════════════════════════════════════════════════════════
-    console.log('\n  Phase 8.2: New modules (subscribe/cohort/the-visit)...');
+    console.log('\n  Phase 8.2: New modules (cohort/the-visit)...');
     const newModResults = await page.evaluate(() => {
         const results = [];
         const pass = (n) => results.push({ ok: true, name: n });
         const fail = (n, r) => results.push({ ok: false, name: n, reason: r });
-
-        // SynchSubscribe loaded
-        if (typeof SynchSubscribe === 'undefined') fail('synch-subscribe', 'undefined');
-        else {
-            pass('synch-subscribe: module loaded');
-            try {
-                ['init','_showSubscribeModal','_showUnsubscribeStep','_pushBulletin','showBulletins'].forEach(fn => {
-                    if (typeof SynchSubscribe[fn] !== 'function') throw new Error(fn);
-                });
-                pass('synch-subscribe: public API present');
-            } catch (e) { fail('synch-subscribe', 'missing fn: ' + e.message); }
-
-            // _pushBulletin produces a bulletin entry
-            try {
-                Game.setState({ synchSubscribed: true, synchBulletins: [], synchLastBulletinDate: null });
-                const ok = SynchSubscribe._pushBulletin();
-                if (ok && Game.getState().synchBulletins.length === 1) pass('synch-subscribe: pushBulletin works');
-                else fail('synch-subscribe', 'pushBulletin returned ' + ok);
-            } catch (e) { fail('synch-subscribe', e.message); }
-
-            // bulletin cap at 30
-            try {
-                const big = Array.from({length: 35}, (_, i) => ({ date: '2026-01-01', subject: 's', body: 'b' }));
-                Game.setState({ synchBulletins: big, synchSubscribed: true, synchLastBulletinDate: 0 });
-                SynchSubscribe._pushBulletin();
-                if (Game.getState().synchBulletins.length === 30) pass('synch-subscribe: bulletins capped at 30');
-                else fail('synch-subscribe', 'cap=' + Game.getState().synchBulletins.length);
-            } catch (e) { fail('synch-subscribe', e.message); }
-
-            // Subscribe modal renders
-            try {
-                Game.setState({ synchSubscribed: false });
-                SynchSubscribe._showSubscribeModal();
-                if (document.getElementById('synch-sub-modal')) pass('synch-subscribe: subscribe modal renders');
-                else fail('synch-subscribe', 'subscribe modal missing');
-                document.getElementById('synch-sub-modal')?.remove();
-            } catch (e) { fail('synch-subscribe', e.message); }
-
-            // Step 3 uses mirror class
-            try {
-                SynchSubscribe._showUnsubscribeStep(3);
-                if (document.querySelector('.synch-sub-mirror')) pass('synch-subscribe: step 3 mirrored');
-                else fail('synch-subscribe', 'mirror class missing');
-                document.getElementById('synch-sub-modal')?.remove();
-            } catch (e) { fail('synch-subscribe', e.message); }
-        }
 
         // Cohort loaded
         if (typeof Cohort === 'undefined') fail('cohort', 'undefined');
@@ -3147,10 +3094,12 @@ async function main() {
             Game.setState({ phase7Choice: null, theVisitTriggered: false, theVisitCompleted: false });
         }
 
-        // Dossier buttons rendered
+        // Dossier button rendered. The SYNCHRONICITY BULLETINS button went with
+        // the Daily Bulletin module (REVIEW.md §2) — cohort is the only one left.
         try {
-            if (document.getElementById('dossier-cohort-btn') && document.getElementById('dossier-bulletins-btn')) pass('dom: dossier entry buttons present');
-            else fail('dom', 'missing dossier buttons');
+            if (!document.getElementById('dossier-cohort-btn')) fail('dom', 'missing cohort dossier button');
+            else if (document.getElementById('dossier-bulletins-btn')) fail('dom', 'bulletins button survived the cut');
+            else pass('dom: cohort dossier button present, bulletins button gone');
         } catch (e) { fail('dom', e.message); }
 
         return results;
@@ -3166,9 +3115,9 @@ async function main() {
     await page.waitForTimeout(300);
 
     // ════════════════════════════════════════════════════════
-    // PHASE 8.3: Synchronicity Engine module
+    // PHASE 8.3: Synchronicity — one correlation, once
     // ════════════════════════════════════════════════════════
-    console.log('\n  Phase 8.3: Synchronicity Engine...');
+    console.log('\n  Phase 8.3: Synchronicity (one correlation)...');
     const synchResults = await page.evaluate(async () => {
         const results = [];
         const pass = (n) => results.push({ ok: true, name: n });
@@ -3177,91 +3126,112 @@ async function main() {
         if (typeof Synchronicity === 'undefined') { fail('module', 'undefined'); return results; }
         pass('module: Synchronicity defined');
 
-        // State keys exist
+        // The Daily Bulletin is deleted, not hidden.
+        try {
+            if (typeof SynchSubscribe === 'undefined') pass('cut: SynchSubscribe module gone');
+            else fail('cut', 'SynchSubscribe still defined');
+        } catch (e) { fail('cut', e.message); }
+
+        // The Synchronize button is gone — it is not on demand any more.
+        try {
+            if (!document.getElementById('topup-synch')) pass('cut: synchronize button gone');
+            else fail('cut', 'topup-synch still present');
+        } catch (e) { fail('cut', e.message); }
+
+        // synchSeen survives; every retired key is deny-listed out of state.
         try {
             const s = Game.getState();
-            const keys = ['synchSeen', 'synchSkepticClicks'];
-            const missing = keys.filter(k => !(k in s));
-            if (missing.length === 0) pass('state: synch keys present');
-            else fail('state', 'missing: ' + missing.join(','));
+            if (!('synchSeen' in s)) fail('state', 'synchSeen missing');
+            else pass('state: synchSeen present');
+            const dead = ['synchSkepticClicks', 'synchLastSeen', 'lastClickTime',
+                          'synchSubscribed', 'synchSubscribeDate', 'synchUnsubscribed',
+                          'synchBulletins', 'synchLastBulletinDate'];
+            const alive = dead.filter(k => k in s);
+            if (alive.length === 0) pass('state: 8 retired synch keys deny-listed');
+            else fail('state', 'resurrected: ' + alive.join(','));
         } catch (e) { fail('state', e.message); }
 
-        // Topup button bound
+        // No event, no report. The fabricated fallback WAS the parlor trick.
         try {
-            const btn = document.getElementById('topup-synch');
-            if (btn) pass('dom: synchronize button exists');
-            else fail('dom', 'topup-synch missing');
-        } catch (e) { fail('dom', e.message); }
+            if (Synchronicity._buildReport(null, Game.getState()) === null) pass('report: no quake yields no report');
+            else fail('report', 'invented a report from nothing');
+        } catch (e) { fail('report', e.message); }
 
-        // Fake stats helpers produce sensible values
+        // During-session phrasing quotes the real session click count.
+        let live = null;
         try {
-            const p = parseFloat(Synchronicity._fakeP());
-            if (p > 0 && p < 0.1) pass('stats: fakeP in plausible range');
-            else fail('stats', 'fakeP=' + p);
-        } catch (e) { fail('stats', e.message); }
+            live = Synchronicity._buildReport(
+                { mag: 6.2, place: 'off the coast of Japan', time: Date.now() },
+                { sessionClicks: 412 });
+            if (live && live.headline.indexOf('M6.2') === 0 && live.headline.indexOf('Japan') > 0) pass('report: headline is the real event');
+            else fail('report', 'headline=' + (live && live.headline));
+            if (live && live.opening.indexOf('412') > -1 && live.opening.indexOf('while you were here') > -1) pass('report: during-session phrasing');
+            else fail('report', 'opening=' + (live && live.opening));
+        } catch (e) { fail('report', e.message); }
 
+        // Before-session phrasing counts the gap instead of inventing presence.
         try {
-            const r = parseFloat(Synchronicity._fakeR());
-            if (r >= 0.7 && r <= 1.0) pass('stats: fakeR in plausible range');
-            else fail('stats', 'fakeR=' + r);
-        } catch (e) { fail('stats', e.message); }
+            const old = Synchronicity._buildReport(
+                { mag: 5.1, place: 'Kermadec Islands region', time: Date.now() - 3 * 3600000 },
+                { sessionClicks: 0 });
+            if (old && /before you sat down/.test(old.opening)) pass('report: before-session phrasing');
+            else fail('report', 'opening=' + (old && old.opening));
+        } catch (e) { fail('report', e.message); }
 
-        // Manufacture works with no data (fallback path)
+        // The statistics are gone — that vocabulary was the joke for programmers.
         try {
-            const report = Synchronicity._manufactureCorrelation({}, Game.getState());
-            if (report && report.correlations && report.correlations.length >= 1) pass('manufacture: fallback produces correlations');
-            else fail('manufacture', 'no correlations');
-        } catch (e) { fail('manufacture', e.message); }
+            const all = live ? [live.opening, live.closing, live.last].join(' ') : '';
+            const banned = /Pearson|\bp = |\br = |Bayes|Cohen|posterior|R²|confidence interval/i;
+            if (all && !banned.test(all)) pass('report: no fabricated statistics');
+            else fail('report', 'statistical vocabulary survived');
+        } catch (e) { fail('report', e.message); }
 
-        // Manufacture works with mock data
+        // The turn: it admits it found nothing.
         try {
-            const mockData = {
-                asteroids: { count: 5, hazardous: 1, closest: { name: '2026 XK', dist: 480000, velocity: 35000 } },
-                quakes: { count: 3, biggest: { mag: 6.2, place: 'off the coast of Japan', time: Date.now() } },
-                cves: { count: 47, criticalCount: 8, sample: 'CVE-2026-12345' },
-            };
-            const report = Synchronicity._manufactureCorrelation(mockData, Game.getState());
-            if (report.correlations.length >= 3) pass('manufacture: 3 correlations from full data');
-            else fail('manufacture', 'count=' + report.correlations.length);
-            if (report.verdict && report.verdict.length > 10) pass('manufacture: verdict generated');
-            else fail('manufacture', 'no verdict');
-            if (report.sessionId && report.sessionId.startsWith('SYN-')) pass('manufacture: session ID formatted');
-            else fail('manufacture', 'bad session ID');
-        } catch (e) { fail('manufacture', e.message); }
+            if (live && /There isn't one/.test(live.closing)) pass('report: admits there is no correlation');
+            else fail('report', 'closing=' + (live && live.closing));
+        } catch (e) { fail('report', e.message); }
 
-        // Show modal renders DOM
+        // Render: minimal chrome, and none of the Engine's furniture.
         try {
-            // Trigger via show() but mock the fetchers by just calling the renderer path with manufactured data
-            const report = Synchronicity._manufactureCorrelation({
-                asteroids: { count: 2, hazardous: 0, closest: { name: 'TEST', dist: 100000, velocity: 20000 } }
-            }, Game.getState());
-            // Minimal hand-render to verify the modal CSS class works
-            // We won't call Synchronicity.show() here to avoid a real network fetch.
-            const el = document.createElement('div');
-            el.className = 'feature-modal synch-modal active';
-            el.id = 'synch-test-render';
-            document.body.appendChild(el);
-            const found = document.querySelector('.synch-modal');
-            if (found) pass('dom: synch-modal class renders');
+            const el = Synchronicity._render(live);
+            if (document.querySelector('.synch-modal')) pass('dom: report renders');
             else fail('dom', 'modal not found');
-            el.remove();
+            const gone = ['.synch-badge', '.synch-meta', '.synch-verdict', '.synch-disclaimer', '.synch-btn'];
+            const left = gone.filter(sel => document.querySelector(sel));
+            if (left.length === 0) pass('dom: badge/meta/verdict/disclaimer/buttons all gone');
+            else fail('dom', 'still rendering: ' + left.join(','));
+            if (document.getElementById('synch-close')) pass('dom: single close control');
+            else fail('dom', 'no close control');
+            if (el) el.remove();
         } catch (e) { fail('dom', e.message); }
 
-        // Achievements registered
+        // Once means once: eligibility is false forever after the first report.
         try {
-            const ids = ['synch_first', 'synch_10', 'synch_skeptic'];
-            const achs = Features.getAchievements();
-            const missing = ids.filter(id => !achs.find(a => a.id === id));
-            if (missing.length === 0) pass('achievements: all 3 synch registered');
-            else fail('achievements', 'missing: ' + missing.join(','));
-        } catch (e) { fail('achievements', e.message); }
+            const deep = { synchSeen: 0, narratorPhase: 5, sessionClicks: 200 };
+            const wantVisible = !document.hidden;
+            if (Synchronicity._eligible(deep) === wantVisible) pass('trigger: eligible when deep enough');
+            else fail('trigger', 'deep case=' + Synchronicity._eligible(deep));
+            if (Synchronicity._eligible({ ...deep, synchSeen: 1 }) === false) pass('trigger: never fires twice');
+            else fail('trigger', 'fired again after synchSeen=1');
+            if (Synchronicity._eligible({ ...deep, narratorPhase: 2 }) === false) pass('trigger: gated on phase');
+            else fail('trigger', 'fired below phase 4');
+            if (Synchronicity._eligible({ ...deep, sessionClicks: 3 }) === false) pass('trigger: gated on session clicks');
+            else fail('trigger', 'fired on a cold session');
+            if (Synchronicity._eligible({ ...deep, phase7Triggered: true }) === false) pass('trigger: silent in Phase 7');
+            else fail('trigger', 'fired in retention');
+        } catch (e) { fail('trigger', e.message); }
 
-        // synch_skeptic is secret
+        // synch_first survives; the five retired rows are gone for good.
         try {
-            const ach = Features.getAchievements().find(a => a.id === 'synch_skeptic');
-            if (ach && ach.secret === true) pass('secret: synch_skeptic hidden');
-            else fail('secret', 'not marked secret');
-        } catch (e) { fail('secret', e.message); }
+            const achs = Features.getAchievements();
+            if (achs.find(a => a.id === 'synch_first')) pass('achievements: synch_first kept');
+            else fail('achievements', 'synch_first missing');
+            const retired = ['synch_10', 'synch_skeptic', 'bulletin_enrolled', 'bulletin_survivor', 'bulletin_hoarder'];
+            const back = retired.filter(id => achs.find(a => a.id === id));
+            if (back.length === 0) pass('achievements: 5 retired rows stay retired');
+            else fail('achievements', 'resurrected: ' + back.join(','));
+        } catch (e) { fail('achievements', e.message); }
 
         return results;
     });

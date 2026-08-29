@@ -1,4 +1,4 @@
-// achievements.js — The 119-entry Steam-style achievement wall.
+// achievements.js — The 114-entry Steam-style achievement wall.
 //
 // Extracted from js/features.js, which had grown to 5,654 lines and was
 // eating a whole subsystem's worth of unrelated code. Achievements were the
@@ -264,15 +264,19 @@ const Achievements = (() => {
         // ── Nuclear Option ──
         { id: 'scorched_earth', name: 'Scorched Earth', desc: 'Found the real delete button. Used it. Everything is gone. This achievement is all that remains.', icon: '☢️', check: s => s._scorchedEarth === true },
 
-        // ── Synchronicity Engine ──
-        { id: 'synch_first', name: 'Statistical Anomaly', desc: 'Saw your first Synchronicity report. Real data, fabricated meaning. Welcome to analytics.', icon: '🔮', check: s => (s.synchSeen || 0) >= 1 },
-        { id: 'synch_10', name: 'Pattern Recognition', desc: '10 Synchronicity reports witnessed. The Engine has correlated you with a great many things you had nothing to do with.', icon: '📊', check: s => (s.synchSeen || 0) >= 10 },
-        { id: 'synch_skeptic', secret: true, name: 'Type I Error', desc: 'Clicked the disclaimer. Identified the methodology as fabricated. The Engine has filed your skepticism for review.', icon: '🧪', check: s => (s.synchSkepticClicks || 0) >= 1 },
-
-        // ── Synchronicity Bulletin (subscription) ──
-        { id: 'bulletin_enrolled', name: 'Auto-Enrolled', desc: 'Got "opted in" to the Daily Synchronicity Bulletin™ without your consent. Your inbox is ours now.', icon: '📬', check: s => !!s.synchSubscribed },
-        { id: 'bulletin_survivor', name: 'Gauntlet Survivor', desc: 'Completed the 3-step unsubscribe gauntlet. You are technically still subscribed (legal compliance).', icon: '🏃', check: s => !!s.synchUnsubscribed },
-        { id: 'bulletin_hoarder', name: 'Bulletin Hoarder', desc: 'Received 30 daily bulletins. The Engine admires your compliance.', icon: '📚', check: s => (s.synchBulletins || []).length >= 30 },
+        // ── Synchronicity ──
+        { id: 'synch_first', name: 'Statistical Anomaly', desc: 'It looked for a correlation between a real earthquake and you, and told you it could not find one. It only ever says this once.', icon: '🔮', check: s => (s.synchSeen || 0) >= 1 },
+        // RETIRED with the Synchronicity Engine (panel ruling, REVIEW.md §2):
+        //   synch_10          'Pattern Recognition'  (s.synchSeen >= 10)
+        //   synch_skeptic     'Type I Error'         (s.synchSkepticClicks >= 1)
+        //   bulletin_enrolled 'Auto-Enrolled'        (s.synchSubscribed)
+        //   bulletin_survivor 'Gauntlet Survivor'    (s.synchUnsubscribed)
+        //   bulletin_hoarder  'Bulletin Hoarder'     (s.synchBulletins.length >= 30)
+        // The report fires exactly once now, so synch_10 is unreachable by
+        // construction; the disclaimer it wanted you to catch and the whole
+        // Daily Bulletin are deleted. Their trigger keys are deny-listed in
+        // js/game.js and can never be set again — same treatment as the four
+        // retired exchange achievements above. Do not re-add them.
 
         // ── Behavioral Cohort Assignment ──
         { id: 'cohort_assigned', name: 'Cluster Assigned', desc: 'Viewed your behavioral cohort for the first time. We have placed you. We placed you a while ago, actually.', icon: '🧬', check: s => (s.cohortViewCount || 0) >= 1 },

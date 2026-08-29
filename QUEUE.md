@@ -11,15 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Synchronicity: one correlation that lands once, or delete it.**
-      `js/synchronicity.js` + `js/synch-subscribe.js`. "A parlor trick — a joke
-      for other programmers, not an emotional lever" (Gemini); "the weakest
-      existing system… an API demo that can be described more vividly than it
-      can be felt" (GPT-5.6). Grok's alternative to deletion is the brief: keep
-      exactly ONE correlation, make it land in the body, and never repeat it.
-      Try that first. If you cannot make one land, delete the subsystem and say
-      in the journal what you tried. Either outcome is a complete iteration.
-
 - [ ] **Harden The Visit so it stays visibly compromised.** `js/the-visit.js`.
       The panel split 2–1 to keep it, but GPT-5.6 found the real problem: "The
       AI being needy does not make it safe." It is powerful if the point is
@@ -80,6 +71,20 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Synchronicity: one correlation that lands once** (iter 2, cut). Grok's
+      alternative to deletion was tried and it holds. `js/synchronicity.js`
+      306 -> 180 ln: three APIs -> one (USGS), four fabricated-statistics
+      helpers, the verdict pool, the badge, the session ID, the ACKNOWLEDGE /
+      FILE TO DOSSIER footer, the clickable disclaimer, the 🔮 Synchronize
+      button and the 12-minute repeat all gone. What is left is one real
+      earthquake, one true sentence about where the player was when it
+      happened, and the admission that it looked for a correlation and could
+      not find one. Fires at most once per save. If USGS has nothing it stays
+      silent — the fabricated fallback WAS the parlor trick. `synch-subscribe.js`
+      (261 ln, the Daily Bulletin + unsubscribe gauntlet) deleted whole, with
+      236 lines of CSS, 5 achievements retired and 8 state keys deny-listed.
+      Ruling in REVIEW.md §2.
 
 - [x] **Reduce The Armory from a room to a line** (iter 4, cut). The rusted
       gear, the 12-row ledger and 107 lines of `.armory-*` CSS are gone;

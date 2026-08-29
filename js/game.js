@@ -200,18 +200,8 @@ const Game = (() => {
             // CYOA
             cyoaCompleted: false,
 
-            // Synchronicity Engine
+            // Synchronicity — one correlation, once per save
             synchSeen: 0,
-            synchLastSeen: null,
-            synchSkepticClicks: 0,
-            lastClickTime: null,
-
-            // Synchronicity Bulletin (subscription)
-            synchSubscribed: false,
-            synchSubscribeDate: null,
-            synchUnsubscribed: false,
-            synchBulletins: [],
-            synchLastBulletinDate: null,
 
             // Behavioral Cohort Assignment
             cohortClicksPerHour: {},
@@ -329,6 +319,18 @@ const Game = (() => {
         // module left to register these from — they are seeded here.
         'deadInternetChatVisible',
         'deadInternetChatMessageCount',
+        // The Synchronicity Engine's report machinery, cut to one correlation
+        // that fires once (panel ruling, REVIEW.md §2). The Daily Bulletin
+        // module that owned five of these is deleted outright, so — same as
+        // the chat — there is no module left to register them from.
+        'synchLastSeen',
+        'synchSkepticClicks',
+        'lastClickTime',
+        'synchSubscribed',
+        'synchSubscribeDate',
+        'synchUnsubscribed',
+        'synchBulletins',
+        'synchLastBulletinDate',
     ]);                               // keys that must never resurrect
 
     // Register a migration from `fromVersion` to `fromVersion + 1`.
