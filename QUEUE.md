@@ -47,6 +47,21 @@ The panel's rulings stand on their own authority. A human is not gating these.
       triggered by, or worded to reflect THIS player's inference — [A11Y-3]
       stands whichever way this lands.
 
+- [ ] **Split `js/features.js` — extract Tax Season and the inflation events.**
+      REVIEW.md §6. `TAX_LINE_ITEMS` / `showTaxSeason` / `showInflationEvent` /
+      `showInflationModal`, `js/features.js` 2154–2351 (~198 ln), one
+      self-contained block. `test-playthrough.js:1200` calls
+      `Features.showTaxSeason()`, so that name stays in the `Features` return
+      object as a delegating alias; `showInflationEvent` has no caller outside
+      the file (feature-pool entry `:3368` + the return object) so it needs no
+      alias and the pool entry should call the module directly. The
+      `TAXES PAID:` log string is a manifest row and must move verbatim.
+      **Grep the block for a latched `let ...Open/Shown/Active = false` and for
+      a handler closing over an open-time `Game.getState()` snapshot FIRST** —
+      those two shapes account for every bug the last four extractions found
+      (JOURNAL 13, 14). Move to `js/taxes.js` as an IIFE in house style, add the
+      script tag, run the cross-module leak check, verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
