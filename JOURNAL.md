@@ -48,3 +48,34 @@ touching anything. If you see uncommitted work you did not write, check
 (2) `node_modules` is a gitignored symlink the verify script creates; leave it.
 (3) The brainrot pool is now 10 lines and will visibly repeat within a session.
 That is the intended trade, not a bug — do not refill it.
+
+## 3 — 2026-08-29 — cut — Split js/features.js: extract the achievement system
+**Did:** Moved the achievement subsystem out of `js/features.js` (5,654 ->
+5,286 ln) into `js/achievements.js` (404 ln) — the ACHIEVEMENTS table, the nine
+post-teardown economy accessors it reads through, the scanner, the toast queue.
+Public API `Achievements.init()/check()/getAll()`; `Features.getAchievements`
+and `Features.checkAchievements` survive as one-line delegating aliases because
+the sealed suite calls them by those names. Script tag added before features.js;
+CLAUDE.md structure updated. The extraction broke `showLeaderboard()`, which
+used `totalHeadcount` from the moved block — the canonical accessor now lives in
+`Buildings.getHeadcount(state)` (the module that owns `state.buildings`) and
+both consumers call it through a guarded local wrapper.
+**Verified:** `.coldframe/verify` — GREEN in 174s. Sealed invariants 13 passed /
+0 failed; playthrough OVERALL 292/292 (100.0%), 0 MISS, exit 0. The two runs
+before the fix were 291/292 with `[MISS] leaderboard`; a baseline run at HEAD in
+a scratch worktree gave 292/292, which is what proved it was mine and not flake.
+**Result:** DONE
+**Next:** (1) **Grep the whole file for every identifier you move, not just the
+obvious ones.** `LEADERBOARD:` is only reachable through the random feature-pool
+dispatch, and `dispatchFeature` swallows the thrown ReferenceError in a
+`console.warn` — so a hard break showed up as a single silent MISS three runs in
+a row and nothing else. Nothing in the gate says "ReferenceError". (2) The
+cross-module leak check that would have caught it in seconds: list
+`^    function|const|let` names from each file and grep the other for them; it
+now reports clean in both directions. (3) **Next seam I would take:** the fake
+stock market (`EU_PER_LOT` / `lotCostEU` / `euBalance` / `showStockMarket` /
+`renderStockCards` / `executeTrade` / `renderPortfolio`, ~330 ln) — self-
+contained, one external caller. After that the leaderboard (~200 ln, but note
+`getPlayerTitle` is called by the sealed suite behind a `?` guard and is NOT in
+the Features return object, so it is currently unreachable from outside).
+

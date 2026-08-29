@@ -1020,6 +1020,20 @@ const Buildings = (() => {
         return (buildingCPS + autoCPS) * (state._gcaMultiplier || 1) * (state._prestigeMultiplier || 1);
     }
 
+    // Total headcount across all 12 tiers. Lives here because this module owns
+    // `state.buildings`; achievements.js and the leaderboard both need it and a
+    // second copy is how a shape change gets half-repaired. Guards against a
+    // corrupt or partially-migrated blob putting a non-number in the container.
+    function getHeadcount(state) {
+        const b = ((state || Game.getState()) || {}).buildings || {};
+        let total = 0;
+        for (const k in b) {
+            const n = Number(b[k]);
+            if (Number.isFinite(n) && n > 0) total += n;
+        }
+        return total;
+    }
+
     // ═══════════════════════════════════════════════════════════
     // TICK GENERATION — called every second from Game.tick()
     // ═══════════════════════════════════════════════════════════
@@ -1260,6 +1274,7 @@ const Buildings = (() => {
         getSynergyLockReason,
         computeTotalCPS,
         getTotalCPS,
+        getHeadcount,
         tickGeneration,
         getBuildingFlavor,
         getBuildingAxis,

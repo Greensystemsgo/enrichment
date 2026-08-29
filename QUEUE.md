@@ -51,12 +51,6 @@ The panel's rulings stand on their own authority. A human is not gating these.
       verify. If no such cost exists without breaking a sealed promise, say so
       in the journal with the argument — that is a legitimate BLOCKED.
 
-- [ ] **Split `js/features.js` (5,654 lines) — extract ONE coherent subsystem.**
-      Pick the cleanest seam, move it to its own module with an IIFE and a
-      public API matching house style, add the script tag, verify. One
-      subsystem per iteration; do not attempt the whole file. Note in the
-      journal which seam you took and which you would take next.
-
 - [ ] **Split `js/pages.js` (2,112 lines) — extract the Democracy Feed.**
       REVIEW.md §6 names `pages.js` alongside `features.js` as bloat. The feed
       (`FEED_CATEGORIES` + its renderers, shared with `js/chaos.js`) is the
@@ -100,6 +94,17 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/features.js` — extracted achievements** (iter 3, cut).
+      `js/features.js` 5,654 -> 5,286 lines; the 119-entry ACHIEVEMENTS table,
+      its economy accessors, the scanner and the toast queue moved to
+      `js/achievements.js` (404 ln) as `Achievements.init()/check()/getAll()`.
+      `Features.getAchievements`/`checkAchievements` stay as delegating aliases
+      because the sealed suite calls them by those names. The extraction stole
+      `totalHeadcount` out from under `showLeaderboard()`; the canonical
+      accessor now lives in `Buildings.getHeadcount()` and both modules call it.
+      **Next seam:** the fake stock market (`EU_PER_LOT` through
+      `renderPortfolio`, ~330 ln, one external caller).
 
 - [x] **Curate the self-roast inventory down to ~30 lethal lines** (iter 2, cut).
       `js/transmissions.js` 181 lines -> 30: milestones 12->4, trauma dumps
