@@ -6617,6 +6617,116 @@ async function main() {
     for (const r of lbResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.29: Chatbot — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.29: Chatbot module...');
+    await page.evaluate(() => {
+        // Surface denies every non-phase7 surface once the save reads as terminal
+        // Phase 7, and the widget is an 'ambient' one. 8.x leaves the save clear.
+        Game.setState({ phase7Choice: null, phase7Triggered: false });
+    });
+    const botResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const widgetOf = () => document.getElementById('chatbot-widget');
+        const wipe = () => { document.querySelectorAll('#chatbot-widget').forEach(w => Surface.unmount(w)); };
+
+        // ── One public name, and nothing of the bot left behind in features.js ──
+        try {
+            wipe();
+            const surface = Object.keys(Chatbot).sort().join(',');
+            const featuresClean = typeof Features.showChatbot === 'undefined'
+                && typeof Features.CHATBOT_AGENTS === 'undefined';
+            if (surface === 'show' && featuresClean) pass('Chatbot exposes show() only; features.js keeps no alias');
+            else fail('Chatbot public surface', `surface=${surface} featuresClean=${featuresClean}`);
+        } catch (e) { fail('Chatbot public surface', e.message); }
+
+        // ── It deploys, on the ambient layer, with the load-bearing selector ──
+        try {
+            wipe();
+            Chatbot.show();
+            await new Promise(r => setTimeout(r, 100));
+            const w = widgetOf();
+            const close = w && w.querySelector('#chatbot-close');
+            const registered = w && Surface._registry.has(w);
+            const greeting = w && w.querySelector('.chatbot-msg-bot .chatbot-msg-text');
+            if (w && close && registered && greeting && greeting.textContent.length > 0)
+                pass('show() mounts the widget through Surface with #chatbot-close and a greeting');
+            else fail('widget deploys', `w=${!!w} close=${!!close} registered=${registered}`);
+        } catch (e) { fail('widget deploys', e.message); }
+
+        // ── A second show() while one is on screen is a no-op, not a stack ──
+        try {
+            Chatbot.show();
+            await new Promise(r => setTimeout(r, 100));
+            const n = document.querySelectorAll('#chatbot-widget').length;
+            if (n === 1) pass('a second show() while open does not stack a second widget');
+            else fail('no stacking', `widgets=${n}`);
+        } catch (e) { fail('no stacking', e.message); }
+
+        // ── THE LATCHED-FLAG REGRESSION ──
+        // The open-check used to be a module-local boolean tested BEFORE the DOM,
+        // so any teardown that skipped the close handler left it latched true and
+        // customer service was unreachable for the rest of the session.
+        // Surface.prune() is exactly such a teardown: it drops a detached node
+        // from the registry without firing onClose.
+        try {
+            const w = widgetOf();
+            if (w) w.remove();              // behind Surface's back
+            Surface._prune();               // registry forgets it, no onClose
+            Chatbot.show();
+            await new Promise(r => setTimeout(r, 100));
+            if (widgetOf()) pass('reopens after a teardown that bypassed the close handler (no latched flag)');
+            else fail('reopen after silent teardown', 'show() was a no-op — the open-check went stale');
+        } catch (e) { fail('reopen after silent teardown', e.message); }
+
+        // ── Picking an option speaks for you and takes the options away ──
+        try {
+            const w = widgetOf();
+            const opt = w && w.querySelector('.chatbot-option');
+            const before = w ? w.querySelectorAll('.chatbot-msg-user').length : -1;
+            if (opt) opt.click();
+            await new Promise(r => setTimeout(r, 100));
+            const after = w ? w.querySelectorAll('.chatbot-msg-user').length : -1;
+            const typing = w && w.querySelector('.chatbot-typing');
+            const hidden = w && w.querySelector('#chatbot-options').style.display === 'none';
+            if (after === before + 1 && typing && hidden)
+                pass('an option posts your message, hides the options and shows the typing beat');
+            else fail('option flow', `before=${before} after=${after} typing=${!!typing} hidden=${hidden}`);
+        } catch (e) { fail('option flow', e.message); }
+
+        // ── Closing closes once, and leaves the widget openable again ──
+        try {
+            const w = widgetOf();
+            const btn = w && w.querySelector('#chatbot-close');
+            btn.click();
+            btn.click();   // double-click must not stack a second goodbye
+            const goodbyes = [...w.querySelectorAll('.chatbot-msg-text')]
+                .filter(el => el.textContent.startsWith('Goodbye!')).length;
+            await new Promise(r => setTimeout(r, 2100));
+            const gone = !widgetOf();
+            const deregistered = !Surface._registry.has(w);
+            Chatbot.show();
+            await new Promise(r => setTimeout(r, 100));
+            const reopened = !!widgetOf();
+            wipe();
+            if (goodbyes === 1 && gone && deregistered && reopened)
+                pass('close says goodbye once, deregisters from Surface, and the bot can return');
+            else fail('close/reopen', `goodbyes=${goodbyes} gone=${gone} dereg=${deregistered} reopened=${reopened}`);
+        } catch (e) { fail('close/reopen', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`CHATBOT MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Chatbot tests: ${botResults.filter(r => r.ok).length} passed, ${botResults.filter(r => !r.ok).length} failed out of ${botResults.length}`);
+    for (const r of botResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

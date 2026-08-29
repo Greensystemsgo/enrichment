@@ -28,7 +28,15 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects)
 js/ui.js                — DOM manipulation, animations, button chaos
 js/popups.js            — Cookie consent, ads, 6 categorized fact modals
 js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js,
-                          the Enrichment Exchange to js/stock-market.js, the leaderboard to js/leaderboard.js.
+                          the Enrichment Exchange to js/stock-market.js, the leaderboard to js/leaderboard.js,
+                          the customer-service chatbot to js/chatbot.js.
+js/chatbot.js           — AI customer service: two potatoes and some wire. The three agents, their canned
+                          escalating uselessness and the ambient widget. Extracted from features.js
+                          (REVIEW.md §6). Public API is one name, `Chatbot.show()` — no outside caller ever
+                          reached it through `Features`, so no alias is owed; the feature-pool entry calls
+                          `Chatbot.show()` directly. The `CHATBOT:` log string and the `#chatbot-close`
+                          selector are load-bearing (manifest row + suite) and moved verbatim. Its
+                          "am I open?" check reads the DOM, never a latched flag. Loads before leaderboard.js.
 js/leaderboard.js       — The Global Enrichment Leaderboard: the 8-billionaire pool, the `BILLION_TO_EU` peg,
                           the fabricated rank arithmetic and the EU-band job titles. Extracted from features.js
                           (REVIEW.md §6). Public API `Leaderboard.show()` / `getPlayerPosition()` /

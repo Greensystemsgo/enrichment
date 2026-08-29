@@ -11,21 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the customer-service chatbot.** REVIEW.md
-      §6. The seam after the browser audit: `CHATBOT_AGENTS` /
-      `CHATBOT_RESPONSES` / `showChatbot` plus the `chatbotActive` flag,
-      `js/features.js` 2151–2351 (~200 ln), one self-contained block behind a
-      comment banner. Only internal callers (the feature-pool entry); the
-      suite touches it only through the `CHATBOT:` log string and the
-      `#chatbot-close` selector, both of which must survive verbatim. **Fix
-      inside the item:** `chatbotActive` is the same latched-flag trap iter 6
-      found on the trading desk — `if (chatbotActive) return;` at 2236 runs
-      BEFORE the DOM check, so any teardown that bypasses the close handler
-      (e.g. `Surface.prune()`, which does not fire `onClose`) makes the widget
-      unopenable for the rest of the session. Validate against the DOM.
-      Move to `js/chatbot.js` as an IIFE in house style, add the script tag,
-      run the cross-module leak check, verify.
-
 - [ ] **Split `js/features.js` — extract the browser security audit.** REVIEW.md
       §6. **Restored:** iteration 7 deleted this item from NOW along with the
       leaderboard item it actually did — the audit was never extracted.
@@ -101,6 +86,26 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/features.js` — extracted the customer-service chatbot** (iter 8,
+      cut). `js/features.js` 4,739 -> 4,541 ln; `CHATBOT_AGENTS` (3 agents),
+      `showChatbot` and the whole ambient widget moved to `js/chatbot.js`
+      (228 ln) behind ONE public name, `Chatbot.show()`. **No alias was owed:**
+      the only caller was the feature-pool entry inside features.js, which now
+      calls `Chatbot.show()` directly — `Features.showChatbot` never existed and
+      does not now. `CHATBOT:` and `#chatbot-close` moved verbatim. **Fixed
+      inside the item, as the queue required:** `chatbotActive` was checked
+      BEFORE the DOM, so any teardown that skipped the close handler
+      (`Surface.prune()` drops a detached node without firing `onClose`) latched
+      it true and customer service was unreachable for the rest of the session.
+      The flag is deleted; `liveWidget()` asks the document. Two adjacent fixes
+      in the same block: the close handler now deregisters from Surface
+      (`Surface.unmount` — note `close` is NOT on Surface's public object, only
+      `hide`/`unmount`) instead of orphaning a registry entry, and a `closing`
+      guard stops a double-click stacking two 1.8s goodbyes. The orphan FEATURE
+      POOL banner left stranded above the block (the pool itself is ~1,600 lines
+      further down) went with it. New Phase 8.29 block, 6 assertions; the
+      latched-flag one fails against the old code.
 
 - [x] **Split `js/features.js` — extracted the leaderboard** (iter 7, cut).
       `js/features.js` 4,947 -> 4,739 ln; the 8-billionaire pool, the

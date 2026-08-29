@@ -353,3 +353,35 @@ guard like that, assert the guard. (2) The leaderboard modal removes its own nod
 without `Surface.close()`, so it feeds the queued `Surface.prune()` onClose bug;
 it holds no external state, so nothing leaks today. (3) Next queued seam is the
 browser security audit (~290 ln, `Features.showAuditReport` must stay exported).
+
+## 12 — 2026-08-29 — cut — Split js/features.js: extract the customer-service chatbot
+**Did:** Refilled NOW 2 -> 4 first (separate commit) — and the refill found a
+real slip: **iteration 7 deleted the browser-audit item from NOW along with the
+leaderboard item it actually did**, so that seam was silently dropped. Restored
+it (with corrected line numbers) plus a new ToS-gauntlet seam. Then moved the
+chatbot out of `js/features.js` (4,739 -> 4,541 ln) into `js/chatbot.js`
+(228 ln): `CHATBOT_AGENTS`, `showChatbot`, the widget, the option ladder and the
+close handler. Public surface is ONE name, `Chatbot.show()`, and no alias is
+owed — the sole caller was the feature-pool entry, which now calls it directly.
+`CHATBOT:` and `#chatbot-close` moved verbatim. **Fixed inside the item:**
+`chatbotActive` was tested before the DOM check, so a teardown that bypassed the
+close handler latched it true and the widget was unopenable for the session; the
+flag is gone and `liveWidget()` reads the document. Two adjacent fixes: the close
+path now deregisters from Surface instead of orphaning a registry entry, and a
+`closing` guard stops a double-click stacking two goodbyes. The orphan FEATURE
+POOL banner stranded above the block was deleted.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 139s.
+Sealed invariants 13 passed / 0 failed; new Phase 8.29 block **6 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '\[FAIL\]'` = 0, exit 0.
+Manifest ceiling unchanged at 288; the new log string is `CHATBOT MODULE TEST`,
+which cannot satisfy the `CHATBOT:` row by substring. The first run was 5 pass /
+1 fail and that is what caught the next item's trap.
+**Result:** DONE
+**Next:** (1) **`Surface.close` is not exported.** The public object has
+`hide`/`unmount` (both aliases for the internal `close`) but no `close` — writing
+`Surface.close(node)` is a TypeError that only bites inside a setTimeout, where
+it silently kills the rest of the teardown. My first draft did exactly that in
+both the module and the test. Use `Surface.unmount(node)`. (2) Refills are not
+free of consequence: check that the item you are deleting from NOW is the item
+you did. (3) Next queued seam is the restored browser security audit (~290 ln,
+`Features.showAuditReport` must stay exported).
