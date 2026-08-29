@@ -34,3 +34,5 @@ node_modules/
 node_modules
 .coldframe/verify
 .coldframe/*.pid
+.coldframe/merge-daemon.log
+.coldframe/MERGE_STOP
