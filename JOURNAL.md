@@ -520,3 +520,38 @@ state object (mechanics.js mutates it in place), so any test comparing a
 before/after snapshot must copy primitives — a `const before = Game.getState()`
 compares an object to itself. (3) Next queued seam is Tax Season + the inflation
 events (`js/features.js` 2151–2348; the queue's 2154–2351 range is off by 3).
+
+## 17 — 2026-08-29 — cut — Ruled: the accessibility price pin gets one public sentence
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 8218e3e — the
+age-verification seam). Then took the top item and ruled FOR a sentence, on a
+narrower ground than the item proposed: the FAQ answer *"Why is my price higher
+than the standard price?"* was already untrue by omission — it states the price
+comes from your hesitation and your hoarding, universally, and there is a class
+of player for whom that has never once been true. Correcting an existing answer
+is not the same act as writing a new one to satisfy a keep-list, which iter 1
+rightly refused. So: no seventh answer, no page, no badge, no setting. Four
+sentences appended to the pricing answer in the Program's cold voice, stating
+the pin as policy and refusing credit for it. **[A11Y-3] is untouched** — what is
+public is a *policy* (identical bytes for every reader, static page,
+unconditioned, interpolating nothing); what stays private is the *inference*
+(nothing says whether THIS player is pinned; still no state key, no log, no
+`getPricingReport()` field). Ruling written into REVIEW.md §2 and inline at the
+CLAUDE.md hard constraint so it is inherited, not re-argued.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 168s.
+Sealed invariants: "All promises intact."; new Phase 8.34 block **5 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), exit 0. Manifest ceiling
+unchanged at 288 — the new log string is `PIN POLICY TEST`, which matches no
+manifest row. `grep -c '[FAIL]'` = **1**, and it is NOT this work: Phase 8.27's
+`Features.showStockMarket() still opens the desk` (`overlay=false`) runs before
+8.34 and is untouchable by a string in pages.js. It passed in all 12 prior gate
+logs; filed to BACKLOG with the evidence.
+**Result:** DONE
+**Next:** (1) The binding assertion in 8.34 is the third one — it re-renders the
+FAQ after Tab/touchstart/compositionstart and fails if one byte of the answer
+moves. That is the guard against a future hand "improving" the sentence into the
+per-player readout the constraint forbids. Do not relax it. (2) The 8.27 flake is
+real and unexplained; both leads point at the exclusive `popup` layer, and Phase
+8.26 tearing `#democracy-page` down with a bare `overlay.remove()` (no
+`Surface.unmount`) is the obvious suspect. It shares a root with the queued
+`Surface.prune()` item — worth doing them together. (3) Next queued seam is Tax
+Season + the inflation events (`js/features.js` 2151–2348).

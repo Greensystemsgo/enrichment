@@ -169,6 +169,11 @@ implemented in `js/attention.js` and marked `[A11Y-1..4]` at their sites:
    only effect is *suppressing* a charge. It must never reach the Archive, the cohort report, or a
    Phase 7 confession. The game quoting your own data back at you is the joke; inferring disability
    and reflecting it at the player is not. **Do not build a surface for it.**
+   *Settled (iter 13, REVIEW.md §2): the pin is stated once as general POLICY,
+   in the FAQ answer about personalized pricing — identical bytes for every
+   reader, unconditioned, interpolating nothing. That is the boundary of this
+   rule, not an exception to it: the policy is public, the inference is not, and
+   Phase 8.34 of the suite fails if the sentence ever varies by player.*
 4. **The Calibration Check's 15s window is never the only path to price relief**, and it extends on
    any assistive signal. A reflex test must not gate whether someone is charged fairly.
 

@@ -11,16 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Decide whether the accessibility price pin gets one public sentence.**
-      Flagged by iteration 1: the brief's "keep the accessibility one" named an
-      FAQ answer that never existed, and REVIEW.md §2 calls the pin "part of
-      the work's truthfulness" — a truthfulness the player can currently never
-      see. Rule against it or write the sentence, then record the ruling in
-      REVIEW.md §2. **Bounded by the HARD CONSTRAINT:** any sentence must be a
-      general policy statement on a static page. It may not be conditioned on,
-      triggered by, or worded to reflect THIS player's inference — [A11Y-3]
-      stands whichever way this lands.
-
 - [ ] **Split `js/features.js` — extract Tax Season and the inflation events.**
       REVIEW.md §6. `TAX_LINE_ITEMS` / `showTaxSeason` / `showInflationEvent` /
       `showInflationModal`, `js/features.js` 2154–2351 (~198 ln), one
@@ -105,6 +95,22 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       behavioural effect, and re-running the gate to land three dead-string
       deletions costs 162s that the ToS extraction had already spent.
 
+- [ ] **Phase 8.27 `Features.showStockMarket() still opens the desk` went red once.**
+      Seen in iter 13's gate run: `alias=function overlay=false` — the alias
+      resolved but `#stock-market-page` was not in the DOM 400ms after the call.
+      The very next assertion in the same block ("show() is idempotent while the
+      desk is open") passed, so the desk did open; it was gone, or not yet there,
+      at the moment the first check looked. **It passed in all 12 prior gate
+      logs** (`.coldframe/logs/gate-1..12.log`) and the gate stayed exit 0 at
+      288/288, so it does not block. Two leads, both about the exclusive `popup`
+      layer: Phase 8.26 tears `#democracy-page` down with a bare `overlay.remove()`
+      and leaves a stale Surface registration behind, and the desk mount evicts
+      whatever else is on that layer. **Queued rather than fixed** because the
+      honest fix is diagnosing an intermittent — several gate runs at ~168s each —
+      and because widening the 400ms wait would be weakening a check that has
+      just caught something, which is the one thing the loop forbids. Related:
+      the `Surface.prune()` item below.
+
 - [ ] **`Surface.prune()` swallows `onClose`.** Found in iter 6 while extracting
       the stock market. `prune()` deletes a detached/de-activated node from the
       registry without firing its `onClose` hook, so every window that keeps
@@ -123,6 +129,25 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Ruled: the accessibility price pin gets one public sentence** (iter 13,
+      cut). Not a seventh FAQ answer — a correction to the one that already
+      exists. The pricing answer said the price comes from your hesitation and
+      your hoarding, flat and universal, which is **untrue by omission** for
+      every player the pin protects. Four sentences appended to it in the
+      Program's own voice, stating the pin as policy and refusing credit for it
+      ("a Program that inferred that about you and then said so out loud would
+      have done something considerably worse than overcharge you"). **[A11Y-3]
+      is untouched and this is its boundary, not a crack in it:** what is public
+      is a *policy* — identical bytes for every reader, static page,
+      unconditioned, interpolating nothing. What stays private is the
+      *inference*: nothing says whether THIS player is pinned, and it is still
+      not logged, not in state, not in `getPricingReport()`, not in the Archive.
+      New Phase 8.34 block, 5 assertions, and the binding one re-renders the FAQ
+      after Tab / touchstart / compositionstart and fails if a single byte moves
+      — that is what stops the next hand from making the sentence "smarter."
+      Rulings recorded in REVIEW.md §2 and inline at the CLAUDE.md constraint so
+      neither is re-litigated.
 
 - [x] **Split `js/features.js` — extracted the mortality calculator** (iter 12,
       cut). `js/features.js` 3,796 -> 3,595 ln; the appraisal, the actuarial

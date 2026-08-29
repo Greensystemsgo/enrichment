@@ -7282,6 +7282,101 @@ async function main() {
     for (const r of mortalityModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.34: The accessibility pin's one public sentence
+    // ════════════════════════════════════════════════════════
+    // Ruled in iter 13 (REVIEW.md §2): the pin gets ONE sentence, appended to
+    // the pricing FAQ answer that already exists — not a seventh answer, not a
+    // new page, not a badge. These tests exist to stop the next hand from
+    // conditioning it on the reader, which would turn a policy statement into
+    // the surfaced inference [A11Y-3] forbids.
+    console.log('\n  Phase 8.34: The pin as public policy...');
+    const pinPolicyResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const MARK = 'the scalar pins to zero';
+        const openFAQ = async () => {
+            Pages.showFAQPage();
+            await sleep(80);
+            return document.getElementById('faq-page');
+        };
+        const wipe = async () => { const o = document.querySelector('.page-overlay'); if (o) o.remove(); await sleep(40); };
+
+        // ── The sentence exists, and it is in the pricing answer ──
+        try {
+            await wipe();
+            const page1 = await openFAQ();
+            const txt = page1 ? page1.textContent : '';
+            const inPricing = /Why is my price higher[\s\S]{0,4000}?the scalar pins to zero/.test(txt);
+            const once = txt.split(MARK).length - 1;
+            await wipe();
+            if (inPricing && once === 1)
+                pass('the pin is stated once, inside the answer about personalized pricing');
+            else fail('the pin has a public sentence', `inPricing=${inPricing} occurrences=${once}`);
+        } catch (e) { fail('the pin has a public sentence', e.message); }
+
+        // ── It is a correction to an existing answer, not a seventh surface ──
+        try {
+            await wipe();
+            const p = await openFAQ();
+            const count = p ? p.querySelectorAll('.contact-faq > details').length : -1;
+            await wipe();
+            if (count === 6)
+                pass('the FAQ still holds six answers — the ruling added a sentence, not a page');
+            else fail('no seventh answer', `answers=${count}`);
+        } catch (e) { fail('no seventh answer', e.message); }
+
+        // ── THE BINDING TEST: the sentence is unconditioned ──
+        // Identical bytes before and after signals that would pin a real player.
+        try {
+            await wipe();
+            const p1 = await openFAQ();
+            const before = p1.textContent;
+            await wipe();
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+            document.dispatchEvent(new Event('touchstart', { bubbles: true }));
+            document.dispatchEvent(new CustomEvent('compositionstart', { bubbles: true }));
+            await sleep(120);
+            const p2 = await openFAQ();
+            const after = p2.textContent;
+            await wipe();
+            if (before === after && before.includes(MARK))
+                pass('the sentence is identical after assistive signals — policy, never a readout of this player');
+            else fail('the sentence is unconditioned', `identical=${before === after} present=${before.includes(MARK)}`);
+        } catch (e) { fail('the sentence is unconditioned', e.message); }
+
+        // ── Saying it in public did not create a private channel ──
+        try {
+            const report = Attention.getPricingReport();
+            const blob = JSON.stringify(report);
+            const leaks = /assistive|screen reader|switch control|\ba11y\b/i.test(blob);
+            if (!leaks)
+                pass('getPricingReport() still carries no trace of the inference at runtime');
+            else fail('report stays clean', `report=${blob.slice(0, 160)}`);
+        } catch (e) { fail('report stays clean', e.message); }
+
+        // ── Nor a state key, nor a log line ──
+        try {
+            const stateLeak = Object.keys(Game.getState()).filter(k => /assistive|a11y/i.test(k));
+            const logEl = document.getElementById('action-log-text');
+            const logLeak = logEl ? /assistive|screen reader/i.test(logEl.textContent) : false;
+            if (stateLeak.length === 0 && !logLeak)
+                pass('no assistive key in state and no assistive line in the dossier');
+            else fail('inference stays module-local', `stateKeys=${stateLeak.join(',')} logLeak=${logLeak}`);
+        } catch (e) { fail('inference stays module-local', e.message); }
+
+        await wipe();
+        for (const r of results) {
+            UI.logAction(`PIN POLICY TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Pin policy tests: ${pinPolicyResults.filter(r => r.ok).length} passed, ${pinPolicyResults.filter(r => !r.ok).length} failed out of ${pinPolicyResults.length}`);
+    for (const r of pinPolicyResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

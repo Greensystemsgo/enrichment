@@ -145,6 +145,35 @@ of the work's truthfulness" and Grok called "moral physics, not flavour."
   and inventing an answer to satisfy a keep-list is the failure mode it
   exists to prevent. If the a11y price pin deserves a public sentence, that
   is a new NOW item, not a rescue.
+- **The accessibility pin's one public sentence.** **RULED (iter 13, cut
+  lane): it gets one, and only as a correction to an answer that already
+  exists.** The pin is the one place in the work where the Program quietly
+  does the right thing, and §2 above calls it "part of the work's
+  truthfulness" — but truthfulness the player can never reach is a property of
+  the source code, not of the piece. The deciding argument is narrower than
+  that, though, and it is what makes this compatible with a subtraction lane:
+  the FAQ answer *"Why is my price higher than the standard price?"* was
+  **already untrue by omission**. It says the price is derived from your
+  hesitation and your hoarding, flat, universal, no exceptions — and there is a
+  whole class of player for whom that has never once been true. Fixing a lie in
+  an answer that exists is not the same act as writing a new answer to satisfy
+  a keep-list, which is what iteration 1 correctly refused. **So: no seventh
+  FAQ entry, no page, no badge, no toast, no setting.** Four sentences appended
+  to the pricing answer, in the Program's own cold voice, stating the pin as
+  policy and refusing the credit for it: *"a Program that inferred that about
+  you and then said so out loud would have done something considerably worse
+  than overcharge you."*
+  **What the ruling does NOT license.** [A11Y-3] is untouched and this sentence
+  is the boundary of it, not a crack in it. What is now public is a *policy* —
+  identical bytes for every reader, on a static page, unconditioned, untriggered,
+  interpolating nothing. What stays private forever is the *inference*: whether
+  THIS player is pinned is still not stated, not logged, not in state, not in
+  `getPricingReport()`, not in the Archive and not in a Phase 7 confession.
+  Phase 8.34 of `test-playthrough.js` enforces the difference — it re-renders
+  the FAQ after firing Tab / touchstart / compositionstart and fails if a single
+  byte of the answer moves. Anyone tempted to make the sentence smarter — to
+  have it say *"and this applies to you"* — is building the surface the
+  constraint forbids, and that test is there to stop them.
 
 ## 3. The structural charge — and it lands on this week's work
 
