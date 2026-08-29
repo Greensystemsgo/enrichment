@@ -52,7 +52,7 @@ track = "cut"
 # The gate. Both must exit 0. The invariants run first because they are
 # fast and because a green playthrough on a work that broke its own
 # promises is not a pass.
-verify = "node test-invariants.js && node test-playthrough.js"
+verify = "[ -e node_modules ] || ln -sfn \"$(git rev-parse --git-common-dir)/../node_modules\" node_modules; node test-invariants.js && node test-playthrough.js"
 # SEALED. The moral physics of the piece. An iteration that can edit the
 # checks grading it will eventually edit the checks grading it.
 sealed = ["test-invariants.js"]

@@ -27,3 +27,7 @@ node_modules/
 .coldframe/*.log
 .coldframe/STOP
 .coldframe/.lock/
+
+# a worktree symlinks node_modules; a trailing-slash pattern misses a symlink
+node_modules
+.coldframe/verify
