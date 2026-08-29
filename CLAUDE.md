@@ -38,7 +38,41 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           js/news-ticker.js, the validation booth to js/validation-booth.js,
                           the FOMO / sunk-cost absence tax to js/fomo.js, the two banner
                           ads to js/ads.js, Protocol Plus + the CAPTCHA labor mines to
-                          js/subscription.js.
+                          js/subscription.js, the three media widgets to js/media.js.
+js/media.js             — The three media widgets: the YouTube StumbleUpon (eight long-form
+                          public videos behind a RETURN button that counts down at you), the
+                          music player reward (three real public-domain recordings, the one
+                          honest gift in the file) and the 90s marquee banner that has been
+                          running since 1997 and has nothing to offer the first person who
+                          clicks it. Extracted from features.js (REVIEW.md §6). Public API
+                          `Media.showRandomVideo()` / `showMusicPlayer()` / `show90sBanner()`;
+                          **two aliases ARE owed** — the sealed suite calls
+                          `Features.showMusicPlayer()` and `Features.show90sBanner()` by name,
+                          so both survive as thin delegates, while `showRandomVideo` is gone
+                          from `Features` (its pool entry calls the module). `RANDOM VIDEO:`,
+                          `MUSIC PLAYER:` and `90S BANNER:` are manifest rows and moved
+                          verbatim, as did `#banner-90s` / `.banner-90s` and the `.video-*` /
+                          `.music-*` classes css/style.css keys on. **The music does not
+                          outlive its player** — `musicAudio` is module-level by design (one
+                          track at a time) and used to be paused only by the player's own
+                          STOP/CLOSE buttons, so a modal evicted from the exclusive `popup`
+                          layer (`clearExcept`, another centred modal, Phase 7's sweep) left
+                          world music playing over the tombstone with no surface left to stop
+                          it; it is stopped through Surface's `onClose` and by a `media`
+                          Lifecycle subsystem (activeIn:['active']). **The countdown does not
+                          outlive its modal** — the video's 10s interval was owned by nobody
+                          and wrote `closeBtn.textContent` every second, so an evicted modal
+                          got ten seconds of writes into a detached node; it is per-window and
+                          dies with the window. **Nothing is broadcast to a tombstone:** all
+                          three ignored what `Surface.mount` returned (`showRandomVideo` even
+                          logged `RANDOM VIDEO:` BEFORE mounting), so a denied mount still
+                          announced itself; every entry point now bails before a line, a log
+                          or a listener. All three tore down with a bare `.remove()` inside a
+                          300ms `setTimeout`, orphaning the Surface registration for `prune()`;
+                          every exit is `Surface.unmount` after the fade, with the fade timer
+                          cancelled through `onClose`. The banner's "is one already up?" reads
+                          the DOM — it is a persistent bar, not a popup. Loads after ads.js,
+                          before features.js.
 js/subscription.js      — The roach motel: Protocol Plus (auto-enrolled free trial, a 60s
                           countdown, then 50 EU on a loop, with a cancel button that argues
                           four times and then schedules the auto-renewal anyway) and the

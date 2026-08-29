@@ -496,65 +496,13 @@ const Features = (() => {
 
 
     // ═══════════════════════════════════════════════════════════
-    // RANDOM YOUTUBE STUMBLEUPON — Surprise video embed
+    // RANDOM YOUTUBE STUMBLEUPON — moved to js/media.js (REVIEW.md §6)
     // ═══════════════════════════════════════════════════════════
-
-    // Long-form public videos — user only sees ~10s, hopefully just the ad
-    // Videos must allow embedding (error 150/153 = embed blocked by uploader)
-    // Stick to creators/channels known to permit embeds
-    const RANDOM_VIDEOS = [
-        { id: 'dQw4w9WgXcQ', label: 'Mandatory Cultural Enrichment' },            // rickroll — always embeddable
-        { id: 'QH2-TGUlwu4', label: 'Auditory Endurance Protocol' },              // nyan cat 10 hours
-        { id: 'xuCn8ux2gbs', label: 'Mandatory History Module' },                  // history of the entire world (bill wurtz)
-        { id: 'XqZsoesa55w', label: 'Infantile Compliance Training' },             // baby shark
-        { id: 'jfKfPfyJRdk', label: 'Productivity Simulation Feed' },             // lofi girl beats to study to
-        { id: 'kxopViU98Xo', label: 'Saxophonic Enrichment Session' },            // epic sax guy 10 hours
-        { id: 'ZZ5LpwO-An4', label: 'Motivational Calibration Unit' },            // he-man HEYYEYAA
-        { id: 'LDU_Txk06tM', label: 'Existential Processing Feed' },              // how the universe is way bigger than you think
-    ];
-
-    function showRandomVideo() {
-        const video = RANDOM_VIDEOS[Math.floor(Math.random() * RANDOM_VIDEOS.length)];
-        UI.logAction(`RANDOM VIDEO: ${video.label} deployed`);
-
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal video-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content video-content">
-                <div class="feature-header">${video.label}</div>
-                <div class="feature-subtitle">Your enrichment requires brief media consumption</div>
-                <iframe width="320" height="180"
-                    src="https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&mute=0"
-                    frameborder="0" allow="autoplay; encrypted-media" allowfullscreen
-                    style="border: 2px solid var(--accent-blue); border-radius: 4px; margin: 12px 0;"></iframe>
-                <div class="video-timer" id="video-timer">Please watch for 10 seconds...</div>
-                <button class="btn-feature btn-close-feature" id="video-close" disabled>RETURN (10s)</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        let countdown = 10;
-        const closeBtn = modal.querySelector('#video-close');
-        const timerEl = modal.querySelector('#video-timer');
-        const interval = setInterval(() => {
-            countdown--;
-            closeBtn.textContent = `RETURN (${countdown}s)`;
-            if (countdown <= 0) {
-                clearInterval(interval);
-                closeBtn.disabled = false;
-                closeBtn.textContent = 'RETURN TO ENRICHMENT';
-                timerEl.textContent = 'You may now continue. We hope you enjoyed that.';
-            }
-        }, 1000);
-
-        closeBtn.addEventListener('click', () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-        });
-    }
+    //
+    // The eight long-form videos and the RETURN button that counts down at
+    // you live in `Media` now. No alias is owed — `showRandomVideo` was named
+    // only by its feature-pool entry and this file's return object, and the
+    // pool entry calls the module.
 
 
     // ═══════════════════════════════════════════════════════════
@@ -695,102 +643,16 @@ const Features = (() => {
 
 
     // ═══════════════════════════════════════════════════════════
-    // MUSIC PLAYER REWARD — Obscure tribal/world music
+    // MUSIC PLAYER + 90s BANNER — moved to js/media.js (REVIEW.md §6)
     // ═══════════════════════════════════════════════════════════
-
-    // Free, hotlinkable audio from the Internet Archive / public domain
-    const MUSIC_TRACKS = [
-        { name: 'Pygmy Water Drumming', url: 'https://upload.wikimedia.org/wikipedia/commons/4/44/Aka_Pygmy_music%2C_Polyphonic_singing.ogg', origin: 'Central African Republic' },
-        { name: 'Tuvan Throat Singing', url: 'https://upload.wikimedia.org/wikipedia/commons/3/33/Tuvan_throat_singing.ogg', origin: 'Republic of Tuva' },
-        { name: 'Gamelan Orchestra', url: 'https://upload.wikimedia.org/wikipedia/commons/0/0e/Gamelan_Bali.ogg', origin: 'Bali, Indonesia' },
-    ];
-
-    let musicAudio = null;
-
-    function showMusicPlayer() {
-        const track = MUSIC_TRACKS[Math.floor(Math.random() * MUSIC_TRACKS.length)];
-        UI.logAction(`MUSIC PLAYER: ${track.name} (${track.origin}) queued`);
-
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal music-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content music-content">
-                <div class="feature-header">🎵 ENRICHMENT AUDIO REWARD</div>
-                <div class="feature-subtitle">You've earned a cultural enrichment experience</div>
-                <div class="music-track">
-                    <div class="music-name">${track.name}</div>
-                    <div class="music-origin">Origin: ${track.origin}</div>
-                </div>
-                <div class="music-controls">
-                    <button class="btn-feature" id="music-play">▶ PLAY</button>
-                    <button class="btn-feature" id="music-stop">⏹ STOP</button>
-                </div>
-                <div class="music-note">This is real music from real humans. Perhaps the most genuine thing in this entire program.</div>
-                <button class="btn-feature btn-close-feature" id="music-close">CLOSE PLAYER</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        modal.querySelector('#music-play').addEventListener('click', () => {
-            if (musicAudio) { musicAudio.pause(); }
-            musicAudio = new Audio(track.url);
-            musicAudio.volume = 0.5;
-            musicAudio.play().catch(() => {
-                Narrator.queueMessage("Audio playback failed. Your browser doesn't trust us enough to play sounds. Smart browser.");
-            });
-        });
-
-        modal.querySelector('#music-stop').addEventListener('click', () => {
-            if (musicAudio) { musicAudio.pause(); musicAudio = null; }
-        });
-
-        modal.querySelector('#music-close').addEventListener('click', () => {
-            if (musicAudio) { musicAudio.pause(); musicAudio = null; }
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-        });
-    }
-
-
-    // ═══════════════════════════════════════════════════════════
-    // 90s BANNER AD — Persistent bottom banner
-    // ═══════════════════════════════════════════════════════════
-
-    function show90sBanner() {
-        if (document.getElementById('banner-90s')) return;
-
-        const banners = [
-            '🌟 CONGRATULATIONS! You are the 1,000,000th visitor! Click HERE to claim your prize! 🌟',
-            '⚡ MAKE $$$ FAST! Work from home clicking buttons! Join the ENRICHMENT PROGRAM today! ⚡',
-            '🔥 HOT SINGLES in your LOCAL ENRICHMENT PROGRAM want to ENGAGE with you! 🔥',
-            '💰 One weird trick to double your Engagement Units! Narrators HATE this! 💰',
-            '🎮 FREE iPod Nano! Just complete 10,000 clicks and enter your Social Security number! 🎮',
-            '⚠️ YOUR COMPUTER HAS 14 COMPLIANCE VIRUSES! Click here to scan now! ⚠️',
-        ];
-
-        const banner = document.createElement('div');
-        banner.id = 'banner-90s';
-        banner.className = 'banner-90s';
-        banner.innerHTML = `
-            <marquee scrollamount="4" behavior="scroll">${banners.join(' ◆ ')}</marquee>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(banner, { layer: 'ambient' });
-        else document.body.appendChild(banner);
-
-        // Clicking the banner does nothing useful
-        banner.addEventListener('click', () => {
-            const responses = [
-                "You clicked the banner. The banner thanks you for your click. It has nothing else to offer.",
-                "That banner ad has been running since 1997. You're the first person to click it. We're both disappointed.",
-                "Click registered. Your prize of absolutely nothing is being processed.",
-            ];
-            Narrator.queueMessage(responses[Math.floor(Math.random() * responses.length)]);
-            UI.logAction('90S BANNER: Subject clicked the banner ad');
-        });
-    }
+    //
+    // The three public-domain recordings and the marquee that has been
+    // running since 1997 live in `Media` now. Two aliases ARE owed — the
+    // sealed suite calls `Features.showMusicPlayer()` and
+    // `Features.show90sBanner()` by name — so both survive below as thin
+    // delegates. Note `musicAudio` is module-level in `Media` and stopped
+    // through Surface's `onClose` and a `media` Lifecycle subsystem: the
+    // music may not outlive the window that started it.
 
 
     // ═══════════════════════════════════════════════════════════
@@ -1092,7 +954,7 @@ const Features = (() => {
         {
             id: 'youtube',
             name: 'Emotional Calibration Feed',
-            fn: () => showRandomVideo(),
+            fn: () => Media.showRandomVideo(),
             minClicks: 75,
             weight: 1,
             cooldown: 60000,
@@ -1109,7 +971,7 @@ const Features = (() => {
         {
             id: 'banner-90s',
             name: '90s Banner Installation',
-            fn: () => show90sBanner(),
+            fn: () => Media.show90sBanner(),
             minClicks: 40,
             weight: 1,
             cooldown: 999999,
@@ -1835,7 +1697,7 @@ const Features = (() => {
 
         // Restore persistent UI elements if past threshold
         if (state.totalClicks >= 40) {
-            setTimeout(show90sBanner, 5000);
+            setTimeout(() => Media.show90sBanner(), 5000);
         }
         if (state.totalClicks >= 100) {
             setTimeout(() => NewsTicker.show(), 3000);
@@ -2025,10 +1887,10 @@ const Features = (() => {
         exportSave,
         showImportModal,
         showMathCaptcha,
-        showRandomVideo,
-        showMusicPlayer,
+        // Aliases: the sealed suite calls both of these by name (js/media.js).
+        showMusicPlayer: (...a) => Media.showMusicPlayer(...a),
         showExchangeModal,
-        show90sBanner,
+        show90sBanner: (...a) => Media.show90sBanner(...a),
         screaminSunGag,
         showAuditReport,
         showStockMarket,

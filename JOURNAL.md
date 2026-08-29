@@ -864,3 +864,46 @@ lives inside a 60-second countdown. (3) Next queued seam is the three media
 widgets, and its (b) — `musicAudio` outliving the modal — is the same
 ownership shape as this item's meter, so the `media` Lifecycle subsystem can be
 copied from `js/subscription.js` almost verbatim.
+
+## 26 — 2026-08-29 — cut — Split js/features.js: extract the three media widgets
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 5fc6e66 — cutting the dead
+virtual currency exchange, `js/features.js` 560–696, which still quotes "1 CC ="
+on all three rows and writes `state.virtualPortfolio` in a shape
+`js/stock-market.js` does not expect). Then moved the YouTube StumbleUpon, the
+music player reward and the 90s marquee out of `js/features.js` (2,053 -> 1,915
+ln) into `js/media.js` (293 ln) as `Media.showRandomVideo()` /
+`showMusicPlayer()` / `show90sBanner()`; two aliases kept on `Features` (the
+sealed suite calls `showMusicPlayer` and `show90sBanner` by name),
+`showRandomVideo` dropped and its pool entry pointed at the module. **All three
+queue-named bugs fixed inside the item:** (a) shape six, 6 for 6 — all three
+ignored what `Surface.mount` returned and `showRandomVideo` logged
+`RANDOM VIDEO:` BEFORE it even mounted, so a denied mount still announced
+itself; a shared `raise()` returns null and every entry point bails before a
+line, a log or a listener; (b) `musicAudio` was module-level and paused only by
+the player's own STOP/CLOSE buttons, so a modal evicted from the exclusive
+`popup` layer left world music playing over the tombstone — it is stopped
+through Surface's `onClose` and by a `media` Lifecycle subsystem
+(activeIn:['active']); (c) the video's 10s countdown was owned by nobody and
+wrote `closeBtn.textContent` every second into whatever was left of the node —
+it is per-window now and dies with the window, and all three exits go through
+`Surface.unmount` after the fade with the fade timer cancelled by `onClose`.
+Cross-module leak check clean in both directions (the only hits are the two
+moved-to comment banners and the qualified `Media.` calls).
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 211s.
+Sealed invariants: "All promises intact."; new Phase 8.43 block **10 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `MEDIA MODULE TEST`,
+checked programmatically with all 10 assertion names as they appear in the
+logged line against all 175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **The countdown bug is directly assertable by NOT clicking**:
+open, sleep past one tick, read `#video-close`'s text, `Surface.unmount`, sleep
+past another tick, assert the text did not move. No spy, no instrumentation —
+the detached node IS the evidence. Copy that shape for any seam whose timer
+writes into its own DOM. (2) `showMusicPlayer` has **no feature-pool entry and
+no in-game caller** — it is reachable only through `Features.showMusicPlayer()`,
+i.e. only the suite ever opens it. It is the one honest gift in the file and a
+player can never receive it. Filed to BACKLOG rather than fixed: giving it a
+trigger is content, not subtraction, and this lane cuts. (3) Next queued seam is
+the save export / import gauntlet, and its (a) — three unowned timers, the last
+of which logs — is the same ownership shape as this item's countdown.

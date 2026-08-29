@@ -8644,6 +8644,204 @@ async function main() {
     for (const r of subModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.43: js/media.js — the three media widgets
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.43: Media widgets module...');
+    const mediaModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweep = () => {
+            Media._stopMusic();
+            document.querySelectorAll('.video-modal, .music-modal, #banner-90s').forEach(n => {
+                try { Surface.unmount(n); } catch (e) { n.remove(); }
+            });
+        };
+        // Observer rows only — the collector's other feed dedupes on exact
+        // text, so a line that VARIES lands twice while a fixed one lands
+        // once. See Phase 8.40. And read counts AFTER a sleep: the observer
+        // feed lands a tick later than the click that caused it (Phase 8.42).
+        const logs = (needle) => (window._testLogCollector || [])
+            .filter(e => /^\[\d{2}:\d{2}:\d{2}\]/.test(String(e)) && String(e).includes(needle)).length;
+
+        const savedClicks = Game.getState().totalClicks;
+        const hadBanner = !!document.getElementById('banner-90s');
+        try {
+            Game.setState({ phase7Choice: null, phase7Triggered: false, totalClicks: 7000 });
+            if (Game.refreshMode) Game.refreshMode();
+            sweep();
+
+            // ── The module exists; exactly the two owed aliases survive ──
+            try {
+                const ok = typeof Media === 'object'
+                    && typeof Media.showRandomVideo === 'function'
+                    && typeof Media.showMusicPlayer === 'function'
+                    && typeof Media.show90sBanner === 'function'
+                    && typeof Features.showRandomVideo === 'undefined'
+                    && typeof Features.showMusicPlayer === 'function'
+                    && typeof Features.show90sBanner === 'function';
+                if (ok) pass('Media exposes all three; Features keeps only the two aliases the suite calls by name');
+                else fail('module surface', `video=${typeof Media?.showRandomVideo} music=${typeof Media?.showMusicPlayer} banner=${typeof Media?.show90sBanner} stale=${typeof Features.showRandomVideo} alias=${typeof Features.showMusicPlayer}/${typeof Features.show90sBanner}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── Both pool entries reach the module, not features.js ──
+            try {
+                const { pool } = Features.getPoolState();
+                const v = pool.find(p => p.id === 'youtube'), b = pool.find(p => p.id === 'banner-90s');
+                const vs = v ? v.fn.toString() : '', bs = b ? b.fn.toString() : '';
+                if (vs.includes('Media.showRandomVideo') && bs.includes('Media.show90sBanner')) {
+                    pass('both feature-pool entries call the module directly');
+                } else fail('pool entry wiring', `video=${vs.slice(0, 50)} banner=${bs.slice(0, 50)}`);
+            } catch (e) { fail('pool entry wiring', e.message); }
+
+            // ── The video opens on the exclusive popup layer and logs once ──
+            try {
+                sweep();
+                const before = logs('RANDOM VIDEO:');
+                const opened = Media.showRandomVideo();
+                await sleep(80);
+                const node = document.querySelector('.video-modal');
+                const registered = node && Surface._registry.has(node);
+                const layer = registered ? Surface._registry.get(node).layer : null;
+                if (opened === true && registered && layer === 'popup' && logs('RANDOM VIDEO:') === before + 1) {
+                    pass('the video mounts on the popup layer through Surface and logs exactly once');
+                } else fail('video opens', `opened=${opened} registered=${!!registered} layer=${layer} logs ${before}->${logs('RANDOM VIDEO:')}`);
+            } catch (e) { fail('video opens', e.message); }
+
+            // ── THE COUNTDOWN DIES WITH ITS MODAL ──
+            // It used to be an interval owned by nobody, writing
+            // closeBtn.textContent once a second — so a modal evicted from the
+            // exclusive layer got ten seconds of writes into a detached node.
+            try {
+                sweep();
+                Media.showRandomVideo();
+                await sleep(1200);              // one tick has landed
+                const node = document.querySelector('.video-modal');
+                const btn = node.querySelector('#video-close');
+                const ticked = btn.textContent;
+                Surface.unmount(node);
+                await sleep(1400);              // another tick would have landed
+                if (ticked === 'RETURN (9s)' && btn.textContent === ticked) {
+                    pass('the RETURN countdown stops the moment Surface tears the modal down — no writes into a detached node');
+                } else fail('countdown has an owner', `ticked=${ticked} after=${btn.textContent}`);
+            } catch (e) { fail('countdown has an owner', e.message); }
+
+            // ── RETURN leaves through Surface, not a bare remove() ──
+            try {
+                sweep();
+                Media.showRandomVideo();
+                await sleep(40);
+                const node = document.querySelector('.video-modal');
+                const btn = node.querySelector('#video-close');
+                btn.disabled = false;
+                btn.click();
+                btn.click();                    // a second click is spent
+                await sleep(450);               // 300ms fade + slack
+                if (!Surface._registry.has(node) && !node.isConnected) {
+                    pass('RETURN deregisters the video from Surface and detaches it');
+                } else fail('video closes', `registered=${Surface._registry.has(node)} connected=${node.isConnected}`);
+            } catch (e) { fail('video closes', e.message); }
+
+            // ── The music player opens and logs once ──
+            try {
+                sweep();
+                const before = logs('MUSIC PLAYER:');
+                const opened = Media.showMusicPlayer();
+                await sleep(80);
+                const node = document.querySelector('.music-modal');
+                const registered = node && Surface._registry.has(node);
+                if (opened === true && registered && logs('MUSIC PLAYER:') === before + 1) {
+                    pass('the music player mounts through Surface and logs exactly once');
+                } else fail('music opens', `opened=${opened} registered=${!!registered} logs ${before}->${logs('MUSIC PLAYER:')}`);
+            } catch (e) { fail('music opens', e.message); }
+
+            // ── THE MUSIC DOES NOT OUTLIVE ITS PLAYER ──
+            // musicAudio was module-level and only ever paused by the player's
+            // own STOP/CLOSE buttons, so a modal evicted from the exclusive
+            // layer left world music playing over the tombstone.
+            try {
+                sweep();
+                Media.showMusicPlayer();
+                await sleep(40);
+                const node = document.querySelector('.music-modal');
+                node.querySelector('#music-play').click();
+                const playing = Media._playing();
+                Surface.unmount(node);          // evicted, not closed
+                if (playing === true && Media._playing() === false) {
+                    pass('an evicted player stops its own music through Surface onClose');
+                } else fail('music has an owner', `playing=${playing} after=${Media._playing()}`);
+            } catch (e) { fail('music has an owner', e.message); }
+
+            // ── The mode change alone stops it (the media Lifecycle subsystem) ──
+            try {
+                sweep();
+                Media.showMusicPlayer();
+                await sleep(40);
+                document.querySelector('.music-modal').querySelector('#music-play').click();
+                const playing = Media._playing();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                if (playing === true && Media._playing() === false) {
+                    pass('the media Lifecycle subsystem stops the music on the mode change itself');
+                } else fail('lifecycle suspends the music', `playing=${playing} after=${Media._playing()}`);
+            } catch (e) { fail('lifecycle suspends the music', e.message); }
+
+            // ── Terminal: nothing is broadcast to a tombstone ──
+            try {
+                sweep();
+                Surface._prune();
+                const bv = logs('RANDOM VIDEO:'), bm = logs('MUSIC PLAYER:'), bb = logs('90S BANNER:');
+                const v = Media.showRandomVideo();
+                const m = Media.showMusicPlayer();
+                const b = Media.show90sBanner();
+                await sleep(120);
+                const nodes = document.querySelectorAll('.video-modal, .music-modal, #banner-90s').length;
+                if (v === false && m === false && b === false && nodes === 0 && Media._playing() === false
+                    && logs('RANDOM VIDEO:') === bv && logs('MUSIC PLAYER:') === bm && logs('90S BANNER:') === bb) {
+                    pass('terminal: none of the three mounts, logs or narrates onto the tombstone');
+                } else fail('quiet on the tombstone', `video=${v} music=${m} banner=${b} nodes=${nodes} logs ${bv}->${logs('RANDOM VIDEO:')} / ${bm}->${logs('MUSIC PLAYER:')} / ${bb}->${logs('90S BANNER:')}`);
+            } catch (e) { fail('quiet on the tombstone', e.message); }
+
+            // ── The banner is one bar on the ambient layer, and it logs on click ──
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false });
+                if (Game.refreshMode) Game.refreshMode();
+                sweep();
+                const before = logs('90S BANNER:');
+                const first = Media.show90sBanner();
+                const second = Media.show90sBanner();   // already up: refused
+                const node = document.getElementById('banner-90s');
+                const layer = node && Surface._registry.has(node) ? Surface._registry.get(node).layer : null;
+                node.click();
+                await sleep(80);                        // the observer feed is async
+                const count = document.querySelectorAll('#banner-90s').length;
+                if (first === true && second === false && count === 1 && layer === 'ambient'
+                    && logs('90S BANNER:') === before + 1) {
+                    pass('the 90s banner is a single ambient bar through Surface, and a click on it files exactly one line');
+                } else fail('banner singleton', `first=${first} second=${second} count=${count} layer=${layer} logs ${before}->${logs('90S BANNER:')}`);
+            } catch (e) { fail('banner singleton', e.message); }
+        } finally {
+            Media._stopMusic();
+            document.querySelectorAll('.video-modal, .music-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) { n.remove(); }
+            });
+            Game.setState({ phase7Choice: null, phase7Triggered: false, totalClicks: savedClicks });
+            if (Game.refreshMode) Game.refreshMode();
+            if (hadBanner) Media.show90sBanner();
+        }
+
+        for (const r of results) {
+            UI.logAction(`MEDIA MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Media widgets module tests: ${mediaModuleResults.filter(r => r.ok).length} passed, ${mediaModuleResults.filter(r => !r.ok).length} failed out of ${mediaModuleResults.length}`);
+    for (const r of mediaModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.
