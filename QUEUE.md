@@ -11,24 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the fake plugin popup.**
-      REVIEW.md §6. The largest self-contained block left in the file:
-      OS/browser detection, the `PLUGIN_VARIANTS` fake-installer theatre and
-      `showPluginPopup`, `js/features.js` 581–1036 (~455 ln) behind its own
-      comment banner. **No external caller and no alias owed** — `showPluginPopup`
-      is called only from the feature-pool entry (`:2599`), its own 30s
-      re-arm (`:1029`) and the `Features` return object (`:3765`); nothing in
-      `test-playthrough.js`, `index.html` or any other module names it. Drop it
-      from the return object and have the pool entry call the module directly.
-      **Grep the block FIRST for all three known extraction bug shapes** (JOURNAL
-      13, 14, 15): a latched `let ...Open/Shown/Active = false`, a handler
-      closing over an open-time `Game.getState()` snapshot, and — the worst —
-      a write to a node the block does not own that is never released. The
-      self-rescheduling `setTimeout` at `:1029` needs a Lifecycle owner or a
-      guard so it does not fire in retention/terminal. Move to `js/plugin-popup.js`
-      as an IIFE in house style, add the script tag, run the cross-module leak
-      check, verify.
-
 - [ ] **Split `js/features.js` — extract the age verification satire.**
       REVIEW.md §6. `getGeoData`/`cachedGeoData`, `AGE_VERIFY_STATES` and
       `showAgeVerification`, `js/features.js` 1673–1800 (~128 ln) behind its own
@@ -165,6 +147,28 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/features.js` — extracted the fake plugin popup + the ad-block
+      shakedown** (iter 19, cut). `js/features.js` 3,402 -> 2,945 ln; the dead-software
+      install prompts, the OS-specific set, the ad blocker probe, its shame banner and
+      its guilt modal moved to `js/plugin-popup.js` (611 ln) as `PluginPopup.show()` /
+      `PluginPopup.detectAdBlocker()`. No alias owed: `Features.showPluginPopup` is
+      gone and both internal callers (the pool entry, features.js `init()`) call the
+      module. **Found and fixed inside the item — the unreleased-timer shape, twice.**
+      `detectAdBlocker` did the probe, the banner, the 3s revenue ticker, the 60s
+      modal, the narrator line AND the 30-minute nag interval in one function, and
+      the modal's "I'LL DISABLE IT" called it again 60s later: every promise to
+      disable the blocker started a second ticker and a second nag timer, forever,
+      and re-logged the detection. Split into `probeAdBlocker()` (looks, says
+      nothing), a one-shot `armAdBlockShame()` and `recheckAdBlocker()`. "Remind Me
+      Later" likewise scheduled a fresh unkillable re-arm chain per click — one
+      pending re-arm now. All of it is a `plugin-popup` Lifecycle subsystem
+      (activeIn:['active']) so nothing ticks on a tombstone. Adjacent: both modals
+      tear down through `Surface.unmount`, a suppressed mount returns before wiring
+      listeners, and `_adBlocked` (written, read by nothing, resurrected from every
+      old blob by `mergeSave`) is deleted and deny-listed. New Phase 8.36 block,
+      7 assertions.
+
 
 - [x] **Split `js/features.js` — extracted Tax Season and the inflation events** (iter 18,
       cut). `js/features.js` 3,595 -> 3,402 ln; the 18 invented line items, the

@@ -32,7 +32,8 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           the customer-service chatbot to js/chatbot.js, the browser security audit to
                           js/browser-audit.js, the Terms of Service
                           gauntlet to js/terms-of-service.js, the forced interaction breaks to
-                          js/forced-break.js, the mortality calculator to js/mortality.js.
+                          js/forced-break.js, the mortality calculator to js/mortality.js, the fake
+                          plugin popup + ad-block shakedown to js/plugin-popup.js.
 js/mortality.js         — The mortality calculator: the human capital appraisal, the actuarial
                           remainder and the offer to sell one year of it for 100 EU. Extracted from
                           features.js (REVIEW.md §6). Public API is one name, `Mortality.show()`;
@@ -48,6 +49,29 @@ js/mortality.js         — The mortality calculator: the human capital appraisa
                           sale per visit is module-local, which is what "this session" always claimed
                           to mean; the old `_liquidatedThisSession` save key never cleared and is now
                           deny-listed. Loads after forced-break.js, before features.js.
+js/plugin-popup.js      — The fake plugin popup and the ad-block shakedown: the dead-software
+                          install prompts (Flash, Silverlight, RealPlayer + an OS-specific set that
+                          reads your user agent back at you) whose INSTALL always fails, and the ad
+                          blocker detector that finds the one honest banner missing and never stops
+                          mentioning it. Extracted from features.js (REVIEW.md §6) — one comment
+                          banner there, one joke, so they moved together. Public API
+                          `PluginPopup.show()` / `PluginPopup.detectAdBlocker()`; **no alias is owed**
+                          and `Features.showPluginPopup` is gone (the pool entry and features.js
+                          `init()` call the module directly). `PLUGIN POPUP:`, `AD BLOCKER DETECTED:`,
+                          `AD BLOCK NAG #` and `AD BLOCK:` are manifest rows and moved verbatim.
+                          **Arming the ad-block shame is a one-shot.** The detector used to be one
+                          function that did the probe, the banner, the 3s revenue ticker, the 60s
+                          modal, the narrator line and the 30-minute nag interval — and the modal's
+                          "I'LL DISABLE IT" called it AGAIN 60s later, so every promise to turn the
+                          blocker off started a second ticker and a second nag timer that nothing
+                          cleared. Three parts now: `probeAdBlocker()` looks and says nothing,
+                          `armAdBlockShame()` is a one-shot, and the recheck goes through
+                          `recheckAdBlocker()`. The ticker, the nag interval and the "Remind Me Later"
+                          re-arm are a `plugin-popup` Lifecycle subsystem (activeIn:['active']), and
+                          there is only ever ONE pending re-arm — the old code scheduled a fresh
+                          unkillable chain per click. `_adBlocked` was written and read by nothing;
+                          the write is gone and the key is deny-listed. Loads after taxes.js, before
+                          features.js.
 js/taxes.js             — Tax Season and the currency inflation events: the 18 invented line items,
                           the quarterly fiscal assessment and the crash / hyperinflation / bubble
                           variants. Extracted from features.js (REVIEW.md §6). Public API

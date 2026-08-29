@@ -589,3 +589,43 @@ and the remaining seams (plugin popup, age verification) both have handlers that
 outlive their open. Grep for `state.` inside an `addEventListener` before
 touching either. (3) Next queued seam is the fake plugin popup
 (`js/features.js` 581–1036, ~455 ln, no alias owed).
+
+## 19 — 2026-08-29 — cut — Split js/features.js: extract the fake plugin popup
+**Did:** Refilled NOW 3 -> 4 first (separate commit, d5602b7 — the
+validation-booth seam). Then moved the dead-software install prompts, the
+OS-specific set, and the ad-blocker probe/banner/modal out of `js/features.js`
+(3,402 -> 2,945 ln) into `js/plugin-popup.js` (611 ln) as `PluginPopup.show()` /
+`PluginPopup.detectAdBlocker()`; no alias owed, `Features.showPluginPopup` is
+gone and both internal callers reach the module. **Fixed inside the item — the
+unreleased-timer shape (JOURNAL 15's third shape, in its timer form), twice:**
+`detectAdBlocker` was one function that probed AND armed the shame banner, a 3s
+revenue ticker, a 60s modal, a narrator line and a 30-minute nag interval — and
+the modal's "I'LL DISABLE IT" called it again 60s later, so every promise to
+turn the blocker off started another ticker and another nag timer that nothing
+ever cleared, and re-logged `AD BLOCKER DETECTED`. Now three parts:
+`probeAdBlocker()` looks and says nothing, `armAdBlockShame()` is a one-shot,
+`recheckAdBlocker()` arms nothing already armed. "Remind Me Later" had the same
+shape — a fresh unkillable `setTimeout(showPluginPopup, …)` chain per click;
+there is one pending re-arm now. Ticker + nag + re-arm are a `plugin-popup`
+Lifecycle subsystem (activeIn:['active']), which is the queue's asked-for owner
+for the 30s re-arm. Adjacent: both modals tear down through `Surface.unmount`
+instead of bare `.remove()`, a suppressed mount returns before wiring listeners,
+and `_adBlocked` — written into state, read by nothing anywhere, not in
+`defaultState()` — is deleted and deny-listed.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 165s.
+Sealed invariants: "All promises intact."; new Phase 8.36 block **7 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `PLUGIN MODULE TEST`,
+which cannot satisfy the `PLUGIN POPUP:` or `AD BLOCK` rows by substring. The
+Phase 8.27 flake filed in iter 17 did NOT recur.
+**Result:** DONE
+**Next:** (1) A fifth bug shape for the extraction list, and it is the
+timer twin of the third: **a function that both DETECTS and ARMS, called again
+by something it armed.** Idempotence is not enough — the probe has to be
+separable from the arming. Grep the remaining seams for a function that a
+handler it created calls back into. (2) Spies are a cheap way to assert a leak
+is gone: wrapping `window.setInterval`/`clearTimeout` in page context proved
+"0 new timers" and "the old chain was cancelled" directly, which no DOM
+assertion could. (3) Next queued seam is the age verification satire
+(`js/features.js` 1,216–1,343 after this extraction; the queue's 1673–1800 range
+is stale by 457 lines).

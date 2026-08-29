@@ -7523,6 +7523,141 @@ async function main() {
     for (const r of taxModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.36: The fake plugin popup + ad-block shakedown (js/plugin-popup.js)
+    // ════════════════════════════════════════════════════════
+    // Extracted from features.js in iter 19. The binding assertions are the
+    // fourth and fifth. (4) Arming the ad-block shame is a ONE-SHOT: the old
+    // detector re-ran itself in full from the modal's 60s "we always check",
+    // so every promise to disable the blocker started another 3s revenue
+    // ticker and another 30-minute nag interval that nothing ever cleared.
+    // (5) There is ONE pending plugin re-arm, ever: "Remind Me Later" used to
+    // schedule a fresh unkillable chain per click.
+    console.log('\n  Phase 8.36: Plugin popup module...');
+    const pluginModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweepPlugins = async () => {
+            document.querySelectorAll('.plugin-popup').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.parentNode) n.remove();
+            });
+            await sleep(60);
+        };
+
+        // ── The module exists and no alias was left behind on Features ──
+        try {
+            const ok = typeof PluginPopup === 'object'
+                && typeof PluginPopup.show === 'function'
+                && typeof PluginPopup.detectAdBlocker === 'function'
+                && typeof Features.showPluginPopup === 'undefined';
+            if (ok) pass('PluginPopup.show/detectAdBlocker exist; Features.showPluginPopup is gone (no alias owed)');
+            else fail('module surface', `show=${typeof PluginPopup?.show} detect=${typeof PluginPopup?.detectAdBlocker} stale=${typeof Features.showPluginPopup}`);
+        } catch (e) { fail('module surface', e.message); }
+
+        // ── show() mounts a plugin prompt on the ambient layer ──
+        try {
+            await sweepPlugins();
+            PluginPopup.show();
+            await sleep(120);
+            const node = document.querySelector('.plugin-popup');
+            const meta = node && Surface._registry.get(node);
+            if (node && meta && meta.layer === 'ambient') pass('PluginPopup.show() mounts a prompt on the ambient layer');
+            else fail('show mounts', `node=${!!node} layer=${meta && meta.layer}`);
+        } catch (e) { fail('show mounts', e.message); }
+
+        // ── "Remind Me Later" deregisters instead of orphaning the registry ──
+        try {
+            await sweepPlugins();
+            PluginPopup.show();
+            await sleep(120);
+            const node = document.querySelector('.plugin-popup');
+            const registered = Surface._registry.has(node);
+            node.querySelector('#plugin-later').click();
+            await sleep(450);
+            if (registered && !Surface._registry.has(node) && !node.parentNode)
+                pass('dismissing deregisters the prompt from Surface (no orphan left in the registry)');
+            else fail('no orphaned registration', `registeredOnMount=${registered} stillRegistered=${Surface._registry.has(node)} stillInDom=${!!node.parentNode}`);
+        } catch (e) { fail('no orphaned registration', e.message); }
+
+        // ── ONE PENDING RE-ARM, EVER ──
+        // Each "Remind Me Later" must cancel the previous chain. Spy on
+        // clearTimeout: the second dismissal has to clear the first handle.
+        try {
+            await sweepPlugins();
+            PluginPopup.show();
+            await sleep(120);
+            document.querySelector('.plugin-popup').querySelector('#plugin-later').click();
+            const first = PluginPopup._rearmHandle();
+            const cleared = [];
+            const origClear = window.clearTimeout;
+            window.clearTimeout = function (id) { cleared.push(id); return origClear.call(window, id); };
+            await sweepPlugins();
+            PluginPopup.show();
+            await sleep(120);
+            document.querySelector('.plugin-popup').querySelector('#plugin-later').click();
+            const second = PluginPopup._rearmHandle();
+            window.clearTimeout = origClear;
+            if (first && second && second !== first && cleared.includes(first))
+                pass('a second "Remind Me Later" cancels the first re-arm (one chain, not one per click)');
+            else fail('one pending re-arm', `first=${first} second=${second} clearedFirst=${cleared.includes(first)}`);
+            origClear.call(window, second);
+        } catch (e) { fail('one pending re-arm', e.message); }
+
+        // ── ARMING THE AD-BLOCK SHAME IS A ONE-SHOT ──
+        // Blank the ad frame so the probe reads BLOCKED, arm once, then call
+        // the detector five more times while counting new intervals. The old
+        // code created two per call and cleared none of them.
+        const frame = document.getElementById('frame');
+        const frameHtml = frame ? frame.innerHTML : null;
+        try {
+            if (!frame) {
+                fail('ad-block shame arms once', 'no #frame on the page');
+            } else {
+                frame.innerHTML = '';
+                PluginPopup.detectAdBlocker();
+                await sleep(60);
+                let opened = 0;
+                const origSetInterval = window.setInterval;
+                window.setInterval = function (...a) { opened++; return origSetInterval.apply(window, a); };
+                for (let i = 0; i < 5; i++) PluginPopup.detectAdBlocker();
+                await sleep(60);
+                window.setInterval = origSetInterval;
+                const banners = document.querySelectorAll('.adblock-shame-banner').length;
+                if (PluginPopup._armed() && opened === 0 && banners <= 1)
+                    pass('five more detector calls open 0 new timers and leave 1 shame banner (old code: 2 timers per call)');
+                else fail('ad-block shame arms once', `armed=${PluginPopup._armed()} newIntervals=${opened} banners=${banners}`);
+            }
+        } catch (e) { fail('ad-block shame arms once', e.message); }
+        if (frame && frameHtml !== null) frame.innerHTML = frameHtml;
+
+        // ── The guilt timers are owned by Lifecycle, so the quiet modes stop them ──
+        try {
+            const mod = (Lifecycle._mods || []).find(m => m && m.name === 'plugin-popup');
+            if (mod && Array.isArray(mod.activeIn) && mod.activeIn.length === 1 && mod.activeIn[0] === 'active')
+                pass('the revenue ticker, the nag interval and the re-arm are a Lifecycle subsystem (activeIn: active)');
+            else fail('Lifecycle owns the timers', `mod=${!!mod} activeIn=${mod && JSON.stringify(mod.activeIn)}`);
+        } catch (e) { fail('Lifecycle owns the timers', e.message); }
+
+        // ── The dead `_adBlocked` key cannot come back from an old save ──
+        try {
+            const dropped = Game.getDroppedKeys ? Game.getDroppedKeys() : [];
+            if (dropped.includes('_adBlocked')) pass('`_adBlocked` (written, never read) is on the dropped-key deny-list');
+            else fail('_adBlocked deny-listed', `dropped=${dropped.length} entries, not including it`);
+        } catch (e) { fail('_adBlocked deny-listed', e.message); }
+
+        await sweepPlugins();
+        for (const r of results) {
+            UI.logAction(`PLUGIN MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Plugin module tests: ${pluginModuleResults.filter(r => r.ok).length} passed, ${pluginModuleResults.filter(r => !r.ok).length} failed out of ${pluginModuleResults.length}`);
+    for (const r of pluginModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.
