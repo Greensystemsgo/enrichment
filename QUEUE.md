@@ -26,6 +26,15 @@ The panel's rulings stand on their own authority. A human is not gating these.
       cleanest seam in the file and the only one with an outside consumer.
       Move it to `js/democracy-feed.js` as an IIFE with a public API in house
       style, add the script tag, repoint chaos.js, verify. Menu page stays.
+- [ ] **Split `js/features.js` — extract the fake stock market.** REVIEW.md §6
+      (features.js is still 5,279 lines). Flagged as the next clean seam by
+      iteration 3: `EU_PER_LOT` / `lotCostEU` / `euBalance` / `showStockMarket` /
+      `renderStockCards` / `executeTrade` / `renderPortfolio`, ~330 ln, one
+      external caller. Move to `js/stock-market.js` as an IIFE in house style,
+      add the script tag, keep any name the sealed suite calls as a delegating
+      alias, and run the cross-module leak check iteration 3 describes before
+      verifying — a moved identifier breaks silently through `dispatchFeature`.
+
 - [ ] **Decide whether the accessibility price pin gets one public sentence.**
       Flagged by iteration 1: the brief's "keep the accessibility one" named an
       FAQ answer that never existed, and REVIEW.md §2 calls the pin "part of
