@@ -113,6 +113,46 @@ The panel's rulings stand on their own authority. A human is not gating these.
       up?" reads the DOM. Move to `js/slider-challenge.js` as an IIFE in house
       style, add the script tag, run the cross-module leak check, verify.
 
+- [ ] **Split `js/features.js` — extract the nine existential feature actions.**
+      REVIEW.md §6. The last big inline block in the file: `js/features.js`
+      927–1240 (~313 ln) is nine FEATURE_POOL entries whose `fn` bodies build
+      DOM inline instead of calling a module — `dopamine-recalibration`,
+      `turing-sincerity-test`, `heat-death-paradox`, `extinction-awareness-ping`,
+      `semantic-shift`, `human-centric-validation`, `paradox-of-choice`,
+      `sunk-cost-reinforcement`, `algorithmic-symbiosis` (the two comment
+      banners `── Gemini-designed engagement mechanics ──` and the entries above
+      `── Dark Pattern Mechanics Batch ──`). Move the bodies to
+      `js/existential.js` as named methods; **the pool entries STAY in
+      features.js and keep their ids** — `test-playthrough.js:1215` looks up
+      `pool.find(f => f.id === 'paradox-of-choice')` and calls its `fn`, so the
+      table is the seam, not the ids. Nine `UI.logAction` strings move verbatim
+      (`DOPAMINE RECALIBRATION:`, `TURING SINCERITY TEST:`, `HEAT DEATH
+      PARADOX:`, `EXTINCTION AWARENESS PING:`, `SEMANTIC SHIFT:`, `HUMAN
+      VALIDATION:`, `PARADOX OF CHOICE:`, `SUNK COST REINFORCEMENT:`,
+      `ALGORITHMIC SYMBIOSIS:`) — several ARE manifest rows (grep the
+      `category: 'Existential'` block). CSS keys to keep: `.feature-modal`,
+      `.feature-overlay`, `.feature-modal-content`, `.paradox-btn`, and the ids
+      `#guilt-meter` / `#guilt-value` / `#connection-bar` / `#connection-pct`.
+      **The known bug shapes are visible from the outside and are part of this
+      item, not follow-ups:** (a) **the Surface suppressor is bypassed by
+      construction** — three of them do `if (typeof Surface !== 'undefined')
+      Surface.mount(...) else document.body.appendChild(...)`, and the other six
+      append to `document.body` with no Surface at all, so the terminal
+      suppressor never sees them and existential furniture sprouts on the
+      tombstone; every node goes through Surface (toasts excepted, per house
+      rule) and a denied mount bails before a line, a log or a listener;
+      (b) **every teardown is a bare `.remove()` inside a `setTimeout`**
+      (rel. lines 20/72/96/100/151/194/201/257/280/302), orphaning the Surface
+      registration for `prune()` — `Surface.unmount` after the fade, fade timer
+      cancelled through `onClose`; (c) **the long timers are owned by nobody** —
+      30s click-value boost, a 15s overlay, a 45s rune swap, a 60s ghost cursor
+      and a 10s toast, all of which write into the live UI and several of which
+      MUTATE global state they must later restore, so a mode change mid-effect
+      leaves the UI permanently corrupted; owner + `onClose` + an `existential`
+      Lifecycle subsystem (activeIn:['active']), and each restore must be
+      idempotent and reachable from suspend. Add the script tag before
+      features.js, run the cross-module leak check, verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
