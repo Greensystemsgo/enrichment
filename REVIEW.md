@@ -100,7 +100,11 @@ open design problem, and it is more important than any feature on the list.
 Grok: it is "the actual ending — harsher, truer than Stay/Walk." GPT-5.6: keep,
 but it must stay *visibly compromised* — "the AI being needy does not make it
 safe"; it is weak only if the player is expected to read the remaining choice
-as romantic rather than coercive. **No ruling. Author's call.**
+as romantic rather than coercive.
+
+**RULING (2–1, keep, with GPT-5.6's condition binding):** The Visit stays, and
+is hardened. Removing WALK AWAY must read as a door closing, not a
+reconciliation. Queued.
 
 ## 5. The best new ideas
 
