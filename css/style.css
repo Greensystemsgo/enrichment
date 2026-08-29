@@ -6731,23 +6731,6 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     user-select: none;
 }
 
-/* ── FAQ Section Labels ────────────────────────────────────── */
-.faq-section-label {
-    font-size: 9px;
-    font-family: var(--font-mono);
-    text-transform: uppercase;
-    letter-spacing: 2px;
-    color: var(--accent-gold);
-    padding: 12px 0 6px;
-    margin-top: 12px;
-    border-top: 1px solid var(--border-color);
-}
-
-.faq-section-label:first-child {
-    border-top: none;
-    margin-top: 0;
-}
-
 /* ── Dead Internet Chat ──────────────────────────────────── */
 .dead-internet-chat {
     position: fixed;

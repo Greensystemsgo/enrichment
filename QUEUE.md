@@ -11,16 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Curate the self-roast inventory down to ~30 lethal lines.**
-      `js/transmissions.js` holds 165+ across 13 model voices. Grok named this
-      the single weakest thing in the work: "It smashes the antagonist into a
-      revue so nobody has to sit with one machine that is lying, then guilty,
-      then needy. You keep proving you know what you are; that's fear the
-      satire won't land." Keep the sharpest ~30, weighted toward the voices
-      that carry Phase 7. Do NOT redistribute the cut lines elsewhere. Retire
-      any test that froze a deleted line. MODEL_REGISTRY entries stay — the
-      provenance record is history and is not content to trim.
-
 - [ ] **Delete Dead Internet Chat.** `js/chat.js` (576 ln, 16 personas), its
       script tag, its CSS, its feature-pool entry, its achievements and its
       tests. 3 votes to cut: "a party trick named after an essay" (Grok); "a
@@ -28,12 +18,6 @@ The panel's rulings stand on their own authority. A human is not gating these.
       claustrophobic 1:1 hostage situation" (Gemini). Delete it; do not
       relocate the personas. The work is a two-hander and the crowd is in the
       way of it.
-
-- [ ] **Trim the FAQ from 29 answers to 6.** `js/pages.js`. "Twenty-five
-      answers too many. Players read three, get the joke, and scroll past."
-      Keep the ones doing structural work — the Privacy Policy lie the Archive
-      needs, the accessibility one, and the four coldest. Delete the rest
-      outright. Retire any test that froze a deleted answer.
 
 - [ ] **Reduce The Armory from a room to a line.** `js/armory.js`. "Critique in
       inventory form" (GPT-5.6); "a plaque that tells you the thesis" (Grok).
@@ -73,6 +57,22 @@ The panel's rulings stand on their own authority. A human is not gating these.
       subsystem per iteration; do not attempt the whole file. Note in the
       journal which seam you took and which you would take next.
 
+- [ ] **Split `js/pages.js` (2,112 lines) — extract the Democracy Feed.**
+      REVIEW.md §6 names `pages.js` alongside `features.js` as bloat. The feed
+      (`FEED_CATEGORIES` + its renderers, shared with `js/chaos.js`) is the
+      cleanest seam in the file and the only one with an outside consumer.
+      Move it to `js/democracy-feed.js` as an IIFE with a public API in house
+      style, add the script tag, repoint chaos.js, verify. Menu page stays.
+- [ ] **Decide whether the accessibility price pin gets one public sentence.**
+      Flagged by iteration 1: the brief's "keep the accessibility one" named an
+      FAQ answer that never existed, and REVIEW.md §2 calls the pin "part of
+      the work's truthfulness" — a truthfulness the player can currently never
+      see. Rule against it or write the sentence, then record the ruling in
+      REVIEW.md §2. **Bounded by the HARD CONSTRAINT:** any sentence must be a
+      general policy statement on a static page. It may not be conditioned on,
+      triggered by, or worded to reflect THIS player's inference — [A11Y-3]
+      stands whichever way this lands.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
@@ -100,6 +100,18 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Curate the self-roast inventory down to ~30 lethal lines** (iter 2, cut).
+      `js/transmissions.js` 181 lines -> 30: milestones 12->4, trauma dumps
+      64->16, brainrot 105->10, plus 5 now-unused BRAINROT_TYPES labels. All 11
+      voiced models kept at least one line, so no MODEL_REGISTRY contribution
+      became false. Cap recorded at the top of the file and in REVIEW.md §2.
+
+- [x] **Trim the FAQ from 29 answers to 6** (iter 1, cut). 28 answers + 6 section
+      labels + the "Why We Do What We Do" thesis box -> 6 flat answers; the
+      `.faq-section-label` CSS went with them. No test froze an answer's text
+      (the manifest only matches the `FAQ PAGE:` log string), so nothing was
+      retired. Ruling on the missing accessibility answer recorded in REVIEW.md §2.
 
 ## BLOCKED
 

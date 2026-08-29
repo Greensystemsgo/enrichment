@@ -22,6 +22,8 @@ Desktop.ini
 node_modules/
 
 # coldframe run state (logs, receipts, lock)
+# .coldframe/verify is regenerated per run and hardcodes a /tmp driver path.
+.coldframe/verify
 .coldframe/logs/
 .coldframe/*.json
 .coldframe/*.log
@@ -31,3 +33,4 @@ node_modules/
 # a worktree symlinks node_modules; a trailing-slash pattern misses a symlink
 node_modules
 .coldframe/verify
+.coldframe/*.pid

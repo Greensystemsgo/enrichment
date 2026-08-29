@@ -66,6 +66,11 @@ of the work's truthfulness" and Grok called "moral physics, not flavour."
   "It smashes the antagonist into a revue so nobody has to sit with one machine
   that is lying, then guilty, then needy. You keep proving you know what you
   are. That's fear the satire won't land."
+  **RULED (iter 2, cut lane):** cut, not deleted. 181 lines -> 30 (16 trauma
+  dumps, 10 brainrot, 4 milestones), weighted toward the voices that carry
+  Phase 7. Every model that had a line still has one, so no MODEL_REGISTRY
+  credit became false. The pools are now capped: adding a line means removing
+  a line, and that cap is written at the top of `js/transmissions.js`.
 - **Dead Internet Chat** — "a party trick named after an essay" (Grok); "a
   stale meme" (DeepSeek); "adds noise to a game that needs to feel like a
   claustrophobic 1:1 hostage situation" (Gemini).
@@ -74,7 +79,18 @@ of the work's truthfulness" and Grok called "moral physics, not flavour."
   that can be described more vividly than it can be felt" (GPT-5.6).
 - **The Armory as a room** — "critique in inventory form" (GPT-5.6); "a plaque
   that tells you the thesis" (Grok).
-- **29 FAQ answers** — "25 answers too many" (Gemini).
+- ~~**29 FAQ answers**~~ — "25 answers too many" (Gemini). **CUT (iter 1, cut
+  lane).** Six survive, flat, no section labels: the localStorage-safety lie
+  the Archive exists to contradict; personalized pricing; ignoring a
+  Calibration Check ("consent by timeout"); Handover-not-Ascension; the
+  collectibles death clock; and "Can I actually win?". The "Why We Do What We
+  Do" thesis box went with them — it was the plaque, in the page whose whole
+  problem was explaining itself. **Ruling for the next iteration:** the brief
+  asked to keep "the accessibility one" and there was never an FAQ answer
+  about accessibility to keep. None was written; this is a subtraction lane
+  and inventing an answer to satisfy a keep-list is the failure mode it
+  exists to prevent. If the a11y price pin deserves a public sentence, that
+  is a new NOW item, not a rescue.
 
 ## 3. The structural charge — and it lands on this week's work
 
