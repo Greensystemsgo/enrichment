@@ -76,7 +76,6 @@ const FEATURE_MANIFEST = [
     { id: 'sunk-cost',          pattern: 'SUNK COST REINFORCEMENT:', category: 'Existential', notes: 'Time display' },
     { id: 'ghost-cursor',       pattern: 'ALGORITHMIC SYMBIOSIS:',  category: 'Existential', notes: 'Ghost cursor' },
     { id: 'slider-challenge',   pattern: 'SLIDER CHALLENGE:',       category: 'Features',    notes: 'Calibration test' },
-    { id: 'dead-internet-chat', pattern: 'DEAD INTERNET CHAT:',    category: 'Features',    notes: 'Fake multiplayer chat' },
     { id: 'gacha',              pattern: 'GACHA:',                  category: 'Features',    notes: 'Rigged loot box wheel' },
     { id: 'battle-pass',        pattern: 'BATTLE PASS:',            category: 'Features',    notes: 'Eternal season pass' },
     { id: 'notification-dots',  pattern: 'NOTIFICATION DOTS:',      category: 'Features',    notes: 'Permanent red badges' },
@@ -2651,88 +2650,6 @@ async function main() {
     // exact-value assertions above could not race Buildings.tickGeneration().
     // Everything from here on is behavioural and wants the game running again.
     await resumeTick(page);
-
-    // ════════════════════════════════════════════════════════
-    // PHASE 8h: Dead Internet Chat verification
-    // ════════════════════════════════════════════════════════
-    console.log('\n  Phase 8h: Dead Internet Chat verification...');
-
-    const chatResults = await page.evaluate(async () => {
-        const results = [];
-        const pass = (name) => results.push({ name, ok: true });
-        const fail = (name, reason) => results.push({ name, ok: false, reason });
-
-        // Module loaded
-        if (typeof DeadInternetChat !== 'undefined') pass('module loaded');
-        else { fail('module loaded', 'DeadInternetChat undefined'); return results; }
-
-        // Show chat
-        try {
-            DeadInternetChat.show();
-            await new Promise(r => setTimeout(r, 500));
-            const panel = document.getElementById('dead-internet-chat');
-            if (panel && panel.classList.contains('active')) pass('show: panel activated');
-            else fail('show', 'panel not active');
-        } catch (e) { fail('show', e.message); }
-
-        // State updated
-        try {
-            const s = Game.getState();
-            if (s.deadInternetChatVisible === true) pass('state: deadInternetChatVisible');
-            else fail('state', `deadInternetChatVisible=${s.deadInternetChatVisible}`);
-        } catch (e) { fail('state', e.message); }
-
-        // Messages area has content
-        try {
-            const msgs = document.getElementById('dic-messages');
-            if (msgs && msgs.children.length > 0) pass('messages: seeded');
-            else fail('messages', `children=${msgs ? msgs.children.length : 'null'}`);
-        } catch (e) { fail('messages', e.message); }
-
-        // Online counter exists
-        try {
-            const counter = document.getElementById('dic-online-count');
-            if (counter && parseInt(counter.textContent) > 0) pass('online counter');
-            else fail('online counter', `text=${counter ? counter.textContent : 'null'}`);
-        } catch (e) { fail('online counter', e.message); }
-
-        // Post a message programmatically
-        try {
-            const msgs = document.getElementById('dic-messages');
-            const before = msgs ? msgs.children.length : 0;
-            DeadInternetChat.postMessage();
-            await new Promise(r => setTimeout(r, 2500));
-            const after = msgs ? msgs.children.length : 0;
-            if (after > before) pass('postMessage: new message added');
-            else fail('postMessage', `before=${before} after=${after}`);
-        } catch (e) { fail('postMessage', e.message); }
-
-        // Input field exists (decorative)
-        try {
-            const input = document.getElementById('dic-input');
-            if (input) pass('input: decorative field exists');
-            else fail('input', 'no input field');
-        } catch (e) { fail('input', e.message); }
-
-        // Log results
-        for (const r of results) {
-            const tag = r.ok ? 'PASS' : 'FAIL';
-            UI.logAction(`DEAD INTERNET CHAT TEST [${tag}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
-        }
-        // Log the feature pattern for manifest
-        UI.logAction('DEAD INTERNET CHAT: Test verification complete');
-
-        return results;
-    });
-
-    const chatPassed = chatResults.filter(r => r.ok).length;
-    const chatFailed = chatResults.filter(r => !r.ok).length;
-    console.log(`    Chat tests: ${chatPassed} passed, ${chatFailed} failed out of ${chatResults.length}`);
-    for (const r of chatResults) {
-        const icon = r.ok ? 'PASS' : 'FAIL';
-        console.log(`    [${icon}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
-    }
-    await page.waitForTimeout(500);
 
     // ════════════════════════════════════════════════════════
     // PHASE 8i: Gacha / Loot Box verification

@@ -71,9 +71,20 @@ of the work's truthfulness" and Grok called "moral physics, not flavour."
   Phase 7. Every model that had a line still has one, so no MODEL_REGISTRY
   credit became false. The pools are now capped: adding a line means removing
   a line, and that cap is written at the top of `js/transmissions.js`.
-- **Dead Internet Chat** — "a party trick named after an essay" (Grok); "a
+- ~~**Dead Internet Chat**~~ — "a party trick named after an essay" (Grok); "a
   stale meme" (DeepSeek); "adds noise to a game that needs to feel like a
-  claustrophobic 1:1 hostage situation" (Gemini).
+  claustrophobic 1:1 hostage situation" (Gemini). **CUT (cut lane).**
+  `js/chat.js` (576 lines, 16 personas) deleted whole, with its script tag, its
+  boot call, its 207 lines of CSS, its feature-pool entry, its Archive source
+  tag and its test block. Nothing was relocated: the personas are gone, not
+  rehoused, because rehousing them would have kept the crowd in the room. No
+  achievement and no MODEL_REGISTRY credit was keyed to it, so nothing had to
+  be retired or un-earned. The two state keys (`deadInternetChatVisible`,
+  `deadInternetChatMessageCount`) are seeded onto the dropped-key deny-list in
+  `js/game.js` — without that, `mergeSave` would resurrect them from every
+  existing save forever. **Ruling:** the game is a two-hander. Anything that
+  adds a third party to the room needs an argument for why the AI would
+  tolerate a witness.
 - **The Synchronicity Engine** — "a parlor trick… a joke for other programmers,
   not an emotional lever" (Gemini); "the weakest existing system… an API demo
   that can be described more vividly than it can be felt" (GPT-5.6).

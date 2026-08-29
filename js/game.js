@@ -185,10 +185,6 @@ const Game = (() => {
             _standingMultiplier: 1,
             _prestigeMultiplier: 1,
 
-            // Dead Internet Chat
-            deadInternetChatVisible: false,
-            deadInternetChatMessageCount: 0,
-
             // Gacha
             gachaPity: 0,
             gachaSpins: 0,
@@ -327,7 +323,13 @@ const Game = (() => {
     // since Game.startSession() — which calls load() — runs after every init().
     const ECONOMY_VERSION_BASE = 1;   // floor: a save with >= this is post-redesign
     const migrationSteps = [];        // { from, to, name, fn }
-    const droppedKeys = new Set();    // keys that must never resurrect
+    const droppedKeys = new Set([
+        // Dead Internet Chat, deleted (panel ruling, REVIEW.md §2): the crowd
+        // was in the way of a two-hander. Its module is gone, so there is no
+        // module left to register these from — they are seeded here.
+        'deadInternetChatVisible',
+        'deadInternetChatMessageCount',
+    ]);                               // keys that must never resurrect
 
     // Register a migration from `fromVersion` to `fromVersion + 1`.
     // `fn(state, fromVersion)` mutates the passed state object in place.

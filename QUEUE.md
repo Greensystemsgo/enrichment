@@ -11,14 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Delete Dead Internet Chat.** `js/chat.js` (576 ln, 16 personas), its
-      script tag, its CSS, its feature-pool entry, its achievements and its
-      tests. 3 votes to cut: "a party trick named after an essay" (Grok); "a
-      stale meme" (DeepSeek); "adds noise to a game that needs to feel like a
-      claustrophobic 1:1 hostage situation" (Gemini). Delete it; do not
-      relocate the personas. The work is a two-hander and the crowd is in the
-      way of it.
-
 - [ ] **Reduce The Armory from a room to a line.** `js/armory.js`. "Critique in
       inventory form" (GPT-5.6); "a plaque that tells you the thesis" (Grok).
       Its closing line — *"You were never safe. You were only unbothered."* —
@@ -94,6 +86,14 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Delete Dead Internet Chat** (cut lane). `js/chat.js` (576 ln, 16
+      personas) deleted whole, plus its script tag, its `DeadInternetChat.init()`
+      boot call, 206 lines of `.dic-*` CSS, its feature-pool entry (44 -> 43),
+      its `dic-input` Archive source tag, and its Phase 8h test block + manifest
+      row. No achievement and no MODEL_REGISTRY credit was keyed to it. Its two
+      state keys are seeded onto the dropped-key deny-list in `js/game.js` so no
+      old save can resurrect them. Ruling in REVIEW.md §2.
 
 - [x] **Split `js/features.js` — extracted achievements** (iter 3, cut).
       `js/features.js` 5,654 -> 5,286 lines; the 119-entry ACHIEVEMENTS table,

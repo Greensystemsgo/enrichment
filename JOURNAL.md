@@ -79,3 +79,32 @@ contained, one external caller. After that the leaderboard (~200 ln, but note
 `getPlayerTitle` is called by the sealed suite behind a `?` guard and is NOT in
 the Features return object, so it is currently unreachable from outside).
 
+
+## 4 — 2026-08-29 — cut — Delete Dead Internet Chat
+**Did:** Removed the subsystem whole: `js/chat.js` (576 ln, 16 personas), the
+`index.html` script tag and `DeadInternetChat.init()` boot call, ~206 lines of
+`.dead-internet-chat` / `.dic-*` CSS (including the phase-6 and mobile blocks),
+the `dead-internet-chat` FEATURE_POOL entry (pool 44 -> 43), the `dic-input`
+row in archive.js's SOURCE_MAP, and the Phase 8h test block + its manifest row.
+Nothing relocated — the personas are gone, not rehoused. The two state keys
+(`deadInternetChatVisible`, `deadInternetChatMessageCount`) are seeded into
+`droppedKeys` in `js/game.js`: without that, `mergeSave`'s
+`{...defaultState(), ...saved}` would resurrect them from every existing save
+forever. No achievement and no MODEL_REGISTRY entry was keyed to the chat, so
+nothing had to be retired or un-earned. Ruling recorded in REVIEW.md §2.
+**Verified:** `.coldframe/verify` — GREEN in 142s. Sealed invariants 13 passed /
+0 failed; playthrough OVERALL 291/291 (100.0%) — features 167/167, achievements
+118/118, popup categories 6/6, exit 0. Was 292/292; the delta is exactly the one
+retired manifest row.
+**Result:** DONE
+**Next:** Two things cost this iteration real time.
+(1) `.coldframe/verify` (gitignored) `exec`s `/tmp/coldframe-bin.<rand>/verify.sh`,
+and that directory was cleaned out from under the lane — the first run died with
+`No such file or directory`. The stable copy is
+`/home/ncorriveau/dev/coldframe/lib/verify.sh`; repoint the local shim at it
+rather than assuming the lane is broken.
+(2) This worktree was reset onto a newer HEAD mid-iteration (a `relane.sh` from
+another session), destroying an already-verified tree once. Iteration 2 reported
+the same thing. Treat `git status` as volatile here: re-check it before every
+edit batch, write edits idempotently (skip-if-absent, not assert-if-absent), and
+commit the moment the gate is green.

@@ -4661,15 +4661,6 @@ const Features = (() => {
             cooldown: 120000,
         },
         {
-            id: 'dead-internet-chat',
-            name: 'Community Feed',
-            fn: () => DeadInternetChat.show(),
-            minClicks: 100,
-            weight: 0.9,
-            cooldown: 300000,
-            maxShows: 1,
-        },
-        {
             id: 'gacha',
             name: 'Loot Acquisition Terminal',
             fn: () => Gacha.show(),
