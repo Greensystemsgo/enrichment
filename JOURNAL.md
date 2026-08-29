@@ -819,3 +819,48 @@ ipapi.co callers now cache three different ways (`js/ads.js` sessionStorage,
 `js/age-verification.js` module-local, `js/pages.js` uncached). Deliberately NOT
 unified here — it is a different subsystem and its own commit; filed below.
 (4) Next queued seam is Protocol Plus + the CAPTCHA labor mines.
+
+## 25 — 2026-08-29 — cut — Split js/features.js: extract Protocol Plus + the CAPTCHA labor mines
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 931a06b — promoted the
+ipapi.co unification out of BACKLOG). Then moved the auto-enrolled free trial,
+its four-round confirm-shaming cancel gauntlet and the RLHF verification grid
+out of `js/features.js` (2,244 -> 2,053 ln) into `js/subscription.js` (321 ln)
+as `Subscription.show()` / `Subscription.showCaptchaLabor()`; no alias owed,
+both pool entries call the module. **All three queue-named bugs fixed inside the
+item:** (a) the trial charge captured `const state = Game.getState()` at open,
+wrote `state.eu = state.eu - 50` into that snapshot and hand-emitted
+`stateChange` — so it never reached `Game.setState` or the save, and the first
+tick erased every EU the passive workforce earned while the modal sat there;
+`billTrial()` is module-level, re-reads at charge time and spends through
+`Currencies.spendEU`, down to zero and never below; (b) the meter polled
+`document.getElementById('subscription-modal')` once a second and stopped only
+when it saw its own node gone — it is now cleared by Surface's `onClose` AND by
+a `subscription` Lifecycle subsystem (activeIn:['active']), with the DOM poll
+kept as a watchdog for teardowns that bypass Surface; (c) both modals opened
+with `existing.remove()` and closed with a bare `setTimeout(…remove(), 300)`,
+orphaning the Surface registration — every exit is `Surface.unmount` after the
+fade, the fade timer dies with the node, and shape six is now 5 for 5 (both
+entry points bail on a denied mount before a line or a log). **Also fixed
+inside the item:** a fifth VERIFY click re-ran the success branch, logging a
+second `data harvested` and stacking a second close timer; accept/cancel/skip
+are all latched now.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 294s.
+Sealed invariants: "All promises intact."; new Phase 8.42 block **13 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), exit 0. Manifest ceiling
+unchanged at 288 — the new log string is `ROACH MODULE TEST`, checked
+programmatically with all 13 assertion names against all 175 manifest
+`pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **The log-count helper needs a sleep, not just a filter.** First
+gate run was green overall but my one harvest-count assertion read `0->0`: the
+`[HH:MM:SS]` observer feed iter 23 taught us to filter on is a MutationObserver,
+so it lands a tick LATER than the click that caused it. Every other counting
+assertion in 8.42 happened to have an `await sleep()` between the action and the
+read; that one did not. Read counts after a sleep, always. (2) A charge worth
+testing must be reachable without waiting for its timer — hoisting the billing
+out of the modal closure into a module-level `billTrial()` is what made the
+snapshot bug directly assertable in three lines. Do that for any seam whose bug
+lives inside a 60-second countdown. (3) Next queued seam is the three media
+widgets, and its (b) — `musicAudio` outliving the modal — is the same
+ownership shape as this item's meter, so the `media` Lifecycle subsystem can be
+copied from `js/subscription.js` almost verbatim.

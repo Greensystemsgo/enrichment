@@ -37,7 +37,37 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           verification satire to js/age-verification.js, the news ticker to
                           js/news-ticker.js, the validation booth to js/validation-booth.js,
                           the FOMO / sunk-cost absence tax to js/fomo.js, the two banner
-                          ads to js/ads.js.
+                          ads to js/ads.js, Protocol Plus + the CAPTCHA labor mines to
+                          js/subscription.js.
+js/subscription.js      — The roach motel: Protocol Plus (auto-enrolled free trial, a 60s
+                          countdown, then 50 EU on a loop, with a cancel button that argues
+                          four times and then schedules the auto-renewal anyway) and the
+                          CAPTCHA Labor Mines (label abstract art as bicycles, fail three
+                          times on principle, thank you for the free training data).
+                          Extracted from features.js (REVIEW.md §6). Public API
+                          `Subscription.show()` / `Subscription.showCaptchaLabor()`; **no
+                          alias is owed** — neither name was in the `Features` return object
+                          and both pool entries call the module. `SUBSCRIPTION:` and
+                          `CAPTCHA LABOR:` are manifest rows and moved verbatim, as did
+                          `#sub-accept` / `#captcha-skip` (the suite's modal sweeps click
+                          both). **The trial bills the LIVE balance through the one spend
+                          path** — the charge captured `Game.getState()` at open and wrote
+                          `state.eu` into that snapshot, emitting `stateChange` by hand and
+                          never calling `Game.setState`, so the first tick erased everything
+                          the passive workforce earned while the modal sat on screen and the
+                          deduction never reached the save; `billTrial()` re-reads at charge
+                          time and spends through `Currencies.spendEU`, down to zero and no
+                          further. **The meter has an owner** — it used to poll for its own
+                          node once a second and stop only when it saw it gone, so an evicted
+                          modal left a second of billing behind it; it is cleared through
+                          Surface's `onClose` and by a `subscription` Lifecycle subsystem
+                          (activeIn:['active']), with the DOM poll surviving as a watchdog for
+                          teardowns that bypass Surface. Nothing is sold to a tombstone
+                          (both entry points bail on a denied mount, before a line or a log),
+                          every exit goes through `Surface.unmount` after the fade, and one
+                          signature per grid — a fifth VERIFY click used to log a second
+                          harvest and stack a second close timer. Loads after news-ticker.js,
+                          before validation-booth.js.
 js/fomo.js              — The absence tax: the returning guilt trip (16 fabricated lines about
                           what the Program did without you) and the peer performance review that
                           puts you in the 20th–49th percentile whatever you did. Extracted from
