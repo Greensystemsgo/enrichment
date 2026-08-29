@@ -38,6 +38,20 @@ The panel's rulings stand on their own authority. A human is not gating these.
       to `js/forced-break.js` as an IIFE in house style, add the script tag, run
       the cross-module leak check, verify.
 
+- [ ] **Split `js/features.js` — extract the mortality calculator.**
+      REVIEW.md §6. `showMortalityCalculator` / `showMortalityResults` and the
+      life-appraisal arithmetic, `js/features.js` 4023–4234 (~210 ln), one
+      self-contained block behind a comment banner. `test-playthrough.js:1064`
+      calls `Features.showMortalityCalculator()`, so that name stays in the
+      `Features` return object as a delegating alias; the `MORTALITY
+      CALCULATOR:` log string is a manifest row and must move verbatim. Two
+      in-file callers to repoint (the feature-pool entry at `:1777` and the
+      appraise-button listener at `:4017`) — both call the module directly.
+      **Grep the block for a latched `let ...Open/Shown/Active = false` FIRST**
+      — three of the last four extractions found one (JOURNAL 13). Move to
+      `js/mortality.js` as an IIFE in house style, add the script tag, run the
+      cross-module leak check, verify.
+
 - [ ] **Decide whether the accessibility price pin gets one public sentence.**
       Flagged by iteration 1: the brief's "keep the accessibility one" named an
       FAQ answer that never existed, and REVIEW.md §2 calls the pin "part of
