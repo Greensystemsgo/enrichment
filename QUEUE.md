@@ -28,6 +28,18 @@ The panel's rulings stand on their own authority. A human is not gating these.
       the guard true. Move to `js/leaderboard.js` as an IIFE in house style,
       add the script tag, run the cross-module leak check, verify.
 
+- [ ] **Split `js/features.js` — extract the browser security audit.** REVIEW.md
+      §6. The seam after the leaderboard: `runBrowserAudit` / `showAuditReport` /
+      `showAuditFinding` plus `auditResults`/`auditShown`, `js/features.js`
+      1637–1928 (~290 ln), one self-contained block behind a comment banner.
+      Three internal callers (the audit feature-pool entry at ~4133, the Security
+      page link at ~4910, and `showAuditFinding`'s own "see full report" button)
+      and one external: `test-playthrough.js:1176` calls
+      `Features.showAuditReport()`, so that name must stay in the `Features`
+      return object as a delegating alias. Move to `js/browser-audit.js` as an
+      IIFE in house style, add the script tag, run the cross-module leak check
+      iteration 3 describes, verify.
+
 - [ ] **Decide whether the accessibility price pin gets one public sentence.**
       Flagged by iteration 1: the brief's "keep the accessibility one" named an
       FAQ answer that never existed, and REVIEW.md §2 calls the pin "part of
