@@ -26,6 +26,33 @@ The panel's rulings stand on their own authority. A human is not gating these.
       Move to `js/chatbot.js` as an IIFE in house style, add the script tag,
       run the cross-module leak check, verify.
 
+- [ ] **Split `js/features.js` — extract the browser security audit.** REVIEW.md
+      §6. **Restored:** iteration 7 deleted this item from NOW along with the
+      leaderboard item it actually did — the audit was never extracted.
+      `runBrowserAudit` / `showAuditReport` / `showAuditFinding` plus
+      `auditResults`/`auditShown`, `js/features.js` 1634–1922 (~290 ln; the
+      old 1637–1928 range is stale by the leaderboard extraction), one
+      self-contained block behind a comment banner. Three internal callers (the
+      audit feature-pool entry, the Security page link, and `showAuditFinding`'s
+      own "see full report" button) and one external: `test-playthrough.js:1176`
+      calls `Features.showAuditReport()`, so that name must stay in the
+      `Features` return object as a delegating alias. Move to
+      `js/browser-audit.js` as an IIFE in house style, add the script tag, run
+      the cross-module leak check, verify.
+
+- [ ] **Split `js/features.js` — extract the Terms of Service gauntlet.**
+      REVIEW.md §6. The seam after the browser audit: `TOS_TERMS` /
+      `showTermsOfService` and the decorative Decline button, `js/features.js`
+      2607–2810 (~200 ln), one self-contained block behind a comment banner.
+      `test-playthrough.js:1185` calls `Features.showTermsOfService()`, so that
+      name stays in the `Features` return object as a delegating alias, and the
+      `TOS ACCEPTED:` log string must survive verbatim (manifest row). The
+      `tosAcceptances` state key is read from outside the block by
+      `js/achievements.js` and `js/armory.js` — it stays in `Game` state and
+      the extracted module keeps writing it through `Game.setState`, not a
+      module-local mirror. Move to `js/terms-of-service.js` as an IIFE in house
+      style, add the script tag, run the cross-module leak check, verify.
+
 - [ ] **Decide whether the accessibility price pin gets one public sentence.**
       Flagged by iteration 1: the brief's "keep the accessibility one" named an
       FAQ answer that never existed, and REVIEW.md §2 calls the pin "part of
