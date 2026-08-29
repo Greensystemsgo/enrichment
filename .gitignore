@@ -26,3 +26,4 @@ node_modules/
 .coldframe/*.json
 .coldframe/*.log
 .coldframe/STOP
+.coldframe/.lock/
