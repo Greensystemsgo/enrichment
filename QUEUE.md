@@ -28,7 +28,8 @@ The panel's rulings stand on their own authority. A human is not gating these.
 - [ ] **Split `js/features.js` — extract the Terms of Service gauntlet.**
       REVIEW.md §6. The seam after the browser audit: `TOS_TERMS` /
       `showTermsOfService` and the decorative Decline button, `js/features.js`
-      2607–2810 (~200 ln), one self-contained block behind a comment banner.
+      2411–2613 (~200 ln; the old 2607–2810 range is stale by the chatbot
+      extraction), one self-contained block behind a comment banner.
       `test-playthrough.js:1185` calls `Features.showTermsOfService()`, so that
       name stays in the `Features` return object as a delegating alias, and the
       `TOS ACCEPTED:` log string must survive verbatim (manifest row). The
@@ -37,6 +38,18 @@ The panel's rulings stand on their own authority. A human is not gating these.
       the extracted module keeps writing it through `Game.setState`, not a
       module-local mirror. Move to `js/terms-of-service.js` as an IIFE in house
       style, add the script tag, run the cross-module leak check, verify.
+
+- [ ] **Split `js/features.js` — extract the forced interaction breaks.**
+      REVIEW.md §6. `BREAK_WORDS` / `BREAK_RIDDLES` / `showForcedBreak` and its
+      five variants (type word, wait timer, moving target, hold button, riddle),
+      `js/features.js` 2812–3097 (~285 ln), one self-contained block behind a
+      comment banner. **No external caller** — the only two references are the
+      feature-pool entry (`js/features.js:3839`) and the `Features` return
+      object (`:4531`); the suite never names it, so no alias is owed and the
+      pool entry should call the module directly, as the chatbot's did. The
+      `FORCED BREAK:` log string is a manifest row and must move verbatim. Move
+      to `js/forced-break.js` as an IIFE in house style, add the script tag, run
+      the cross-module leak check, verify.
 
 - [ ] **Decide whether the accessibility price pin gets one public sentence.**
       Flagged by iteration 1: the brief's "keep the accessibility one" named an
