@@ -103,6 +103,44 @@ The panel's rulings stand on their own authority. A human is not gating these.
       an IIFE in house style, add the script tag, run the cross-module leak
       check, verify.
 
+- [ ] **Split `js/features.js` — extract Protocol Plus and the CAPTCHA labor mines.**
+      REVIEW.md §6. Two subscription-economy jokes behind one seam: the
+      auto-enrolled free trial with its 60s countdown and confirm-shaming cancel
+      gauntlet (`showSubscription`), and the RLHF verification grid that always
+      fails your first three attempts (`showCaptchaLabor`), `js/features.js`
+      263–452 (~190 ln). **No external caller and no alias owed** — grepped
+      across `js/`, `index.html`, `test-playthrough.js` and `test-invariants.js`:
+      both names appear ONLY at their definitions and their feature-pool entries
+      (`:2298`, `:2307`); neither is in the `Features` return object. Have the
+      pool entries call the module directly. `SUBSCRIPTION:` and `CAPTCHA LABOR:`
+      are manifest rows and must move verbatim.
+      **Grep the block FIRST for the seven known extraction bug shapes**
+      (JOURNAL 13–21): a latched `let ...Open/Shown/Active = false`; a handler
+      closing over an open-time `Game.getState()` snapshot; an unreleased write
+      to a node the block does not own; two modules writing one state key with
+      different units; a function that both DETECTS and ARMS which something it
+      armed calls back into; work done after a `Surface.mount` that was denied;
+      and an untrusted string reaching `innerHTML`. Three things are already
+      visible from the outside and are part of this item, not follow-ups:
+      (a) **the trial charge is the taxes bug, worse** — `showSubscription`
+      captures `const state = Game.getState()` at open and the countdown does
+      `state.eu = Math.max(0, state.eu - 50); Game.emit('stateChange', state)`,
+      mutating a snapshot in place and never calling `Game.setState`, so the
+      charge rides on a stale balance and skips the save path entirely; it must
+      re-read at charge time and spend through the one spend path
+      (`Currencies.spendEU` / `Game.setState`); (b) **the countdown interval only
+      stops if it sees its own node gone** — it polls
+      `document.getElementById('subscription-modal')` once a second, so a modal
+      evicted from the exclusive `popup` layer leaves a second of charging behind
+      it and nothing owns the timer; give it a Surface `onClose` and a `subscription`
+      Lifecycle subsystem (`activeIn:['active']`) so it never bills a tombstone
+      (iters 18–19 set the precedent — the taxes bubble burst and the plugin nag);
+      (c) both modals open with `existing.remove()` and close with a bare
+      `setTimeout(() => modal.remove(), 300)`, orphaning the Surface registration
+      for `prune()` to sweep, and the fade timer must not outlive the node.
+      Move to `js/subscription.js` as an IIFE in house style, add the script tag,
+      run the cross-module leak check, verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
