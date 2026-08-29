@@ -109,6 +109,48 @@ The panel's rulings stand on their own authority. A human is not gating these.
       the button is gone, the desk still opens and trades, and a save carrying
       a legacy `{btc,eth,doge}` blob still loads.
 
+- [ ] **Split `js/features.js` — extract the slider calibration challenge.**
+      REVIEW.md §6. Fallout lockpicking turned sideways: a target zone that
+      shrinks with narrator phase (24 - 3·phase, floored at 8%), a 1s preview,
+      a 100ms countdown and an accuracy-scaled EU payout — `js/features.js`
+      812–936 (~125 ln) behind one comment banner. **An alias IS owed** —
+      grepped across `js/`, `index.html`, `css/`, `test-playthrough.js` and
+      `test-invariants.js`: the sealed suite calls `Features.showSliderChallenge()`
+      by name (`test-playthrough.js:2648`) and then reads `#slider-challenge-modal`,
+      `#slider-timer` and `#slider-range` off it, so keep a thin delegate on
+      `Features` and point the pool entry (`:1515`) at the module.
+      `SLIDER CHALLENGE:` is a manifest row (two more, `SLIDER TEST [PASS]` is the
+      suite's own) and must move verbatim, as must `#slider-challenge-modal` /
+      `#slider-timer` / `#slider-range` / `#slider-indicator` / `#slider-lock`
+      (the suite's modal sweeps click it) / `#slider-result-area` and the
+      `.slider-track` / `.slider-target-zone` / `.slider-indicator` /
+      `.slider-timer` / `.slider-range-input` / `.slider-result[.success|.failure]`
+      rules css/style.css keys on (6298–6362). **`.toggle-slider` is unrelated
+      — do not touch it.**
+      **Grep the block FIRST for the eight known extraction bug shapes**
+      (JOURNAL 13–26). Four things are already visible from the outside and are
+      part of this item, not follow-ups: (a) **shape six, again** —
+      `UI.logAction('SLIDER CHALLENGE: Calibration test initiated')` is the FIRST
+      line of the function, before the mount, so a denied mount still announces
+      the test onto the tombstone; bail on a null `Surface.mount` before a line,
+      a log or a listener; (b) **the countdown outlives its modal** — the 1000ms
+      `startCountdown` timeout and the 100ms interval are owned by nobody
+      (`modal._timerInterval` is read only by the LOCK IN handler), so a modal
+      evicted from the exclusive `popup` layer keeps writing `timerEl.textContent`
+      ten times a second into a detached node and then fires `resolveChallenge`
+      on it — **paying out EU for a challenge the player can no longer see**;
+      owner + `onClose` + a Lifecycle subsystem, as iters 18–26 did; (c) **the
+      payout is a stale snapshot** — `Game.setState({ eu: state.eu + reward })`
+      adds to the `state` captured when the modal OPENED, so a win rolls the
+      balance back and eats everything the passive workforce earned during the
+      6-second timer (the taxes.js / Protocol Plus shape, iters 22 and 25);
+      re-read at award time; (d) the open path does a bare `modal.remove()` on
+      any existing node and the auto-close does `setTimeout(() => modal.remove(), 300)`,
+      both orphaning the Surface registration for `prune()` — `Surface.unmount`
+      after the fade, fade timer cancelled through `onClose`, and "is one already
+      up?" reads the DOM. Move to `js/slider-challenge.js` as an IIFE in house
+      style, add the script tag, run the cross-module leak check, verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
