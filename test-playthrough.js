@@ -6727,6 +6727,130 @@ async function main() {
     for (const r of botResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.30: Browser audit — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.30: Browser audit module...');
+    const auditModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const modalOf = () => document.getElementById('audit-modal');
+        const wipe = () => {
+            document.querySelectorAll('#audit-modal, .audit-popup').forEach(n => Surface.unmount(n));
+        };
+
+        // ── Three public names, and one delegating alias left behind ──
+        try {
+            wipe();
+            const surface = Object.keys(BrowserAudit).sort().join(',');
+            const aliasKept = typeof Features.showAuditReport === 'function';
+            const featuresClean = typeof Features.runBrowserAudit === 'undefined'
+                && typeof Features.showAuditFinding === 'undefined';
+            if (surface === 'run,showFinding,showReport' && aliasKept && featuresClean)
+                pass('BrowserAudit exposes run/showReport/showFinding; Features keeps only showAuditReport');
+            else fail('BrowserAudit public surface', `surface=${surface} alias=${aliasKept} clean=${featuresClean}`);
+        } catch (e) { fail('BrowserAudit public surface', e.message); }
+
+        // ── run() reads the browser and returns well-formed findings ──
+        try {
+            const findings = await BrowserAudit.run();
+            const known = ['critical', 'high', 'medium', 'low', 'info'];
+            const shaped = findings.every(f => f.category && f.finding && known.includes(f.severity));
+            const fingerprint = findings.some(f => f.category === 'Browser Fingerprint');
+            if (findings.length >= 5 && shaped && fingerprint)
+                pass(`run() returned ${findings.length} shaped findings including the fingerprint reading`);
+            else fail('run() findings', `n=${findings.length} shaped=${shaped} fingerprint=${fingerprint}`);
+        } catch (e) { fail('run() findings', e.message); }
+
+        // ── The report mounts through Surface, one row per finding ──
+        try {
+            wipe();
+            BrowserAudit.showReport();
+            await new Promise(r => setTimeout(r, 500));
+            const m = modalOf();
+            const close = m && m.querySelector('#audit-close');
+            const registered = m && Surface._registry.has(m);
+            const rows = m ? m.querySelectorAll('.audit-item').length : 0;
+            const total = m && m.querySelector('.audit-total');
+            const counted = total && parseInt(total.textContent, 10) === rows;
+            if (m && close && registered && rows >= 5 && counted)
+                pass(`showReport() mounts #audit-modal through Surface with ${rows} findings and a matching count`);
+            else fail('report mounts', `m=${!!m} close=${!!close} registered=${registered} rows=${rows} counted=${counted}`);
+        } catch (e) { fail('report mounts', e.message); }
+
+        // ── A second showReport() while one is up is a no-op, not a stack ──
+        try {
+            BrowserAudit.showReport();
+            await new Promise(r => setTimeout(r, 500));
+            const n = document.querySelectorAll('#audit-modal').length;
+            if (n === 1) pass('a second showReport() while open does not stack a second modal');
+            else fail('no stacking', `modals=${n}`);
+        } catch (e) { fail('no stacking', e.message); }
+
+        // ── THE LATCHED-FLAG REGRESSION ──
+        // The open-check used to be a module-local `auditShown` boolean cleared
+        // only by the close button. The report lives on the EXCLUSIVE popup
+        // layer, so any other centred modal closed it out from under the flag —
+        // and Surface.prune() drops a detached node without firing onClose.
+        // Either path latched it true and the audit was unopenable for the rest
+        // of the session. The check reads the DOM now.
+        try {
+            const m = modalOf();
+            if (m) m.remove();              // behind Surface's back
+            Surface._prune();               // registry forgets it, no onClose
+            BrowserAudit.showReport();
+            await new Promise(r => setTimeout(r, 500));
+            const reopened = !!modalOf();
+            if (reopened) pass('reopens after a teardown that bypassed the close button (no latched flag)');
+            else fail('reopen after silent teardown', 'showReport() was a no-op — the open-check went stale');
+        } catch (e) { fail('reopen after silent teardown', e.message); }
+
+        // ── Closing deregisters, and the report can be opened again ──
+        try {
+            const m = modalOf();
+            m.querySelector('#audit-close').click();
+            await new Promise(r => setTimeout(r, 400));
+            const gone = !modalOf();
+            const deregistered = !Surface._registry.has(m);
+            BrowserAudit.showReport();
+            await new Promise(r => setTimeout(r, 500));
+            const reopened = !!modalOf();
+            wipe();
+            if (gone && deregistered && reopened)
+                pass('close removes the modal, deregisters it from Surface, and the audit can return');
+            else fail('close/reopen', `gone=${gone} dereg=${deregistered} reopened=${reopened}`);
+        } catch (e) { fail('close/reopen', e.message); }
+
+        // ── A single finding surfaces as an ambient popup with the escape hatch ──
+        try {
+            wipe();
+            BrowserAudit.showFinding({ category: 'Test', severity: 'high', finding: 'A single finding, surfaced alone.' });
+            await new Promise(r => setTimeout(r, 100));
+            const p = document.querySelector('.audit-popup');
+            const body = p && p.querySelector('.audit-popup-body');
+            const viewAll = p && p.querySelector('.audit-view-all');
+            const registered = p && Surface._registry.has(p);
+            const ok = p && body && body.textContent.includes('surfaced alone') && viewAll && registered;
+            if (p) p.querySelector('.audit-popup-close').click();
+            await new Promise(r => setTimeout(r, 400));
+            const dismissed = !document.querySelector('.audit-popup');
+            wipe();
+            if (ok && dismissed)
+                pass('showFinding() mounts an ambient popup with a VIEW ALL hatch and dismisses cleanly');
+            else fail('single finding popup', `mounted=${!!p} registered=${registered} dismissed=${dismissed}`);
+        } catch (e) { fail('single finding popup', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`BROWSER AUDIT MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Browser audit tests: ${auditModuleResults.filter(r => r.ok).length} passed, ${auditModuleResults.filter(r => !r.ok).length} failed out of ${auditModuleResults.length}`);
+    for (const r of auditModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

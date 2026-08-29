@@ -385,3 +385,36 @@ both the module and the test. Use `Surface.unmount(node)`. (2) Refills are not
 free of consequence: check that the item you are deleting from NOW is the item
 you did. (3) Next queued seam is the restored browser security audit (~290 ln,
 `Features.showAuditReport` must stay exported).
+
+
+## 13 — 2026-08-29 — cut — Split js/features.js: extract the browser security audit
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 535fd03 — the forced-break
+seam; also repointed the ToS item's line range, stale by the chatbot
+extraction). Then moved the browser security audit out of `js/features.js`
+(4,541 -> 4,271 ln) into `js/browser-audit.js` (313 ln): the twelve readings,
+the report modal and the single-finding ambient popup, as
+`BrowserAudit.run()/showReport()/showFinding(f)`. One alias stays —
+`Features.showAuditReport`, because the suite calls it there — while the
+feature-pool entry and the Security footer link call `BrowserAudit` directly.
+Leak check clean both ways; the block's only globals are
+Surface/UI/Narrator/Pages. **Fixed inside the item:** `auditShown` was the same
+latched-flag shape iters 6/8 hit, and worse here — the report sits on the
+EXCLUSIVE `popup` layer, so ANY other centred modal closed the node without
+clearing the flag and the audit was dead for the session (the suite's own
+`clearModals()` did exactly that at line 1171). The check reads the DOM now
+(`liveReport()`), and both teardown paths go through `Surface.unmount`.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 147s.
+Sealed invariants 13 passed / 0 failed; new Phase 8.30 block **7 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '\[FAIL\]'` = 0,
+exit 0. Manifest ceiling unchanged at 288 — the new log string is `BROWSER AUDIT
+MODULE TEST`, which cannot satisfy the `SECURITY AUDIT:` row by substring.
+**Result:** DONE
+**Next:** (1) Three of the last four extractions found the same bug: a
+module-local "am I open?" boolean that Surface can invalidate silently. The two
+remaining seams (ToS, forced breaks) should be checked for it FIRST — grep the
+block for a `let ...Open/Shown/Active = false` before moving anything. (2) The
+`popup` layer is exclusive, which makes the flag bug reachable through normal
+play, not just teardown edge cases — any popup-layer window with a boolean is
+already broken. (3) Next queued seam is the Terms of Service gauntlet
+(`js/features.js` 2141–2343 after this extraction; the queue's 2411–2613 range
+is now stale again by 270 lines).

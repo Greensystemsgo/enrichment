@@ -29,7 +29,16 @@ js/ui.js                — DOM manipulation, animations, button chaos
 js/popups.js            — Cookie consent, ads, 6 categorized fact modals
 js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js,
                           the Enrichment Exchange to js/stock-market.js, the leaderboard to js/leaderboard.js,
-                          the customer-service chatbot to js/chatbot.js.
+                          the customer-service chatbot to js/chatbot.js, the browser security audit to
+                          js/browser-audit.js.
+js/browser-audit.js     — The browser security audit: twelve genuine readings through standard APIs (permissions,
+                          WebGL/screen/CPU fingerprint, battery, DNT), reported with the severity theatre of a paid
+                          pentest. Extracted from features.js (REVIEW.md §6). Public API `BrowserAudit.run()` /
+                          `showReport()` / `showFinding(f)`; `Features.showAuditReport` stays as a delegating alias
+                          because the sealed suite calls it by that name. The `SECURITY AUDIT:` log string and the
+                          `#audit-close` selector are load-bearing and moved verbatim. Its "is the report up?" check
+                          reads the DOM, never a latched flag — the report sits on the EXCLUSIVE popup layer, so any
+                          other centred modal closes it out from under a boolean. Loads before chatbot.js.
 js/chatbot.js           — AI customer service: two potatoes and some wire. The three agents, their canned
                           escalating uselessness and the ambient widget. Extracted from features.js
                           (REVIEW.md §6). Public API is one name, `Chatbot.show()` — no outside caller ever
