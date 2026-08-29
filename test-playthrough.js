@@ -6851,6 +6851,131 @@ async function main() {
     for (const r of auditModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.31: Terms of Service — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.31: Terms of Service module...');
+    const tosSaved = await page.evaluate(() => Game.getState().tosAcceptances || 0);
+    const tosModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const modalOf = () => {
+            const btn = document.getElementById('tos-accept');
+            return btn ? btn.closest('.feature-modal') : null;
+        };
+        const wipe = () => {
+            document.querySelectorAll('.feature-modal').forEach(n => Surface.unmount(n) || n.remove());
+        };
+        const open = async () => { wipe(); TermsOfService.show(); await new Promise(r => setTimeout(r, 150)); return modalOf(); };
+
+        // ── One module, three names; three delegating aliases left behind ──
+        try {
+            const surface = Object.keys(TermsOfService).sort().join(',');
+            const aliased = typeof Features.showTermsOfService === 'function'
+                && Features._TOS_TERMS === TermsOfService.terms()
+                && Features._TOS_VERSIONS === TermsOfService.versions();
+            if (surface === 'show,terms,versions' && aliased)
+                pass('TermsOfService exposes show/terms/versions; Features keeps the three aliases the suite calls');
+            else fail('TermsOfService public surface', `surface=${surface} aliased=${aliased}`);
+        } catch (e) { fail('TermsOfService public surface', e.message); }
+
+        // ── show() mounts a signable document through Surface ──
+        try {
+            Game.setState({ tosAcceptances: 4 });
+            const m = await open();
+            const registered = m && Surface._registry.has(m);
+            const clauses = m ? m.querySelectorAll('.feature-content > div > div[style*="border-left"]').length : 0;
+            const decline = m && m.querySelector('#tos-decline');
+            const warning = m && m.querySelector('#tos-warning');
+            // 1 + floor(4/2) = 3, capped at 3
+            if (m && registered && decline && warning && clauses === 3)
+                pass(`show() mounts the agreement through Surface with ${clauses} clauses, an Accept and a Decline`);
+            else fail('tos mounts', `m=${!!m} registered=${registered} clauses=${clauses} decline=${!!decline}`);
+        } catch (e) { fail('tos mounts', e.message); }
+
+        // ── The Decline button is decorative, and provably so ──
+        try {
+            const m = modalOf();
+            const before = Game.getState().tosAcceptances || 0;
+            const seen = [];
+            for (let i = 0; i < 3; i++) {
+                m.querySelector('#tos-decline').click();
+                seen.push(m.querySelector('#tos-warning').textContent);
+            }
+            await new Promise(r => setTimeout(r, 50));
+            const after = Game.getState().tosAcceptances || 0;
+            const stillUp = !!modalOf();
+            const escalates = new Set(seen).size === 3;
+            const shown = m.querySelector('#tos-warning').style.display === 'block';
+            if (after === before && stillUp && escalates && shown)
+                pass('declining three times changes nothing, closes nothing, and argues back with a different line each time');
+            else fail('decline is decorative', `before=${before} after=${after} up=${stillUp} escalates=${escalates}`);
+        } catch (e) { fail('decline is decorative', e.message); }
+
+        // ── Accepting writes the shared tally through Game.setState ──
+        try {
+            const m = modalOf();
+            const before = Game.getState().tosAcceptances || 0;
+            m.querySelector('#tos-accept').click();
+            await new Promise(r => setTimeout(r, 500));
+            const after = Game.getState().tosAcceptances || 0;
+            const gone = !modalOf();
+            const deregistered = !Surface._registry.has(m);
+            if (after === before + 1 && gone && deregistered)
+                pass('accepting increments tosAcceptances in Game state, closes the modal and deregisters it from Surface');
+            else fail('accept', `before=${before} after=${after} gone=${gone} dereg=${deregistered}`);
+        } catch (e) { fail('accept', e.message); }
+
+        // ── THE DOUBLE-SIGNATURE REGRESSION ──
+        // One document, one signature. The accept handler had no guard, so a
+        // double-click billed the tally twice and logged TOS ACCEPTED twice.
+        try {
+            const m = await open();
+            const before = Game.getState().tosAcceptances || 0;
+            const btn = m.querySelector('#tos-accept');
+            btn.click(); btn.click(); btn.click();
+            await new Promise(r => setTimeout(r, 500));
+            const after = Game.getState().tosAcceptances || 0;
+            if (after === before + 1) pass('three fast clicks on I ACCEPT sign the document once, not three times');
+            else fail('one signature per document', `before=${before} after=${after}`);
+        } catch (e) { fail('one signature per document', e.message); }
+
+        // ── THE STALE-SNAPSHOT REGRESSION ──
+        // The handler used to increment from the state snapshot taken when the
+        // modal opened, so anything that touched tosAcceptances while the
+        // document sat on screen was silently reverted on Accept.
+        try {
+            const m = await open();
+            Game.setState({ tosAcceptances: 9 });      // something else moves the tally
+            m.querySelector('#tos-accept').click();
+            await new Promise(r => setTimeout(r, 500));
+            const after = Game.getState().tosAcceptances || 0;
+            if (after === 10) pass('Accept increments the CURRENT tally (9 -> 10), not the one captured at open time');
+            else fail('stale snapshot', `expected 10, got ${after}`);
+        } catch (e) { fail('stale snapshot', e.message); }
+
+        // ── Nothing of the document is left in features.js ──
+        try {
+            const leaked = ['TOS_TERMS', 'TOS_VERSIONS', 'showTermsOfServiceModal']
+                .filter(k => typeof Features[k] !== 'undefined');
+            if (leaked.length === 0)
+                pass('features.js exports no internals of the agreement — only the three named aliases');
+            else fail('no leakage', `leaked=${leaked.join(',')}`);
+        } catch (e) { fail('no leakage', e.message); }
+
+        wipe();
+        for (const r of results) {
+            UI.logAction(`TERMS MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    await page.evaluate((n) => Game.setState({ tosAcceptances: n }), tosSaved);
+
+    console.log(`    Terms of Service tests: ${tosModuleResults.filter(r => r.ok).length} passed, ${tosModuleResults.filter(r => !r.ok).length} failed out of ${tosModuleResults.length}`);
+    for (const r of tosModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

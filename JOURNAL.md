@@ -418,3 +418,37 @@ play, not just teardown edge cases — any popup-layer window with a boolean is
 already broken. (3) Next queued seam is the Terms of Service gauntlet
 (`js/features.js` 2141–2343 after this extraction; the queue's 2411–2613 range
 is now stale again by 270 lines).
+
+## 14 — 2026-08-29 — cut — Split js/features.js: extract the Terms of Service gauntlet
+**Did:** Refilled NOW 3 -> 4 first (separate commit — the mortality-calculator
+seam). Then moved the ToS gauntlet out of `js/features.js` (4,271 -> 4,078 ln)
+into `js/terms-of-service.js` (243 ln): the 39-clause house pool, the seven
+model-drafted agreements and the decorative Decline button, as
+`TermsOfService.show()/terms()/versions()`. Three aliases stay in `Features`
+(`showTermsOfService`, `_TOS_TERMS`, `_TOS_VERSIONS`) because the suite reaches
+all three by name; the feature-pool entry calls the module directly.
+`TOS ACCEPTED:` and the three `#tos-*` selectors moved verbatim; `tosAcceptances`
+stays in Game state (achievements.js and armory.js read it) and is written
+through `Game.setState`. **The latched-flag grep JOURNAL 13 asked for came back
+empty — but two other bugs did not.** Fixed inside the item: (1) Accept
+incremented the tally from the snapshot taken when the modal OPENED, so anything
+that moved `tosAcceptances` while the document sat on screen was silently
+reverted on signature — it re-reads `Game.getState()` at click time now; (2) no
+guard on the accept handler, so a double-click billed twice and logged
+`TOS ACCEPTED` twice — a `signed` latch makes it one signature per document.
+Adjacent: the close path deregisters through `Surface.unmount`.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 162s.
+Sealed invariants 13 passed / 0 failed ("All promises intact"); new Phase 8.31
+block **7 passed / 0 failed**; playthrough OVERALL 288/288 (100.0%),
+`grep -c '\[FAIL\]'` = 0, exit 0. Manifest ceiling unchanged at 288 — the new log
+string is `TERMS MODULE TEST`, which cannot satisfy the `TOS ACCEPTED:` row by
+substring.
+**Result:** DONE
+**Next:** (1) The latched-flag shape was NOT the bug this time; the shape that
+bit instead is **a handler closing over `Game.getState()` from open time**. Any
+modal that lives longer than a tick and then writes shared state has it. Worth a
+grep across the other modals before the next extraction. (2) A dead
+`#tos-accept-btn` selector in three of the suite's `clearModals()` arrays is
+queued to BACKLOG, not fixed — it never matched anything and landing it would
+cost a second 162s gate run. (3) Next queued seam is the forced interaction
+breaks (`js/features.js` 2348–2634, no external caller, no alias owed).

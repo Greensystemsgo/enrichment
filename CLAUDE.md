@@ -30,7 +30,21 @@ js/popups.js            — Cookie consent, ads, 6 categorized fact modals
 js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js,
                           the Enrichment Exchange to js/stock-market.js, the leaderboard to js/leaderboard.js,
                           the customer-service chatbot to js/chatbot.js, the browser security audit to
-                          js/browser-audit.js.
+                          js/browser-audit.js, the Terms of Service
+                          gauntlet to js/terms-of-service.js.
+js/terms-of-service.js  — The Terms of Service gauntlet: the 39-clause house pool plus seven complete
+                          agreements drafted in their own voices by the model panel, served one at random,
+                          and the Decline button that argues with you and declines nothing. Extracted from
+                          features.js (REVIEW.md §6). Public API `TermsOfService.show()` / `terms()` /
+                          `versions()`; `Features.showTermsOfService`, `_TOS_TERMS` and `_TOS_VERSIONS` stay
+                          as delegating aliases because the sealed suite reaches all three by those names.
+                          The `TOS ACCEPTED:` log string and the `#tos-accept`/`#tos-decline` selectors are
+                          load-bearing and moved verbatim. The acceptance tally `tosAcceptances` is READ
+                          FROM OUTSIDE (achievements.js, armory.js's compliance gate) so it stays in Game
+                          state, is written through `Game.setState`, and is RE-READ at click time — never
+                          incremented from the snapshot taken when the modal opened. One signature per
+                          document (a `signed` guard); Accept deregisters through `Surface.unmount`.
+                          Loads after stock-market.js, before features.js.
 js/browser-audit.js     — The browser security audit: twelve genuine readings through standard APIs (permissions,
                           WebGL/screen/CPU fingerprint, battery, DNT), reported with the severity theatre of a paid
                           pentest. Extracted from features.js (REVIEW.md §6). Public API `BrowserAudit.run()` /

@@ -11,28 +11,13 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the Terms of Service gauntlet.**
-      REVIEW.md §6. The seam after the browser audit: `TOS_TERMS` /
-      `showTermsOfService` and the decorative Decline button, `js/features.js`
-      2140–2343 (~200 ln; earlier ranges are stale — the browser-audit
-      extraction moved it up another 270 lines), one self-contained block behind
-      a comment banner.
-      `test-playthrough.js:1185` calls `Features.showTermsOfService()`, so that
-      name stays in the `Features` return object as a delegating alias, and the
-      `TOS ACCEPTED:` log string must survive verbatim (manifest row). The
-      `tosAcceptances` state key is read from outside the block by
-      `js/achievements.js` and `js/armory.js` — it stays in `Game` state and
-      the extracted module keeps writing it through `Game.setState`, not a
-      module-local mirror. Move to `js/terms-of-service.js` as an IIFE in house
-      style, add the script tag, run the cross-module leak check, verify.
-
 - [ ] **Split `js/features.js` — extract the forced interaction breaks.**
       REVIEW.md §6. `BREAK_WORDS` / `BREAK_RIDDLES` / `showForcedBreak` and its
       five variants (type word, wait timer, moving target, hold button, riddle),
-      `js/features.js` 2812–3097 (~285 ln), one self-contained block behind a
-      comment banner. **No external caller** — the only two references are the
-      feature-pool entry (`js/features.js:3839`) and the `Features` return
-      object (`:4531`); the suite never names it, so no alias is owed and the
+      `js/features.js` 2348–2634 (~286 ln; ranges repointed after the ToS
+      extraction), one self-contained block behind a comment banner. **No
+      external caller** — the only two references are the feature-pool entry
+      (`js/features.js:3376`) and the `Features` return object (`:4068`); the suite never names it, so no alias is owed and the
       pool entry should call the module directly, as the chatbot's did. The
       `FORCED BREAK:` log string is a manifest row and must move verbatim. Move
       to `js/forced-break.js` as an IIFE in house style, add the script tag, run
@@ -82,6 +67,17 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       invasive concessions you click through by habit; Phase 7 produces the
       timestamps.
 
+- [ ] **Dead `#tos-accept-btn` selector in the suite's modal sweeps.**
+      Found in iter 10 while grepping ToS references. `test-playthrough.js`
+      lists `'#tos-accept-btn'` in three `clearModals()` selector arrays
+      (`:523`, `:906`, `:1022`); the real id is `#tos-accept` and always has
+      been (line 1183 says so in a comment), so those three entries have never
+      matched anything. Harmless — the sweep removes the whole `.feature-modal`
+      by other means — but it is a lie in the test file. **Queued rather than
+      fixed** because it is a change to the sealed-adjacent suite with no
+      behavioural effect, and re-running the gate to land three dead-string
+      deletions costs 162s that the ToS extraction had already spent.
+
 - [ ] **`Surface.prune()` swallows `onClose`.** Found in iter 6 while extracting
       the stock market. `prune()` deletes a detached/de-activated node from the
       registry without firing its `onClose` hook, so every window that keeps
@@ -100,6 +96,28 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/features.js` — extracted the Terms of Service gauntlet** (iter 10,
+      cut). `js/features.js` 4,271 -> 4,078 ln; the 39-clause house pool, the
+      seven model-drafted agreements (`TOS_VERSIONS`) and the decorative Decline
+      button moved to `js/terms-of-service.js` (243 ln) as
+      `TermsOfService.show()` / `terms()` / `versions()`. Three delegating
+      aliases stay in `Features` — `showTermsOfService`, `_TOS_TERMS`,
+      `_TOS_VERSIONS` — because the suite reaches all three by those names; the
+      feature-pool entry calls `TermsOfService.show()` directly. `TOS ACCEPTED:`
+      and the `#tos-accept`/`#tos-decline`/`#tos-warning` selectors moved
+      verbatim. Leak check clean both ways; the block's only globals are
+      Game/Surface/Narrator/UI. **No latched flag here** (the grep JOURNAL 13
+      asked for came back empty) — but two other bugs did, and were fixed inside
+      the item: (1) Accept incremented `tosAcceptances` from the state snapshot
+      taken when the modal OPENED, so anything that moved the shared tally while
+      the document sat on screen was silently reverted on signature; it re-reads
+      `Game.getState()` at click time now. (2) The accept handler had no guard,
+      so a double-click billed the tally twice and logged `TOS ACCEPTED` twice —
+      a `signed` latch makes it one signature per document. Adjacent fix: the
+      close path deregisters through `Surface.unmount` instead of orphaning a
+      registry entry. New Phase 8.31 block, 7 assertions; two of them fail
+      against the old code.
 
 - [x] **Split `js/features.js` — extracted the browser security audit** (iter 9,
       cut). `js/features.js` 4,541 -> 4,271 ln; the twelve readings
