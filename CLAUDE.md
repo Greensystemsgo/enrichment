@@ -35,7 +35,30 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           js/forced-break.js, the mortality calculator to js/mortality.js, the fake
                           plugin popup + ad-block shakedown to js/plugin-popup.js, the age
                           verification satire to js/age-verification.js, the news ticker to
-                          js/news-ticker.js, the validation booth to js/validation-booth.js.
+                          js/news-ticker.js, the validation booth to js/validation-booth.js,
+                          the FOMO / sunk-cost absence tax to js/fomo.js.
+js/fomo.js              — The absence tax: the returning guilt trip (16 fabricated lines about
+                          what the Program did without you) and the peer performance review that
+                          puts you in the 20th–49th percentile whatever you did. Extracted from
+                          features.js (REVIEW.md §6). Public API `Fomo.showReturning(data)` /
+                          `Fomo.showPeerComparison()`; **no alias is owed** — `showFomoReturning`
+                          was named only by the `Game.on('returning', …)` wiring in features.js
+                          `init()` and `showPeerComparison` only by its pool entry and the
+                          `Features` return object; the suite reaches the guilt trip by EMITTING
+                          `'returning'`, never by name. `FOMO:` and `PEER COMPARISON:` are manifest
+                          rows and moved verbatim. **The guilt trip must not arrive after the game
+                          is over:** it waits 3000ms before mounting, and the old code read
+                          `Game.isTerminalPhase7()` once, at EMIT time — so a walk-away inside that
+                          window still got a narrator line and a `FOMO:` log against the tombstone
+                          while the Surface suppressor denied the modal itself. The guard is re-read
+                          at mount, and the pending timer has an owner: a `fomo` Lifecycle subsystem
+                          (activeIn:['active']) whose suspend cancels it. Only ONE guilt trip is
+                          ever pending — `'returning'` is an event and nothing upstream promises it
+                          fires once. Both modals used inline `onclick="…remove()"` buttons that
+                          tore the node out from under its Surface registration; both now fade and
+                          then `Surface.unmount`, with the fade timer cancelled through `onClose` so
+                          it cannot outlive an evicted node. Loads after validation-booth.js, before
+                          features.js.
 js/validation-booth.js  — The validation booth: twenty-six absurd compliments, the 150-particle
                           confetti burst and the fine print explaining the compliment is
                           non-transferable and carries no monetary value. Extracted from

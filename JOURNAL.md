@@ -743,3 +743,40 @@ with the return value. The remaining seams (FOMO, the ad pool) are both listed
 as instances. (3) Next queued seam is the FOMO / sunk-cost guilt trip
 (`js/features.js` 1,332–1,449 after this extraction; the queue's 1707–1824 range
 is stale by ~375 lines, as is the ad pool's).
+
+## 23 — 2026-08-29 — cut — Split js/features.js: extract the FOMO / sunk-cost guilt trip
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 46135cc — the media-widget
+seam: the YouTube StumbleUpon, the music player and the 90s banner). Then moved
+the 16 absence-tax lines, the returning guilt trip and the peer performance
+review out of `js/features.js` (2,549 -> 2,435 ln) into `js/fomo.js` (208 ln) as
+`Fomo.showReturning()` / `Fomo.showPeerComparison()`; no alias owed — the
+`'returning'` wiring in `init()` and the pool entry call the module, and the
+suite reaches FOMO by emitting the event. **The queue's named bug:** the guilt
+trip read `Game.isTerminalPhase7()` at EMIT time and then waited 3000ms, so a
+walk-away inside that window got a narrator line and a `FOMO:` log on the
+tombstone while the Surface suppressor denied the modal. The guard is re-read at
+mount, and the pending timer now has an owner — a `fomo` Lifecycle subsystem
+(activeIn:['active']) whose suspend cancels it outright. **Also fixed inside the
+item:** both modals tore down through an inline `onclick="…remove()"`, orphaning
+the Surface registration for `prune()`; both now fade and then `Surface.unmount`,
+with the fade timer cancelled by Surface's `onClose` so it cannot outlive an
+evicted node. Only one guilt trip can be pending — `'returning'` is an event and
+nothing upstream promises it fires once.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 219s.
+Sealed invariants: "All promises intact."; new Phase 8.40 block **8 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `ABSENCE MODULE TEST`,
+checked programmatically against all 175 manifest `pattern:` values, and so were
+all 24 assertion NAMES as they appear in the logged line (none collide).
+**Result:** DONE
+**Next:** (1) **The log collector has two feeds and they disagree.** First gate
+run was green overall but my two "logs exactly once" assertions read +2:
+`_testLogCollector` is fed by a MutationObserver AND by a monkey-patched
+`UI.logAction` that dedupes on exact text, so a line whose text VARIES (a
+percentile, a minute count) lands twice while a fixed one lands once. Iters
+20–22 only ever counted fixed strings, which is why this never showed. The
+helper now counts only observer rows (they carry the `[HH:MM:SS]` stamp); copy
+that helper, not the older ones. (2) Same lesson as iter 22's rAF spy, one level
+up: a shared instrument measures everything, so filter it to your subject before
+asserting a count. (3) Next queued seam is the fake ad pool (`js/features.js`
+580–780, still accurate — the cut was below it).

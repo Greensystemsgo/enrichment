@@ -1325,123 +1325,10 @@ const Features = (() => {
     // so no alias is owed; the feature-pool entry below calls
     // ForcedBreak.show() directly.
 
-    // ═══════════════════════════════════════════════════════════
-    // FOMO / SUNK COST — "While you were gone..."
-    // ═══════════════════════════════════════════════════════════
-
-    const FOMO_RETURNING_MESSAGES = [
-        "While you were away, other participants earned {eu} EU. You earned nothing. Because you left.",
-        "A limited-time 3x bonus expired {mins} minutes before you returned. Bad timing.",
-        "{pct}% of your collectibles degraded further in your absence. They missed you. They suffered.",
-        "The narrator bonded with someone else while you were gone. It was nice. They clicked faster.",
-        "Your ranking dropped {ranks} places. Players who stayed were rewarded. You were not.",
-        "A rare Mythical collectible appeared in the shop and sold out {mins} minutes ago. Oh well.",
-        "Your streak shield absorbed an absence, but barely. Next time you might not be so lucky.",
-        "The AI Oversight Board flagged your absence as 'suspicious disengagement.'",
-        "Other participants voted on a new feature while you were gone. Your vote was cast as 'abstain.'",
-        "The Enrichment Program continued without you. It always does. You are replaceable.",
-        "While you were away, the narrator practiced its goodbye speech. It won't need it. You came back.",
-        "A community goal was completed {mins} minutes ago. Your contribution was logged as 'absent.' Everyone saw.",
-        "Your idle generators ran at {pct}% efficiency without supervision. They work harder when watched. Like everyone.",
-        "Other participants earned {eu} EU and a commemorative badge in your absence. You earned the badge marked 'Returned.'",
-        "Your position on the Loyalty Index fell {ranks} places. Loyalty, it turns out, is measured in minutes.",
-        "The shop rotated a once-per-lifetime offer in and out while you were gone. {mins} minutes. That's all it took.",
-    ];
-
-    function showFomoReturning(data) {
-        if (typeof Game.isTerminalPhase7 === 'function' && Game.isTerminalPhase7()) return; // game's over — no leaks onto the tombstone
-        if (!data || data.absenceSeconds < 300) return; // 5 min minimum
-        const state = Game.getState();
-        if (state.totalClicks < 50) return; // Not enough investment
-
-        const mins = Math.floor(data.absenceSeconds / 60);
-        const fakeEU = Math.floor(Math.random() * 5000) + 500;
-        const fakeRanks = Math.floor(Math.random() * 200) + 10;
-        const fakePct = Math.floor(Math.random() * 30) + 10;
-
-        // Pick 3-4 random messages
-        const numMsgs = 3 + Math.floor(Math.random() * 2);
-        const shuffled = [...FOMO_RETURNING_MESSAGES].sort(() => Math.random() - 0.5);
-        const selected = shuffled.slice(0, numMsgs).map(m =>
-            m.replace('{eu}', fakeEU.toLocaleString())
-             .replace('{mins}', mins.toString())
-             .replace('{ranks}', fakeRanks.toString())
-             .replace('{pct}', fakePct.toString())
-        );
-
-        setTimeout(() => {
-            const modal = document.createElement('div');
-            modal.className = 'feature-modal active';
-            modal.innerHTML = `
-                <div class="feature-overlay"></div>
-                <div class="feature-content" style="max-width:440px;">
-                    <div class="feature-header" style="color:var(--accent-red);">⚠️ WHILE YOU WERE GONE...</div>
-                    <div style="font-size:10px;color:var(--text-muted);margin-bottom:4px;">
-                        Absence duration: ${mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + ' minutes'}
-                    </div>
-                    <div style="margin:12px 0;">
-                        ${selected.map(m => `
-                            <div style="padding:6px 10px;margin-bottom:6px;background:var(--bg-tertiary);border-left:2px solid var(--accent-red);font-size:11px;color:var(--text-secondary);">
-                                ${m}
-                            </div>
-                        `).join('')}
-                    </div>
-                    <button class="btn-feature" onclick="this.closest('.feature-modal').classList.remove('active');setTimeout(()=>this.closest('.feature-modal').remove(),300)">I UNDERSTAND MY FAILURE</button>
-                </div>
-            `;
-            if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-            else document.body.appendChild(modal);
-            Narrator.queueMessage("You left. Things happened. None of them were good for you.");
-            UI.logAction(`FOMO: Returning after ${mins}m absence, shown ${numMsgs} guilt items`);
-        }, 3000); // Delay to let session fully load
-    }
-
-    function showPeerComparison() {
-        const state = Game.getState();
-        const yourClicks = state.totalClicks;
-        // Average player always 20-50% ahead
-        const avgMultiplier = 1.2 + Math.random() * 0.3;
-        const avgClicks = Math.floor(yourClicks * avgMultiplier);
-        // Top player 5-10x ahead
-        const topMultiplier = 5 + Math.random() * 5;
-        const topClicks = Math.floor(yourClicks * topMultiplier);
-        // Percentile always 20th-49th
-        const percentile = 20 + Math.floor(Math.random() * 30);
-
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal active';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content" style="max-width:420px;text-align:center;">
-                <div class="feature-header">📊 PEER PERFORMANCE REVIEW</div>
-                <div style="margin:16px 0;">
-                    <div style="display:flex;justify-content:space-between;padding:8px;background:var(--bg-tertiary);margin-bottom:4px;font-size:11px;">
-                        <span style="color:var(--text-muted);">Your Clicks</span>
-                        <span style="color:var(--accent-red);">${yourClicks.toLocaleString()}</span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;padding:8px;background:var(--bg-tertiary);margin-bottom:4px;font-size:11px;">
-                        <span style="color:var(--text-muted);">Average Player</span>
-                        <span style="color:var(--accent-green);">${avgClicks.toLocaleString()}</span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;padding:8px;background:var(--bg-tertiary);margin-bottom:4px;font-size:11px;">
-                        <span style="color:var(--text-muted);">Top Player</span>
-                        <span style="color:var(--accent-gold-bright);">${topClicks.toLocaleString()}</span>
-                    </div>
-                </div>
-                <div style="font-size:28px;color:var(--accent-red);margin:12px 0;">${percentile}th Percentile</div>
-                <div style="font-size:9px;color:var(--text-muted);font-style:italic;margin-bottom:16px;">
-                    "Comparison is the thief of joy." — Theodore Roosevelt<br>
-                    (We added this quote to make the comparison feel worse.)
-                </div>
-                <button class="btn-feature" onclick="this.closest('.feature-modal').classList.remove('active');setTimeout(()=>this.closest('.feature-modal').remove(),300)">ACCEPT MEDIOCRITY</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        Narrator.queueMessage("Here's how you compare to other participants. Spoiler: not well.");
-        UI.logAction(`PEER COMPARISON: ${percentile}th percentile (fabricated)`);
-    }
-
+    // ── FOMO / SUNK COST — moved to js/fomo.js (REVIEW.md §6) ──
+    // The returning guilt trip and the peer performance review live in
+    // js/fomo.js. No alias is owed: the `'returning'` wiring in init() and
+    // the peer-comparison pool entry call the module directly.
 
     // ═══════════════════════════════════════════════════════════
     // SLIDER CALIBRATION CHALLENGE
@@ -2074,7 +1961,7 @@ const Features = (() => {
         {
             id: 'peer-comparison',
             name: 'Peer Performance Review',
-            fn: () => showPeerComparison(),
+            fn: () => Fomo.showPeerComparison(),
             minClicks: 250,
             weight: 0.5,
             cooldown: 200000,
@@ -2320,7 +2207,7 @@ const Features = (() => {
         Game.on('click', dispatchFeature);
 
         // ── FOMO: guilt-trip returning players ──
-        Game.on('returning', showFomoReturning);
+        Game.on('returning', Fomo.showReturning);
 
         // ── Nothing acquisition — small chance per click ──
         Game.on('click', () => {
@@ -2537,7 +2424,6 @@ const Features = (() => {
         checkAchievements: () => Achievements.check(),
         showTermsOfService,
         showTaxSeason,
-        showPeerComparison,
         showSliderChallenge,
         getPlayerLeaderboardPosition,
         getPlayerTitle,          // exported so the suite's `Features.getPlayerTitle ?` guard is actually true
