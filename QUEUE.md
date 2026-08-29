@@ -11,34 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the news ticker.**
-      REVIEW.md §6. The persistent scrolling headline bar: `TICKER_HEADLINES`
-      (33 satirical lines), `NEWS_FEEDS` and its 1-hour localStorage cache
-      (`getCachedNews`/`setCachedNews`/`fetchLiveHeadlines`), `renderTicker` and
-      `showNewsTicker`, `js/features.js` 1802–1954 (~152 ln) behind its own
-      comment banner. **No external caller and no alias owed** — grepped across
-      `js/`, `index.html`, `css/` and both test files: `showNewsTicker` is named
-      only by the feature-pool entry (`:3058`), the 3s boot timer in `init()`
-      (`:3377`) and the `Features` return object (`:3581`); the suite matches the
-      `NEWS TICKER` manifest row on the log string alone. Drop it from the return
-      object and have both internal callers call the module directly. The
-      `NEWS TICKER:` log string is a manifest row and must move verbatim, as must
-      the `#news-ticker` id and the `.news-ticker*` class names CSS keys on
-      (`css/style.css` 5124–5175, including the three Phase-7 pause rules).
-      **Grep the block FIRST for the four known extraction bug shapes**
-      (JOURNAL 13–16): a latched `let ...Open/Shown/Active = false`, a handler
-      closing over an open-time `Game.getState()` snapshot, an unreleased write to
-      a node the block does not own, and two modules writing one state key with
-      different units. One thing is already visible from the outside and is part
-      of this item, not a follow-up: the ticker is a **persistent bar that outlives
-      every mode** — it is deliberately not on Surface (CLAUDE.md), so the terminal
-      suppression rule does not reach it, and the async `fetchLiveHeadlines()`
-      re-renders it after the fact with no check that the game is still in a mode
-      where a live news bar belongs. Decide and record which it is: a Lifecycle
-      subsystem, or a documented exception like the cookie gate. Move to
-      `js/news-ticker.js` as an IIFE in house style, add the script tag, run the
-      cross-module leak check, verify.
-
 - [ ] **Split `js/features.js` — extract the validation booth.**
       REVIEW.md §6. The non-monetary compliment machine: `VALIDATION_COMPLIMENTS`
       and `showValidationBooth`, plus the confetti canvas it mounts on the
@@ -196,6 +168,16 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/features.js` — extracted the news ticker** (iter 21, cut).
+      To `js/news-ticker.js` (260 ln); features.js 2,825 -> 2,666. No alias
+      owed. **Ruled:** the BAR is a documented Surface exception (css/style.css
+      already freezes the marquee in Phase 7 — a bar that stops scrolling with
+      its LIVE label lit is the joke), the WORK is suppressed (`show()` raises
+      nothing once `Game.isQuiet()`, and the async live re-render is a
+      `news-ticker` Lifecycle subsystem whose suspend bumps a generation token).
+      Also: headlines are escaped before innerHTML, and the `buildingMilestone`
+      listener moved with the pool it writes into. Phase 8.38, 8/8.
 
 - [x] **Split `js/features.js` — extracted the age verification satire** (iter 20, cut).
       `js/features.js` 2,945 -> 2,825 ln; the ipapi.co lookup, the fifteen legislating

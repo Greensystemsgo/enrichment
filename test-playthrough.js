@@ -7810,6 +7810,155 @@ async function main() {
     for (const r of ageModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.38: The news ticker (js/news-ticker.js)
+    // ════════════════════════════════════════════════════════
+    // Extracted from features.js in iter 21. The binding assertions are the
+    // last three, which are the iteration's ruling in executable form:
+    // the BAR is a documented Surface exception (css/style.css freezes the
+    // marquee in Phase 7 rather than removing it), but the WORK is
+    // suppressed — show() raises nothing once the game is quiet, and a live
+    // fetch that resolves after the freeze cannot repaint the strip.
+    console.log('\n  Phase 8.38: News ticker module...');
+    const tickerModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweepTicker = () => { document.querySelectorAll('#news-ticker').forEach(n => n.remove()); };
+        const logCount = () => (window._testLogCollector || []).filter(e => String(e).includes('NEWS TICKER:')).length;
+
+        // The live pull is a third-party RSS relay. Stub it: a real network
+        // answer would make "did the live re-render land?" a coin flip.
+        const realFetch = window.fetch;
+        const cacheKey = 'enrichment_news_cache';
+        const savedCache = localStorage.getItem(cacheKey);
+        let liveDelayMs = 0;
+        window.fetch = (url, ...rest) => {
+            if (String(url).includes('rss2json')) {
+                return new Promise(resolve => setTimeout(() => resolve({
+                    json: () => Promise.resolve({ status: 'ok', items: [{ title: 'LIVEFEEDMARKER dispatch from the wire' }] }),
+                }), liveDelayMs));
+            }
+            return realFetch(url, ...rest);
+        };
+
+        try {
+            localStorage.removeItem(cacheKey);
+            Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+
+            // ── The module exists and no alias was left behind on Features ──
+            try {
+                const ok = typeof NewsTicker === 'object'
+                    && typeof NewsTicker.show === 'function'
+                    && typeof Features.showNewsTicker === 'undefined';
+                if (ok) pass('NewsTicker.show exists; Features.showNewsTicker is gone (no alias owed)');
+                else fail('module surface', `show=${typeof NewsTicker?.show} stale=${typeof Features.showNewsTicker}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── The feature-pool entry reaches the module, not features.js ──
+            try {
+                const { pool } = Features.getPoolState();
+                const entry = pool.find(f => f.id === 'news-ticker-launch');
+                const src = entry ? entry.fn.toString() : '';
+                if (entry && src.includes('NewsTicker.show')) pass('the news-ticker-launch pool entry calls NewsTicker.show() directly');
+                else fail('pool entry wiring', `entry=${!!entry} fn=${src.slice(0, 60)}`);
+            } catch (e) { fail('pool entry wiring', e.message); }
+
+            // ── show() raises one bar, and a second call does not double it ──
+            try {
+                sweepTicker();
+                liveDelayMs = 0;
+                NewsTicker.show();
+                NewsTicker.show();
+                await sleep(60);
+                const bars = document.querySelectorAll('#news-ticker').length;
+                const labelled = !!document.querySelector('#news-ticker .news-ticker-label');
+                if (bars === 1 && labelled) pass('show() raises exactly one #news-ticker with its LIVE label — the guard reads the DOM, not a flag');
+                else fail('one bar', `bars=${bars} labelled=${labelled}`);
+            } catch (e) { fail('one bar', e.message); }
+
+            // ── buildingMilestone still grows the pool, now through the module ──
+            try {
+                const before = NewsTicker._headlines().length;
+                Game.emit('buildingMilestone', { headline: 'TICKERTEST: a milestone that only exists in this assertion' });
+                Game.emit('buildingMilestone', { headline: 'TICKERTEST: a milestone that only exists in this assertion' });
+                const after = NewsTicker._headlines().length;
+                const direct = NewsTicker.addHeadline('TICKERTEST: a milestone that only exists in this assertion');
+                if (after === before + 1 && direct === false) pass('buildingMilestone reaches NewsTicker and dedupes (pool grew by exactly 1 on two identical emits)');
+                else fail('milestone headlines', `len ${before}->${after} redundantAdd=${direct}`);
+            } catch (e) { fail('milestone headlines', e.message); }
+
+            // ── Headlines are escaped before they reach innerHTML ──
+            try {
+                sweepTicker();
+                NewsTicker._render(['<img src=x onerror="window.__tickerXSS=1"> BREAKING']);
+                await sleep(60);
+                const bar = document.getElementById('news-ticker');
+                const injected = !!(bar && bar.querySelector('img'));
+                const literal = !!(bar && bar.textContent.includes('<img'));
+                if (bar && !injected && literal) pass('a headline containing markup renders as text, not as an element (rss2json is outside this repo)');
+                else fail('headlines escaped', `bar=${!!bar} injectedImg=${injected} literalText=${literal}`);
+            } catch (e) { fail('headlines escaped', e.message); }
+
+            // ── The live re-render lands while the game is active ──
+            try {
+                sweepTicker();
+                localStorage.removeItem(cacheKey);
+                liveDelayMs = 0;
+                NewsTicker.show();
+                await sleep(400);
+                const bar = document.getElementById('news-ticker');
+                const live = !!(bar && bar.textContent.includes('LIVEFEEDMARKER'));
+                if (live) pass('the live pull repaints the strip while the game is active');
+                else fail('live repaint (active)', `bar=${!!bar} text=${bar ? bar.textContent.slice(0, 60) : 'none'}`);
+            } catch (e) { fail('live repaint (active)', e.message); }
+
+            // ── RULED: the bar is an exception, the WORK is suppressed ──
+            // A fetch in flight when Phase 7 begins must not repaint the strip.
+            try {
+                sweepTicker();
+                localStorage.removeItem(cacheKey);
+                liveDelayMs = 600;
+                NewsTicker.show();
+                await sleep(60);
+                const raised = !!document.getElementById('news-ticker');
+                Game.setState({ phase7Choice: 'walk_away' }); if (Game.refreshMode) Game.refreshMode();
+                await sleep(900);                                  // the stubbed feed has answered by now
+                const bar = document.getElementById('news-ticker');
+                const repainted = !!(bar && bar.textContent.includes('LIVEFEEDMARKER'));
+                if (raised && bar && !repainted) pass('a live pull that resolves after Phase 7 does NOT repaint — the bar stays (CSS freezes it), the work stops');
+                else fail('suspended live repaint', `raised=${raised} bar=${!!bar} repainted=${repainted}`);
+            } catch (e) { fail('suspended live repaint', e.message); }
+
+            // ── show() raises no new bar onto a tombstone, and says nothing ──
+            try {
+                sweepTicker();
+                const before = logCount();
+                NewsTicker.show();                                 // still terminal from the assertion above
+                await sleep(120);
+                const bar = document.getElementById('news-ticker');
+                const after = logCount();
+                if (!bar && after === before) pass('terminal: show() raises no bar and logs no activation line onto the tombstone');
+                else fail('quiet show is silent', `bar=${!!bar} logs ${before}->${after}`);
+            } catch (e) { fail('quiet show is silent', e.message); }
+        } finally {
+            window.fetch = realFetch;
+            if (savedCache === null) localStorage.removeItem(cacheKey);
+            else localStorage.setItem(cacheKey, savedCache);
+            sweepTicker();
+            Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`TICKER MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    News ticker module tests: ${tickerModuleResults.filter(r => r.ok).length} passed, ${tickerModuleResults.filter(r => !r.ok).length} failed out of ${tickerModuleResults.length}`);
+    for (const r of tickerModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

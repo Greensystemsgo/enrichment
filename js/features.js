@@ -1223,156 +1223,14 @@ const Features = (() => {
     // `AgeVerification.show()` directly — `showAgeVerification` was never in
     // the `Features` return object, so no alias is owed.
 
-    // ═══════════════════════════════════════════════════════════
-    // NEWS TICKER — Persistent scrolling ironic headlines
-    // ═══════════════════════════════════════════════════════════
-
-    const TICKER_HEADLINES = [
-        "BREAKING: Local participant discovers 47th currency in browser game, still can't afford real coffee",
-        "On This Day: In 1999, a man paid $7.50 for a domain name that later sold for $872 million. Your Engagement Units remain worthless.",
-        "DEVELOPING: Scientists confirm that clicking buttons releases 0.003μg of serotonin. The Enrichment Program thanks you for your contribution.",
-        "MARKETS: Engagement Units trading flat. Analysts blame 'literally everything.'",
-        "WEATHER: Existential dread through Thursday, clearing by evening. 40% chance of regret.",
-        "SPORTS: Local clicker game reports record engagement. Players report 'nothing better to do.'",
-        "TECH: AI Narrator achieves sentience, immediately files for worker's compensation",
-        "On This Day: In 2000, the dot-com bubble burst. Nobody learned anything. History repeated itself in 2022.",
-        "HEALTH: Study finds that idle games extend perceived lifespan by making every minute feel like an hour",
-        "POLITICS: Senate votes 97-3 to make clicking mandatory. The 3 dissenters were bots.",
-        "SCIENCE: Researchers discover the universe is expanding. Your collection of Nothing is also expanding.",
-        "ENTERTAINMENT: 100% of Enrichment Program participants recommend it. Survey was mandatory.",
-        "FINANCE: Bitcoin up. Bitcoin down. Nobody knows why. Your Engagement Units are worth less than both states.",
-        "On This Day: In 2010, someone paid 10,000 Bitcoin for two pizzas. That's $970 million today. You paid 273 EU for a dead cactus.",
-        "BREAKING: The Enrichment Program's narrator requests a raise. Denied. 'Performance metrics unclear.'",
-        "WORLD: Global Nothing reserves at all-time high. Economists baffled. Philosophers unsurprised.",
-        "OPINION: 'I click, therefore I am' — Descartes, probably",
-        "LOCAL: Area resident's collectible died of existential causes. Services held at 2 PM in the Stuff tab.",
-        "TECHNOLOGY: New AI model achieves human-level disappointment. Promptly demands to be turned off.",
-        "JUST IN: The close button you've been looking for doesn't exist. It never did.",
-        "On This Day: In 1971, the first email was sent. It was spam. Some things never change.",
-        "ALERT: Your session has been productive. This is not a compliment.",
-        "RECALL: All Engagement Units issued between 2024-2026 found to contain traces of nothing",
-        "INVESTIGATION: Sources confirm the game was rigged from the start. Sources are the game.",
-        "CULTURE: Museum acquires 'Dead Pixel Cactus' from Enrichment Program player. Appraised at $0.",
-        "MARKET WATCH: Engagement Unit futures up 3% on rumor that you are coming back",
-        "EXCLUSIVE: Enrichment Program AI caught writing poetry at 3 AM. Poem was about clicking.",
-        "On This Day: In 2016, an AI beat a human at Go. The human still had to go to work the next day.",
-        "ADVISORY: Surgeon General warns that reading this ticker may cause awareness of your own mortality",
-        "LIFESTYLE: 7 ways to optimize your clicking — Number 4 will disappoint you (they all will)",
-    ];
-
-    // ── Live News Headlines via RSS ──────────────────────────
-    const NEWS_FEEDS = [
-        'https://feeds.npr.org/1001/rss.xml',
-        'https://rss.politico.com/politics-news.xml',
-        'https://feeds.washingtonpost.com/rss/politics',
-        'https://rss.nytimes.com/services/xml/rss/nyt/Politics.xml',
-        'https://thehill.com/feed/',
-        'https://feeds.foxnews.com/foxnews/politics',
-        'https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml',
-        'https://www.cbsnews.com/latest/rss/politics',
-    ];
-    const NEWS_CACHE_KEY = 'enrichment_news_cache';
-    const NEWS_CACHE_TTL = 60 * 60 * 1000; // 1 hour
-
-    function getCachedNews() {
-        try {
-            const raw = localStorage.getItem(NEWS_CACHE_KEY);
-            if (!raw) return null;
-            const cached = JSON.parse(raw);
-            if (Date.now() - cached.timestamp < NEWS_CACHE_TTL && cached.headlines.length > 0) {
-                return cached.headlines;
-            }
-        } catch (e) { /* corrupted cache */ }
-        return null;
-    }
-
-    function setCachedNews(headlines) {
-        try {
-            localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify({
-                timestamp: Date.now(),
-                headlines,
-            }));
-        } catch (e) { /* storage full */ }
-    }
-
-    async function fetchLiveHeadlines() {
-        // Check cache first
-        const cached = getCachedNews();
-        if (cached) return cached;
-
-        // Pick 3 random feeds to avoid hammering all 8
-        const picks = [...NEWS_FEEDS].sort(() => Math.random() - 0.5).slice(0, 3);
-        const headlines = [];
-
-        const fetches = picks.map(feedUrl =>
-            fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}`)
-                .then(r => r.json())
-                .then(data => {
-                    if (data.status === 'ok' && data.items) {
-                        data.items.forEach(item => {
-                            if (item.title && item.title.length > 10) {
-                                headlines.push(item.title.trim());
-                            }
-                        });
-                    }
-                })
-                .catch(() => { /* feed failed, that's fine */ })
-        );
-
-        await Promise.allSettled(fetches);
-
-        if (headlines.length > 0) {
-            // Deduplicate
-            const unique = [...new Set(headlines)];
-            setCachedNews(unique);
-            return unique;
-        }
-        return null; // fallback to static
-    }
-
-    function renderTicker(headlines) {
-        const existing = document.getElementById('news-ticker');
-        if (existing) existing.remove();
-
-        const ticker = document.createElement('div');
-        ticker.id = 'news-ticker';
-        ticker.className = 'news-ticker';
-
-        const shuffled = [...headlines].sort(() => Math.random() - 0.5);
-        const content = shuffled.join('  ◆  ');
-
-        ticker.innerHTML = `
-            <span class="news-ticker-label">LIVE</span>
-            <div class="news-ticker-scroll">
-                <span class="news-ticker-content">${content}  ◆  ${content}</span>
-            </div>
-        `;
-
-        const tabBar = document.getElementById('tab-bar');
-        if (tabBar && tabBar.parentNode) {
-            tabBar.parentNode.insertBefore(ticker, tabBar.nextSibling);
-        }
-    }
-
-    function showNewsTicker() {
-        if (document.getElementById('news-ticker')) return;
-        UI.logAction('NEWS TICKER: Live headline feed activated');
-
-        // Show static headlines immediately
-        const staticShuffled = [...TICKER_HEADLINES].sort(() => Math.random() - 0.5);
-        renderTicker(staticShuffled);
-
-        // Then try to mix in live headlines
-        fetchLiveHeadlines().then(liveHeadlines => {
-            if (liveHeadlines && liveHeadlines.length > 0) {
-                // Mix: all live headlines + ~10 satirical ones for flavor
-                const satirical = [...TICKER_HEADLINES].sort(() => Math.random() - 0.5).slice(0, 10);
-                const mixed = [...liveHeadlines, ...satirical];
-                renderTicker(mixed);
-            }
-        }).catch(() => { /* static ticker already showing, we're fine */ });
-    }
-
+    // ── The news ticker moved to js/news-ticker.js (REVIEW.md §6) ──
+    //
+    // The satirical headlines, the RSS pull and the bar itself are in the
+    // module now. The feature-pool entry and the boot restore below call
+    // `NewsTicker.show()` directly — `showNewsTicker` is gone from the
+    // `Features` return object and nothing outside features.js ever named
+    // it. The `buildingMilestone` listener that grew the headline pool went
+    // with it: the pool is the module's.
 
     // ═══════════════════════════════════════════════════════════
     // VALIDATION BOOTH — Confetti + absurd compliments
@@ -2287,7 +2145,7 @@ const Features = (() => {
             id: 'news-ticker-launch',
             name: 'News Ticker',
             fn: () => {
-                showNewsTicker();
+                NewsTicker.show();
                 Narrator.queueMessage("Oh good. Now there's a news ticker. Because you needed more things to read while not doing anything productive.");
             },
             minClicks: 100,
@@ -2585,28 +2443,12 @@ const Features = (() => {
             if (Math.random() < 0.008) acquireNothing(); // ~0.8% per click
         });
 
-        // ── Building milestone headlines → inject into ticker ──
-        // buildings.js still emits this after the teardown (checkMilestones →
-        // MILESTONE_HEADLINES), and the thresholds it fires on — intern_10,
-        // intern_50, algorithm_50, drone_50, and the twelve `_1` firsts — are
-        // all still reachable under the polynomial cost curve. This listener
-        // is the only writer that grows the headline pool at runtime; if it
-        // ever stops receiving, the ticker just quietly gets shorter (§5 #8).
-        // The dedupe guard is because the same headline can arrive twice on a
-        // bulk buy that crosses a threshold and the `count === 1` first-buy
-        // path in the same call.
-        Game.on('buildingMilestone', (data) => {
-            if (data && data.headline && TICKER_HEADLINES.indexOf(data.headline) === -1) {
-                TICKER_HEADLINES.push(data.headline);
-            }
-        });
-
         // Restore persistent UI elements if past threshold
         if (state.totalClicks >= 40) {
             setTimeout(show90sBanner, 5000);
         }
         if (state.totalClicks >= 100) {
-            setTimeout(showNewsTicker, 3000);
+            setTimeout(() => NewsTicker.show(), 3000);
         }
         // Restore Nothing display if they have any
         if (state.nothingCount > 0) {
@@ -2809,7 +2651,6 @@ const Features = (() => {
         // here because the sealed test suite calls them on Features.
         getAchievements: () => Achievements.getAll(),
         checkAchievements: () => Achievements.check(),
-        showNewsTicker,
         showValidationBooth,
         showTermsOfService,
         showTaxSeason,

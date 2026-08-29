@@ -663,3 +663,46 @@ trick fits the news-ticker seam (`NEWS_FEEDS`), which is next but one in NOW.
 (3) Next queued seam is the news ticker (`js/features.js` 1,227–1,379 after this
 extraction; the queue's 1802–1954 range is stale by ~575 lines, as is the
 validation booth's).
+
+## 21 — 2026-08-29 — cut — Split js/features.js: extract the news ticker
+**Did:** Refilled NOW 3 -> 4 first (separate commit, a76f8ea — the fake ad-pool
+seam). Then moved the 30 satirical headlines, the rss2json pull, its 1-hour
+localStorage cache and the bar itself out of `js/features.js` (2,825 -> 2,666 ln)
+into `js/news-ticker.js` (260 ln) as `NewsTicker.show()` / `addHeadline()`; no
+alias owed, and the `buildingMilestone` listener that grew the headline pool came
+with it — features.js was reaching into `TICKER_HEADLINES` directly, and the pool
+belongs to the module. **Ruled the queue's open question (recorded in CLAUDE.md
+and the module header): it is both, split along the line between the node and the
+work.** The bar stays a documented Surface exception like the cookie gate,
+because css/style.css already decides its endgame — three
+`animation-play-state: paused` rules freeze the marquee in Phase 7, and putting
+the node behind the terminal suppressor would make them dead code. The work is
+suppressed: `show()` raises no NEW bar once `Game.isQuiet()` (the 3s boot restore
+was sprouting a live news feed on a tombstone), and the async re-render is a
+`news-ticker` Lifecycle subsystem (activeIn:['active']) whose suspend bumps a
+generation token, so a feed answering after the freeze can't repaint the strip.
+**Also fixed inside the item:** `renderTicker` interpolated headlines straight
+into `innerHTML`, and two of its three sources are outside this repo (rss2json
+relays whatever the feed published) — a `<` in a real headline ate the rest of
+the bar. Escaped now, asserted with an `<img onerror>` headline.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 268s.
+Sealed invariants: "All promises intact."; new Phase 8.38 block **8 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `TICKER MODULE TEST`,
+checked programmatically against all 175 manifest patterns for substring
+collisions (none; the first draft had one, an assertion name containing
+"NEWS TICKER", and it was reworded). The Phase 8.27 flake filed in iter 17 did
+NOT recur.
+**Result:** DONE
+**Next:** (1) A seventh extraction bug shape, and the first that is not about
+lifetime: **an untrusted string reaching `innerHTML`.** Every seam that renders a
+list joins it into a template literal; grep the block for `innerHTML` and ask
+where each interpolated value came from. Two of the three remaining seams (the
+validation booth's compliments, FOMO's messages) are house strings and clean, but
+the ad pool's live geo city is not. (2) Stubbing the third-party relay (rss2json)
+with a controllable DELAY is what made "the pending re-render is cancelled"
+directly assertable — the same trick fits any seam with an in-flight fetch.
+(3) Next queued seam is the validation booth (`js/features.js` 1,235–1,360 after
+this extraction; the queue's 1957–2082 range is stale by ~720 lines, as are the
+FOMO and ad-pool ranges).
+
