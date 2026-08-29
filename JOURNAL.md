@@ -907,3 +907,45 @@ player can never receive it. Filed to BACKLOG rather than fixed: giving it a
 trigger is content, not subtraction, and this lane cuts. (3) Next queued seam is
 the save export / import gauntlet, and its (a) — three unowned timers, the last
 of which logs — is the same ownership shape as this item's countdown.
+
+## 27 — 2026-08-29 — cut — Split js/features.js: extract the save export / import gauntlet
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 297a9d3 — the slider
+calibration challenge, whose payout adds to a `state` snapshot captured when
+the modal opened). Then moved `EXPORT_MESSAGES`, the fake `.enrichment` blob
+and the import gauntlet out of `js/features.js` (1,915 -> 1,764 ln) into
+`js/save-export.js` (256 ln) as `SaveExport.exportSave()` /
+`showImportModal()`; no alias owed, and all four callers — the two Settings
+handlers in features.js `init()` and `js/pages.js:626/632` — now name the
+module. **All three queue-named bugs fixed inside the item:** (a) the import
+punchline was 1000/2500/4000ms timers owned by nobody, the last of which
+narrated AND logged, so an evicted modal got four seconds of writes into a
+detached node and then announced itself onto the tombstone — the chain is owned
+by Surface's `onClose`, by a `save-export` Lifecycle subsystem
+(activeIn:['active']) and by an `isConnected` check at fire time, re-reads
+`isTerminalPhase7()` before it speaks, and is ONE at a time (three IMPORT
+clicks used to run three chains and file three attempts); (b) shape six, 7 for
+7 — `exportSave` logged `SAVE EXPORTED:` and queued its line without reading
+what `Surface.mount` returned; both entry points bail on a denied mount before
+a node, a line or a log; (c) both close buttons faded and then bare-`remove()`d,
+orphaning the Surface registration — every exit is `Surface.unmount` after the
+fade, fade timer cancelled through `onClose`. **Also fixed inside the item:**
+the COPY handler wrote `copyBtn.textContent` from a clipboard promise that can
+settle after the modal is gone; guarded on `isConnected`. `#import-data` kept
+verbatim — `js/archive.js:164` matches that exact id to SKIP capture, so a
+rename would have started archiving pasted save blobs.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 205s.
+Sealed invariants: "All promises intact."; new Phase 8.44 block **9 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is
+`PORTABILITY MODULE TEST`, checked programmatically with all 9 assertion names
+against all 175 manifest `pattern:` values (0 collisions).
+**Next:** (1) **`SAVE EXPORTED:` and `IMPORT ATTEMPTED:` are NOT manifest rows**
+— the queue entry said they were. Grep `test-playthrough.js` for the row before
+trusting a "load-bearing log string" claim; they were still moved verbatim
+(cheap, and `js/ui.js` colours on prefixes), but the manifest ceiling never
+moved. (2) **Assert the payload by re-encoding, not by decoding.** My first cut
+sliced the hex body by counting header characters and was brittle against
+`Date.now().toString(16)` changing length; `blob.includes(hex(message))` is
+exact and cannot drift. (3) Next queued seam is the ipapi.co unification — a
+different subsystem, and the first item in a while that is not a file split.
+**Result:** DONE

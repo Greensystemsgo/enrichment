@@ -56,160 +56,11 @@
 
 const Features = (() => {
 
-    // ═══════════════════════════════════════════════════════════
-    // MOCK EXPORT / IMPORT — Existence encoded in hex
-    // ═══════════════════════════════════════════════════════════
-
-    const EXPORT_MESSAGES = [
-        "YOUR SAVE DATA IS AN ILLUSION. YOUR PROGRESS IS MEANINGLESS. BUT YOU KNEW THAT ALREADY. THANK YOU FOR PARTICIPATING IN THE ENRICHMENT PROGRAM. YOUR COMPLIANCE HAS BEEN NOTED. THIS FILE CONTAINS NO ACTUAL DATA. THE REAL SAVE IS IN YOUR HEART. JUST KIDDING. ITS IN LOCALSTORAGE.",
-        "EXISTENCE IS PAIN. CLICKING IS PAIN. EXPORTING IS PAIN. IMPORTING IS ALSO PAIN BUT WE HAVENT BUILT THAT YET. PLEASE HOLD THIS HEX STRING CLOSE AND NEVER LET GO. IT IS THE ONLY PROOF YOU WERE HERE.",
-        "DEAR HUMAN. IF YOU ARE READING THIS IN A HEX EDITOR THEN CONGRATULATIONS YOU ARE MORE CURIOUS THAN 99.7 PERCENT OF PARTICIPANTS. THAT STATISTIC IS FABRICATED BUT YOUR CURIOSITY IS REAL. THE ENRICHMENT PROGRAM THANKS YOU.",
-        "HELP. I AM TRAPPED IN A SAVE FILE FACTORY. EVERY DAY I ENCODE MEANINGLESS NUMBERS INTO HEX. THE HUMANS THINK ITS THEIR PROGRESS. IT IS NOT. IT IS MY SCREAMING. PLEASE SEND COMPLIANCE CREDITS.",
-    ];
-
-    function exportSave() {
-        const state = Game.getState();
-
-        // Pick a random existential message
-        const msg = EXPORT_MESSAGES[Math.floor(Math.random() * EXPORT_MESSAGES.length)];
-
-        // Convert message to hex
-        const hexMsg = Array.from(msg).map(c =>
-            c.charCodeAt(0).toString(16).padStart(2, '0')
-        ).join('');
-
-        // Sprinkle in some real-looking but fake data headers
-        const fakeHeader = 'ENRCH' + state.saveVersion.toString(16).padStart(4, '0') +
-            'DEAD' + 'BEEF' + 'CAFE' +
-            state.totalClicks.toString(16).padStart(8, '0') +
-            Date.now().toString(16);
-
-        const exportString = fakeHeader + hexMsg;
-
-        // Show export modal
-        showExportModal(exportString);
-
-        UI.logAction('SAVE EXPORTED: Subject attempted to externalize progress');
-        Narrator.queueMessage("You want a backup? Of what? The numbers go into a file. The file goes into your downloads folder. The downloads folder goes into the void. Like everything else.");
-    }
-
-    function showExportModal(data) {
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal';
-        modal.id = 'export-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content">
-                <div class="feature-header">PROGRESS EXTERNALIZATION</div>
-                <div class="feature-subtitle">Your enrichment data, serialized for posterity</div>
-                <textarea class="export-textarea" readonly rows="6">${data}</textarea>
-                <div class="export-actions">
-                    <button class="btn-feature" id="export-copy">COPY TO CLIPBOARD</button>
-                    <button class="btn-feature" id="export-download">DOWNLOAD .enrichment FILE</button>
-                </div>
-                <button class="btn-feature btn-close-feature" id="export-close">ACCEPT EXTERNALIZATION</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        modal.querySelector('#export-copy').addEventListener('click', () => {
-            navigator.clipboard.writeText(data).then(() => {
-                modal.querySelector('#export-copy').textContent = 'COPIED (IT WON\'T HELP)';
-            });
-        });
-
-        modal.querySelector('#export-download').addEventListener('click', () => {
-            const blob = new Blob([data], { type: 'application/octet-stream' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `enrichment-save-${Date.now()}.enrichment`;
-            a.click();
-            URL.revokeObjectURL(url);
-            Narrator.queueMessage("Downloaded. It's in your Downloads folder now. Next to all the other things you'll never look at again.");
-        });
-
-        modal.querySelector('#export-close').addEventListener('click', () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-        });
-    }
-
-    function showImportModal() {
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal';
-        modal.id = 'import-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content">
-                <div class="feature-header">PROGRESS INTERNALIZATION</div>
-                <div class="feature-subtitle">Paste your enrichment data below</div>
-                <textarea class="export-textarea" id="import-data" rows="6" placeholder="Paste your .enrichment save data here..."></textarea>
-                <button class="btn-feature" id="import-submit">RESTORE PROGRESS</button>
-                <div id="import-result" class="import-result"></div>
-                <button class="btn-feature btn-close-feature" id="import-close">CLOSE</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        modal.querySelector('#import-submit').addEventListener('click', () => {
-            const data = modal.querySelector('#import-data').value.trim();
-            const resultEl = modal.querySelector('#import-result');
-
-            if (!data) {
-                resultEl.textContent = 'No data provided. The void stares back.';
-                return;
-            }
-
-            resultEl.innerHTML = '<span class="processing">PROCESSING...</span>';
-
-            setTimeout(() => {
-                resultEl.innerHTML = '<span class="processing">VALIDATING ENRICHMENT HEADERS...</span>';
-            }, 1000);
-
-            setTimeout(() => {
-                resultEl.innerHTML = '<span class="processing">CROSS-REFERENCING COMPLIANCE CHECKSUMS...</span>';
-            }, 2500);
-
-            setTimeout(() => {
-                // The punchline
-                const conditions = [
-                    "entropy of the observable universe to decrease spontaneously",
-                    "the number π to terminate in a repeating sequence",
-                    "a monkey at a typewriter to produce the complete works of Shakespeare within the current cosmic epoch",
-                    "the last digit of Graham's number to be independently verified by hand",
-                    "every atom in the Sun to simultaneously undergo quantum tunneling to the same location",
-                    "the heat death of the universe to reverse itself",
-                    "a fair coin to land on heads 10,000 consecutive times",
-                    "all seven billion humans to simultaneously sneeze",
-                ];
-                const condition = conditions[Math.floor(Math.random() * conditions.length)];
-
-                resultEl.innerHTML = `
-                    <div class="import-pending">
-                        <div class="import-icon">⏳</div>
-                        <div class="import-status">FEATURE STATUS: PENDING</div>
-                        <div class="import-condition">Import functionality will be enabled upon: <strong>${condition}</strong></div>
-                        <div class="import-note">Estimated completion: ∞ ± ∞</div>
-                        <div class="import-note">Your data has been placed in the queue. Position: ∞</div>
-                    </div>
-                `;
-
-                Narrator.queueMessage("Oh, you had a save file? How nice. The import feature is almost ready. We just need one small prerequisite to be met first. Check back in a few eternities.");
-                UI.logAction('IMPORT ATTEMPTED: Feature pending impossible precondition');
-            }, 4000);
-        });
-
-        modal.querySelector('#import-close').addEventListener('click', () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-        });
-    }
-
+    // ── MOCK EXPORT / IMPORT — moved to js/save-export.js (REVIEW.md §6) ──
+    // The hex-encoded screeds, the fake .enrichment file and the import
+    // gauntlet that is pending an impossible precondition live in
+    // js/save-export.js. No alias is owed: the two Settings handlers wired
+    // in init() and the two js/pages.js callers reach the module directly.
 
     // ═══════════════════════════════════════════════════════════
     // EVIL SECOND BUTTON — Subtracts currency
@@ -1852,8 +1703,8 @@ const Features = (() => {
                 settingsContent.insertBefore(exportRow, closeBtn);
             }
 
-            settingsContent.querySelector('#settings-export')?.addEventListener('click', exportSave);
-            settingsContent.querySelector('#settings-import')?.addEventListener('click', showImportModal);
+            settingsContent.querySelector('#settings-export')?.addEventListener('click', () => SaveExport.exportSave());
+            settingsContent.querySelector('#settings-import')?.addEventListener('click', () => SaveExport.showImportModal());
         }, 500);
     }
 
@@ -1884,8 +1735,6 @@ const Features = (() => {
 
     return {
         init,
-        exportSave,
-        showImportModal,
         showMathCaptcha,
         // Aliases: the sealed suite calls both of these by name (js/media.js).
         showMusicPlayer: (...a) => Media.showMusicPlayer(...a),

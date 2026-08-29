@@ -8842,6 +8842,187 @@ async function main() {
     for (const r of mediaModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.44: js/save-export.js — the data-portability joke
+    // ════════════════════════════════════════════════════════
+    // The extraction (REVIEW.md §6). Three things this asserts that the old
+    // features.js code got wrong: a denied mount used to announce the export
+    // anyway; the import punchline was three timers nobody owned, writing into
+    // a detached node for four seconds and then logging onto the tombstone;
+    // and clicking IMPORT twice ran two chains, so it logged twice.
+    console.log('\n  Phase 8.44: Save export / import module...');
+    const saveExportResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweep = () => {
+            document.querySelectorAll('#export-modal, #import-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) { n.remove(); }
+            });
+        };
+        // Observer rows only, and read counts AFTER a sleep — the observer feed
+        // lands a tick later than the click that caused it (Phase 8.42).
+        const logs = (needle) => (window._testLogCollector || [])
+            .filter(e => /^\[\d{2}:\d{2}:\d{2}\]/.test(String(e)) && String(e).includes(needle)).length;
+
+        const savedClicks = Game.getState().totalClicks;
+        try {
+            Game.setState({ phase7Choice: null, phase7Triggered: false, totalClicks: 7000 });
+            if (Game.refreshMode) Game.refreshMode();
+            sweep();
+
+            // ── The module exists and no alias was left behind ──
+            try {
+                const ok = typeof SaveExport === 'object'
+                    && typeof SaveExport.exportSave === 'function'
+                    && typeof SaveExport.showImportModal === 'function'
+                    && typeof Features.exportSave === 'undefined'
+                    && typeof Features.showImportModal === 'undefined';
+                if (ok) pass('SaveExport exposes both entry points and Features keeps neither');
+                else fail('module surface', `export=${typeof SaveExport?.exportSave} import=${typeof SaveExport?.showImportModal} stale=${typeof Features.exportSave}/${typeof Features.showImportModal}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── The export opens on the exclusive popup layer and logs once ──
+            try {
+                sweep();
+                const before = logs('SAVE EXPORTED:');
+                const opened = SaveExport.exportSave();
+                await sleep(80);
+                const node = document.getElementById('export-modal');
+                const registered = node && Surface._registry.has(node);
+                const layer = registered ? Surface._registry.get(node).layer : null;
+                if (opened === true && registered && layer === 'popup' && logs('SAVE EXPORTED:') === before + 1) {
+                    pass('the export mounts on the popup layer through Surface and logs exactly once');
+                } else fail('export opens', `opened=${opened} registered=${!!registered} layer=${layer} logs ${before}->${logs('SAVE EXPORTED:')}`);
+            } catch (e) { fail('export opens', e.message); }
+
+            // ── The hex blob is a real encoding of a real screed ──
+            try {
+                const ta = document.querySelector('#export-modal .export-textarea');
+                const blob = ta ? ta.value : '';
+                const hex = (m) => Array.from(m).map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+                const known = SaveExport._messages().some(m => blob.includes(hex(m)));
+                if (blob.startsWith('ENRCH') && blob.includes('DEADBEEFCAFE') && known) {
+                    pass('the .enrichment blob keeps its ENRCH…DEADBEEFCAFE header and hex-encodes one of the four screeds');
+                } else fail('export payload', `len=${blob.length} head=${blob.slice(0, 24)} known=${known}`);
+            } catch (e) { fail('export payload', e.message); }
+
+            // ── The close button deregisters instead of orphaning the node ──
+            try {
+                const node = document.getElementById('export-modal');
+                node.querySelector('#export-close').click();
+                await sleep(420);   // past the 300ms fade
+                if (!Surface._registry.has(node) && !node.isConnected) {
+                    pass('closing the export deregisters through Surface.unmount, not a bare remove()');
+                } else fail('export closes', `registered=${Surface._registry.has(node)} connected=${node.isConnected}`);
+            } catch (e) { fail('export closes', e.message); }
+
+            // ── #import-data survives verbatim: js/archive.js skips it by id ──
+            try {
+                sweep();
+                const opened = SaveExport.showImportModal();
+                await sleep(60);
+                const field = document.querySelector('#import-modal #import-data');
+                const skipped = field ? !Archive._isTrackable(field) : false;
+                if (opened === true && field && field.tagName === 'TEXTAREA' && skipped) {
+                    pass('#import-data keeps its id, and the Archive still refuses to capture what you paste into it');
+                } else fail('import field id', `opened=${opened} field=${!!field} skipped=${skipped}`);
+            } catch (e) { fail('import field id', e.message); }
+
+            // ── ONE QUEUE, ONE POSITION ──
+            // Clicking IMPORT twice used to start two 4s chains, so the attempt
+            // narrated and logged twice.
+            try {
+                sweep();
+                SaveExport.showImportModal();
+                await sleep(60);
+                const modal = document.getElementById('import-modal');
+                modal.querySelector('#import-data').value = 'ENRCH0001DEADBEEFCAFE';
+                const before = logs('IMPORT ATTEMPTED:');
+                modal.querySelector('#import-submit').click();
+                modal.querySelector('#import-submit').click();
+                modal.querySelector('#import-submit').click();
+                const pendingMid = SaveExport._importPending();
+                await sleep(4400);
+                const after = logs('IMPORT ATTEMPTED:');
+                const punchline = !!modal.querySelector('.import-pending');
+                if (pendingMid === true && after === before + 1 && punchline && SaveExport._importPending() === false) {
+                    pass('three IMPORT clicks run ONE validation chain and file exactly one attempt');
+                } else fail('import chain is one at a time', `pending=${pendingMid} logs ${before}->${after} punchline=${punchline} still=${SaveExport._importPending()}`);
+            } catch (e) { fail('import chain is one at a time', e.message); }
+
+            // ── THE CHAIN DIES WITH ITS MODAL ──
+            // Four seconds of writes into a detached node, and then a
+            // narrator line and a log for a window that is not there.
+            try {
+                sweep();
+                SaveExport.showImportModal();
+                await sleep(60);
+                const modal = document.getElementById('import-modal');
+                modal.querySelector('#import-data').value = 'ENRCH0001DEADBEEFCAFE';
+                const before = logs('IMPORT ATTEMPTED:');
+                modal.querySelector('#import-submit').click();
+                const pendingMid = SaveExport._importPending();
+                Surface.unmount(modal);          // evicted, not closed
+                const pendingAfter = SaveExport._importPending();
+                await sleep(4400);
+                if (pendingMid === true && pendingAfter === false && logs('IMPORT ATTEMPTED:') === before) {
+                    pass('an evicted import cancels its own validation chain through Surface onClose and files nothing');
+                } else fail('chain has an owner', `mid=${pendingMid} after=${pendingAfter} logs ${before}->${logs('IMPORT ATTEMPTED:')}`);
+            } catch (e) { fail('chain has an owner', e.message); }
+
+            // ── The mode change alone cancels it (the save-export subsystem) ──
+            try {
+                sweep();
+                SaveExport.showImportModal();
+                await sleep(60);
+                const modal = document.getElementById('import-modal');
+                modal.querySelector('#import-data').value = 'ENRCH0001DEADBEEFCAFE';
+                const before = logs('IMPORT ATTEMPTED:');
+                modal.querySelector('#import-submit').click();
+                const pendingMid = SaveExport._importPending();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const pendingAfter = SaveExport._importPending();
+                await sleep(4400);
+                if (pendingMid === true && pendingAfter === false && logs('IMPORT ATTEMPTED:') === before) {
+                    pass('walking away mid-validation cancels the chain on the mode change itself');
+                } else fail('lifecycle cancels the chain', `mid=${pendingMid} after=${pendingAfter} logs ${before}->${logs('IMPORT ATTEMPTED:')}`);
+            } catch (e) { fail('lifecycle cancels the chain', e.message); }
+
+            // ── Terminal: nothing is externalized to a tombstone ──
+            // Still walked away from the assertion above.
+            try {
+                sweep();
+                Surface._prune();
+                const be = logs('SAVE EXPORTED:'), bi = logs('IMPORT ATTEMPTED:');
+                const e1 = SaveExport.exportSave();
+                const i1 = SaveExport.showImportModal();
+                await sleep(120);
+                const nodes = document.querySelectorAll('#export-modal, #import-modal').length;
+                if (e1 === false && i1 === false && nodes === 0
+                    && logs('SAVE EXPORTED:') === be && logs('IMPORT ATTEMPTED:') === bi) {
+                    pass('in terminal Phase 7 both entry points bail before a node, a line or a log');
+                } else fail('terminal suppression', `export=${e1} import=${i1} nodes=${nodes} logs ${be}->${logs('SAVE EXPORTED:')} / ${bi}->${logs('IMPORT ATTEMPTED:')}`);
+            } catch (e) { fail('terminal suppression', e.message); }
+        } finally {
+            document.querySelectorAll('#export-modal, #import-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) { n.remove(); }
+            });
+            Game.setState({ phase7Choice: null, phase7Triggered: false, totalClicks: savedClicks });
+            if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`PORTABILITY MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Save export/import module tests: ${saveExportResults.filter(r => r.ok).length} passed, ${saveExportResults.filter(r => !r.ok).length} failed out of ${saveExportResults.length}`);
+    for (const r of saveExportResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

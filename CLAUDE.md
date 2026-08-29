@@ -38,7 +38,39 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           js/news-ticker.js, the validation booth to js/validation-booth.js,
                           the FOMO / sunk-cost absence tax to js/fomo.js, the two banner
                           ads to js/ads.js, Protocol Plus + the CAPTCHA labor mines to
-                          js/subscription.js, the three media widgets to js/media.js.
+                          js/subscription.js, the three media widgets to js/media.js, the save export /
+                          import gauntlet to js/save-export.js.
+js/save-export.js       — The data-portability joke: the fake `.enrichment` file (an
+                          `ENRCH…DEADBEEFCAFE` header and one of four existential screeds
+                          hex-encoded so it looks like save data) and the import gauntlet,
+                          whose four seconds of validation theatre end in a feature that is
+                          pending an impossible precondition. Extracted from features.js
+                          (REVIEW.md §6). Public API `SaveExport.exportSave()` /
+                          `showImportModal()`; **no alias is owed** — both names were reached
+                          only by the two Settings handlers in features.js `init()`, the
+                          `Features` return object and js/pages.js, all four of which now call
+                          the module; the suite names neither. `SAVE EXPORTED:` and
+                          `IMPORT ATTEMPTED:` moved verbatim, as did `#export-modal` /
+                          `#import-data` / `#import-result` / `#import-close` and the
+                          `.export-*` / `.import-*` classes css/style.css keys on.
+                          **`#import-data` is load-bearing OUTSIDE this file** — js/archive.js
+                          matches that exact id to SKIP capture, so renaming it would start
+                          archiving pasted save blobs. **The punchline had three unowned
+                          timers** — 1000/2500/4000ms writes into `#import-result`, the last of
+                          which narrated and logged, so a modal evicted from the exclusive
+                          `popup` layer got four seconds of writes into a detached node and
+                          then announced the attempt onto the tombstone; the chain is owned by
+                          Surface's `onClose`, by a `save-export` Lifecycle subsystem
+                          (activeIn:['active']) and by an `isConnected` check at fire time,
+                          re-reads the terminal guard before it speaks, and is **one at a
+                          time** (three IMPORT clicks used to run three chains and log three
+                          attempts). Nothing is externalized to a tombstone: `exportSave` used
+                          to log and narrate without reading what `Surface.mount` returned, and
+                          both entry points now bail on a denied mount before a node, a line or
+                          a log. Both close buttons faded and then tore the node out with a
+                          bare `modal.remove()`, orphaning the Surface registration; every exit
+                          is `Surface.unmount` after the fade, with the fade timer cancelled
+                          through `onClose`. Loads after media.js, before features.js.
 js/media.js             — The three media widgets: the YouTube StumbleUpon (eight long-form
                           public videos behind a RETURN button that counts down at you), the
                           music player reward (three real public-domain recordings, the one
