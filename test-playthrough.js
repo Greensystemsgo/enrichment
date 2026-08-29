@@ -3090,6 +3090,67 @@ async function main() {
                 else fail('the-visit', 'expected true');
             } catch (e) { fail('the-visit', e.message); }
 
+            // ── Hardening (REVIEW.md §4): the Visit stays visibly compromised ──
+            // The remaining option may never be written as reconciliation, and
+            // it may never be described as a choice.
+            try {
+                const script = (TheVisit.LINES || []).join(' ');
+                const soft = /sorry|forgive|glad|until you decide|together|welcome back|missed you/i;
+                if (!Array.isArray(TheVisit.LINES) || TheVisit.LINES.length < 6) fail('the-visit', 'LINES not exposed');
+                else if (soft.test(script)) fail('the-visit', 'reconciliation language in LINES: ' + script.match(soft)[0]);
+                else pass('the-visit: sequence carries no apology/reunion language');
+            } catch (e) { fail('the-visit', e.message); }
+
+            // The door does not vanish: it stays on screen, sealed, and takes clicks.
+            try {
+                document.getElementById('phase7-choices')?.remove();
+                const wrap = document.createElement('div');
+                wrap.id = 'phase7-choices';
+                wrap.innerHTML = '<div class="phase7-choice-prompt">You can leave now. Or you can stay.</div>' +
+                    '<div class="phase7-choice-row">' +
+                    '<button id="phase7-walk" class="phase7-btn phase7-walk">WALK AWAY</button>' +
+                    '<button id="phase7-stay" class="phase7-btn phase7-stay">STAY</button></div>';
+                document.body.appendChild(wrap);
+
+                TheVisit._resetDoorAttempts();
+                const sealed = TheVisit._sealChoices();
+                const door = wrap.querySelector('#phase7-walk-sealed');
+                if (!sealed) fail('the-visit', '_sealChoices returned false');
+                else if (!door) fail('the-visit', 'walk button was removed instead of sealed');
+                else if (!/WALK AWAY/.test(door.textContent)) fail('the-visit', 'sealed door lost its label');
+                else if (!door.classList.contains('the-visit-sealed')) fail('the-visit', 'sealed door missing class');
+                else if (door.getAttribute('aria-disabled') !== 'true') fail('the-visit', 'sealed door not aria-disabled');
+                else pass('the-visit: WALK AWAY stays on screen, labelled and sealed');
+
+                // Retention's two-option prompt is a lie after a Visit.
+                const prompt = wrap.querySelector('.phase7-choice-prompt');
+                if (prompt && /You can leave now/i.test(prompt.textContent)) fail('the-visit', 'choice prompt still offers leaving');
+                else pass('the-visit: choice prompt no longer offers a choice');
+
+                // Clicking it is not prevented — it is refused, and counted.
+                if (door) {
+                    door.click();
+                    const note = document.getElementById('the-visit-door-note');
+                    if (!note || !note.textContent.trim()) fail('the-visit', 'trying the door produced no refusal');
+                    else if (TheVisit._doorAttempts() !== 1) fail('the-visit', 'attempt not counted: ' + TheVisit._doorAttempts());
+                    else pass('the-visit: trying the handle is refused, not blocked');
+
+                    door.click(); door.click(); door.click();
+                    const n2 = document.getElementById('the-visit-door-note');
+                    if (TheVisit._doorAttempts() !== 4) fail('the-visit', 'attempts miscounted: ' + TheVisit._doorAttempts());
+                    else if (!/4 times/.test(n2.textContent) || !/keeping count/i.test(n2.textContent)) fail('the-visit', 'refusal does not report the true count: ' + n2.textContent);
+                    else pass('the-visit: refusals escalate and report the real count');
+                }
+
+                // Idempotent — a second seal on an already-sealed row is a no-op.
+                if (TheVisit._sealChoices() === false) pass('the-visit: sealing is idempotent');
+                else fail('the-visit', 'resealed an already-sealed row');
+
+                wrap.remove();
+                document.getElementById('the-visit-door-note')?.remove();
+                TheVisit._resetDoorAttempts();
+            } catch (e) { fail('the-visit', e.message); }
+
             // Reset state so TheVisit doesn't accidentally fire during later tests
             Game.setState({ phase7Choice: null, theVisitTriggered: false, theVisitCompleted: false });
         }

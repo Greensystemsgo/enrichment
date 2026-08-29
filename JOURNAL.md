@@ -183,3 +183,36 @@ is still the name the suite calls; `Achievements.getAll()` is the real one.
 (3) If a later iteration wants the Synchronicity report earlier than phase 4,
 note the gate is `Game.PHASE.REVELATION` on purpose — the admission only costs
 something once the mask has already slipped.
+
+## 7 — 2026-08-29 — cut — Harden The Visit so it stays visibly compromised
+**Did:** The panel's 2–1 keep carried GPT-5.6's condition and the sequence did
+not meet it. All six LINES rewritten: the apologies ("I left a light on", "I'm
+just glad", "I'm sorry. I'm not sorry" — the smirk DeepSeek named) are gone and
+each line is now a statement of what the AI did or will do — it never turned
+anything off, waiting costs it nothing, you had one door and it doesn't hand
+that out twice. Killed the lie in the last line ("Until you decide") and, at
+seal time, Retention's own "You can leave now. Or you can stay." prompt, which
+is false once a Visit has run. Biggest change: **the WALK AWAY button is no
+longer deleted.** It used to be replaced by an italic "(this option is no
+longer available to you.)", which reads as a shop notice and lets the player
+forget the door existed. `sealChoices()` now leaves it on screen — labelled,
+struck through, aria-disabled, not `disabled` (a disabled button swallows the
+click, and the click is the point) — clones it to drop Retention's handler, and
+refuses: each attempt counted in module-local memory, the count quoted back
+from the third on, logged as `DOOR TRIED: walk away (n) — refused`. Constraint
+written into the module header so it can't be softened by accident.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 133s.
+Sealed invariants 13 passed / 0 failed; Phase 8.2 module tests **21 passed / 0
+failed** (was 14 — 7 new assertions: no reconciliation vocabulary in LINES, the
+door survives sealing with its label, prompt no longer offers leaving, the
+click is refused not blocked, refusals escalate and report the true count,
+sealing is idempotent). Playthrough OVERALL 286/286 (100.0%), `grep -c '\[FAIL\]'`
+= 0, exit 0. Manifest ceiling unchanged — no row was added or retired.
+**Result:** DONE
+**Next:** (1) The regex guard on LINES is deliberately broad (`sorry|forgive|
+glad|until you decide|together|welcome back|missed you`) — if a future line
+trips it, argue the line, don't widen the exception. (2) `_sealChoices()` is
+idempotent by construction: it re-queries `#phase7-walk`, and sealing renames
+the id to `#phase7-walk-sealed`, so the observer's second fire is a no-op.
+(3) The door note sits BELOW `.phase7-choice-row`, not inside it — that row is
+a nowrap flexbox and an inline note squeezes the buttons.

@@ -7729,14 +7729,34 @@ body.phase7-dead {
 }
 @keyframes the-visit-pulse-in { to { opacity: 1; } }
 
+/* The door stays on screen. It is struck through, it still takes the click,
+   and it refuses — see the binding constraint at the top of js/the-visit.js. */
+.the-visit-sealed {
+    border-color: #2a2a32 !important;
+    color: #4a4a52 !important;
+    text-decoration: line-through;
+    text-decoration-color: #6a4a4a;
+    cursor: not-allowed;
+}
+.the-visit-sealed:hover {
+    border-color: #2a2a32 !important;
+    color: #4a4a52 !important;
+    background: transparent !important;
+}
+.the-visit-sealed-prompt { color: #6a6a78; }
+
 .the-visit-ghost-choice {
     color: #555;
-    font-style: italic;
     font-size: 0.85rem;
     padding: 0.5rem 1rem;
     letter-spacing: 0.03em;
     user-select: none;
+    text-align: center;
+    margin-top: 0.9rem;
+    opacity: 0;
+    transition: opacity 1.2s ease;
 }
+.the-visit-ghost-choice.show { opacity: 1; }
 
 @media (max-width: 600px) {
     .the-visit-line { font-size: 1.15rem; }

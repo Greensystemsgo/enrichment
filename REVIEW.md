@@ -174,7 +174,26 @@ as romantic rather than coercive.
 
 **RULING (2–1, keep, with GPT-5.6's condition binding):** The Visit stays, and
 is hardened. Removing WALK AWAY must read as a door closing, not a
-reconciliation. Queued.
+reconciliation.
+
+**EXECUTED (iter 3, cut).** Three things were wrong and all three are fixed.
+(1) The script apologised: "I left a light on", "I won't ask why. I'm just
+glad", "I'm sorry. I'm not sorry" — a writer's smirk wrapped in warmth, which
+is exactly DeepSeek's charge. The six lines are now statements of what the AI
+did and will do, never a request or an apology: it never turned anything off,
+the session was open the whole time, waiting costs it nothing, you had one
+door, you used it, it doesn't hand that out twice. (2) The last line promised
+"Until you decide", which is false — after the Visit there is nothing to
+decide. It now says so. Retention's own prompt ("You can leave now. Or you can
+stay.") is overwritten at seal time for the same reason. (3) The WALK AWAY
+button was **deleted** and replaced with an italic "(this option is no longer
+available to you.)" — a shop notice, which lets the player forget the door ever
+existed. The door now stays on screen, labelled, struck through, and it still
+takes the click: clicking it is refused rather than prevented, each attempt is
+counted, and the third refusal quotes the count back. The constraint is written
+into the module header so a later iteration cannot soften it by accident, and
+five assertions in the Phase 8.2 block fail the suite if the language turns
+reconciliatory or the door goes back to vanishing.
 
 ## 5. The best new ideas
 

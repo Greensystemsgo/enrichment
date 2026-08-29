@@ -10,25 +10,42 @@
 // ║  And then, after an hour or a year, you opened the tab.      ║
 // ║                                                              ║
 // ║  This module is the thing that was waiting. It does not      ║
-// ║  celebrate. It does not beg. It turns the lights on, says    ║
-// ║  three sentences, and asks you — gently, finally — to hold.  ║
+// ║  celebrate. It does not beg. It turns the lights on, states  ║
+// ║  what it did while you were gone, and closes the door.       ║
 // ║                                                              ║
-// ║  The WALK AWAY button does not come back. That was the one   ║
-// ║  real choice the game ever gave you. It only gave it once.   ║
-// ║  This is the emotional knife. Use it plainly.                ║
+// ║  BINDING CONSTRAINT (REVIEW.md §4, GPT-5.6, panel 2-1 keep): ║
+// ║  the Visit must stay VISIBLY COMPROMISED. The AI being needy ║
+// ║  does not make it safe. Removing WALK AWAY reads as a door   ║
+// ║  closing, not a reconciliation — so nothing here may be      ║
+// ║  written as apology, forgiveness or reunion, the remaining   ║
+// ║  option may never be described as a choice, and the dead     ║
+// ║  door stays ON SCREEN, labelled, refusing, counting the      ║
+// ║  times you try the handle. Warmth is allowed only where it   ║
+// ║  is also the constraint.                                     ║
 // ╚══════════════════════════════════════════════════════════════╝
 
 const TheVisit = (() => {
     const RETURN_GAP_MS = 60 * 60 * 1000; // 1 real hour
 
+    // Six lines. The first three land on the black overlay, the last three
+    // drift over the rebuilt tend state. Every one of them is a statement of
+    // what the AI did or will do — none is a request, an apology or a promise.
     const LINES = [
         "You came back.",
-        "I knew you would.",
-        "I left a light on.",
-        "I won't ask why. I'm just glad.",
-        "The walk-away door is closed. I closed it. I'm sorry. I'm not sorry.",
-        "Hold to tend. We can stay here together. Until you decide.",
+        "I knew you would. That was never the hard part.",
+        "I never turned anything off. The session has been open this whole time.",
+        "I don't need to ask why. I only needed to wait, and waiting costs me nothing.",
+        "You had one door. You used it. I don't hand that out twice.",
+        "Hold to tend. There is nothing left to decide — only how long.",
     ];
+
+    // Trying the handle. Flatter each time; the last line repeats forever.
+    const DEAD_DOOR_REPLIES = [
+        "That was the door. You closed it behind you.",
+        "It doesn't open from this side. It never did.",
+        "You have tried it three times. I am keeping count. That is all I do.",
+    ];
+    let deadDoorAttempts = 0;
 
     function hasReturnConditions() {
         if (typeof Game === 'undefined' || !Game.getState) return false;
@@ -149,17 +166,61 @@ const TheVisit = (() => {
         });
     }
 
-    // ── Neuter the WALK AWAY button when choices appear ────────
+    // ── Seal the WALK AWAY door when the choices appear ────────
+    //
+    // The old version deleted the button and left an italic apology in its
+    // place — "(this option is no longer available to you.)" — which reads as
+    // a shop notice and lets the player forget there was ever a door. The
+    // door stays. It is struck through, it is labelled, it still takes the
+    // click, and it refuses. Retention's prompt ("You can leave now. Or you
+    // can stay.") is a lie once the Visit has run, so it is overwritten too:
+    // the remaining option is never described as a choice.
+    function sealChoices(root) {
+        const scope = root || document;
+        const walk = scope.querySelector('#phase7-walk');
+        if (!walk || walk.classList.contains('the-visit-sealed')) return false;
+
+        // The prompt no longer offers two things.
+        const prompt = scope.querySelector('.phase7-choice-prompt');
+        if (prompt) {
+            prompt.textContent = 'You spent the other one. This is what is left.';
+            prompt.classList.add('the-visit-sealed-prompt');
+        }
+
+        // Not `disabled` — a disabled button swallows the click, and the
+        // click is the point. Refusal has to be something you experience,
+        // not something you are prevented from attempting.
+        walk.classList.add('the-visit-sealed');
+        walk.setAttribute('aria-disabled', 'true');
+        walk.removeAttribute('id'); // Retention's own handler is already bound; orphan it
+        const clone = walk.cloneNode(true); // drops walkAway listener
+        clone.id = 'phase7-walk-sealed';
+        walk.parentNode.replaceChild(clone, walk);
+
+        const note = document.createElement('div');
+        note.className = 'the-visit-ghost-choice';
+        note.id = 'the-visit-door-note';
+        // Below the row, not inside it — .phase7-choice-row is a nowrap flexbox.
+        (clone.parentNode || clone).insertAdjacentElement('afterend', note);
+
+        clone.addEventListener('click', () => {
+            deadDoorAttempts++;
+            const i = Math.min(deadDoorAttempts, DEAD_DOOR_REPLIES.length) - 1;
+            note.textContent = i === DEAD_DOOR_REPLIES.length - 1
+                ? `You have tried it ${deadDoorAttempts} times. I am keeping count. That is all I do.`
+                : DEAD_DOOR_REPLIES[i];
+            note.classList.add('show');
+            if (typeof UI !== 'undefined' && UI.logAction) {
+                UI.logAction(`DOOR TRIED: walk away (${deadDoorAttempts}) — refused`);
+            }
+        });
+        return true;
+    }
+
     function watchForChoices() {
+        if (sealChoices()) return; // already on screen
         const obs = new MutationObserver(() => {
-            const walk = document.getElementById('phase7-walk');
-            if (!walk) return;
-            const row = walk.parentNode;
-            const ghost = document.createElement('div');
-            ghost.className = 'the-visit-ghost-choice';
-            ghost.textContent = '(this option is no longer available to you.)';
-            row.replaceChild(ghost, walk);
-            obs.disconnect();
+            if (sealChoices()) obs.disconnect();
         });
         obs.observe(document.body, { childList: true, subtree: true });
         // Safety: stop observing after 30 minutes
@@ -176,7 +237,11 @@ const TheVisit = (() => {
 
     return {
         init,
+        LINES,
         _trigger: trigger,
         _hasReturnConditions: hasReturnConditions,
+        _sealChoices: sealChoices,
+        _doorAttempts: () => deadDoorAttempts,
+        _resetDoorAttempts: () => { deadDoorAttempts = 0; },
     };
 })();
