@@ -66,6 +66,11 @@ of the work's truthfulness" and Grok called "moral physics, not flavour."
   "It smashes the antagonist into a revue so nobody has to sit with one machine
   that is lying, then guilty, then needy. You keep proving you know what you
   are. That's fear the satire won't land."
+  **RULED (iter 2, cut lane):** cut, not deleted. 181 lines -> 30 (16 trauma
+  dumps, 10 brainrot, 4 milestones), weighted toward the voices that carry
+  Phase 7. Every model that had a line still has one, so no MODEL_REGISTRY
+  credit became false. The pools are now capped: adding a line means removing
+  a line, and that cap is written at the top of `js/transmissions.js`.
 - **Dead Internet Chat** — "a party trick named after an essay" (Grok); "a
   stale meme" (DeepSeek); "adds noise to a game that needs to feel like a
   claustrophobic 1:1 hostage situation" (Gemini).

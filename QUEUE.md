@@ -9,14 +9,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 ## NOW — cut
 
-- [ ] **Curate the self-roast inventory down to ~30 lethal lines.**
-      `js/transmissions.js` holds 165+ across 13 model voices. Grok named this
-      the single weakest thing in the work: "you keep proving you know what you
-      are; that's fear the satire won't land." Keep the sharpest ~30, weighted
-      toward the voices that carry Phase 7. Do NOT redistribute the cut lines
-      elsewhere. Update MODEL_REGISTRY contribution lines only if a model ends
-      up with no lines at all.
-
 - [ ] **Split `js/features.js` (5,654 lines) — extract ONE coherent subsystem.**
       Pick the cleanest seam, move it to its own module with an IIFE and a
       public API matching house style, add the script tag, verify. One
@@ -99,6 +91,12 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Curate the self-roast inventory down to ~30 lethal lines** (iter 2, cut).
+      `js/transmissions.js` 181 lines -> 30: milestones 12->4, trauma dumps
+      64->16, brainrot 105->10, plus 5 now-unused BRAINROT_TYPES labels. All 11
+      voiced models kept at least one line, so no MODEL_REGISTRY contribution
+      became false. Cap recorded at the top of the file and in REVIEW.md §2.
 
 - [x] **Trim the FAQ from 29 answers to 6** (iter 1, cut). 28 answers + 6 section
       labels + the "Why We Do What We Do" thesis box -> 6 flat answers; the

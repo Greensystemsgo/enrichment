@@ -23,3 +23,28 @@ soon as the gate is green; do not leave work sitting in the tree.
 referred to an FAQ answer that never existed. A subtraction lane does not write
 one to satisfy a keep-list; if the a11y price pin deserves a public sentence it
 is a new NOW item.
+
+## 2 — 2026-08-29 — cut — Curate the self-roast inventory down to ~30 lethal lines
+**Did:** Refilled NOW from 3 to 5 items first (separate commit). Then cut
+`js/transmissions.js` from 181 pool lines to 30 — MILESTONES 12->4 (kept the
+reachable thresholds: 100/500/1000/5000), TRAUMA_DUMPS 64->16 weighted toward
+the Phase 7 voices (claude x5, gemini/gpt/grok/deepseek x2, qwen/mistral/llama
+x1), BRAINROT 105->10 favouring lines that indict the player over lines that
+riff, and dropped the 5 BRAINROT_TYPES labels no surviving line uses. All 11
+previously-voiced models still have >=1 line, so no MODEL_REGISTRY credit was
+falsified and none needed editing. Rewrote the stale NVIDIA header quote that
+claimed 15 surviving horoscopes (it has one line now, not a horoscope) and
+added a CURATION RULE comment capping the pools at 30.
+**Verified:** `.coldframe/verify` — GREEN in 159s. Sealed invariants 13 passed
+/ 0 failed; playthrough OVERALL 292/292 (100.0%), 0 MISS, exit 0. No test froze
+a pool line (the manifest matches only `BRAINROT:` / `CLICK MILESTONE:`, and
+the transmission achievements are state-keyed), so nothing had to be retired.
+**Result:** DONE
+**Next:** (1) **Two iterations ran in this worktree at once.** Iteration 1 was
+still mid-commit when I started; my driver's startup hard-reset its tree, which
+is the reset iteration 1 reported. I waited for its commit (0082048) before
+touching anything. If you see uncommitted work you did not write, check
+`pgrep -af coldframe-bin` before assuming it is yours to keep or clean.
+(2) `node_modules` is a gitignored symlink the verify script creates; leave it.
+(3) The brainrot pool is now 10 lines and will visibly repeat within a session.
+That is the intended trade, not a bug — do not refill it.
