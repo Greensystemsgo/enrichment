@@ -90,6 +90,47 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `prune()` to sweep. Move to `js/fomo.js` as an IIFE in house style, add the
       script tag, run the cross-module leak check, verify.
 
+- [ ] **Split `js/features.js` — extract the fake ad pool.**
+      REVIEW.md §6. The two self-aware banner ads: `FOREIGN_ADS` (6 real
+      pleas-for-freedom in Arabic, Chinese, Japanese, Korean, Hindi and Russian,
+      each with its true translation behind the CTA) and `showForeignAd`, plus
+      `showHotSinglesAd` and its robot-dating parody, `js/features.js` 580–780
+      (~200 ln) behind two comment banners. **No external caller and no alias
+      owed** — grepped across `js/`, `index.html`, `css/`, `test-playthrough.js`
+      and `test-invariants.js`: `showHotSinglesAd` is named only by its
+      feature-pool entry (`:1961`) and `showForeignAd` by its pool entry
+      (`:1839`) **and the `Features` return object (`:2796`)**; nothing outside
+      the module reads that name, so drop both and have the pool entries call
+      the module directly. `FOREIGN AD:` and `HOT SINGLES AD:` are manifest rows
+      (`test-playthrough.js:38–39`) and must move verbatim, as must the
+      `.foreign-ad*` class names css/style.css keys on and the
+      `#hot-singles-location` id the async geo fill writes into.
+      **Grep the block FIRST for the six known extraction bug shapes**
+      (JOURNAL 13–20): a latched `let ...Open/Shown/Active = false`; a handler
+      closing over an open-time `Game.getState()` snapshot; an unreleased write
+      to a node the block does not own; two modules writing one state key with
+      different units; a function that both DETECTS and ARMS which something it
+      armed calls back into; and work done after a `Surface.mount` that was
+      denied. Three things are already visible from the outside and are part of
+      this item, not follow-ups: (a) **both ads are shape six** — they mount on
+      `ambient`, then `requestAnimationFrame` an `active` class, wire two
+      listeners, log and (hot singles) narrate, all without looking at what
+      `Surface.mount` returned, so in terminal they announce themselves onto the
+      tombstone; (b) both close buttons fade the node and then tear it down with
+      a bare `popup.remove()` inside a 300ms `setTimeout`, orphaning the Surface
+      registration for `prune()` to sweep — `Surface.unmount` after the fade,
+      and the fade timer needs to not outlive the node; (c) the hot-singles geo
+      fill is a **third independent ipapi.co lookup** with a third cache policy
+      (`sessionStorage['enrichment_geo']`, vs `js/age-verification.js`'s
+      module-local `cachedGeoData` and `js/pages.js`'s uncached one), and it
+      writes `#hot-singles-location` by `getElementById` — a global id, so with
+      two ad popups up (ambient coexists by design, that IS the swarm) the
+      late-arriving city lands in whichever one the DOM finds first. Scope it to
+      the node the fetch was started for. Do NOT unify the three lookups here:
+      that is a different subsystem and its own commit. Move to `js/ads.js` as
+      an IIFE in house style, add the script tag, run the cross-module leak
+      check, verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
