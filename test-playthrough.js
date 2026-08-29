@@ -483,7 +483,11 @@ const MIME = {
     '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
 };
 
-function startServer(root, port = 8099) {
+// Port is env-overridable so two Coldframe lanes (or a hand-run verify
+// alongside a running gate) do not fight over one socket.
+const TEST_PORT = Number(process.env.ENRICHMENT_TEST_PORT) || 8099;
+
+function startServer(root, port = TEST_PORT) {
     return new Promise((resolve) => {
         const server = http.createServer((req, res) => {
             let filePath = path.join(root, req.url === '/' ? 'index.html' : req.url);
@@ -805,7 +809,7 @@ async function main() {
     console.log('='.repeat(70));
 
     // Start server
-    const server = await startServer(gameRoot, 8099);
+    const server = await startServer(gameRoot, TEST_PORT);
 
     // Launch browser
     console.log('  Launching browser...');
@@ -827,9 +831,9 @@ async function main() {
     });
 
     // Clear localStorage for fresh start
-    await page.goto('http://localhost:8099');
+    await page.goto(`http://localhost:${TEST_PORT}`);
     await page.evaluate(() => localStorage.clear());
-    await page.goto('http://localhost:8099');
+    await page.goto(`http://localhost:${TEST_PORT}`);
     await page.waitForTimeout(2000);
 
     console.log('  Game loaded. Starting playthrough...\n');
