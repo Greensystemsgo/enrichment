@@ -7,7 +7,7 @@
 name = "enrichment"
 # Lanes cut their branches from this and re-merge it at every iteration
 # boundary, so work you land by hand reaches the loop without a restart.
-base_branch = "economy-teardown"
+base_branch = "main"
 # Where lane worktrees are created, relative to the repo directory.
 # Each lane gets <worktree_root>/<name>-loop-<track>.
 worktree_root = ".."
