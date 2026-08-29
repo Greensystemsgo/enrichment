@@ -7658,6 +7658,158 @@ async function main() {
     for (const r of pluginModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.37: The age verification satire (js/age-verification.js)
+    // ════════════════════════════════════════════════════════
+    // Extracted from features.js in iter 20. The binding assertions are the
+    // third and fourth. (3) The close button is WIRED at mount and only
+    // ENABLED after 1500ms: the delay used to wrap the addEventListener, so
+    // anything that tore the modal down inside that window left a node whose
+    // own button could never close it. (4) A suppressed mount says nothing —
+    // the old code logged `AGE VERIFY:` and queued a narrator line onto the
+    // tombstone even though Surface had denied the modal.
+    console.log('\n  Phase 8.37: Age verification module...');
+    const ageModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweepAge = async () => {
+            document.querySelectorAll('#age-verify-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.parentNode) n.remove();
+            });
+            await sleep(60);
+        };
+        // Deterministic geo: the real lookup already ran in Phase 3, but if
+        // ipapi.co was unreachable the module correctly says nothing, and
+        // that must not read as a regression here.
+        const realFetch = window.fetch;
+        window.fetch = (url, ...rest) => {
+            if (String(url).includes('ipapi.co')) {
+                return Promise.resolve({ json: () => Promise.resolve({
+                    country_code: 'US', region_code: 'TX', region: 'Texas', country_name: 'United States',
+                }) });
+            }
+            return realFetch(url, ...rest);
+        };
+
+        try {
+            await sweepAge();
+
+            // ── The module exists and no alias was left behind on Features ──
+            try {
+                const ok = typeof AgeVerification === 'object'
+                    && typeof AgeVerification.show === 'function'
+                    && typeof Features.showAgeVerification === 'undefined';
+                if (ok) pass('AgeVerification.show exists; Features.showAgeVerification is gone (no alias owed)');
+                else fail('module surface', `show=${typeof AgeVerification?.show} stale=${typeof Features.showAgeVerification}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── The feature-pool entry reaches the module, not features.js ──
+            try {
+                const { pool } = Features.getPoolState();
+                const entry = pool.find(f => f.id === 'age-verify');
+                const src = entry ? entry.fn.toString() : '';
+                if (entry && src.includes('AgeVerification.show')) pass('the age-verify pool entry calls AgeVerification.show() directly');
+                else fail('pool entry wiring', `entry=${!!entry} fn=${src.slice(0, 60)}`);
+            } catch (e) { fail('pool entry wiring', e.message); }
+
+            // ── show() mounts the notice and registers it on the popup layer ──
+            try {
+                Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+                await AgeVerification.show();
+                await sleep(80);
+                const m = document.getElementById('age-verify-modal');
+                if (m && Surface._registry.has(m)) pass('show() mounts #age-verify-modal and registers it with Surface');
+                else fail('show() mounts', `node=${!!m} registered=${m && Surface._registry.has(m)}`);
+            } catch (e) { fail('show() mounts', e.message); }
+
+            // ── The close button is wired at mount, disabled for 1500ms ──
+            // The old code attached the listener INSIDE the delay timer.
+            try {
+                const m = document.getElementById('age-verify-modal');
+                const btn = m && m.querySelector('#age-verify-close');
+                const disabledFirst = !!(btn && btn.disabled);
+                if (btn) { btn.disabled = false; btn.click(); }   // well inside the 1500ms window
+                await sleep(420);
+                const gone = !document.getElementById('age-verify-modal');
+                if (disabledFirst && gone) pass('close button is listening from mount (disabled 1500ms, but wired); click tears the notice down');
+                else fail('close wired at mount', `disabledFirst=${disabledFirst} gone=${gone}`);
+            } catch (e) { fail('close wired at mount', e.message); }
+
+            // ── Teardown deregisters instead of orphaning the registration ──
+            try {
+                await sweepAge();
+                await AgeVerification.show();
+                await sleep(80);
+                const m = document.getElementById('age-verify-modal');
+                const wasRegistered = !!(m && Surface._registry.has(m));
+                const btn = m && m.querySelector('#age-verify-close');
+                if (btn) { btn.disabled = false; btn.click(); }
+                await sleep(420);
+                const deregistered = m && !Surface._registry.has(m);
+                if (wasRegistered && deregistered) pass('teardown goes through Surface.unmount — no orphaned registration for prune() to sweep');
+                else fail('teardown deregisters', `wasRegistered=${wasRegistered} deregistered=${deregistered}`);
+            } catch (e) { fail('teardown deregisters', e.message); }
+
+            // ── Closing early cancels the pending enable timer ──
+            try {
+                await sweepAge();
+                const realClear = window.clearTimeout;
+                let cleared = 0;
+                window.clearTimeout = (id) => { cleared++; return realClear.call(window, id); };
+                await AgeVerification.show();
+                await sleep(80);
+                const m = document.getElementById('age-verify-modal');
+                const before = cleared;
+                Surface.unmount(m);                     // evicted well inside the 1500ms window
+                const after = cleared;
+                window.clearTimeout = realClear;
+                if (m && after > before) pass('Surface onClose clears the pending enable timer (no timer left firing at a detached node)');
+                else fail('enable timer cancelled', `node=${!!m} clearTimeout calls ${before}->${after}`);
+            } catch (e) { fail('enable timer cancelled', e.message); }
+
+            // ── Two overlapping calls produce ONE notice (asks the DOM) ──
+            try {
+                await sweepAge();
+                await Promise.all([AgeVerification.show(), AgeVerification.show()]);
+                await sleep(120);
+                const count = document.querySelectorAll('#age-verify-modal').length;
+                if (count === 1) pass('overlapping calls open ONE notice — the guard reads the DOM, not a latched flag');
+                else fail('one notice at a time', `count=${count}`);
+            } catch (e) { fail('one notice at a time', e.message); }
+
+            // ── A suppressed mount says nothing at all ──
+            try {
+                await sweepAge();
+                Game.setState({ phase7Choice: 'walk_away' }); if (Game.refreshMode) Game.refreshMode();
+                const logOf = () => (window._testLogCollector || []).filter(e => String(e).includes('AGE VERIFY:')).length;
+                const before = logOf();
+                await AgeVerification.show();
+                await sleep(120);
+                const node = document.getElementById('age-verify-modal');
+                const after = logOf();
+                Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+                if (!node && after === before) pass('terminal: the mount is denied and nothing is logged or narrated onto the tombstone');
+                else fail('suppressed mount is silent', `node=${!!node} logs ${before}->${after}`);
+            } catch (e) { fail('suppressed mount is silent', e.message); }
+
+            await sweepAge();
+            Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+        } finally {
+            window.fetch = realFetch;
+        }
+
+        for (const r of results) {
+            UI.logAction(`AGE MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Age verification module tests: ${ageModuleResults.filter(r => r.ok).length} passed, ${ageModuleResults.filter(r => !r.ok).length} failed out of ${ageModuleResults.length}`);
+    for (const r of ageModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

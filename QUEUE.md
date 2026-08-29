@@ -11,26 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the age verification satire.**
-      REVIEW.md §6. `getGeoData`/`cachedGeoData`, `AGE_VERIFY_STATES` and
-      `showAgeVerification`, `js/features.js` 1673–1800 (~128 ln) behind its own
-      comment banner. **No external caller and no alias owed** — grepped across
-      `js/`, `index.html`, `test-playthrough.js` and `test-invariants.js`:
-      `showAgeVerification` is named only by the feature-pool entry (`:2720`),
-      and it is not in the `Features` return object at all. Have the pool entry
-      call the module directly. `AGE VERIFY:` is a manifest row and must move
-      verbatim. **Grep the block FIRST for the four known extraction bug shapes**
-      (JOURNAL 13–16): a latched `let ...Open/Shown/Active = false`, a handler
-      closing over an open-time `Game.getState()` snapshot, an unreleased write
-      to a node the block does not own, and two modules writing one state key
-      with different units. Two things are already visible from the outside and
-      are part of this item, not follow-ups: the modal tears down with a bare
-      `modal.remove()` instead of deregistering through `Surface.unmount`, and
-      its close button binds its click listener inside the 1500ms delay timer, so
-      a teardown before 1500ms leaves the node unclosable by its own button.
-      Move to `js/age-verification.js` as an IIFE in house style, add the script
-      tag, run the cross-module leak check, verify.
-
 - [ ] **Split `js/features.js` — extract the news ticker.**
       REVIEW.md §6. The persistent scrolling headline bar: `TICKER_HEADLINES`
       (33 satirical lines), `NEWS_FEEDS` and its 1-hour localStorage cache
@@ -175,6 +155,29 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/features.js` — extracted the age verification satire** (iter 20, cut).
+      `js/features.js` 2,945 -> 2,825 ln; the ipapi.co lookup, the fifteen legislating
+      states and the three-variant compliance notice (with the life-appraisal ad inside
+      it) moved to `js/age-verification.js` (191 ln) as `AgeVerification.show()`. No
+      alias owed: `showAgeVerification` was never in the `Features` return object, and
+      the pool entry calls the module. `AGE VERIFY:` moved verbatim; the block's only
+      globals are Surface/UI/Narrator/Mortality, and it touches no game state at all.
+      **The queue's named bug, confirmed:** the 1500ms anti-fast-click delay wrapped the
+      `addEventListener` itself, so for the notice's first 1.5s its own button did
+      nothing — and anything that tore it down inside that window (the exclusive `popup`
+      layer evicting it, `clearExcept`) left a node that could never be closed by the
+      button it was still showing. The listener is attached at mount now and the timer
+      only flips `disabled`; the timer is cancelled through Surface's `onClose` so it
+      never fires at a detached node. Both exits (ACKNOWLEDGE and the APPRAISE ME
+      handoff to `Mortality.show()`) deregister via `Surface.unmount` instead of a bare
+      `.remove()`. **Found and fixed inside the item:** a suppressed mount kept going —
+      `Surface.mount` returns null in terminal, and the old code wired listeners, logged
+      `AGE VERIFY:` and queued a narrator line onto the tombstone regardless; and the
+      "is one already up?" check did not exist, which matters here because the geo
+      lookup is network-slow and the modal can be raced. It asks the DOM, never a latch.
+      New Phase 8.37 block, 8 assertions.
+
 
 - [x] **Split `js/features.js` — extracted the fake plugin popup + the ad-block
       shakedown** (iter 19, cut). `js/features.js` 3,402 -> 2,945 ln; the dead-software

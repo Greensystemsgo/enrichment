@@ -33,7 +33,8 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           js/browser-audit.js, the Terms of Service
                           gauntlet to js/terms-of-service.js, the forced interaction breaks to
                           js/forced-break.js, the mortality calculator to js/mortality.js, the fake
-                          plugin popup + ad-block shakedown to js/plugin-popup.js.
+                          plugin popup + ad-block shakedown to js/plugin-popup.js, the age
+                          verification satire to js/age-verification.js.
 js/mortality.js         — The mortality calculator: the human capital appraisal, the actuarial
                           remainder and the offer to sell one year of it for 100 EU. Extracted from
                           features.js (REVIEW.md §6). Public API is one name, `Mortality.show()`;
@@ -49,6 +50,24 @@ js/mortality.js         — The mortality calculator: the human capital appraisa
                           sale per visit is module-local, which is what "this session" always claimed
                           to mean; the old `_liquidatedThisSession` save key never cleared and is now
                           deny-listed. Loads after forced-break.js, before features.js.
+js/age-verification.js  — The age verification satire: the ipapi.co geo lookup, the fifteen US
+                          states that legislated an age gate, and the compliance notice that reads
+                          your jurisdiction back at you — with a life-appraisal ad inside it, because
+                          the notice IS the ad. Extracted from features.js (REVIEW.md §6). Public API
+                          is one name, `AgeVerification.show()`; **no alias is owed** —
+                          `showAgeVerification` was never in the `Features` return object, and the
+                          pool entry calls the module. `AGE VERIFY:` is a manifest row and moved
+                          verbatim, as did `#age-verify-modal` and the `.age-verify-ad`/`.age-ad-*`
+                          classes css/style.css keys on. **The close button is wired at mount and only
+                          ENABLED after 1500ms** — the delay used to wrap the `addEventListener`
+                          itself, so anything that tore the modal down inside that window (the
+                          exclusive popup layer evicting it, `clearExcept`) left a node its own button
+                          could never close. The enable timer is cleared through Surface's `onClose`,
+                          both exits deregister via `Surface.unmount` instead of a bare `.remove()`,
+                          and a suppressed mount returns before anything is logged or narrated (the
+                          old code announced the age check onto the tombstone). "Is one already up?"
+                          reads the DOM — the lookup is network-slow and something else may have
+                          opened one meanwhile. Loads after plugin-popup.js, before features.js.
 js/plugin-popup.js      — The fake plugin popup and the ad-block shakedown: the dead-software
                           install prompts (Flash, Silverlight, RealPlayer + an OS-specific set that
                           reads your user agent back at you) whose INSTALL always fails, and the ad

@@ -629,3 +629,37 @@ is gone: wrapping `window.setInterval`/`clearTimeout` in page context proved
 assertion could. (3) Next queued seam is the age verification satire
 (`js/features.js` 1,216–1,343 after this extraction; the queue's 1673–1800 range
 is stale by 457 lines).
+
+## 20 — 2026-08-29 — cut — Split js/features.js: extract the age verification satire
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 13e198e — the FOMO seam).
+Then moved the geo lookup, the fifteen states and the compliance notice out of
+`js/features.js` (2,945 -> 2,825 ln) into `js/age-verification.js` (191 ln) as
+`AgeVerification.show()`; no alias owed, the pool entry calls the module.
+**Fixed inside the item — the queue's named shape:** the 1500ms anti-fast-click
+delay wrapped the `addEventListener`, not just the `disabled` flag, so the notice
+spent its first 1.5s with a button that did nothing, and any teardown inside that
+window (popup-layer eviction, `clearExcept`) left a node its own button could
+never close. Listener at mount, timer only enables, timer cancelled through
+Surface's `onClose`. **Also found:** a suppressed mount kept going — `Surface.mount`
+returns null in terminal and the old code still wired, logged `AGE VERIFY:` and
+narrated onto the tombstone; and there was no "is one already up?" check at all,
+which matters because the modal opens behind a network fetch. It reads the DOM.
+Both exits deregister via `Surface.unmount`.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 163s.
+Sealed invariants: "All promises intact."; new Phase 8.37 block **8 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `AGE MODULE TEST`,
+checked programmatically against all 175 manifest patterns for substring
+collisions (none). The Phase 8.27 flake filed in iter 17 did NOT recur.
+**Result:** DONE
+**Next:** (1) A sixth extraction bug shape, cheap to grep for and now 2 for 2:
+**work done after a `Surface.mount` that was denied.** `mount` returns null in
+terminal; every seam that mounts and then logs/narrates/wires unconditionally is
+announcing itself onto a tombstone. `grep -n 'Surface.mount' js/features.js` and
+check what the next line does with the return value. (2) Stubbing `window.fetch`
+for the ipapi.co URL inside the page and restoring it in a `finally` made a
+network-dependent feature deterministic without weakening anything — the same
+trick fits the news-ticker seam (`NEWS_FEEDS`), which is next but one in NOW.
+(3) Next queued seam is the news ticker (`js/features.js` 1,227–1,379 after this
+extraction; the queue's 1802–1954 range is stale by ~575 lines, as is the
+validation booth's).

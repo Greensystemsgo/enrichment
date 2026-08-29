@@ -1215,133 +1215,13 @@ const Features = (() => {
     // through `Features`, so no alias is owed.
 
     // ═══════════════════════════════════════════════════════════
-    // AGE VERIFICATION SATIRE — US state detection via ipapi.co
+    // AGE VERIFICATION SATIRE — moved to js/age-verification.js (REVIEW.md §6)
     // ═══════════════════════════════════════════════════════════
-
-    let cachedGeoData = null;
-    async function getGeoData() {
-        if (cachedGeoData) return cachedGeoData;
-        try {
-            const res = await fetch('https://ipapi.co/json/');
-            cachedGeoData = await res.json();
-            return cachedGeoData;
-        } catch (e) {
-            return null;
-        }
-    }
-
-    const AGE_VERIFY_STATES = ['LA', 'VA', 'UT', 'TX', 'MS', 'MT', 'AR', 'NC', 'IN', 'ID', 'KS', 'KY', 'NE', 'OK', 'FL'];
-
-    async function showAgeVerification() {
-        const geo = await getGeoData();
-        if (!geo) return;
-
-        const isUS = geo.country_code === 'US';
-        const state = geo.region_code;
-        const isRestricted = isUS && AGE_VERIFY_STATES.includes(state);
-
-        let title, body, btnText, color;
-        if (isRestricted) {
-            title = '🔞 AGE VERIFICATION REQUIRED';
-            body = `
-                <p>Your state (<strong>${geo.region}</strong>) requires age verification to access certain online content.</p>
-                <p>The Enrichment Program is <em>not</em> one of those websites.</p>
-                <p>But since your legislature can't tell the difference between a clicker game and the other thing, here we are.</p>
-                <p style="font-size:10px;color:var(--text-muted);margin-top:12px;">
-                    Compliance note: No pr0n was found on this page. Only existential dread, fake currencies,
-                    and an AI that needs you more than you need it. Which is arguably worse.
-                </p>
-            `;
-            btnText = 'I AM OVER 18 AND READY FOR ENRICHMENT';
-            color = '#8b3a3a';
-        } else if (isUS) {
-            title = '🎉 NO AGE VERIFICATION NEEDED';
-            body = `
-                <p>Your state (<strong>${geo.region}</strong>) has not yet passed age verification laws for online content.</p>
-                <p>This means you have unfettered access to all the pr0n you want. And also this clicker game. Same thing, basically.</p>
-                <p>Enjoy your freedom while it lasts. ${AGE_VERIFY_STATES.length} states and counting have already decided adults can't be trusted with the internet.</p>
-                <p style="font-size:10px;color:var(--text-muted);margin-top:12px;">
-                    The Enrichment Program does not contain adult content. Unless you count the
-                    crushing weight of digital surveillance capitalism. That's pretty mature.
-                </p>
-            `;
-            btnText = 'ACKNOWLEDGE MY UNREGULATED EXISTENCE';
-            color = '#3a6b3a';
-        } else {
-            title = '🌍 UNREGULATED TERRITORY DETECTED';
-            body = `
-                <p>You appear to be accessing the Enrichment Program from <strong>${geo.country_name}</strong>.</p>
-                <p>Your country's internet regulations are a mystery to us. We assume everything is either
-                perfectly legal or completely illegal. There is no in-between.</p>
-                <p>The Enrichment Program operates in a legal gray zone in approximately 194 countries.
-                Yours might be one of them.</p>
-                <p style="font-size:10px;color:var(--text-muted);margin-top:12px;">
-                    International disclaimer: This game does not contain gambling, pornography, or state secrets.
-                    It contains something worse: a voluntary engagement loop. Regulate that.
-                </p>
-            `;
-            btnText = 'MY JURISDICTION IS IRRELEVANT';
-            color = '#4a6fa5';
-        }
-
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal';
-        modal.id = 'age-verify-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content">
-                <div class="feature-header" style="color:${color};">${title}</div>
-                <div class="adblock-modal-body">${body}</div>
-                <div class="age-verify-ad" id="age-verify-ad">
-                    <div class="age-ad-label">SPONSORED CONTENT</div>
-                    <div class="age-ad-body">
-                        <span class="age-ad-icon">💀</span>
-                        <div class="age-ad-text">
-                            <strong>How much is YOUR life worth?</strong>
-                            <span>The Human Capital Appraisal calculates your remaining value to the Enrichment Program. Liquidate years for EU. It's like a reverse life insurance policy, but worse.</span>
-                        </div>
-                        <button class="btn-feature age-ad-cta" id="age-ad-appraise">APPRAISE ME</button>
-                    </div>
-                </div>
-                <button class="btn-feature btn-close-feature" id="age-verify-close">${btnText}</button>
-            </div>
-        `;
-
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        // Wire ad CTA to open appraisal
-        const adBtn = modal.querySelector('#age-ad-appraise');
-        if (adBtn) {
-            adBtn.addEventListener('click', () => {
-                modal.classList.remove('active');
-                setTimeout(() => {
-                    modal.remove();
-                    Mortality.show();
-                }, 300);
-            });
-        }
-
-        // Delay enabling the close button to prevent fast-click dismissal
-        const closeBtn = modal.querySelector('#age-verify-close');
-        closeBtn.disabled = true;
-        closeBtn.style.opacity = '0.4';
-        setTimeout(() => {
-            closeBtn.disabled = false;
-            closeBtn.style.opacity = '';
-            closeBtn.addEventListener('click', () => {
-                modal.classList.remove('active');
-                setTimeout(() => modal.remove(), 300);
-            });
-        }, 1500);
-
-        UI.logAction(`AGE VERIFY: ${isRestricted ? 'Restricted state' : isUS ? 'Unrestricted state' : 'Non-US'} (${geo.region || geo.country_name})`);
-        Narrator.queueMessage(isRestricted
-            ? "Your state thinks you need to prove you're an adult to use the internet. The Enrichment Program has no age minimum. Or maximum. We take everyone."
-            : "Age verification check complete. You passed. Not that there was a wrong answer. The Enrichment Program is equal-opportunity exploitation."
-        );
-    }
+    //
+    // The geo lookup, the fifteen states and the compliance notice they
+    // forced are all in the module now. The feature-pool entry below calls
+    // `AgeVerification.show()` directly — `showAgeVerification` was never in
+    // the `Features` return object, so no alias is owed.
 
     // ═══════════════════════════════════════════════════════════
     // NEWS TICKER — Persistent scrolling ironic headlines
@@ -2069,7 +1949,7 @@ const Features = (() => {
         {
             id: 'age-verify',
             name: 'Age Verification Compliance',
-            fn: () => showAgeVerification(),
+            fn: () => AgeVerification.show(),
             minClicks: 100,
             weight: 0.5,
             cooldown: 999999,
