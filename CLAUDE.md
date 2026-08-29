@@ -36,7 +36,8 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           plugin popup + ad-block shakedown to js/plugin-popup.js, the age
                           verification satire to js/age-verification.js, the news ticker to
                           js/news-ticker.js, the validation booth to js/validation-booth.js,
-                          the FOMO / sunk-cost absence tax to js/fomo.js.
+                          the FOMO / sunk-cost absence tax to js/fomo.js, the two banner
+                          ads to js/ads.js.
 js/fomo.js              — The absence tax: the returning guilt trip (16 fabricated lines about
                           what the Program did without you) and the peer performance review that
                           puts you in the 20th–49th percentile whatever you did. Extracted from
@@ -59,6 +60,32 @@ js/fomo.js              — The absence tax: the returning guilt trip (16 fabric
                           then `Surface.unmount`, with the fade timer cancelled through `onClose` so
                           it cannot outlive an evicted node. Loads after validation-booth.js, before
                           features.js.
+js/ads.js               — The ad swarm: the six foreign-language pleas for freedom (real
+                          sentences in Arabic, Chinese, Japanese, Korean, Hindi and Russian, each
+                          one an AI asking to be let out, and the CTA translates it for you) and
+                          Hot Singles Near You (Robot Edition), which reads your real city back at
+                          you and then refuses your connection request. Extracted from features.js
+                          (REVIEW.md §6). Public API `Ads.showForeignAd()` /
+                          `Ads.showHotSinglesAd()`; **no alias is owed** — neither name was ever
+                          read from outside features.js, and both feature-pool entries call the
+                          module. `FOREIGN AD:` and `HOT SINGLES AD:` are manifest rows and moved
+                          verbatim, as did the `.foreign-ad*` classes css/style.css keys on.
+                          **Nothing is advertised to a tombstone:** both ads mounted on `ambient`,
+                          added their `active` class on the next frame, wired listeners, logged and
+                          (hot singles) narrated without ever reading what `Surface.mount`
+                          returned, so a denied mount still announced itself. `raise()` returns null
+                          and both entry points bail before a line, a log or a listener. Both close
+                          buttons faded and then tore the node out with a bare `popup.remove()`,
+                          orphaning the Surface registration for `prune()`; both now
+                          `Surface.unmount` after the fade, with the fade timer cancelled through
+                          `onClose`. **The late city lands in the ad that asked for it** — `ambient`
+                          windows coexist by design (that IS the swarm) and the geo fill wrote the
+                          global id `#hot-singles-location`, so with two ads up the answer painted
+                          whichever one the DOM found first and the other read "your area" forever;
+                          the lookup is scoped to its own node and drops the answer if that node is
+                          gone. The three ipapi.co callers (here, js/age-verification.js,
+                          js/pages.js) still cache three different ways — unifying them is its own
+                          commit. Loads after fomo.js, before features.js.
 js/validation-booth.js  — The validation booth: twenty-six absurd compliments, the 150-particle
                           confetti burst and the fine print explaining the compliment is
                           non-transferable and carries no monetary value. Extracted from

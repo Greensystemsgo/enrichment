@@ -780,3 +780,42 @@ that helper, not the older ones. (2) Same lesson as iter 22's rAF spy, one level
 up: a shared instrument measures everything, so filter it to your subject before
 asserting a count. (3) Next queued seam is the fake ad pool (`js/features.js`
 580–780, still accurate — the cut was below it).
+
+## 24 — 2026-08-29 — cut — Split js/features.js: extract the fake ad pool
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 60e01ad — the save
+export/import seam). Then moved the six foreign-language pleas for freedom and
+Hot Singles Near You (Robot Edition) out of `js/features.js` (2,435 -> 2,244 ln)
+into `js/ads.js` (280 ln) as `Ads.showForeignAd()` / `Ads.showHotSinglesAd()`;
+no alias owed, both pool entries call the module. **All three queue-named bugs
+fixed inside the item:** (a) shape six, 4 for 4 — both ads mounted on `ambient`,
+wired listeners, logged and narrated without ever reading `Surface.mount`'s
+return, so a denied mount still advertised onto the tombstone; a shared
+`raise()` returns null and both entry points bail before a line, a log or a
+listener; (b) both close buttons faded and then tore the node out with a bare
+`popup.remove()`, orphaning the Surface registration — both `Surface.unmount`
+after the fade, fade timer cancelled through `onClose`; (c) **the global-id
+bug, which is new and only exists on `ambient`** — the geo fill wrote
+`document.getElementById('hot-singles-location')`, and ambient windows coexist
+by design, so with two ads up the late city painted whichever the DOM found
+first and the other read "your area" forever. Scoped to its own node, and
+dropped entirely if that node is gone.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 241s.
+Sealed invariants: "All promises intact."; new Phase 8.41 block **9 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `SWARM MODULE TEST`,
+checked programmatically against all 175 manifest `pattern:` values along with
+all 18 assertion names as they appear in the logged line (no collisions).
+**Result:** DONE
+**Next:** (1) **An eighth extraction bug shape, and the first that is about
+LAYER rather than lifetime: a global id inside a coexisting surface.** Every
+seam extracted so far mounted on the exclusive `popup` layer, where one-at-a-time
+made `getElementById` accidentally correct. `ambient` is not exclusive — that IS
+the ad swarm — so any `getElementById` in an ambient node is a bug waiting for a
+second instance. Grep new seams for `getElementById` and check what layer they
+mount on. (2) Stubbing `window.fetch` on the URL with a real 150ms delay (iter
+21's rss2json trick, one level simpler) is what made "each ad gets its OWN
+answer" directly assertable; restore the real fetch in `finally`. (3) Three
+ipapi.co callers now cache three different ways (`js/ads.js` sessionStorage,
+`js/age-verification.js` module-local, `js/pages.js` uncached). Deliberately NOT
+unified here — it is a different subsystem and its own commit; filed below.
+(4) Next queued seam is Protocol Plus + the CAPTCHA labor mines.
