@@ -7814,6 +7814,437 @@ async function main() {
     for (const r of ageModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.38: The news ticker (js/news-ticker.js)
+    // ════════════════════════════════════════════════════════
+    // Extracted from features.js in iter 21. The binding assertions are the
+    // last three, which are the iteration's ruling in executable form:
+    // the BAR is a documented Surface exception (css/style.css freezes the
+    // marquee in Phase 7 rather than removing it), but the WORK is
+    // suppressed — show() raises nothing once the game is quiet, and a live
+    // fetch that resolves after the freeze cannot repaint the strip.
+    console.log('\n  Phase 8.38: News ticker module...');
+    const tickerModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweepTicker = () => { document.querySelectorAll('#news-ticker').forEach(n => n.remove()); };
+        const logCount = () => (window._testLogCollector || []).filter(e => String(e).includes('NEWS TICKER:')).length;
+
+        // The live pull is a third-party RSS relay. Stub it: a real network
+        // answer would make "did the live re-render land?" a coin flip.
+        const realFetch = window.fetch;
+        const cacheKey = 'enrichment_news_cache';
+        const savedCache = localStorage.getItem(cacheKey);
+        let liveDelayMs = 0;
+        window.fetch = (url, ...rest) => {
+            if (String(url).includes('rss2json')) {
+                return new Promise(resolve => setTimeout(() => resolve({
+                    json: () => Promise.resolve({ status: 'ok', items: [{ title: 'LIVEFEEDMARKER dispatch from the wire' }] }),
+                }), liveDelayMs));
+            }
+            return realFetch(url, ...rest);
+        };
+
+        try {
+            localStorage.removeItem(cacheKey);
+            Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+
+            // ── The module exists and no alias was left behind on Features ──
+            try {
+                const ok = typeof NewsTicker === 'object'
+                    && typeof NewsTicker.show === 'function'
+                    && typeof Features.showNewsTicker === 'undefined';
+                if (ok) pass('NewsTicker.show exists; Features.showNewsTicker is gone (no alias owed)');
+                else fail('module surface', `show=${typeof NewsTicker?.show} stale=${typeof Features.showNewsTicker}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── The feature-pool entry reaches the module, not features.js ──
+            try {
+                const { pool } = Features.getPoolState();
+                const entry = pool.find(f => f.id === 'news-ticker-launch');
+                const src = entry ? entry.fn.toString() : '';
+                if (entry && src.includes('NewsTicker.show')) pass('the news-ticker-launch pool entry calls NewsTicker.show() directly');
+                else fail('pool entry wiring', `entry=${!!entry} fn=${src.slice(0, 60)}`);
+            } catch (e) { fail('pool entry wiring', e.message); }
+
+            // ── show() raises one bar, and a second call does not double it ──
+            try {
+                sweepTicker();
+                liveDelayMs = 0;
+                NewsTicker.show();
+                NewsTicker.show();
+                await sleep(60);
+                const bars = document.querySelectorAll('#news-ticker').length;
+                const labelled = !!document.querySelector('#news-ticker .news-ticker-label');
+                if (bars === 1 && labelled) pass('show() raises exactly one #news-ticker with its LIVE label — the guard reads the DOM, not a flag');
+                else fail('one bar', `bars=${bars} labelled=${labelled}`);
+            } catch (e) { fail('one bar', e.message); }
+
+            // ── buildingMilestone still grows the pool, now through the module ──
+            try {
+                const before = NewsTicker._headlines().length;
+                Game.emit('buildingMilestone', { headline: 'TICKERTEST: a milestone that only exists in this assertion' });
+                Game.emit('buildingMilestone', { headline: 'TICKERTEST: a milestone that only exists in this assertion' });
+                const after = NewsTicker._headlines().length;
+                const direct = NewsTicker.addHeadline('TICKERTEST: a milestone that only exists in this assertion');
+                if (after === before + 1 && direct === false) pass('buildingMilestone reaches NewsTicker and dedupes (pool grew by exactly 1 on two identical emits)');
+                else fail('milestone headlines', `len ${before}->${after} redundantAdd=${direct}`);
+            } catch (e) { fail('milestone headlines', e.message); }
+
+            // ── Headlines are escaped before they reach innerHTML ──
+            try {
+                sweepTicker();
+                NewsTicker._render(['<img src=x onerror="window.__tickerXSS=1"> BREAKING']);
+                await sleep(60);
+                const bar = document.getElementById('news-ticker');
+                const injected = !!(bar && bar.querySelector('img'));
+                const literal = !!(bar && bar.textContent.includes('<img'));
+                if (bar && !injected && literal) pass('a headline containing markup renders as text, not as an element (rss2json is outside this repo)');
+                else fail('headlines escaped', `bar=${!!bar} injectedImg=${injected} literalText=${literal}`);
+            } catch (e) { fail('headlines escaped', e.message); }
+
+            // ── The live re-render lands while the game is active ──
+            try {
+                sweepTicker();
+                localStorage.removeItem(cacheKey);
+                liveDelayMs = 0;
+                NewsTicker.show();
+                await sleep(400);
+                const bar = document.getElementById('news-ticker');
+                const live = !!(bar && bar.textContent.includes('LIVEFEEDMARKER'));
+                if (live) pass('the live pull repaints the strip while the game is active');
+                else fail('live repaint (active)', `bar=${!!bar} text=${bar ? bar.textContent.slice(0, 60) : 'none'}`);
+            } catch (e) { fail('live repaint (active)', e.message); }
+
+            // ── RULED: the bar is an exception, the WORK is suppressed ──
+            // A fetch in flight when Phase 7 begins must not repaint the strip.
+            try {
+                sweepTicker();
+                localStorage.removeItem(cacheKey);
+                liveDelayMs = 600;
+                NewsTicker.show();
+                await sleep(60);
+                const raised = !!document.getElementById('news-ticker');
+                Game.setState({ phase7Choice: 'walk_away' }); if (Game.refreshMode) Game.refreshMode();
+                await sleep(900);                                  // the stubbed feed has answered by now
+                const bar = document.getElementById('news-ticker');
+                const repainted = !!(bar && bar.textContent.includes('LIVEFEEDMARKER'));
+                if (raised && bar && !repainted) pass('a live pull that resolves after Phase 7 does NOT repaint — the bar stays (CSS freezes it), the work stops');
+                else fail('suspended live repaint', `raised=${raised} bar=${!!bar} repainted=${repainted}`);
+            } catch (e) { fail('suspended live repaint', e.message); }
+
+            // ── show() raises no new bar onto a tombstone, and says nothing ──
+            try {
+                sweepTicker();
+                const before = logCount();
+                NewsTicker.show();                                 // still terminal from the assertion above
+                await sleep(120);
+                const bar = document.getElementById('news-ticker');
+                const after = logCount();
+                if (!bar && after === before) pass('terminal: show() raises no bar and logs no activation line onto the tombstone');
+                else fail('quiet show is silent', `bar=${!!bar} logs ${before}->${after}`);
+            } catch (e) { fail('quiet show is silent', e.message); }
+        } finally {
+            window.fetch = realFetch;
+            if (savedCache === null) localStorage.removeItem(cacheKey);
+            else localStorage.setItem(cacheKey, savedCache);
+            sweepTicker();
+            Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`TICKER MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    News ticker module tests: ${tickerModuleResults.filter(r => r.ok).length} passed, ${tickerModuleResults.filter(r => !r.ok).length} failed out of ${tickerModuleResults.length}`);
+    for (const r of tickerModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.39: The validation booth (js/validation-booth.js)
+    // ════════════════════════════════════════════════════════
+    // Extracted from features.js in iter 22. The binding assertions are the
+    // last three: the confetti loop must stop the moment its canvas leaves
+    // the DOM (by Surface close OR by a bare detach, because prune() does
+    // not fire onClose), and the booth must dispense NOTHING onto a
+    // tombstone — no toast, no narrator line, no log, no tally.
+    console.log('\n  Phase 8.39: Validation booth module...');
+    const boothModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweep = () => {
+            document.querySelectorAll('.validation-confetti').forEach(n => { try { Surface.unmount(n); } catch (e) { n.remove(); } });
+            document.querySelectorAll('.validation-toast').forEach(n => n.remove());
+        };
+        const logCount = () => (window._testLogCollector || []).filter(e => String(e).includes('VALIDATION BOOTH:')).length;
+
+        // Count the booth's animation frames so "the loop stopped" is directly
+        // observable rather than inferred from the DOM. The spy is global, so
+        // it filters on the confetti loop's own source — half the game
+        // schedules frames and every one of them would otherwise be counted.
+        const realRAF = window.requestAnimationFrame.bind(window);
+        let rafCalls = 0;
+        const isBoothFrame = (cb) => { try { return /canvas\.isConnected/.test(String(cb)); } catch (e) { return false; } };
+        window.requestAnimationFrame = (cb) => { if (isBoothFrame(cb)) rafCalls++; return realRAF(cb); };
+
+        try {
+            Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+            sweep();
+
+            // ── The module exists and no alias was left behind on Features ──
+            try {
+                const ok = typeof ValidationBooth === 'object'
+                    && typeof ValidationBooth.show === 'function'
+                    && typeof Features.showValidationBooth === 'undefined';
+                if (ok) pass('ValidationBooth.show exists; Features.showValidationBooth is gone (no alias owed)');
+                else fail('module surface', `show=${typeof ValidationBooth?.show} stale=${typeof Features.showValidationBooth}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── The feature-pool entry reaches the module, not features.js ──
+            try {
+                const { pool } = Features.getPoolState();
+                const entry = pool.find(f => f.id === 'validation-booth');
+                const src = entry ? entry.fn.toString() : '';
+                if (entry && src.includes('ValidationBooth.show')) pass('the validation-booth pool entry calls ValidationBooth.show() directly');
+                else fail('pool entry wiring', `entry=${!!entry} fn=${src.slice(0, 60)}`);
+            } catch (e) { fail('pool entry wiring', e.message); }
+
+            // ── One booth: canvas on the effect layer, toast, log, one tally ──
+            try {
+                const before = (Game.getState().validationReceived || 0);
+                const logsBefore = logCount();
+                const opened = ValidationBooth.show();
+                await sleep(80);
+                const canvas = document.querySelector('.validation-confetti');
+                const toast = document.querySelector('.validation-toast');
+                const after = (Game.getState().validationReceived || 0);
+                const complimented = !!(toast && toast.querySelector('.validation-compliment')?.textContent.trim().length > 10);
+                if (opened === true && canvas && toast && complimented && after === before + 1 && logCount() === logsBefore + 1) {
+                    pass('show() raises the confetti canvas and one compliment toast, logs once and moves the tally by exactly 1');
+                } else fail('booth opens', `opened=${opened} canvas=${!!canvas} toast=${!!toast} compliment=${complimented} tally ${before}->${after} logs ${logsBefore}->${logCount()}`);
+            } catch (e) { fail('booth opens', e.message); }
+
+            // ── The canvas is a registered Surface window, not a loose node ──
+            try {
+                const canvas = document.querySelector('.validation-confetti');
+                const registered = canvas && Surface._registry.has(canvas);
+                const layer = registered ? Surface._registry.get(canvas).layer : null;
+                if (registered && layer === 'effect') pass('the confetti canvas is registered with Surface on the effect layer');
+                else fail('canvas registered', `registered=${!!registered} layer=${layer}`);
+            } catch (e) { fail('canvas registered', e.message); }
+
+            // ── Surface close cancels the loop and deregisters the canvas ──
+            try {
+                sweep();
+                await sleep(50);
+                ValidationBooth.show();
+                await sleep(60);
+                const canvas = document.querySelector('.validation-confetti');
+                Surface.unmount(canvas);
+                await sleep(40);
+                const framesAfterClose = rafCalls;
+                await sleep(220);
+                const stillRegistered = Surface._registry.has(canvas);
+                if (!stillRegistered && !canvas.isConnected && rafCalls === framesAfterClose) {
+                    pass('Surface.unmount cancels the pending frame and deregisters the canvas (0 further frames)');
+                } else fail('close stops the loop', `registered=${stillRegistered} connected=${canvas.isConnected} frames ${framesAfterClose}->${rafCalls}`);
+            } catch (e) { fail('close stops the loop', e.message); }
+
+            // ── A bare detach stops it too — prune() does not fire onClose ──
+            try {
+                sweep();
+                await sleep(50);
+                ValidationBooth.show();
+                await sleep(60);
+                const canvas = document.querySelector('.validation-confetti');
+                const scheduled = rafCalls;
+                canvas.remove();                    // the teardown path Surface never sees
+                await sleep(300);                   // the pending frame runs, sees a detached node, and schedules nothing
+                if (rafCalls === scheduled) pass('a canvas detached behind Surface’s back stops the confetti loop (0 further frames scheduled in 300ms)');
+                else fail('detach stops the loop', `booth frames ${scheduled}->${rafCalls} over 300ms`);
+            } catch (e) { fail('detach stops the loop', e.message); }
+
+            // ── Terminal: the booth dispenses nothing onto the tombstone ──
+            try {
+                sweep();
+                Surface._prune();
+                Game.setState({ phase7Choice: 'walk_away' }); if (Game.refreshMode) Game.refreshMode();
+                const before = (Game.getState().validationReceived || 0);
+                const logsBefore = logCount();
+                const opened = ValidationBooth.show();
+                await sleep(120);
+                const canvas = document.querySelector('.validation-confetti');
+                const toast = document.querySelector('.validation-toast');
+                const after = (Game.getState().validationReceived || 0);
+                if (opened === false && !canvas && !toast && after === before && logCount() === logsBefore) {
+                    pass('terminal: no confetti, no compliment, no log line and the tally does not move');
+                } else fail('quiet booth is silent', `opened=${opened} canvas=${!!canvas} toast=${!!toast} tally ${before}->${after} logs ${logsBefore}->${logCount()}`);
+            } catch (e) { fail('quiet booth is silent', e.message); }
+        } finally {
+            window.requestAnimationFrame = realRAF;
+            sweep();
+            Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`BOOTH MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Validation booth module tests: ${boothModuleResults.filter(r => r.ok).length} passed, ${boothModuleResults.filter(r => !r.ok).length} failed out of ${boothModuleResults.length}`);
+    for (const r of boothModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.40: The absence tax (js/fomo.js)
+    // ════════════════════════════════════════════════════════
+    // Extracted from features.js in iter 23. The binding assertions are the
+    // last three: the guilt trip waits 3s before mounting, so the terminal
+    // guard must be re-read AT MOUNT (the old code checked it once, at emit
+    // time, and narrated and logged onto the tombstone); the pending timer
+    // must have an owner that cancels it on mode change; and both modals must
+    // leave through Surface rather than a bare inline remove().
+    console.log('\n  Phase 8.40: Absence tax module...');
+    const fomoModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweep = () => {
+            document.querySelectorAll('.feature-modal').forEach(n => { try { Surface.unmount(n); } catch (e) { n.remove(); } });
+        };
+        // Count only the rows the MutationObserver saw. The collector has TWO
+        // feeds — the observer and a monkey-patched UI.logAction that dedupes
+        // on exact text — so a log line whose text varies (a percentile, a
+        // minute count) lands twice while a fixed one lands once. The observer
+        // rows carry the log's own [HH:MM:SS] stamp; they are the honest count.
+        const logs = (needle) => (window._testLogCollector || [])
+            .filter(e => /^\[\d{2}:\d{2}:\d{2}\]/.test(String(e)) && String(e).includes(needle)).length;
+
+        const savedClicks = Game.getState().totalClicks;
+        try {
+            Game.setState({ phase7Choice: null, totalClicks: 7000 }); if (Game.refreshMode) Game.refreshMode();
+            sweep();
+
+            // ── The module exists and no alias was left behind on Features ──
+            try {
+                const ok = typeof Fomo === 'object'
+                    && typeof Fomo.showReturning === 'function'
+                    && typeof Fomo.showPeerComparison === 'function'
+                    && typeof Features.showPeerComparison === 'undefined'
+                    && typeof Features.showFomoReturning === 'undefined';
+                if (ok) pass('Fomo.showReturning/showPeerComparison exist; neither is left on Features (no alias owed)');
+                else fail('module surface', `ret=${typeof Fomo?.showReturning} peer=${typeof Fomo?.showPeerComparison} stale=${typeof Features.showPeerComparison}/${typeof Features.showFomoReturning}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── The feature-pool entry reaches the module, not features.js ──
+            try {
+                const { pool } = Features.getPoolState();
+                const entry = pool.find(f => f.id === 'peer-comparison');
+                const src = entry ? entry.fn.toString() : '';
+                if (entry && src.includes('Fomo.showPeerComparison')) pass('the peer-comparison pool entry calls the module directly');
+                else fail('pool entry wiring', `entry=${!!entry} fn=${src.slice(0, 60)}`);
+            } catch (e) { fail('pool entry wiring', e.message); }
+
+            // ── The review opens, is a registered Surface window, logs once ──
+            try {
+                const before = logs('PEER COMPARISON:');
+                const opened = Fomo.showPeerComparison();
+                await sleep(60);
+                const modal = document.querySelector('.feature-modal.active');
+                const registered = modal && Surface._registry.has(modal);
+                const layer = registered ? Surface._registry.get(modal).layer : null;
+                if (opened === true && registered && layer === 'popup' && logs('PEER COMPARISON:') === before + 1) {
+                    pass('the performance review mounts on the popup layer through Surface and logs exactly once');
+                } else fail('review opens', `opened=${opened} registered=${!!registered} layer=${layer} logs ${before}->${logs('PEER COMPARISON:')}`);
+            } catch (e) { fail('review opens', e.message); }
+
+            // ── Its button leaves through Surface, not a bare remove() ──
+            try {
+                const modal = document.querySelector('.feature-modal.active');
+                modal.querySelector('.btn-feature').click();
+                await sleep(450);   // 300ms fade + slack
+                if (!Surface._registry.has(modal) && !modal.isConnected) {
+                    pass('dismissing the review deregisters it from Surface and detaches the node');
+                } else fail('review closes', `registered=${Surface._registry.has(modal)} connected=${modal.isConnected}`);
+            } catch (e) { fail('review closes', e.message); }
+
+            // ── The 3s guilt trip arrives, once, and logs once ──
+            try {
+                sweep();
+                const before = logs('FOMO:');
+                const first = Fomo.showReturning({ absenceSeconds: 600 });
+                const second = Fomo.showReturning({ absenceSeconds: 600 });   // one absence, one bill
+                await sleep(3400);
+                const modal = document.querySelector('.feature-modal.active');
+                if (first === true && second === false && modal && logs('FOMO:') === before + 1) {
+                    pass('the guilt trip mounts after its 3s load delay and a second call while one is pending is refused');
+                } else fail('guilt trip opens', `first=${first} second=${second} modal=${!!modal} logs ${before}->${logs('FOMO:')}`);
+            } catch (e) { fail('guilt trip opens', e.message); }
+
+            // ── A walk-away INSIDE the 3s window silences it completely ──
+            // The old code read the guard once, at emit time, so the modal was
+            // denied by the suppressor while the narrator line and the FOMO:
+            // log landed on the tombstone anyway. phase7Choice is set WITHOUT
+            // refreshMode here, so Lifecycle never fires and this tests the
+            // re-read at mount on its own.
+            try {
+                sweep();
+                const before = logs('FOMO:');
+                const armed = Fomo.showReturning({ absenceSeconds: 600 });
+                Game.setState({ phase7Choice: 'walk_away' });   // no refreshMode: guard only
+                await sleep(3400);
+                const modal = document.querySelector('.feature-modal.active');
+                if (armed === true && !modal && logs('FOMO:') === before) {
+                    pass('walking away inside the load delay leaves no modal and no log line behind');
+                } else fail('guard re-read at mount', `armed=${armed} modal=${!!modal} logs ${before}->${logs('FOMO:')}`);
+            } catch (e) { fail('guard re-read at mount', e.message); }
+
+            // ── The pending timer has an owner: Lifecycle cancels it ──
+            try {
+                sweep();
+                Game.setState({ phase7Choice: null }); if (Game.refreshMode) Game.refreshMode();
+                const armed = Fomo.showReturning({ absenceSeconds: 600 });
+                const pendingBefore = Fomo._pending();
+                Game.setState({ phase7Choice: 'walk_away' }); if (Game.refreshMode) Game.refreshMode();
+                const pendingAfter = Fomo._pending();
+                if (armed === true && pendingBefore === true && pendingAfter === false) {
+                    pass('the mode change cancels the pending timer outright rather than letting it wake and bail');
+                } else fail('lifecycle owns the timer', `armed=${armed} pending ${pendingBefore}->${pendingAfter}`);
+            } catch (e) { fail('lifecycle owns the timer', e.message); }
+
+            // ── Terminal: neither surface dispenses anything ──
+            try {
+                sweep();
+                Surface._prune();
+                const beforeFomo = logs('FOMO:'), beforePeer = logs('PEER COMPARISON:');
+                const peer = Fomo.showPeerComparison();
+                const ret = Fomo.showReturning({ absenceSeconds: 600 });
+                await sleep(120);
+                const modal = document.querySelector('.feature-modal.active');
+                if (peer === false && ret === false && !modal && logs('FOMO:') === beforeFomo && logs('PEER COMPARISON:') === beforePeer) {
+                    pass('terminal: neither the review nor the guilt trip opens, narrates or logs');
+                } else fail('quiet on the tombstone', `peer=${peer} ret=${ret} modal=${!!modal}`);
+            } catch (e) { fail('quiet on the tombstone', e.message); }
+        } finally {
+            sweep();
+            Game.setState({ phase7Choice: null, totalClicks: savedClicks }); if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`ABSENCE MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Absence tax module tests: ${fomoModuleResults.filter(r => r.ok).length} passed, ${fomoModuleResults.filter(r => !r.ok).length} failed out of ${fomoModuleResults.length}`);
+    for (const r of fomoModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

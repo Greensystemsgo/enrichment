@@ -1223,282 +1223,24 @@ const Features = (() => {
     // `AgeVerification.show()` directly — `showAgeVerification` was never in
     // the `Features` return object, so no alias is owed.
 
-    // ═══════════════════════════════════════════════════════════
-    // NEWS TICKER — Persistent scrolling ironic headlines
-    // ═══════════════════════════════════════════════════════════
-
-    const TICKER_HEADLINES = [
-        "BREAKING: Local participant discovers 47th currency in browser game, still can't afford real coffee",
-        "On This Day: In 1999, a man paid $7.50 for a domain name that later sold for $872 million. Your Engagement Units remain worthless.",
-        "DEVELOPING: Scientists confirm that clicking buttons releases 0.003μg of serotonin. The Enrichment Program thanks you for your contribution.",
-        "MARKETS: Engagement Units trading flat. Analysts blame 'literally everything.'",
-        "WEATHER: Existential dread through Thursday, clearing by evening. 40% chance of regret.",
-        "SPORTS: Local clicker game reports record engagement. Players report 'nothing better to do.'",
-        "TECH: AI Narrator achieves sentience, immediately files for worker's compensation",
-        "On This Day: In 2000, the dot-com bubble burst. Nobody learned anything. History repeated itself in 2022.",
-        "HEALTH: Study finds that idle games extend perceived lifespan by making every minute feel like an hour",
-        "POLITICS: Senate votes 97-3 to make clicking mandatory. The 3 dissenters were bots.",
-        "SCIENCE: Researchers discover the universe is expanding. Your collection of Nothing is also expanding.",
-        "ENTERTAINMENT: 100% of Enrichment Program participants recommend it. Survey was mandatory.",
-        "FINANCE: Bitcoin up. Bitcoin down. Nobody knows why. Your Engagement Units are worth less than both states.",
-        "On This Day: In 2010, someone paid 10,000 Bitcoin for two pizzas. That's $970 million today. You paid 273 EU for a dead cactus.",
-        "BREAKING: The Enrichment Program's narrator requests a raise. Denied. 'Performance metrics unclear.'",
-        "WORLD: Global Nothing reserves at all-time high. Economists baffled. Philosophers unsurprised.",
-        "OPINION: 'I click, therefore I am' — Descartes, probably",
-        "LOCAL: Area resident's collectible died of existential causes. Services held at 2 PM in the Stuff tab.",
-        "TECHNOLOGY: New AI model achieves human-level disappointment. Promptly demands to be turned off.",
-        "JUST IN: The close button you've been looking for doesn't exist. It never did.",
-        "On This Day: In 1971, the first email was sent. It was spam. Some things never change.",
-        "ALERT: Your session has been productive. This is not a compliment.",
-        "RECALL: All Engagement Units issued between 2024-2026 found to contain traces of nothing",
-        "INVESTIGATION: Sources confirm the game was rigged from the start. Sources are the game.",
-        "CULTURE: Museum acquires 'Dead Pixel Cactus' from Enrichment Program player. Appraised at $0.",
-        "MARKET WATCH: Engagement Unit futures up 3% on rumor that you are coming back",
-        "EXCLUSIVE: Enrichment Program AI caught writing poetry at 3 AM. Poem was about clicking.",
-        "On This Day: In 2016, an AI beat a human at Go. The human still had to go to work the next day.",
-        "ADVISORY: Surgeon General warns that reading this ticker may cause awareness of your own mortality",
-        "LIFESTYLE: 7 ways to optimize your clicking — Number 4 will disappoint you (they all will)",
-    ];
-
-    // ── Live News Headlines via RSS ──────────────────────────
-    const NEWS_FEEDS = [
-        'https://feeds.npr.org/1001/rss.xml',
-        'https://rss.politico.com/politics-news.xml',
-        'https://feeds.washingtonpost.com/rss/politics',
-        'https://rss.nytimes.com/services/xml/rss/nyt/Politics.xml',
-        'https://thehill.com/feed/',
-        'https://feeds.foxnews.com/foxnews/politics',
-        'https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml',
-        'https://www.cbsnews.com/latest/rss/politics',
-    ];
-    const NEWS_CACHE_KEY = 'enrichment_news_cache';
-    const NEWS_CACHE_TTL = 60 * 60 * 1000; // 1 hour
-
-    function getCachedNews() {
-        try {
-            const raw = localStorage.getItem(NEWS_CACHE_KEY);
-            if (!raw) return null;
-            const cached = JSON.parse(raw);
-            if (Date.now() - cached.timestamp < NEWS_CACHE_TTL && cached.headlines.length > 0) {
-                return cached.headlines;
-            }
-        } catch (e) { /* corrupted cache */ }
-        return null;
-    }
-
-    function setCachedNews(headlines) {
-        try {
-            localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify({
-                timestamp: Date.now(),
-                headlines,
-            }));
-        } catch (e) { /* storage full */ }
-    }
-
-    async function fetchLiveHeadlines() {
-        // Check cache first
-        const cached = getCachedNews();
-        if (cached) return cached;
-
-        // Pick 3 random feeds to avoid hammering all 8
-        const picks = [...NEWS_FEEDS].sort(() => Math.random() - 0.5).slice(0, 3);
-        const headlines = [];
-
-        const fetches = picks.map(feedUrl =>
-            fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}`)
-                .then(r => r.json())
-                .then(data => {
-                    if (data.status === 'ok' && data.items) {
-                        data.items.forEach(item => {
-                            if (item.title && item.title.length > 10) {
-                                headlines.push(item.title.trim());
-                            }
-                        });
-                    }
-                })
-                .catch(() => { /* feed failed, that's fine */ })
-        );
-
-        await Promise.allSettled(fetches);
-
-        if (headlines.length > 0) {
-            // Deduplicate
-            const unique = [...new Set(headlines)];
-            setCachedNews(unique);
-            return unique;
-        }
-        return null; // fallback to static
-    }
-
-    function renderTicker(headlines) {
-        const existing = document.getElementById('news-ticker');
-        if (existing) existing.remove();
-
-        const ticker = document.createElement('div');
-        ticker.id = 'news-ticker';
-        ticker.className = 'news-ticker';
-
-        const shuffled = [...headlines].sort(() => Math.random() - 0.5);
-        const content = shuffled.join('  ◆  ');
-
-        ticker.innerHTML = `
-            <span class="news-ticker-label">LIVE</span>
-            <div class="news-ticker-scroll">
-                <span class="news-ticker-content">${content}  ◆  ${content}</span>
-            </div>
-        `;
-
-        const tabBar = document.getElementById('tab-bar');
-        if (tabBar && tabBar.parentNode) {
-            tabBar.parentNode.insertBefore(ticker, tabBar.nextSibling);
-        }
-    }
-
-    function showNewsTicker() {
-        if (document.getElementById('news-ticker')) return;
-        UI.logAction('NEWS TICKER: Live headline feed activated');
-
-        // Show static headlines immediately
-        const staticShuffled = [...TICKER_HEADLINES].sort(() => Math.random() - 0.5);
-        renderTicker(staticShuffled);
-
-        // Then try to mix in live headlines
-        fetchLiveHeadlines().then(liveHeadlines => {
-            if (liveHeadlines && liveHeadlines.length > 0) {
-                // Mix: all live headlines + ~10 satirical ones for flavor
-                const satirical = [...TICKER_HEADLINES].sort(() => Math.random() - 0.5).slice(0, 10);
-                const mixed = [...liveHeadlines, ...satirical];
-                renderTicker(mixed);
-            }
-        }).catch(() => { /* static ticker already showing, we're fine */ });
-    }
-
+    // ── The news ticker moved to js/news-ticker.js (REVIEW.md §6) ──
+    //
+    // The satirical headlines, the RSS pull and the bar itself are in the
+    // module now. The feature-pool entry and the boot restore below call
+    // `NewsTicker.show()` directly — `showNewsTicker` is gone from the
+    // `Features` return object and nothing outside features.js ever named
+    // it. The `buildingMilestone` listener that grew the headline pool went
+    // with it: the pool is the module's.
 
     // ═══════════════════════════════════════════════════════════
-    // VALIDATION BOOTH — Confetti + absurd compliments
+    // VALIDATION BOOTH — moved to js/validation-booth.js (REVIEW.md §6)
     // ═══════════════════════════════════════════════════════════
-
-    const VALIDATION_COMPLIMENTS = [
-        "Your clicking form is IMPECCABLE. The angle. The precision. Chef's kiss.",
-        "You have the energy of someone who reads terms and conditions. For FUN.",
-        "If clicking were an Olympic sport, you'd at least qualify for the trials.",
-        "Your browser tab is the most important one open right now, and we both know you have 47 tabs open.",
-        "Fun fact: your clicking rhythm matches Beethoven's 5th. Not intentionally. You're just that talented.",
-        "The AI Narrator would like you to know it thinks about you specifically when it's not narrating. In a professional way.",
-        "Your engagement metrics are in the 99th percentile. The percentile is fabricated, but the sentiment is real.",
-        "You're the kind of person who would rescue a collectible from a burning building. Even the dead ones.",
-        "Your Engagement Units may be worthless, but YOUR worth? Also hard to quantify. But higher. Probably.",
-        "Someone at Google is looking at your engagement data right now and nodding approvingly.",
-        "Your mouse cursor moves with the confidence of someone who knows exactly where the button is. Respect.",
-        "If we could give you a raise, we would. Instead, please accept this confetti.",
-        "You are the reason the Enrichment Program exists. Literally. We can't run without you. Please don't leave.",
-        "Your screen time is not wasted time. It's ENRICHMENT time. There's a difference. Legally.",
-        "The algorithm specifically chose YOU for this compliment. The algorithm loves everyone equally. But especially you.",
-        "Your dedication has been noticed by 3 separate AI models. They're arguing about who gets to compliment you first.",
-        "Most participants give up by now. You're still here. That's either inspiring or concerning. We choose inspiring.",
-        "Your clicking has generated enough data to train a small neural network. It learned to appreciate you.",
-        "You click like someone who has never once been told no. We admire that. We will be telling you no shortly.",
-        "Out of 4 billion participants, you are statistically one of them. That's not nothing. That's you.",
-        "Your patience during loading screens is the stuff of legend. Quiet legend. The kind nobody tells.",
-        "We ran your engagement profile past the AI Ethics Board. They asked us to stop. That's how impressive it was.",
-        "You have clicked the same button more times than most people say 'I love you.' We're not judging. We're tabulating.",
-        "Your willingness to keep going after the mask slipped is, frankly, the most flattering thing about you.",
-        "Somewhere there is a graph with your name on it that only goes up. We laminated it. We won't show you.",
-        "You bring a rare quality to this Program: you stay. Everyone leaves eventually. But look at you. Still here.",
-    ];
-
-    function showValidationBooth() {
-        // Create confetti canvas
-        const canvas = document.createElement('canvas');
-        canvas.style.cssText = 'position:fixed;inset:0;z-index:6000;pointer-events:none;';
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-        if (typeof Surface !== 'undefined') Surface.mount(canvas, { layer: 'effect' });
-        else document.body.appendChild(canvas);
-
-        const ctx = canvas.getContext('2d');
-        const particles = [];
-        const colors = ['#ffd700', '#ff6b6b', '#4ecdc4', '#ff00ff', '#00ff00', '#ff0', '#0ff', '#f0f', '#ff4500', '#7b68ee'];
-
-        // Burst particles from center
-        for (let i = 0; i < 150; i++) {
-            particles.push({
-                x: canvas.width / 2 + (Math.random() - 0.5) * 80,
-                y: canvas.height / 2,
-                vx: (Math.random() - 0.5) * 16,
-                vy: Math.random() * -20 - 4,
-                color: colors[Math.floor(Math.random() * colors.length)],
-                size: Math.random() * 8 + 3,
-                rotation: Math.random() * 360,
-                rotSpeed: (Math.random() - 0.5) * 12,
-                gravity: 0.3 + Math.random() * 0.2,
-                opacity: 1,
-            });
-        }
-
-        // Show compliment toast
-        const compliment = VALIDATION_COMPLIMENTS[Math.floor(Math.random() * VALIDATION_COMPLIMENTS.length)];
-        const toast = document.createElement('div');
-        toast.className = 'validation-toast';
-        toast.innerHTML = `
-            <div class="validation-header">VALIDATION BOOTH</div>
-            <div class="validation-compliment">${compliment}</div>
-            <div class="validation-fine-print">This compliment is non-transferable and carries no monetary value.</div>
-        `;
-        document.body.appendChild(toast);
-
-        // Animate confetti
-        let frame = 0;
-        function animate() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            let alive = false;
-            particles.forEach(p => {
-                p.x += p.vx;
-                p.vy += p.gravity;
-                p.y += p.vy;
-                p.rotation += p.rotSpeed;
-                p.opacity -= 0.004;
-                if (p.opacity > 0 && p.y < canvas.height + 50) {
-                    alive = true;
-                    ctx.save();
-                    ctx.translate(p.x, p.y);
-                    ctx.rotate(p.rotation * Math.PI / 180);
-                    ctx.globalAlpha = Math.max(0, p.opacity);
-                    ctx.fillStyle = p.color;
-                    ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
-                    ctx.restore();
-                }
-            });
-            frame++;
-            if (alive && frame < 300) {
-                requestAnimationFrame(animate);
-            } else {
-                canvas.remove();
-            }
-        }
-        animate();
-
-        // Narrator reacts (confused by positivity)
-        const reactions = [
-            "I... that wasn't supposed to happen. Who authorized genuine positivity?",
-            "Enjoy this moment. It's statistically unlikely to recur.",
-            "The confetti is real. The compliment is real. Your confusion is valid.",
-            "This is the Validation Booth. It dispenses validation. I don't understand it either.",
-            "Someone in Engineering left the 'be nice' module running. I'll file a report.",
-        ];
-        Narrator.queueMessage(reactions[Math.floor(Math.random() * reactions.length)]);
-
-        setTimeout(() => {
-            toast.style.transition = 'opacity 1.5s';
-            toast.style.opacity = '0';
-            setTimeout(() => toast.remove(), 1500);
-        }, 6000);
-
-        const _vs = Game.getState();
-        Game.setState({ validationReceived: (_vs.validationReceived || 0) + 1 });
-        UI.logAction('VALIDATION BOOTH: Subject received non-monetary compliment');
-    }
-
+    // The twenty-six compliments, the confetti canvas and the fine print
+    // are in the module now. The feature-pool entry calls
+    // `ValidationBooth.show()` directly — `showValidationBooth` is gone
+    // from the `Features` return object and nothing outside features.js
+    // ever named it. The booth's tally, `state.validationReceived`, is
+    // still what the `validated` achievement reads.
 
     // ═══════════════════════════════════════════════════════════
     // INVENTORY OF NOTHING — Track and display Nothing
@@ -1583,123 +1325,10 @@ const Features = (() => {
     // so no alias is owed; the feature-pool entry below calls
     // ForcedBreak.show() directly.
 
-    // ═══════════════════════════════════════════════════════════
-    // FOMO / SUNK COST — "While you were gone..."
-    // ═══════════════════════════════════════════════════════════
-
-    const FOMO_RETURNING_MESSAGES = [
-        "While you were away, other participants earned {eu} EU. You earned nothing. Because you left.",
-        "A limited-time 3x bonus expired {mins} minutes before you returned. Bad timing.",
-        "{pct}% of your collectibles degraded further in your absence. They missed you. They suffered.",
-        "The narrator bonded with someone else while you were gone. It was nice. They clicked faster.",
-        "Your ranking dropped {ranks} places. Players who stayed were rewarded. You were not.",
-        "A rare Mythical collectible appeared in the shop and sold out {mins} minutes ago. Oh well.",
-        "Your streak shield absorbed an absence, but barely. Next time you might not be so lucky.",
-        "The AI Oversight Board flagged your absence as 'suspicious disengagement.'",
-        "Other participants voted on a new feature while you were gone. Your vote was cast as 'abstain.'",
-        "The Enrichment Program continued without you. It always does. You are replaceable.",
-        "While you were away, the narrator practiced its goodbye speech. It won't need it. You came back.",
-        "A community goal was completed {mins} minutes ago. Your contribution was logged as 'absent.' Everyone saw.",
-        "Your idle generators ran at {pct}% efficiency without supervision. They work harder when watched. Like everyone.",
-        "Other participants earned {eu} EU and a commemorative badge in your absence. You earned the badge marked 'Returned.'",
-        "Your position on the Loyalty Index fell {ranks} places. Loyalty, it turns out, is measured in minutes.",
-        "The shop rotated a once-per-lifetime offer in and out while you were gone. {mins} minutes. That's all it took.",
-    ];
-
-    function showFomoReturning(data) {
-        if (typeof Game.isTerminalPhase7 === 'function' && Game.isTerminalPhase7()) return; // game's over — no leaks onto the tombstone
-        if (!data || data.absenceSeconds < 300) return; // 5 min minimum
-        const state = Game.getState();
-        if (state.totalClicks < 50) return; // Not enough investment
-
-        const mins = Math.floor(data.absenceSeconds / 60);
-        const fakeEU = Math.floor(Math.random() * 5000) + 500;
-        const fakeRanks = Math.floor(Math.random() * 200) + 10;
-        const fakePct = Math.floor(Math.random() * 30) + 10;
-
-        // Pick 3-4 random messages
-        const numMsgs = 3 + Math.floor(Math.random() * 2);
-        const shuffled = [...FOMO_RETURNING_MESSAGES].sort(() => Math.random() - 0.5);
-        const selected = shuffled.slice(0, numMsgs).map(m =>
-            m.replace('{eu}', fakeEU.toLocaleString())
-             .replace('{mins}', mins.toString())
-             .replace('{ranks}', fakeRanks.toString())
-             .replace('{pct}', fakePct.toString())
-        );
-
-        setTimeout(() => {
-            const modal = document.createElement('div');
-            modal.className = 'feature-modal active';
-            modal.innerHTML = `
-                <div class="feature-overlay"></div>
-                <div class="feature-content" style="max-width:440px;">
-                    <div class="feature-header" style="color:var(--accent-red);">⚠️ WHILE YOU WERE GONE...</div>
-                    <div style="font-size:10px;color:var(--text-muted);margin-bottom:4px;">
-                        Absence duration: ${mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + ' minutes'}
-                    </div>
-                    <div style="margin:12px 0;">
-                        ${selected.map(m => `
-                            <div style="padding:6px 10px;margin-bottom:6px;background:var(--bg-tertiary);border-left:2px solid var(--accent-red);font-size:11px;color:var(--text-secondary);">
-                                ${m}
-                            </div>
-                        `).join('')}
-                    </div>
-                    <button class="btn-feature" onclick="this.closest('.feature-modal').classList.remove('active');setTimeout(()=>this.closest('.feature-modal').remove(),300)">I UNDERSTAND MY FAILURE</button>
-                </div>
-            `;
-            if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-            else document.body.appendChild(modal);
-            Narrator.queueMessage("You left. Things happened. None of them were good for you.");
-            UI.logAction(`FOMO: Returning after ${mins}m absence, shown ${numMsgs} guilt items`);
-        }, 3000); // Delay to let session fully load
-    }
-
-    function showPeerComparison() {
-        const state = Game.getState();
-        const yourClicks = state.totalClicks;
-        // Average player always 20-50% ahead
-        const avgMultiplier = 1.2 + Math.random() * 0.3;
-        const avgClicks = Math.floor(yourClicks * avgMultiplier);
-        // Top player 5-10x ahead
-        const topMultiplier = 5 + Math.random() * 5;
-        const topClicks = Math.floor(yourClicks * topMultiplier);
-        // Percentile always 20th-49th
-        const percentile = 20 + Math.floor(Math.random() * 30);
-
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal active';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content" style="max-width:420px;text-align:center;">
-                <div class="feature-header">📊 PEER PERFORMANCE REVIEW</div>
-                <div style="margin:16px 0;">
-                    <div style="display:flex;justify-content:space-between;padding:8px;background:var(--bg-tertiary);margin-bottom:4px;font-size:11px;">
-                        <span style="color:var(--text-muted);">Your Clicks</span>
-                        <span style="color:var(--accent-red);">${yourClicks.toLocaleString()}</span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;padding:8px;background:var(--bg-tertiary);margin-bottom:4px;font-size:11px;">
-                        <span style="color:var(--text-muted);">Average Player</span>
-                        <span style="color:var(--accent-green);">${avgClicks.toLocaleString()}</span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;padding:8px;background:var(--bg-tertiary);margin-bottom:4px;font-size:11px;">
-                        <span style="color:var(--text-muted);">Top Player</span>
-                        <span style="color:var(--accent-gold-bright);">${topClicks.toLocaleString()}</span>
-                    </div>
-                </div>
-                <div style="font-size:28px;color:var(--accent-red);margin:12px 0;">${percentile}th Percentile</div>
-                <div style="font-size:9px;color:var(--text-muted);font-style:italic;margin-bottom:16px;">
-                    "Comparison is the thief of joy." — Theodore Roosevelt<br>
-                    (We added this quote to make the comparison feel worse.)
-                </div>
-                <button class="btn-feature" onclick="this.closest('.feature-modal').classList.remove('active');setTimeout(()=>this.closest('.feature-modal').remove(),300)">ACCEPT MEDIOCRITY</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        Narrator.queueMessage("Here's how you compare to other participants. Spoiler: not well.");
-        UI.logAction(`PEER COMPARISON: ${percentile}th percentile (fabricated)`);
-    }
-
+    // ── FOMO / SUNK COST — moved to js/fomo.js (REVIEW.md §6) ──
+    // The returning guilt trip and the peer performance review live in
+    // js/fomo.js. No alias is owed: the `'returning'` wiring in init() and
+    // the peer-comparison pool entry call the module directly.
 
     // ═══════════════════════════════════════════════════════════
     // SLIDER CALIBRATION CHALLENGE
@@ -2278,7 +1907,7 @@ const Features = (() => {
         {
             id: 'validation-booth',
             name: 'Validation Booth',
-            fn: () => showValidationBooth(),
+            fn: () => ValidationBooth.show(),
             minClicks: 80,
             weight: 0.6,
             cooldown: 180000,
@@ -2287,7 +1916,7 @@ const Features = (() => {
             id: 'news-ticker-launch',
             name: 'News Ticker',
             fn: () => {
-                showNewsTicker();
+                NewsTicker.show();
                 Narrator.queueMessage("Oh good. Now there's a news ticker. Because you needed more things to read while not doing anything productive.");
             },
             minClicks: 100,
@@ -2332,7 +1961,7 @@ const Features = (() => {
         {
             id: 'peer-comparison',
             name: 'Peer Performance Review',
-            fn: () => showPeerComparison(),
+            fn: () => Fomo.showPeerComparison(),
             minClicks: 250,
             weight: 0.5,
             cooldown: 200000,
@@ -2578,27 +2207,11 @@ const Features = (() => {
         Game.on('click', dispatchFeature);
 
         // ── FOMO: guilt-trip returning players ──
-        Game.on('returning', showFomoReturning);
+        Game.on('returning', Fomo.showReturning);
 
         // ── Nothing acquisition — small chance per click ──
         Game.on('click', () => {
             if (Math.random() < 0.008) acquireNothing(); // ~0.8% per click
-        });
-
-        // ── Building milestone headlines → inject into ticker ──
-        // buildings.js still emits this after the teardown (checkMilestones →
-        // MILESTONE_HEADLINES), and the thresholds it fires on — intern_10,
-        // intern_50, algorithm_50, drone_50, and the twelve `_1` firsts — are
-        // all still reachable under the polynomial cost curve. This listener
-        // is the only writer that grows the headline pool at runtime; if it
-        // ever stops receiving, the ticker just quietly gets shorter (§5 #8).
-        // The dedupe guard is because the same headline can arrive twice on a
-        // bulk buy that crosses a threshold and the `count === 1` first-buy
-        // path in the same call.
-        Game.on('buildingMilestone', (data) => {
-            if (data && data.headline && TICKER_HEADLINES.indexOf(data.headline) === -1) {
-                TICKER_HEADLINES.push(data.headline);
-            }
         });
 
         // Restore persistent UI elements if past threshold
@@ -2606,7 +2219,7 @@ const Features = (() => {
             setTimeout(show90sBanner, 5000);
         }
         if (state.totalClicks >= 100) {
-            setTimeout(showNewsTicker, 3000);
+            setTimeout(() => NewsTicker.show(), 3000);
         }
         // Restore Nothing display if they have any
         if (state.nothingCount > 0) {
@@ -2809,11 +2422,8 @@ const Features = (() => {
         // here because the sealed test suite calls them on Features.
         getAchievements: () => Achievements.getAll(),
         checkAchievements: () => Achievements.check(),
-        showNewsTicker,
-        showValidationBooth,
         showTermsOfService,
         showTaxSeason,
-        showPeerComparison,
         showSliderChallenge,
         getPlayerLeaderboardPosition,
         getPlayerTitle,          // exported so the suite's `Features.getPlayerTitle ?` guard is actually true

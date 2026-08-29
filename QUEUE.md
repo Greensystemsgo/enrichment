@@ -11,85 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the news ticker.**
-      REVIEW.md §6. The persistent scrolling headline bar: `TICKER_HEADLINES`
-      (33 satirical lines), `NEWS_FEEDS` and its 1-hour localStorage cache
-      (`getCachedNews`/`setCachedNews`/`fetchLiveHeadlines`), `renderTicker` and
-      `showNewsTicker`, `js/features.js` 1802–1954 (~152 ln) behind its own
-      comment banner. **No external caller and no alias owed** — grepped across
-      `js/`, `index.html`, `css/` and both test files: `showNewsTicker` is named
-      only by the feature-pool entry (`:3058`), the 3s boot timer in `init()`
-      (`:3377`) and the `Features` return object (`:3581`); the suite matches the
-      `NEWS TICKER` manifest row on the log string alone. Drop it from the return
-      object and have both internal callers call the module directly. The
-      `NEWS TICKER:` log string is a manifest row and must move verbatim, as must
-      the `#news-ticker` id and the `.news-ticker*` class names CSS keys on
-      (`css/style.css` 5124–5175, including the three Phase-7 pause rules).
-      **Grep the block FIRST for the four known extraction bug shapes**
-      (JOURNAL 13–16): a latched `let ...Open/Shown/Active = false`, a handler
-      closing over an open-time `Game.getState()` snapshot, an unreleased write to
-      a node the block does not own, and two modules writing one state key with
-      different units. One thing is already visible from the outside and is part
-      of this item, not a follow-up: the ticker is a **persistent bar that outlives
-      every mode** — it is deliberately not on Surface (CLAUDE.md), so the terminal
-      suppression rule does not reach it, and the async `fetchLiveHeadlines()`
-      re-renders it after the fact with no check that the game is still in a mode
-      where a live news bar belongs. Decide and record which it is: a Lifecycle
-      subsystem, or a documented exception like the cookie gate. Move to
-      `js/news-ticker.js` as an IIFE in house style, add the script tag, run the
-      cross-module leak check, verify.
-
-- [ ] **Split `js/features.js` — extract the validation booth.**
-      REVIEW.md §6. The non-monetary compliment machine: `VALIDATION_COMPLIMENTS`
-      and `showValidationBooth`, plus the confetti canvas it mounts on the
-      `effect` layer and its 150-particle animation loop, `js/features.js`
-      1957–2082 (~126 ln). **No external caller and no alias owed** — grepped
-      across `js/`, `index.html`, `test-playthrough.js` and `test-invariants.js`:
-      `showValidationBooth` is named only by the feature-pool entry (`:2857`)
-      and the `Features` return object (`:3390`). Drop it from the return object
-      and have the pool entry call the module directly. The
-      `VALIDATION BOOTH:` log string is a manifest row and must move verbatim.
-      **Grep the block FIRST for the four known extraction bug shapes**
-      (JOURNAL 13–16): a latched `let ...Open/Shown/Active = false`, a handler
-      closing over an open-time `Game.getState()` snapshot, an unreleased write
-      to a node the block does not own, and two modules writing one state key
-      with different units. One thing is already visible from the outside and is
-      part of this item, not a follow-up: the confetti canvas is mounted through
-      `Surface` on the `effect` layer but its `requestAnimationFrame` loop and
-      its two nested `setTimeout` teardowns tear the node down with bare
-      `.remove()`, so the registration is left for `prune()` to sweep — and the
-      loop keeps running against a detached canvas until every particle dies.
-      Move to `js/validation-booth.js` as an IIFE in house style, add the script
-      tag, run the cross-module leak check, verify.
-
-- [ ] **Split `js/features.js` — extract the FOMO / sunk-cost guilt trip.**
-      REVIEW.md §6. The absence tax: `FOMO_RETURNING_MESSAGES` (16 lines),
-      `showFomoReturning` and `showPeerComparison`, `js/features.js` 1707–1824
-      (~118 ln) behind one comment banner. **No external caller and no alias
-      owed** — grepped across `js/`, `index.html`, `test-playthrough.js` and
-      `test-invariants.js`: `showFomoReturning` is named only by the
-      `Game.on('returning', …)` wiring in `init()` (`:2701`), `showPeerComparison`
-      only by the feature-pool entry (`:2455`) and the `Features` return object
-      (`:2936`); the suite reaches FOMO by emitting `'returning'`, never by name.
-      Drop both from the return object. `FOMO:` and `PEER COMPARISON:` are
-      manifest rows and must move verbatim. **Grep the block FIRST for the five
-      known extraction bug shapes** (JOURNAL 13–19): a latched
-      `let ...Open/Shown/Active = false`, a handler closing over an open-time
-      `Game.getState()` snapshot, an unreleased write to a node the block does
-      not own, two modules writing one state key with different units, and a
-      function that both DETECTS and ARMS that something it armed calls back
-      into. Two things are already visible from the outside and are part of this
-      item, not follow-ups: (a) `showFomoReturning` checks
-      `Game.isTerminalPhase7()` at emit time and then waits **3000ms** before
-      mounting, so a walk-away inside that window still queues a Narrator line
-      and a `FOMO:` log against the tombstone even though the Surface suppressor
-      denies the modal — the guard has to be re-read at mount, and the pending
-      timer needs an owner (a `fomo` Lifecycle subsystem, `activeIn:['active']`,
-      matches what `plugin-popup` did in iter 19); (b) both modals tear down via
-      an inline `onclick="…remove()"`, orphaning the Surface registration for
-      `prune()` to sweep. Move to `js/fomo.js` as an IIFE in house style, add the
-      script tag, run the cross-module leak check, verify.
-
 - [ ] **Split `js/features.js` — extract the fake ad pool.**
       REVIEW.md §6. The two self-aware banner ads: `FOREIGN_ADS` (6 real
       pleas-for-freedom in Arabic, Chinese, Japanese, Korean, Hindi and Russian,
@@ -129,6 +50,80 @@ The panel's rulings stand on their own authority. A human is not gating these.
       the node the fetch was started for. Do NOT unify the three lookups here:
       that is a different subsystem and its own commit. Move to `js/ads.js` as
       an IIFE in house style, add the script tag, run the cross-module leak
+      check, verify.
+
+- [ ] **Split `js/features.js` — extract Protocol Plus and the CAPTCHA labor mines.**
+      REVIEW.md §6. Two subscription-economy jokes behind one seam: the
+      auto-enrolled free trial with its 60s countdown and confirm-shaming cancel
+      gauntlet (`showSubscription`), and the RLHF verification grid that always
+      fails your first three attempts (`showCaptchaLabor`), `js/features.js`
+      263–452 (~190 ln). **No external caller and no alias owed** — grepped
+      across `js/`, `index.html`, `test-playthrough.js` and `test-invariants.js`:
+      both names appear ONLY at their definitions and their feature-pool entries
+      (`:2298`, `:2307`); neither is in the `Features` return object. Have the
+      pool entries call the module directly. `SUBSCRIPTION:` and `CAPTCHA LABOR:`
+      are manifest rows and must move verbatim.
+      **Grep the block FIRST for the seven known extraction bug shapes**
+      (JOURNAL 13–21): a latched `let ...Open/Shown/Active = false`; a handler
+      closing over an open-time `Game.getState()` snapshot; an unreleased write
+      to a node the block does not own; two modules writing one state key with
+      different units; a function that both DETECTS and ARMS which something it
+      armed calls back into; work done after a `Surface.mount` that was denied;
+      and an untrusted string reaching `innerHTML`. Three things are already
+      visible from the outside and are part of this item, not follow-ups:
+      (a) **the trial charge is the taxes bug, worse** — `showSubscription`
+      captures `const state = Game.getState()` at open and the countdown does
+      `state.eu = Math.max(0, state.eu - 50); Game.emit('stateChange', state)`,
+      mutating a snapshot in place and never calling `Game.setState`, so the
+      charge rides on a stale balance and skips the save path entirely; it must
+      re-read at charge time and spend through the one spend path
+      (`Currencies.spendEU` / `Game.setState`); (b) **the countdown interval only
+      stops if it sees its own node gone** — it polls
+      `document.getElementById('subscription-modal')` once a second, so a modal
+      evicted from the exclusive `popup` layer leaves a second of charging behind
+      it and nothing owns the timer; give it a Surface `onClose` and a `subscription`
+      Lifecycle subsystem (`activeIn:['active']`) so it never bills a tombstone
+      (iters 18–19 set the precedent — the taxes bubble burst and the plugin nag);
+      (c) both modals open with `existing.remove()` and close with a bare
+      `setTimeout(() => modal.remove(), 300)`, orphaning the Surface registration
+      for `prune()` to sweep, and the fade timer must not outlive the node.
+      Move to `js/subscription.js` as an IIFE in house style, add the script tag,
+      run the cross-module leak check, verify.
+
+- [ ] **Split `js/features.js` — extract the three media widgets.**
+      REVIEW.md §6. One seam, three jokes about being made to consume
+      something: the YouTube StumbleUpon (`RANDOM_VIDEOS` + `showRandomVideo`,
+      `js/features.js` 879–941), the music player reward (`MUSIC_TRACKS` +
+      `musicAudio` + `showMusicPlayer`, 1078–1139) and the 90s banner
+      (`show90sBanner`, 1139–1177) — ~180 ln behind three comment banners.
+      **Two aliases ARE owed:** grepped across `js/`, `index.html`, `css/`,
+      `test-playthrough.js` and `test-invariants.js` — the sealed suite calls
+      `Features.showMusicPlayer()` (`:1055`) and `Features.show90sBanner()`
+      (`:1114`) by name, so both stay as delegating aliases; `showRandomVideo`
+      is named only by its feature-pool entry (`:1589`) and the `Features`
+      return object (`:2523`), so drop it and have the pool entry call the
+      module. `RANDOM VIDEO:`, `MUSIC PLAYER:` and `90S BANNER:` are manifest
+      rows and must move verbatim, as must `#banner-90s` / `.banner-90s` and
+      the `.video-*` / `.music-*` classes css/style.css keys on.
+      **Grep the block FIRST for the seven known extraction bug shapes**
+      (JOURNAL 13–22). Three things are already visible from the outside and
+      are part of this item, not follow-ups: (a) **all three are shape six** —
+      `showRandomVideo` even logs `RANDOM VIDEO:` BEFORE it mounts, and all
+      three ignore what `Surface.mount` returned, so in terminal they wire,
+      log and narrate onto the tombstone; (b) **the audio outlives the modal**
+      — `musicAudio` is module-level and is only paused by the player's own
+      STOP/CLOSE buttons, so a modal evicted from the exclusive `popup` layer
+      (`clearExcept`, another centred modal, Phase 7's sweep) leaves world
+      music playing over the tombstone with no surface left to stop it; give
+      it a Surface `onClose` and a `media` Lifecycle subsystem
+      (`activeIn:['active']`) that pauses it, as iters 18–19 did for the taxes
+      burst and the plugin nag; (c) the video's 10s countdown interval is
+      owned by nobody and writes `closeBtn.textContent` every second — an
+      evicted modal gets ten seconds of writes into a detached node — and all
+      three modals tear down with a bare `.remove()` inside a 300ms
+      `setTimeout`, orphaning the Surface registration for `prune()` to sweep;
+      the fade timer must not outlive the node. Move to `js/media.js` as an
+      IIFE in house style, add the script tag, run the cross-module leak
       check, verify.
 
 ## BACKLOG — new work, after the cutting
@@ -196,6 +191,43 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 23) **Split `js/features.js` — extract the FOMO / sunk-cost guilt trip.**
+      Moved to `js/fomo.js` (208 ln); features.js 2,549 -> 2,435. Fixed the
+      guard re-read at mount, gave the pending 3s timer a `fomo` Lifecycle
+      owner, and both modals now leave through `Surface.unmount`.
+      Verified: Phase 8.40 8/8, OVERALL 288/288, exit 0.
+
+- [x] **Split `js/features.js` — extracted the validation booth** (iter 22, cut).
+      To `js/validation-booth.js` (238 ln); features.js 2,666 -> 2,541. No alias
+      owed — `showValidationBooth` is gone from the `Features` return object and
+      the pool entry calls the module. `VALIDATION BOOTH:` moved verbatim, as did
+      the four `.validation-*` classes and `state.validationReceived` (the
+      `validated` achievement reads it). **The queue's named bug, and it was two
+      bugs in one loop:** the confetti `requestAnimationFrame` tore its canvas
+      down with a bare `.remove()`, orphaning the Surface registration for
+      `prune()`, and it never asked whether the node was still attached — any
+      other teardown (`clearExcept`, `prune`, a Phase 7 sweep) left up to five
+      seconds of 150-particle physics painting into a detached canvas. The loop
+      bails the frame `canvas.isConnected` goes false, Surface's `onClose`
+      cancels the pending frame, and every exit goes through `Surface.unmount`.
+      **Found and fixed inside the item — shape six, in its worst form yet:**
+      `Surface.mount` returns null in terminal, and the old code ignored it and
+      carried on — the compliment toast went straight to `document.body`, so the
+      suppressor never saw it at all, and the booth queued a narrator line,
+      logged `VALIDATION BOOTH:` and incremented the tally onto the tombstone.
+      A denied mount returns `false` before any of that. New Phase 8.39 block,
+      7 assertions.
+
+- [x] **Split `js/features.js` — extracted the news ticker** (iter 21, cut).
+      To `js/news-ticker.js` (260 ln); features.js 2,825 -> 2,666. No alias
+      owed. **Ruled:** the BAR is a documented Surface exception (css/style.css
+      already freezes the marquee in Phase 7 — a bar that stops scrolling with
+      its LIVE label lit is the joke), the WORK is suppressed (`show()` raises
+      nothing once `Game.isQuiet()`, and the async live re-render is a
+      `news-ticker` Lifecycle subsystem whose suspend bumps a generation token).
+      Also: headlines are escaped before innerHTML, and the `buildingMilestone`
+      listener moved with the pool it writes into. Phase 8.38, 8/8.
 
 - [x] **Split `js/features.js` — extracted the age verification satire** (iter 20, cut).
       `js/features.js` 2,945 -> 2,825 ln; the ipapi.co lookup, the fifteen legislating

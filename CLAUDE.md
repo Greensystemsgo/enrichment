@@ -34,7 +34,56 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           gauntlet to js/terms-of-service.js, the forced interaction breaks to
                           js/forced-break.js, the mortality calculator to js/mortality.js, the fake
                           plugin popup + ad-block shakedown to js/plugin-popup.js, the age
-                          verification satire to js/age-verification.js.
+                          verification satire to js/age-verification.js, the news ticker to
+                          js/news-ticker.js, the validation booth to js/validation-booth.js.
+js/validation-booth.js  — The validation booth: twenty-six absurd compliments, the 150-particle
+                          confetti burst and the fine print explaining the compliment is
+                          non-transferable and carries no monetary value. Extracted from
+                          features.js (REVIEW.md §6). Public API is one name,
+                          `ValidationBooth.show()`; **no alias is owed** —
+                          `showValidationBooth` is gone from `Features` and the pool entry
+                          reaches the module. `VALIDATION BOOTH:` is a manifest row and moved
+                          verbatim, as did the `.validation-toast`/`.validation-header`/
+                          `.validation-compliment`/`.validation-fine-print` classes
+                          css/style.css keys on, and `state.validationReceived` (the
+                          `validated` achievement reads it). **The confetti loop stops when
+                          its canvas does** — the old `requestAnimationFrame` loop tore the
+                          node down with a bare `.remove()`, orphaning the Surface
+                          registration for `prune()`, and kept painting into a detached
+                          canvas for up to five seconds after any other teardown. The loop
+                          bails the frame `canvas.isConnected` goes false, Surface's
+                          `onClose` cancels the pending frame, and every exit deregisters
+                          through `Surface.unmount`. **Nothing is dispensed onto a
+                          tombstone:** `Surface.mount` returns null in terminal and the old
+                          code carried on regardless — the toast went straight to
+                          `document.body` (never through Surface, so the suppressor never saw
+                          it), the narrator was queued, `VALIDATION BOOTH:` was logged and the
+                          tally moved. A denied mount now returns `false` before any of it.
+                          The TOAST stays off Surface by design, like every toast in the work.
+                          Loads after news-ticker.js, before features.js.
+js/news-ticker.js       — The news ticker: 30 satirical headlines, the building milestones that
+                          get appended to them at runtime, and three real RSS feeds pulled through
+                          rss2json so the invented news and the actual news scroll past in the same
+                          strip. Extracted from features.js (REVIEW.md §6). Public API
+                          `NewsTicker.show()` / `addHeadline(text)`; **no alias is owed** —
+                          `showNewsTicker` is gone from `Features` and both callers (the pool entry,
+                          the 3s boot restore) reach the module. `NEWS TICKER:` is a manifest row and
+                          moved verbatim, as did `#news-ticker` and the `.news-ticker*` classes
+                          css/style.css keys on. The `buildingMilestone` listener moved too — the
+                          headline pool is the module's, and nothing else may push into it.
+                          **RULED (iter 21): the BAR is a documented Surface exception; the WORK is
+                          suppressed.** The node is deliberately not on Surface, like the cookie gate,
+                          because css/style.css already decides its endgame — three
+                          `animation-play-state: paused` rules freeze the marquee in Phase 7. A bar
+                          that stops scrolling with its LIVE label still lit is the joke; putting it
+                          behind the terminal suppressor would make those rules dead code. But
+                          `show()` raises NO new bar once `Game.isQuiet()` (a tombstone that sprouts a
+                          live feed 3s after reload is a new artefact, not a frozen one), and the
+                          async live re-render is a `news-ticker` Lifecycle subsystem
+                          (activeIn:['active']) whose suspend bumps a generation token, so a fetch
+                          resolving after the freeze cannot repaint the strip. Headlines are escaped
+                          before they reach innerHTML — two of the three sources are outside this
+                          repo. Loads after age-verification.js, before features.js.
 js/mortality.js         — The mortality calculator: the human capital appraisal, the actuarial
                           remainder and the offer to sell one year of it for 100 EU. Extracted from
                           features.js (REVIEW.md §6). Public API is one name, `Mortality.show()`;

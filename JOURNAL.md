@@ -663,3 +663,120 @@ trick fits the news-ticker seam (`NEWS_FEEDS`), which is next but one in NOW.
 (3) Next queued seam is the news ticker (`js/features.js` 1,227–1,379 after this
 extraction; the queue's 1802–1954 range is stale by ~575 lines, as is the
 validation booth's).
+
+## 21 — 2026-08-29 — cut — Split js/features.js: extract the news ticker
+**Did:** Refilled NOW 3 -> 4 first (separate commit, a76f8ea — the fake ad-pool
+seam). Then moved the 30 satirical headlines, the rss2json pull, its 1-hour
+localStorage cache and the bar itself out of `js/features.js` (2,825 -> 2,666 ln)
+into `js/news-ticker.js` (260 ln) as `NewsTicker.show()` / `addHeadline()`; no
+alias owed, and the `buildingMilestone` listener that grew the headline pool came
+with it — features.js was reaching into `TICKER_HEADLINES` directly, and the pool
+belongs to the module. **Ruled the queue's open question (recorded in CLAUDE.md
+and the module header): it is both, split along the line between the node and the
+work.** The bar stays a documented Surface exception like the cookie gate,
+because css/style.css already decides its endgame — three
+`animation-play-state: paused` rules freeze the marquee in Phase 7, and putting
+the node behind the terminal suppressor would make them dead code. The work is
+suppressed: `show()` raises no NEW bar once `Game.isQuiet()` (the 3s boot restore
+was sprouting a live news feed on a tombstone), and the async re-render is a
+`news-ticker` Lifecycle subsystem (activeIn:['active']) whose suspend bumps a
+generation token, so a feed answering after the freeze can't repaint the strip.
+**Also fixed inside the item:** `renderTicker` interpolated headlines straight
+into `innerHTML`, and two of its three sources are outside this repo (rss2json
+relays whatever the feed published) — a `<` in a real headline ate the rest of
+the bar. Escaped now, asserted with an `<img onerror>` headline.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 268s.
+Sealed invariants: "All promises intact."; new Phase 8.38 block **8 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `TICKER MODULE TEST`,
+checked programmatically against all 175 manifest patterns for substring
+collisions (none; the first draft had one, an assertion name containing
+"NEWS TICKER", and it was reworded). The Phase 8.27 flake filed in iter 17 did
+NOT recur.
+**Result:** DONE
+**Next:** (1) A seventh extraction bug shape, and the first that is not about
+lifetime: **an untrusted string reaching `innerHTML`.** Every seam that renders a
+list joins it into a template literal; grep the block for `innerHTML` and ask
+where each interpolated value came from. Two of the three remaining seams (the
+validation booth's compliments, FOMO's messages) are house strings and clean, but
+the ad pool's live geo city is not. (2) Stubbing the third-party relay (rss2json)
+with a controllable DELAY is what made "the pending re-render is cancelled"
+directly assertable — the same trick fits any seam with an in-flight fetch.
+(3) Next queued seam is the validation booth (`js/features.js` 1,235–1,360 after
+this extraction; the queue's 1957–2082 range is stale by ~720 lines, as are the
+FOMO and ad-pool ranges).
+
+
+## 22 — 2026-08-29 — cut — Split js/features.js: extract the validation booth
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 3f114ac — the Protocol Plus
+seam). Then moved the 26 compliments, the 150-particle confetti burst and the
+fine print out of `js/features.js` (2,666 -> 2,541 ln) into
+`js/validation-booth.js` (238 ln) as `ValidationBooth.show()`; no alias owed,
+the pool entry calls the module. **The queue's named bug was two bugs in one
+loop:** the rAF teardown used a bare `canvas.remove()` (orphaned Surface
+registration) and never checked whether the canvas was still attached, so any
+teardown Surface did not perform left ~5s of 150-particle physics painting into
+a detached node. The loop bails the frame `canvas.isConnected` goes false,
+Surface's `onClose` cancels the pending frame, and both exits go through
+`Surface.unmount`. **Also fixed inside the item — shape six (work after a denied
+mount), worst instance so far:** the toast was appended straight to
+`document.body`, never through Surface, so the terminal suppressor could not see
+it; the old code ignored `mount()`'s null and queued a narrator line, logged
+`VALIDATION BOOTH:` and incremented `validationReceived` onto the tombstone.
+`show()` now returns false before any of it.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 223s.
+Sealed invariants pass; new Phase 8.39 block **7 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), exit 0. Manifest ceiling unchanged at 288
+— the new log string is `BOOTH MODULE TEST`, checked programmatically against
+all 169 manifest `pattern:` values for substring collisions (none). The Phase
+8.27 flake filed in iter 17 did NOT recur.
+**Result:** DONE
+**Next:** (1) **A global spy is not a scoped spy.** The first gate run went green
+overall but my own new "detach stops the loop" assertion went red (frames
+10->11): `window.requestAnimationFrame` is used all over the game, so counting
+every call measured the whole app, not the booth. Filtering the spy on the
+callback's source (`/canvas\.isConnected/.test(String(cb))`) made it a real
+check. Iter 19's timer-spy trick needs the same treatment wherever the API is
+shared. (2) Shape six is now 3 for 3 and worth grepping for first, not last:
+`grep -n 'Surface.mount' js/features.js` and look at what the next line does
+with the return value. The remaining seams (FOMO, the ad pool) are both listed
+as instances. (3) Next queued seam is the FOMO / sunk-cost guilt trip
+(`js/features.js` 1,332–1,449 after this extraction; the queue's 1707–1824 range
+is stale by ~375 lines, as is the ad pool's).
+
+## 23 — 2026-08-29 — cut — Split js/features.js: extract the FOMO / sunk-cost guilt trip
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 46135cc — the media-widget
+seam: the YouTube StumbleUpon, the music player and the 90s banner). Then moved
+the 16 absence-tax lines, the returning guilt trip and the peer performance
+review out of `js/features.js` (2,549 -> 2,435 ln) into `js/fomo.js` (208 ln) as
+`Fomo.showReturning()` / `Fomo.showPeerComparison()`; no alias owed — the
+`'returning'` wiring in `init()` and the pool entry call the module, and the
+suite reaches FOMO by emitting the event. **The queue's named bug:** the guilt
+trip read `Game.isTerminalPhase7()` at EMIT time and then waited 3000ms, so a
+walk-away inside that window got a narrator line and a `FOMO:` log on the
+tombstone while the Surface suppressor denied the modal. The guard is re-read at
+mount, and the pending timer now has an owner — a `fomo` Lifecycle subsystem
+(activeIn:['active']) whose suspend cancels it outright. **Also fixed inside the
+item:** both modals tore down through an inline `onclick="…remove()"`, orphaning
+the Surface registration for `prune()`; both now fade and then `Surface.unmount`,
+with the fade timer cancelled by Surface's `onClose` so it cannot outlive an
+evicted node. Only one guilt trip can be pending — `'returning'` is an event and
+nothing upstream promises it fires once.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 219s.
+Sealed invariants: "All promises intact."; new Phase 8.40 block **8 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `ABSENCE MODULE TEST`,
+checked programmatically against all 175 manifest `pattern:` values, and so were
+all 24 assertion NAMES as they appear in the logged line (none collide).
+**Result:** DONE
+**Next:** (1) **The log collector has two feeds and they disagree.** First gate
+run was green overall but my two "logs exactly once" assertions read +2:
+`_testLogCollector` is fed by a MutationObserver AND by a monkey-patched
+`UI.logAction` that dedupes on exact text, so a line whose text VARIES (a
+percentile, a minute count) lands twice while a fixed one lands once. Iters
+20–22 only ever counted fixed strings, which is why this never showed. The
+helper now counts only observer rows (they carry the `[HH:MM:SS]` stamp); copy
+that helper, not the older ones. (2) Same lesson as iter 22's rAF spy, one level
+up: a shared instrument measures everything, so filter it to your subject before
+asserting a count. (3) Next queued seam is the fake ad pool (`js/features.js`
+580–780, still accurate — the cut was below it).
