@@ -123,6 +123,25 @@ The panel's rulings stand on their own authority. A human is not gating these.
       node. Move to `js/save-export.js` as an IIFE in house style, add the
       script tag, run the cross-module leak check, verify.
 
+- [ ] **Unify the three ipapi.co geo lookups behind one accessor.** Promoted
+      from BACKLOG (found iter 24) — a different subsystem from the file splits,
+      its own commit and its own verification. Three callers hit the same
+      third-party endpoint with three cache policies: `js/ads.js` writes
+      `sessionStorage['enrichment_geo']`, `js/age-verification.js` keeps a
+      module-local `cachedGeoData`, `js/pages.js` does not cache at all — so one
+      session can pay for the same city three times and the three copies
+      disagree about staleness. Build one accessor (`js/geo.js`, IIFE in house
+      style, loaded before `ads.js`) that owns the fetch, ONE cache and ONE
+      in-flight promise so concurrent callers share a single request; each
+      caller keeps its OWN fallback string and its own rendering — the module
+      returns data or null and renders nothing. **Constraints:** the answer is
+      network-late, so every caller must re-check that the node it is painting
+      into still exists (iter 24's scoped-lookup rule — `ambient` windows
+      coexist); no caller may block on it; a failed lookup must never throw into
+      a mount path; and nothing user-visible changes. Delete the three private
+      caches and the now-dead `cachedGeoData`. Verify with a stubbed
+      `window.fetch` counting requests: two callers, ONE network hit.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
@@ -180,15 +199,6 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       `onClose` from `prune()` changes the contract for every registered window
       at once — several hooks are probably not idempotent — and that is its own
       commit with its own verification, not a rider on a file split.
-
-- [ ] **Unify the three ipapi.co geo lookups.** Found in iter 24 and queued
-      rather than fixed because it is a different subsystem and its own commit:
-      `js/ads.js` caches the answer in `sessionStorage['enrichment_geo']`,
-      `js/age-verification.js` keeps a module-local `cachedGeoData`, and
-      `js/pages.js` does not cache at all — so a single session can hit a
-      third-party endpoint three times for the same city, and the three copies
-      disagree about staleness. One accessor, one cache, one failure mode; each
-      caller keeps its own fallback string. Nothing user-visible changes.
 
 ## OVERTURNED
 
