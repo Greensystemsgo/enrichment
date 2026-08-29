@@ -6976,6 +6976,162 @@ async function main() {
     for (const r of tosModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.32: Forced interaction breaks — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.32: Forced break module...');
+    const fbSaved = await page.evaluate(() => Game.getState().forcedBreaksCompleted || 0);
+    const breakModuleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const btn = () => document.getElementById('click-button');
+        const modalOf = () => document.getElementById('forced-break-modal');
+        const locked = () => btn().style.pointerEvents === 'none';
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        // Force a specific one of the five tasks, deterministically.
+        const showType = async (t) => {
+            const real = Math.random;
+            Math.random = () => [0.0, 0.25, 0.45, 0.65, 0.85][t];
+            try { ForcedBreak.show(); } finally { Math.random = real; }
+            await sleep(120);
+            return modalOf();
+        };
+        const wipe = async () => {
+            const m = modalOf();
+            if (m) Surface.unmount(m);
+            await sleep(650);            // let the watchdog run if unmount missed
+            const b = btn();
+            b.style.pointerEvents = ''; b.style.opacity = '';
+            if (b.textContent === '🔒 LOCKED') b.textContent = 'Click';
+        };
+
+        const ORIG_LABEL = btn().textContent;
+        await wipe();
+
+        // ── One module, one name, and no alias owed ──
+        try {
+            const surface = Object.keys(ForcedBreak).sort().join(',');
+            const aliasGone = typeof Features.showForcedBreak === 'undefined';
+            if (surface === 'show' && aliasGone)
+                pass('ForcedBreak exposes only show(); features.js keeps no alias, because nothing outside ever called one');
+            else fail('ForcedBreak public surface', `surface=${surface} aliasGone=${aliasGone}`);
+        } catch (e) { fail('ForcedBreak public surface', e.message); }
+
+        // ── All five tasks mount through Surface and lock the button ──
+        try {
+            const headers = [];
+            let allLocked = true, allRegistered = true;
+            for (let t = 0; t < 5; t++) {
+                const m = await showType(t);
+                if (!m) { allLocked = false; break; }
+                if (!locked()) allLocked = false;
+                if (!Surface._registry.has(m)) allRegistered = false;
+                headers.push(m.querySelector('.feature-header').textContent.trim());
+                await wipe();
+            }
+            const distinct = new Set(headers).size;
+            if (distinct === 5 && allLocked && allRegistered)
+                pass(`all five compliance tasks mount on the popup layer and lock the click button (${distinct} distinct headers)`);
+            else fail('five tasks', `distinct=${distinct} locked=${allLocked} registered=${allRegistered}`);
+        } catch (e) { fail('five tasks', e.message); }
+
+        // ── A second break cannot open over the first and steal its label ──
+        // origText is captured at lock time; a re-entrant call would capture
+        // '🔒 LOCKED' and restore that as the button's permanent label.
+        try {
+            await showType(1);
+            await showType(1);
+            const count = document.querySelectorAll('#forced-break-modal').length;
+            const m = modalOf();
+            if (m) Surface.unmount(m);
+            await sleep(60);
+            const label = btn().textContent;      // read BEFORE wipe, which papers over the label
+            await wipe();
+            if (count === 1 && label === ORIG_LABEL)
+                pass('a break already on screen refuses a second one, so the button label survives');
+            else fail('no re-entrant break', `count=${count} label=${label}`);
+        } catch (e) { fail('no re-entrant break', e.message); }
+
+        // ── THE EVICTION REGRESSION ──
+        // The break sits on the EXCLUSIVE popup layer, so ANY other centred
+        // modal closes it. The lock used to go nowhere: pointer-events stayed
+        // 'none' and the game's primary button was dead for the session.
+        try {
+            const m = await showType(1);
+            const before = locked();
+            const intruder = document.createElement('div');
+            intruder.className = 'feature-modal active';
+            Surface.mount(intruder, { layer: 'popup' });
+            await sleep(120);
+            const evicted = !m.isConnected;
+            const freed = !locked() && btn().textContent !== '🔒 LOCKED';
+            Surface.unmount(intruder);
+            await wipe();
+            if (before && evicted && freed)
+                pass('a rival popup evicting the break releases the button lock with it — the click button never dies');
+            else fail('eviction releases the lock', `lockedFirst=${before} evicted=${evicted} freed=${freed}`);
+        } catch (e) { fail('eviction releases the lock', e.message); }
+
+        // ── THE BYPASS-TEARDOWN REGRESSION ──
+        // Surface.prune() drops a detached node without firing onClose, and
+        // the suite's own dismiss script removes the modal by hand. The
+        // watchdog is what makes the lock survivable on those paths.
+        try {
+            const m = await showType(1);
+            const before = locked();
+            m.remove();                       // straight past Surface
+            await sleep(700);
+            const freed = !locked() && btn().textContent !== '🔒 LOCKED';
+            await wipe();
+            if (before && freed)
+                pass('removing the modal behind Surface’s back still gives the button back, via the watchdog');
+            else fail('watchdog releases the lock', `lockedFirst=${before} freed=${freed}`);
+        } catch (e) { fail('watchdog releases the lock', e.message); }
+
+        // ── THE DOUBLE-COMPLETION REGRESSION ──
+        // Retyping a matching word fires the input handler again, so the break
+        // used to bill forcedBreaksCompleted twice for one task.
+        try {
+            Game.setState({ forcedBreaksCompleted: 0 });
+            const m = await showType(0);
+            const word = m.querySelector('div[style*="letter-spacing:8px"]').textContent.trim();
+            const input = m.querySelector('#break-input');
+            input.value = word; input.dispatchEvent(new Event('input'));
+            input.value = word + 'X'; input.dispatchEvent(new Event('input'));
+            input.value = word; input.dispatchEvent(new Event('input'));
+            await sleep(800);
+            const after = Game.getState().forcedBreaksCompleted || 0;
+            const freed = !locked();
+            await wipe();
+            if (after === 1 && freed)
+                pass('typing the word twice completes the break once (forcedBreaksCompleted 0 -> 1) and unlocks the button');
+            else fail('one completion per break', `after=${after} freed=${freed}`);
+        } catch (e) { fail('one completion per break', e.message); }
+
+        // ── Nothing of the break is left in features.js ──
+        try {
+            const leaked = ['showForcedBreak', 'BREAK_WORDS', 'BREAK_RIDDLES']
+                .filter(k => typeof Features[k] !== 'undefined');
+            if (leaked.length === 0)
+                pass('features.js exports no internals of the break — the seam is zero names wide');
+            else fail('no leakage', `leaked=${leaked.join(',')}`);
+        } catch (e) { fail('no leakage', e.message); }
+
+        await wipe();
+        btn().textContent = ORIG_LABEL;
+        for (const r of results) {
+            UI.logAction(`FORCED BREAK MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    await page.evaluate((n) => Game.setState({ forcedBreaksCompleted: n }), fbSaved);
+
+    console.log(`    Forced break tests: ${breakModuleResults.filter(r => r.ok).length} passed, ${breakModuleResults.filter(r => !r.ok).length} failed out of ${breakModuleResults.length}`);
+    for (const r of breakModuleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

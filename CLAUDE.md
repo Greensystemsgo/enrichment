@@ -31,7 +31,22 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           the Enrichment Exchange to js/stock-market.js, the leaderboard to js/leaderboard.js,
                           the customer-service chatbot to js/chatbot.js, the browser security audit to
                           js/browser-audit.js, the Terms of Service
-                          gauntlet to js/terms-of-service.js.
+                          gauntlet to js/terms-of-service.js, the forced interaction breaks to
+                          js/forced-break.js.
+js/forced-break.js      — The forced interaction breaks: five compliance tasks (type the word, wait
+                          timer, moving target, riddle, hold for exactly five seconds) and the button
+                          LOCK they all hang on. Extracted from features.js (REVIEW.md §6). Public API is
+                          one name, `ForcedBreak.show()` — nothing outside features.js ever called it, so
+                          no alias is owed and the feature-pool entry calls the module directly;
+                          `Features.showForcedBreak` no longer exists. The `FORCED BREAK:` and
+                          `PATIENCE CALIBRATION:` log strings are manifest rows and moved verbatim, as did
+                          `#forced-break-modal` and the `break-input`/`break-riddle-input` ids the Archive
+                          tags keystrokes by. **The lock must always be released.** The modal is on the
+                          EXCLUSIVE popup layer, so any other centred modal evicts it — release is
+                          idempotent and reachable three ways: task completion, Surface's `onClose`, and a
+                          500ms watchdog for teardowns that bypass Surface (`node.remove()`,
+                          `Surface.prune()`). "Is a break already up?" reads the DOM, never a latched flag.
+                          Loads after terms-of-service.js, before features.js.
 js/terms-of-service.js  — The Terms of Service gauntlet: the 39-clause house pool plus seven complete
                           agreements drafted in their own voices by the model panel, served one at random,
                           and the Decline button that argues with you and declines nothing. Extracted from

@@ -11,18 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the forced interaction breaks.**
-      REVIEW.md §6. `BREAK_WORDS` / `BREAK_RIDDLES` / `showForcedBreak` and its
-      five variants (type word, wait timer, moving target, hold button, riddle),
-      `js/features.js` 2348–2634 (~286 ln; ranges repointed after the ToS
-      extraction), one self-contained block behind a comment banner. **No
-      external caller** — the only two references are the feature-pool entry
-      (`js/features.js:3376`) and the `Features` return object (`:4068`); the suite never names it, so no alias is owed and the
-      pool entry should call the module directly, as the chatbot's did. The
-      `FORCED BREAK:` log string is a manifest row and must move verbatim. Move
-      to `js/forced-break.js` as an IIFE in house style, add the script tag, run
-      the cross-module leak check, verify.
-
 - [ ] **Split `js/features.js` — extract the mortality calculator.**
       REVIEW.md §6. `showMortalityCalculator` / `showMortalityResults` and the
       life-appraisal arithmetic, `js/features.js` 4023–4234 (~210 ln), one
@@ -111,6 +99,31 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/features.js` — extracted the forced interaction breaks** (iter 11,
+      cut). `js/features.js` 4,078 -> 3,796 ln; `BREAK_WORDS`, `BREAK_RIDDLES`,
+      `showForcedBreak` and its five compliance tasks moved to
+      `js/forced-break.js` (340 ln) behind ONE public name, `ForcedBreak.show()`.
+      **No alias owed and none left:** `Features.showForcedBreak` is gone from
+      the return object and the feature-pool entry calls the module directly.
+      `FORCED BREAK:` / `PATIENCE CALIBRATION:`, `#forced-break-modal` and the
+      `break-input`/`break-riddle-input` ids the Archive tags by all moved
+      verbatim. Leak check clean both ways; the block's only globals are
+      Game/Surface/Narrator/UI. **Fixed inside the item — the worst instance of
+      the latched-state family yet:** the break LOCKS the game's primary click
+      button and sat on the EXCLUSIVE popup layer, so any other centred modal
+      evicted the modal and the lock went nowhere — pointer-events stayed
+      `none` and the button was dead for the rest of the session. The suite has
+      been hand-unlocking it in `DISMISS_SCRIPT` since before this extraction,
+      which is the bug admitting itself. Release is now idempotent and reachable
+      three ways (task completion, Surface `onClose`, a 500ms watchdog for
+      teardowns that bypass Surface). Three adjacent fixes: re-entrancy is
+      refused by reading the DOM (a second break used to capture `🔒 LOCKED` as
+      the button's "original" label and restore it permanently), completion is
+      billed once (retyping a matching word used to increment
+      `forcedBreaksCompleted` twice), and the cooling-period interval stops when
+      its window is gone instead of logging a completion nobody saw. New Phase
+      8.32 block, 7 assertions.
 
 - [x] **Split `js/features.js` — extracted the Terms of Service gauntlet** (iter 10,
       cut). `js/features.js` 4,271 -> 4,078 ln; the 39-clause house pool, the

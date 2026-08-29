@@ -452,3 +452,36 @@ grep across the other modals before the next extraction. (2) A dead
 queued to BACKLOG, not fixed — it never matched anything and landing it would
 cost a second 162s gate run. (3) Next queued seam is the forced interaction
 breaks (`js/features.js` 2348–2634, no external caller, no alias owed).
+
+## 15 — 2026-08-29 — cut — Split js/features.js: extract the forced interaction breaks
+**Did:** Refilled NOW 3 -> 4 first (separate commit, bd0b44b — the tax-season
+seam). Then moved the five compliance tasks out of `js/features.js`
+(4,078 -> 3,796 ln) into `js/forced-break.js` (340 ln) as one name,
+`ForcedBreak.show()`. No alias: `Features.showForcedBreak` is deleted, the pool
+entry calls the module. **Fixed inside the item:** the break locks the game's
+primary click button, and the modal is on the EXCLUSIVE popup layer — so any
+other centred modal evicted it and the lock never came off, leaving the button
+dead for the session. `test-playthrough.js`'s `DISMISS_SCRIPT` has been
+force-unlocking the button by hand at two sites, which is the bug written down
+in the test file. Release is idempotent now and reachable three ways: task
+completion, Surface `onClose` (evictions), and a 500ms watchdog (teardowns that
+bypass Surface). Adjacent: re-entrancy refused via the DOM (a second break
+captured `🔒 LOCKED` as origText and restored it as the permanent label),
+completion billed once (retyping the word double-counted
+`forcedBreaksCompleted`), and the cooling-period interval halts with its window.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 173s.
+Sealed invariants: "All promises intact"; new Phase 8.32 block **7 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `FORCED BREAK MODULE
+TEST`, which cannot satisfy the `FORCED BREAK:` row by substring.
+**Result:** DONE
+**Next:** (1) The extraction bug family has a third shape now, and it is the
+nastiest: **a window that mutates something OUTSIDE itself for its lifetime**
+(here, disabling the click button). A latched flag makes one feature
+unreachable; an unreleased external mutation can make the whole game
+unplayable. Grep the remaining modals for style/attribute writes to nodes they
+do not own. (2) `Surface.mount` takes `onClose` and `close()` fires it, so
+eviction is coverable — but `prune()` still is not (BACKLOG), which is why the
+watchdog exists. (3) Next queued seam is the mortality calculator
+(`js/features.js` 3,741–3,952 after this extraction; the queue's 4,023–4,234
+range is stale by 282 lines).
