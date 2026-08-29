@@ -11,12 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Reduce The Armory from a room to a line.** `js/armory.js`. "Critique in
-      inventory form" (GPT-5.6); "a plaque that tells you the thesis" (Grok).
-      Its closing line — *"You were never safe. You were only unbothered."* —
-      is the strongest sentence in the file and must survive somewhere it can
-      still land. Decide where, put it there, remove the ledger.
-
 - [ ] **Synchronicity: one correlation that lands once, or delete it.**
       `js/synchronicity.js` + `js/synch-subscribe.js`. "A parlor trick — a joke
       for other programmers, not an emotional lever" (Gemini); "the weakest
@@ -86,6 +80,17 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Reduce The Armory from a room to a line** (iter 4, cut). The rusted
+      gear, the 12-row ledger and 107 lines of `.armory-*` CSS are gone;
+      `js/armory.js` 113 -> 79 ln and holds one sentence. The closing line now
+      lands as `Armory.retentionQuote()` (the `string|null` contract Archive
+      and Handover already use), pulled into the Phase 7 confession stream by
+      retention.js only after `phase7TendTotalMs >= TEND_REVEAL_MS` — the last
+      thing said before the door, in the `[kimi]` voice, once. Compliance twist
+      kept as a second sentence. No new state key (once-ness rides
+      `phase7VoicesHeard`); Kimi K2.6's credit rewritten to match what shipped.
+      Ruling in REVIEW.md §2.
 
 - [x] **Delete Dead Internet Chat** (cut lane). `js/chat.js` (576 ln, 16
       personas) deleted whole, plus its script tag, its `DeadInternetChat.init()`

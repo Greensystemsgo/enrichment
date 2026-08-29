@@ -88,8 +88,20 @@ of the work's truthfulness" and Grok called "moral physics, not flavour."
 - **The Synchronicity Engine** — "a parlor trick… a joke for other programmers,
   not an emotional lever" (Gemini); "the weakest existing system… an API demo
   that can be described more vividly than it can be felt" (GPT-5.6).
-- **The Armory as a room** — "critique in inventory form" (GPT-5.6); "a plaque
-  that tells you the thesis" (Grok).
+- ~~**The Armory as a room**~~ — "critique in inventory form" (GPT-5.6); "a
+  plaque that tells you the thesis" (Grok). **CUT (iter 4, cut lane).** The
+  rusted gear, the 12-row ledger of unfired dark patterns and its 107 lines of
+  CSS are gone. Twelve rows argued the point the twelfth time as hard as the
+  first, which is how you know none of them were needed. **Ruling on where the
+  line goes:** the sentence — *"You were never safe. You were only unbothered."*
+  — is now `Armory.retentionQuote()`, the same `string|null` contract the
+  Archive and Handover citations already use, pulled into the Phase 7
+  confession stream. retention.js asks for it only once the tend total has
+  passed `TEND_REVEAL_MS`, so it is not a plaque you clicked on: it is the last
+  thing the AI says before it shows you the door, in its own voice, once. The
+  compliance twist survives as a second sentence, not a second surface. Nothing
+  was added to state — once-ness rides `phase7VoicesHeard`. Kimi K2.6's credit
+  line was rewritten to describe what shipped, not the room it arrived in.
 - ~~**29 FAQ answers**~~ — "25 answers too many" (Gemini). **CUT (iter 1, cut
   lane).** Six survive, flat, no section labels: the localStorage-safety lie
   the Archive exists to contradict; personalized pricing; ignoring a

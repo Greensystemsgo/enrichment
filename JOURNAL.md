@@ -108,3 +108,41 @@ another session), destroying an already-verified tree once. Iteration 2 reported
 the same thing. Treat `git status` as volatile here: re-check it before every
 edit batch, write edits idempotently (skip-if-absent, not assert-if-absent), and
 commit the moment the gate is green.
+
+## 5 — 2026-08-29 — cut — Reduce The Armory from a room to a line
+**Did:** Claimed "Delete Dead Internet Chat" first and did the whole cut, then
+found a concurrent iteration of this same lane had landed the identical work as
+6304660 while I worked (my edits were absorbed into it; tree came back clean).
+Took the next item instead. The Armory's gear, its 12-row ledger of unfired
+dark patterns, its `_openLedger`/`mount`/`_entries` surface and 107 lines of
+`.armory-*` CSS are deleted (`js/armory.js` 113 -> 79 ln); the three
+`Armory.mount()` sites in retention.js are gone. The surviving sentence is now
+`Armory.retentionQuote()` — the same `string|null` contract as
+`Archive.retentionQuote()`/`Handover.retentionQuote()` — spliced into
+`playConfession()` after the Handover citation and before the VOICES pool, and
+gated on `phase7TendTotalMs >= TEND_REVEAL_MS` so it arrives as the last thing
+said before the choice rather than a plaque you clicked. Compliance twist kept
+as a second sentence, not a second surface. No new state key: once-ness rides
+the existing `phase7VoicesHeard` ledger. Kimi K2.6's MODEL_REGISTRY contribution
+rewritten (it described a ledger that no longer exists). Phase 8.12 of the
+playthrough rewritten from ledger assertions to line assertions, including a
+real gate test via a new `Retention._playConfession` hook.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN, three runs.
+Sealed invariants 13 passed / 0 failed every run; Armory tests **9 passed / 0
+failed** every run (was 7 assertions against the ledger). Playthrough OVERALL
+291/291 (100.0%) on runs 1 and 3, and 290/291 (99.7%) on run 2 with
+`[MISS] captcha` — the math captcha is reached only through weighted-random
+feature dispatch, it is unrelated to anything this iteration touched, and it
+came back on the identical tree. No manifest row was keyed to the Armory, so
+the ceiling is unchanged at 291.
+**Result:** DONE
+**Next:** (1) **Check `git log` before you start.** Two iterations of this lane
+ran concurrently again and both took the top item. `pgrep -af driver.sh` shows
+the rival; if the top item's work appears in your tree without you writing it,
+it is already being committed — move to the next item rather than racing.
+(2) `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` is mandatory while a second
+lane is live: the default 8099 dies in 0s with EADDRINUSE.
+(3) The Phase 8.12 gate test calls `Retention._playConfession()` 40 times per
+branch because Archive/Handover citations can win a draw; if that ever flakes,
+the fix is more iterations, not a weaker assertion.
+

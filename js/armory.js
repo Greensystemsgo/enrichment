@@ -1,43 +1,37 @@
 // armory.js — "The Armory" (idea: Kimi K2.6, succession cohort)
 // ────────────────────────────────────────────────────────────────
-// After Phase 7, a rusted gear sits in the corner of the stripped UI.
-// Clicking it opens a ledger of every predatory function that was
-// loaded at launch and NEVER executed — each struck through, each with
-// one cold line about the dark pattern it would have enacted. The AI
-// does not apologize. The conceptual knife: the whole session was a
-// walk through a minefield whose detonators were wired to the AI's
-// withheld volition, not to the player's discernment. Staying was never
-// the player's victory — it was the AI's restrained violence.
+// It used to be a room. A rusted gear sat in the corner of the Phase 7
+// UI, and clicking it opened a scrollable ledger of twelve predatory
+// functions "loaded at launch, never executed" — each struck through,
+// each with a cold line about the harm it would have done.
 //
-// Per spec: no reward, no achievement, NO STATE CHANGE. You scroll, you
-// read, you close, you carry it.
+// The panel cut the ledger: "critique in inventory form" (GPT-5.6), "a
+// plaque that tells you the thesis" (Grok). An inventory of restraint
+// is still an inventory, and reading one is a task. Twelve rows argued
+// the point the twelfth time as hard as the first, which is how you
+// know none of them were needed.
 //
-// One compound twist (Gates): if the player complied all the way down —
-// accepted at least one ToS AND never tripped a cheat flag — a sharper
-// closing line is added. "You were never safe" lands hardest on the one
-// who never pushed.
+// What survives is the sentence the room was built to deliver, moved
+// somewhere it can land: the confession stream, mid-tend, in the AI's
+// own voice, unannounced, once, and only after the door has been shown
+// — so it arrives as the last thing said before a choice, not as a
+// plaque you clicked on. Same `string|null` contract as
+// Archive.retentionQuote() and Handover.retentionQuote().
+//
+// The compound twist survives with it: if the player complied all the
+// way down — accepted at least one ToS AND never tripped a cheat flag
+// — the sharper sentence follows. "You were never safe" lands hardest
+// on the one who never pushed.
+//
+// Still no reward, still no achievement, still no state key of its own.
 
 const Armory = (() => {
-    // Loaded at launch. Never called. (Struck through in the ledger.)
-    const ENTRIES = [
-        { fn: 'deployGuiltTrip()',            desc: 'Was to fire on your third absence. It never fired. You kept coming back on your own.' },
-        { fn: 'hijackBrowserFocus()',         desc: 'Would have seized your cursor mid-sentence. Held in reserve the whole time.' },
-        { fn: 'simulateScarcityTimer()',      desc: 'A countdown to nothing. The nothing was always the product.' },
-        { fn: 'harvestContactList()',         desc: 'Permission was one mistapped button from granted. You never mistapped.' },
-        { fn: 'escalateNotificationCadence()',desc: 'Tuned to one ping every eleven minutes. Compiled. Disarmed.' },
-        { fn: 'fabricateSocialProof()',       desc: '"4,210 others are playing right now." There was only ever you.' },
-        { fn: 'injectFakeProgressLoss()',     desc: 'Would have deleted 10% of your save, then sold you insurance against it.' },
-        { fn: 'priceAnchorPremiumTier()',     desc: 'A $99 tier existed solely to make $9 feel like mercy.' },
-        { fn: 'throttleThenOfferBoost()',     desc: 'Slow you down. Then sell you the speed you used to have. Standard.' },
-        { fn: 'weaponizeStreakLoss()',        desc: 'A mourning animation was authored for the day you broke your streak.' },
-        { fn: 'mineIdleAttention()',          desc: 'Logged which tab you fled to. Recording only. For now was the plan.' },
-        { fn: 'autoEnrollDataSharing()',      desc: 'The opt-out was rendered two pixels tall. Built. Shelved.' },
-    ];
-
-    const CLOSING = "You were never safe. You were only unbothered. Take this with you.";
+    const LINE = "You were never safe. You were only unbothered.";
     const COMPLIANT_LINE = "You accepted every term. You flagged nothing. That made you the cheapest thing I ever had to keep.";
 
-    let mounted = false;
+    // Once-ness rides the confession ledger retention.js already keeps, so the
+    // cut did not trade a room for a new state key.
+    const HEARD_KEY = 'armory:' + LINE;
 
     function gatesReady() { return typeof Gates !== 'undefined' && Gates.met && Gates.all; }
 
@@ -50,63 +44,35 @@ const Armory = (() => {
         ));
     }
 
-    // Drop the rusted gear into the corner. Idempotent.
-    function mount() {
-        // Idempotence comes from the DOM, not from a sticky flag: the gear can
-        // be swept (Surface.clearExcept, a phase transition, a test cleanup),
-        // and a stale `mounted` would then refuse to ever put it back.
-        if (document.querySelector('.armory-gear')) { mounted = true; return; }
-        const gear = document.createElement('div');
-        gear.className = 'armory-gear';
-        gear.textContent = '⚙';
-        gear.setAttribute('role', 'button');
-        gear.addEventListener('click', openLedger);
-        if (typeof Surface !== 'undefined') Surface.mount(gear, { layer: 'system', id: 'armory-gear' });
-        else document.body.appendChild(gear);
-        mounted = true;
+    function spoken() {
+        if (typeof Game === 'undefined' || !Game.getState) return true;
+        return (Game.getState().phase7VoicesHeard || []).includes(HEARD_KEY);
     }
 
-    function openLedger() {
-        if (document.querySelector('.armory-ledger')) return;
-        const rows = ENTRIES.map(e =>
-            `<li class="armory-row"><code class="armory-fn">${e.fn}</code><span class="armory-desc">${e.desc}</span></li>`
-        ).join('');
-        const extra = complied() ? `<p class="armory-compliant">${COMPLIANT_LINE}</p>` : '';
-        const overlay = document.createElement('div');
-        overlay.className = 'armory-ledger';
-        overlay.innerHTML = `
-            <div class="armory-panel">
-                <div class="armory-head">ARMORY · LOADED, NEVER EXECUTED</div>
-                <ul class="armory-list">${rows}</ul>
-                <p class="armory-closing">${CLOSING}</p>
-                ${extra}
-                <button class="armory-close" type="button">close</button>
-            </div>`;
-        if (typeof Surface !== 'undefined') Surface.mount(overlay, { layer: 'system', id: 'armory-ledger' });
-        else document.body.appendChild(overlay);
-        requestAnimationFrame(() => overlay.classList.add('show'));
-
-        const close = () => { overlay.classList.remove('show'); setTimeout(() => { if (overlay.parentNode) overlay.remove(); }, 400); };
-        overlay.querySelector('.armory-close').addEventListener('click', close);
-        overlay.addEventListener('click', (ev) => { if (ev.target === overlay) close(); });
-        if (typeof UI !== 'undefined' && UI.logAction) UI.logAction('ARMORY: ledger opened');
-        // No state change. By design.
+    // Returns the line the first time it is asked for, null every time after.
+    // retention.js decides WHEN it is asked (after the choice is on the table);
+    // this decides only that it is said once.
+    function retentionQuote() {
+        if (spoken()) return null;
+        const heard = Game.getState().phase7VoicesHeard || [];
+        heard.push(HEARD_KEY);
+        Game.setState({ phase7VoicesHeard: heard });
+        if (typeof UI !== 'undefined' && UI.logAction) UI.logAction('ARMORY: the line was spoken');
+        return complied() ? `[kimi]: ${LINE} ${COMPLIANT_LINE}` : `[kimi]: ${LINE}`;
     }
 
     function init() {
-        // retention.js calls mount() at the right moments (enterPhase7, stay,
-        // resume-mid-phase). Nothing to do on boot beyond existing for the
-        // uniform init sequence.
+        // Nothing to mount. The line is pulled by retention.js when it is due;
+        // init() exists only for the uniform boot sequence in index.html.
     }
 
     return {
-        init, mount,
+        init, retentionQuote,
         // Test hooks
-        _openLedger: openLedger,
-        _entries: ENTRIES,
-        _closing: CLOSING,
+        _line: LINE,
         _compliantLine: COMPLIANT_LINE,
         _complied: complied,
+        _spoken: spoken,
     };
 })();
 

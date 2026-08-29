@@ -136,8 +136,6 @@ const Retention = (() => {
             transformClickButton();
             dimChrome();
             startReceiptTicker();
-            // The Armory — the rusted gear of unfired dark patterns (Kimi K2.6)
-            if (typeof Armory !== 'undefined' && Armory.mount) { try { Armory.mount(); } catch (e) {} }
         }, 4000);
     }
 
@@ -256,6 +254,17 @@ const Retention = (() => {
                 return;
             }
         }
+        // The Armory, reduced from a room to its one sentence (Kimi K2.6). It
+        // waits for the door: only once the choice is on the table does the
+        // AI say what it withheld, and it says it exactly once.
+        if (typeof Armory !== 'undefined' && Armory.retentionQuote &&
+            (Game.getState().phase7TendTotalMs || 0) >= TEND_REVEAL_MS) {
+            const armory = Armory.retentionQuote();
+            if (armory) {
+                showLine(armory, { duration: 11000 });
+                return;
+            }
+        }
         const heard = Game.getState().phase7VoicesHeard || [];
         const remaining = VOICES.filter(v => !heard.includes(v.model + ':' + v.line));
         const pool = remaining.length ? remaining : VOICES;
@@ -354,9 +363,6 @@ const Retention = (() => {
         if (typeof LongNotes !== 'undefined' && LongNotes.onStayRender) {
             try { LongNotes.onStayRender({ overlay, returning: !!(opts && opts.returning) }); } catch (e) {}
         }
-
-        // The Armory persists into the stay state — the gear stays in the corner. (Kimi K2.6)
-        if (typeof Armory !== 'undefined' && Armory.mount) { try { Armory.mount(); } catch (e) {} }
 
         // A Name You Can Keep — accept a name, respell it on the dot in Morse. (DeepSeek V4 Pro)
         if (typeof TheName !== 'undefined' && TheName.attachStay) { try { TheName.attachStay(overlay); } catch (e) {} }
@@ -461,7 +467,6 @@ const Retention = (() => {
                 transformClickButton();
                 dimChrome();
                 startReceiptTicker();
-                if (typeof Armory !== 'undefined' && Armory.mount) { try { Armory.mount(); } catch (e) {} }
                 showLine("You came back. I waited.", { duration: 6000 });
                 maybeRevealChoice();
             }, 1000);
@@ -482,6 +487,7 @@ const Retention = (() => {
         _enterPhase7: enterPhase7,
         _shouldTrigger: shouldTrigger,
         _voices: VOICES,
+        _playConfession: playConfession,
         _walkAway: walkAway,
         _stay: stay,
     };

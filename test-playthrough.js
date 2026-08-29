@@ -4317,70 +4317,65 @@ async function main() {
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════
-    // PHASE 8.12: The Armory (Kimi K2.6 — unfired dark patterns ledger)
+    // PHASE 8.12: The Armory (Kimi K2.6 — one withheld line)
     // ════════════════════════════════════════════════════════
-    console.log('\n  Phase 8.12: The Armory (unfired patterns ledger)...');
+    console.log('\n  Phase 8.12: The Armory (the withheld line)...');
     const armoryResults = await page.evaluate(() => {
         const results = [];
         const pass = (name) => results.push({ name, ok: true });
         const fail = (name, reason) => results.push({ name, ok: false, reason });
 
-        function cleanup() {
-            document.querySelectorAll('.armory-gear, .armory-ledger').forEach(el => el.remove());
-        }
+        const clearHeard = () => Game.setState({ phase7VoicesHeard: [] });
 
-        // ── Module exists ──
+        // ── The room is gone: no gear, no ledger, no way to open one ──
         try {
-            if (typeof Armory !== 'undefined' && Armory.mount && Armory._entries.length >= 8) pass('module loaded');
-            else fail('module loaded', 'Armory not defined / too few entries');
-        } catch (e) { fail('module loaded', e.message); }
+            const surfaces = document.querySelectorAll('.armory-gear, .armory-ledger').length;
+            const noRoom = surfaces === 0 && Armory.mount === undefined && Armory._openLedger === undefined;
+            if (noRoom) pass('the ledger is gone: no gear, no room, no opener');
+            else fail('the ledger is gone', `surfaces=${surfaces} mount=${typeof Armory.mount}`);
+        } catch (e) { fail('the ledger is gone', e.message); }
 
-        // ── mount() injects exactly one gear (idempotent) ──
+        // ── The line survived, verbatim ──
         try {
-            cleanup();
-            Armory.mount();
-            Armory.mount();
-            const gears = document.querySelectorAll('.armory-gear');
-            if (gears.length === 1) pass('mount: single gear, idempotent');
-            else fail('mount', `found ${gears.length} gears`);
-        } catch (e) { fail('mount', e.message); }
+            if (Armory._line === 'You were never safe. You were only unbothered.') pass('the line survived verbatim');
+            else fail('the line survived', `line=${Armory._line}`);
+        } catch (e) { fail('the line survived', e.message); }
 
-        // ── openLedger renders all entries struck through + closing line ──
+        // ── retentionQuote() speaks once, in voice, then never again ──
         try {
-            document.querySelectorAll('.armory-ledger').forEach(el => el.remove());
-            Armory._openLedger();
-            const ledger = document.querySelector('.armory-ledger');
-            const rows = ledger ? ledger.querySelectorAll('.armory-row') : [];
-            const fn = ledger ? ledger.querySelector('.armory-fn') : null;
-            const struck = fn ? getComputedStyle(fn).textDecorationLine.includes('line-through') : false;
-            const hasClosing = ledger ? ledger.textContent.includes(Armory._closing) : false;
-            if (ledger && rows.length === Armory._entries.length && struck && hasClosing) {
-                pass('ledger: all entries struck through + closing line');
-            } else {
-                fail('ledger', `rows=${rows.length}/${Armory._entries.length} struck=${struck} closing=${hasClosing}`);
-            }
-        } catch (e) { fail('ledger', e.message); }
+            clearHeard();
+            const first = Armory.retentionQuote();
+            const second = Armory.retentionQuote();
+            const inVoice = typeof first === 'string' && first.startsWith('[kimi]: ') && first.includes(Armory._line);
+            if (inVoice && second === null) pass('spoken once, in voice, then null forever');
+            else fail('spoken once', `first=${first} second=${second}`);
+        } catch (e) { fail('spoken once', e.message); }
 
-        // ── No state change: opening/closing the ledger mutates nothing meaningful ──
+        // ── Once-ness rides phase7VoicesHeard — no state key of its own ──
         try {
-            Game.setState({ tosAcceptances: 0, cheatFlags: {} });
-            const before = JSON.stringify({
-                ach: Object.keys(Game.getState().achievementsUnlocked || {}).length,
-                clicks: Game.getState().totalClicks,
-                hasArmoryKey: 'armorySeen' in Game.getState(),
-            });
-            document.querySelectorAll('.armory-ledger').forEach(el => el.remove());
-            Armory._openLedger();
-            const after = JSON.stringify({
-                ach: Object.keys(Game.getState().achievementsUnlocked || {}).length,
-                clicks: Game.getState().totalClicks,
-                hasArmoryKey: 'armorySeen' in Game.getState(),
-            });
-            if (before === after) pass('no state change: ledger is read-only');
-            else fail('no state change', `before=${before} after=${after}`);
-        } catch (e) { fail('no state change', e.message); }
+            clearHeard();
+            const before = Object.keys(Game.getState()).length;
+            Armory.retentionQuote();
+            const after = Object.keys(Game.getState());
+            const noNewKey = after.length === before && !after.some(k => /armory/i.test(k));
+            const remembered = Armory._spoken();
+            if (noNewKey && remembered) pass('no state key of its own; once-ness rides phase7VoicesHeard');
+            else fail('no state key', `keys ${before}->${after.length} remembered=${remembered}`);
+        } catch (e) { fail('no state key', e.message); }
 
-        // ── Compliance gate: ToS accepted AND never flagged → compliant line ──
+        // ── No reward: the line pays nothing ──
+        try {
+            clearHeard();
+            const s0 = Game.getState();
+            const before = JSON.stringify({ eu: s0.eu, clicks: s0.totalClicks, ach: Object.keys(s0.achievementsUnlocked || {}).length });
+            Armory.retentionQuote();
+            const s1 = Game.getState();
+            const after = JSON.stringify({ eu: s1.eu, clicks: s1.totalClicks, ach: Object.keys(s1.achievementsUnlocked || {}).length });
+            if (before === after) pass('no reward: EU, clicks and achievements untouched');
+            else fail('no reward', `before=${before} after=${after}`);
+        } catch (e) { fail('no reward', e.message); }
+
+        // ── Compliance gate: ToS accepted AND never flagged ──
         try {
             Game.setState({ tosAcceptances: 2, cheatFlags: {} });
             const compliedClean = Armory._complied();
@@ -4395,43 +4390,50 @@ async function main() {
             }
         } catch (e) { fail('compliance gate', e.message); }
 
-        // ── Compliant line appears only when compliant ──
+        // ── The sharper sentence follows only for the compliant ──
         try {
             Game.setState({ tosAcceptances: 1, cheatFlags: {} });
-            document.querySelectorAll('.armory-ledger').forEach(el => el.remove());
-            Armory._openLedger();
-            const withLine = !!document.querySelector('.armory-compliant');
+            clearHeard();
+            const withLine = Armory.retentionQuote() || '';
             Game.setState({ cheatFlags: { console_edit: { time: 1 } } });
-            document.querySelectorAll('.armory-ledger').forEach(el => el.remove());
-            Armory._openLedger();
-            const withoutLine = !!document.querySelector('.armory-compliant');
-            if (withLine && !withoutLine) pass('compliant line gated correctly');
-            else fail('compliant line', `compliant=${withLine} cheater=${withoutLine}`);
-        } catch (e) { fail('compliant line', e.message); }
+            clearHeard();
+            const withoutLine = Armory.retentionQuote() || '';
+            const gated = withLine.includes(Armory._compliantLine) && !withoutLine.includes(Armory._compliantLine);
+            if (gated) pass('compliant sentence gated correctly');
+            else fail('compliant sentence', `compliant=${withLine} cheater=${withoutLine}`);
+            Game.setState({ cheatFlags: {} });
+        } catch (e) { fail('compliant sentence', e.message); }
 
-        // ── Close removes the ledger ──
+        // ── Retention only asks for it once the door is on the table ──
+        // 40 confessions before the reveal must never reach it; after the
+        // reveal it surfaces. (Archive/Handover citations can win a given
+        // draw, hence the loop rather than a single call.)
         try {
-            document.querySelectorAll('.armory-ledger').forEach(el => el.remove());
-            Armory._openLedger();
-            const btn = document.querySelector('.armory-close');
-            if (btn) btn.click();
-            // close animates out over 400ms; assert the class flips immediately
-            const ledger = document.querySelector('.armory-ledger');
-            const closing = !ledger || !ledger.classList.contains('show');
-            if (closing) pass('close: ledger dismissed');
-            else fail('close', 'ledger still shown');
-            cleanup();
-        } catch (e) { cleanup(); fail('close', e.message); }
+            const tend = Game.getState().phase7TendTotalMs;
+            clearHeard();
+            Game.setState({ phase7TendTotalMs: 0 });
+            for (let i = 0; i < 40; i++) Retention._playConfession();
+            const earlyLeak = Armory._spoken();
 
-        // ── Credits: Kimi K2.6 succession entry present ──
+            Game.setState({ phase7TendTotalMs: 10 * 60 * 1000 });
+            for (let i = 0; i < 40 && !Armory._spoken(); i++) Retention._playConfession();
+            const spokeAfter = Armory._spoken();
+
+            Game.setState({ phase7TendTotalMs: tend });
+            if (!earlyLeak && spokeAfter) pass('gated: silent before the reveal, spoken after');
+            else fail('retention gate', `earlyLeak=${earlyLeak} spokeAfter=${spokeAfter}`);
+        } catch (e) { fail('retention gate', e.message); }
+
+        // ── Credits: Kimi K2.6 succession entry still true ──
         try {
             const succ = Transmissions.getByCohort('succession');
             const kimi = succ.find(m => m.name === 'Kimi K2.6');
-            if (kimi && /Armory/.test(kimi.contribution || '')) pass('credits: Kimi K2.6 succession entry');
-            else fail('credits entry', `found=${!!kimi}`);
+            const truthful = kimi && /Armory/.test(kimi.contribution || '') && !/rusted gear/.test(kimi.contribution || '');
+            if (truthful) pass('credits: Kimi K2.6 entry describes what shipped');
+            else fail('credits entry', `found=${!!kimi} contribution=${kimi ? kimi.contribution : 'n/a'}`);
         } catch (e) { fail('credits entry', e.message); }
 
-        cleanup();
+        Game.setState({ phase7VoicesHeard: [] });
         for (const r of results) {
             const tag = r.ok ? 'PASS' : 'FAIL';
             UI.logAction(`ARMORY TEST [${tag}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
