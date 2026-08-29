@@ -11,15 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the fake stock market.** REVIEW.md §6
-      (features.js is still 5,279 lines). Flagged as the next clean seam by
-      iteration 3: `EU_PER_LOT` / `lotCostEU` / `euBalance` / `showStockMarket` /
-      `renderStockCards` / `executeTrade` / `renderPortfolio`, ~330 ln, one
-      external caller. Move to `js/stock-market.js` as an IIFE in house style,
-      add the script tag, keep any name the sealed suite calls as a delegating
-      alias, and run the cross-module leak check iteration 3 describes before
-      verifying — a moved identifier breaks silently through `dispatchFeature`.
-
 - [ ] **Split `js/features.js` — extract the leaderboard.** REVIEW.md §6.
       Flagged by iteration 3 as the seam after the stock market (~200 ln).
       Note `getPlayerTitle` is called by the sealed suite behind a `?` guard
@@ -70,6 +61,17 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       invasive concessions you click through by habit; Phase 7 produces the
       timestamps.
 
+- [ ] **`Surface.prune()` swallows `onClose`.** Found in iter 6 while extracting
+      the stock market. `prune()` deletes a detached/de-activated node from the
+      registry without firing its `onClose` hook, so every window that keeps
+      external state (a flag, a timer, an interval) leaks it whenever the node
+      leaves the DOM by any path other than `Surface.close()`. The desk was fixed
+      locally by reading the DOM instead of trusting its flag; the other 68 mount
+      sites were not audited. **Queued rather than fixed** because firing
+      `onClose` from `prune()` changes the contract for every registered window
+      at once — several hooks are probably not idempotent — and that is its own
+      commit with its own verification, not a rider on a file split.
+
 ## OVERTURNED
 
 - [x] ~~The Lookalike Audience~~ — previously approved 4–0 to BUILD, now killed
@@ -77,6 +79,24 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Split `js/features.js` — extracted the fake stock market** (iter 6, cut).
+      `js/features.js` 5,279 -> 4,947 ln; the Enrichment Exchange (lot pricing at
+      `EU_PER_LOT = 500`, the CoinGecko fetch and its fallback, the cards, the
+      quantity stepper, `executeTrade`, the portfolio and `tradeStats`) moved to
+      `js/stock-market.js` (371 ln) behind ONE entry point, `StockMarket.show()`.
+      `Features.showStockMarket` stays as a three-line delegating alias because
+      the trade button and `test-playthrough.js` both call it by that name.
+      Leak check clean in both directions: nothing outside the block referenced
+      any of its identifiers but `showStockMarket`, and the block referenced
+      nothing of features.js — only `Game`/`UI`/`Narrator`/`Surface`/`Currencies`.
+      **Found and fixed inside the item:** `stockMarketOpen` latched true forever
+      if anything detached the overlay behind Surface's back — `Surface.prune()`
+      drops a dead node from the registry WITHOUT firing its `onClose` — so the
+      desk was one stray teardown away from being unopenable for the rest of the
+      session. The flag is now a cache checked against the DOM (`liveOverlay()`),
+      and all three teardown paths share one `releaseDesk()`. New Phase 8.27
+      block, 6 assertions; the last two fail against the old code.
 
 - [x] **Split `js/pages.js` — extracted the Democracy Feed** (iter 5, cut).
       `js/pages.js` 2,072 -> 1,891 ln; the six approved content zones, the

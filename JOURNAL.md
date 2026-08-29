@@ -286,3 +286,38 @@ as a missing manifest row — the same silent-failure shape iteration 3 hit with
 exit code.
 (3) Next queued seam is the stock market out of `features.js` (~330 ln).
 
+
+## 10 — 2026-08-29 — cut — Split js/features.js: extract the fake stock market
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 4bbb9fc — the browser-audit
+seam). Then moved the Enrichment Exchange out of `js/features.js` (5,279 ->
+4,947 ln) into `js/stock-market.js` (371 ln): `EU_PER_LOT`/`lotCostEU`/
+`euBalance`, the CoinGecko fetch and its fallback, the cards, the quantity
+stepper, `executeTrade`, `renderPortfolio` and the `tradeStats` bookkeeping.
+Public surface is deliberately one name, `StockMarket.show()`;
+`Features.showStockMarket` survives as a three-line alias because both the
+`#topup-trade` button and `test-playthrough.js` reach it there. Leak check ran
+clean both ways — the only identifier crossing the seam was `showStockMarket`,
+and the block's only globals are Game/UI/Narrator/Surface/Currencies. Stale
+`features.js EU_PER_LOT` pointers in `js/currencies.js` and the Phase 6 test
+comment repointed. **Fixed inside the item:** `stockMarketOpen` was a flag with
+no way back — `Surface.prune()` drops a detached node from the registry WITHOUT
+firing its `onClose`, so any teardown that bypassed `Surface.close()` left the
+flag latched and the desk unopenable for the rest of the session. It is now a
+cache validated against the DOM (`liveOverlay()`), with all three teardown paths
+sharing one `releaseDesk()`.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 133s.
+Sealed invariants 13 passed / 0 failed; new Phase 8.27 block **6 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '\[FAIL\]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — no row added or retired, `STOCK MARKET
+OPENED` and `TRADE:` moved verbatim. The first run of 8.27 was 1 pass / 5 fail
+and that is what surfaced the latched flag; the last two assertions fail against
+the pre-fix module.
+**Result:** DONE
+**Next:** (1) `Surface.prune()` swallowing `onClose` is queued to BACKLOG, not
+fixed — the desk was healed locally, but the same shape is live at all 68 other
+mount sites and any window holding an interval or a flag leaks it. Firing
+`onClose` from `prune()` is a contract change for every registered window at
+once and needs its own commit. (2) A module-local "am I open?" boolean is the
+general trap here; prefer `document.getElementById(...)?.isConnected` over
+trusting a flag Surface can invalidate without telling you. (3) Next queued seam
+is the leaderboard (~200 ln) — note its `getPlayerTitle` caveat in QUEUE.md.

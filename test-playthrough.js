@@ -1368,7 +1368,7 @@ async function main() {
         // achievements; clear it so it doesn't leave the game in a terminal
         // state (which Surface correctly treats as "deny all popups").
         Game.setState({ phase7Choice: null, phase7Triggered: false });
-        // The desk re-listed in EU (features.js EU_PER_LOT = 500): one BTC share
+        // The desk re-listed in EU (stock-market.js EU_PER_LOT = 500): one BTC share
         // is ~475,000 EU, so the old `eu: 5000` funded exactly zero trades and
         // the 'TRADE:' manifest entry would have gone missing. ST/CC/DB/TK are
         // deny-listed and no longer exist.
@@ -6407,6 +6407,108 @@ async function main() {
 
     console.log(`    Democracy Feed tests: ${feedResults.filter(r => r.ok).length} passed, ${feedResults.filter(r => !r.ok).length} failed out of ${feedResults.length}`);
     for (const r of feedResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.27: Stock Market — the extraction from features.js
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.27: Stock Market module...');
+    await page.evaluate(() => {
+        // The desk is a 'popup' surface; Surface denies every popup once the
+        // save reads as terminal Phase 7, and 8.x leaves it that way.
+        Game.setState({ phase7Choice: null, phase7Triggered: false, eu: 50_000_000 });
+    });
+    const deskResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const overlayOf = () => document.getElementById('stock-market-page');
+
+        // ── One entry point, and the desk internals left features.js ──
+        try {
+            const surface = Object.keys(StockMarket);
+            const featuresClean = typeof Features.executeTrade === 'undefined'
+                && typeof Features.lotCostEU === 'undefined'
+                && typeof Features.renderPortfolio === 'undefined';
+            if (typeof StockMarket.show === 'function' && surface.length === 1 && featuresClean)
+                pass('StockMarket exposes only show(); the desk internals left Features');
+            else fail('StockMarket exposes only show()', `surface=${surface.join(',')} featuresClean=${featuresClean}`);
+        } catch (e) { fail('StockMarket exposes only show()', e.message); }
+
+        // ── Features.showStockMarket survives as a delegating alias ──
+        try {
+            Features.showStockMarket();
+            await new Promise(r => setTimeout(r, 400));
+            if (typeof Features.showStockMarket === 'function' && overlayOf())
+                pass('Features.showStockMarket() still opens the desk');
+            else fail('Features.showStockMarket() still opens the desk', `alias=${typeof Features.showStockMarket} overlay=${!!overlayOf()}`);
+        } catch (e) { fail('Features.showStockMarket() still opens the desk', e.message); }
+
+        // ── show() is idempotent while the desk is open ──
+        try {
+            StockMarket.show();
+            const count = document.querySelectorAll('#stock-market-page').length;
+            if (count === 1) pass('show() is idempotent while the desk is open');
+            else fail('show() is idempotent', `overlays=${count}`);
+        } catch (e) { fail('show() is idempotent', e.message); }
+
+        // ── The lot pricing moved intact: every quote is a multiple of 500 EU ──
+        try {
+            // The cards paint only once fetchCryptoPrices() settles (CoinGecko,
+            // or the local fallback if it rate-limits); poll rather than guess.
+            for (let i = 0; i < 40 && !(overlayOf() && overlayOf().querySelector('.stock-card')); i++) {
+                await new Promise(r => setTimeout(r, 100));
+            }
+            const overlay = overlayOf();
+            const cards = overlay ? overlay.querySelectorAll('.stock-card').length : 0;
+            const costs = overlay ? Array.from(overlay.querySelectorAll('.stock-cost'))
+                .map(el => parseInt(el.textContent.replace(/[^0-9]/g, ''), 10)) : [];
+            const allLots = costs.length === 3 && costs.every(c => c > 0 && c % 500 === 0);
+            if (cards === 3 && allLots) pass('three cards, each quoted in whole 500-EU lots');
+            else fail('three cards quoted in lots', `cards=${cards} costs=${costs.join(',')}`);
+        } catch (e) { fail('three cards quoted in lots', e.message); }
+
+        // ── A BUY still runs through the extracted path ──
+        try {
+            const overlay = overlayOf();
+            const before = Number(Game.getState().eu);
+            const beforeBuys = (Game.getState().tradeStats || {}).totalBuys || 0;
+            const doge = overlay && overlay.querySelector('[data-action="buy"][data-sym="DOGE"]');
+            if (doge) doge.click();
+            await new Promise(r => setTimeout(r, 200));
+            const st = Game.getState();
+            const spent = before - Number(st.eu);
+            const held = st.virtualPortfolio && st.virtualPortfolio.DOGE ? st.virtualPortfolio.DOGE.shares : 0;
+            const buys = (st.tradeStats || {}).totalBuys || 0;
+            if (spent > 0 && spent % 500 === 0 && held > 0 && buys > beforeBuys)
+                pass('a BUY debits EU in lots and credits the portfolio');
+            else fail('a BUY debits EU and credits the portfolio', `spent=${spent} held=${held} buys=${buys}/${beforeBuys}`);
+        } catch (e) { fail('a BUY debits EU and credits the portfolio', e.message); }
+
+        // ── Closing releases the desk (flag reset + price poller cleared) ──
+        try {
+            const back = overlayOf() && overlayOf().querySelector('#stock-back');
+            if (back) back.click();
+            await new Promise(r => setTimeout(r, 400));
+            const closed = !document.getElementById('stock-market-page');
+            StockMarket.show();
+            await new Promise(r => setTimeout(r, 300));
+            const reopened = !!document.getElementById('stock-market-page');
+            const back2 = overlayOf() && overlayOf().querySelector('#stock-back');
+            if (back2) back2.click();
+            await new Promise(r => setTimeout(r, 400));
+            if (closed && reopened) pass('closing releases the desk so it can reopen');
+            else fail('closing releases the desk', `closed=${closed} reopened=${reopened}`);
+        } catch (e) { fail('closing releases the desk', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`DESK TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Stock Market tests: ${deskResults.filter(r => r.ok).length} passed, ${deskResults.filter(r => !r.ok).length} failed out of ${deskResults.length}`);
+    for (const r of deskResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9

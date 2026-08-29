@@ -27,7 +27,13 @@ js/currencies.js        — EU only. The 5-tier exchange (EU→ST→CC→DB→TK
 js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects)
 js/ui.js                — DOM manipulation, animations, button chaos
 js/popups.js            — Cookie consent, ads, 6 categorized fact modals
-js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js.
+js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js,
+                          the Enrichment Exchange to js/stock-market.js.
+js/stock-market.js      — The Enrichment Exchange: three live crypto prices (CoinGecko, with a fallback) and a
+                          fake desk around them — lot pricing at `EU_PER_LOT = 500`, buy/sell, P&L, `tradeStats`.
+                          Extracted from features.js (REVIEW.md §6). Public API is one entry point,
+                          `StockMarket.show()`; `Features.showStockMarket` survives as a delegating alias because
+                          the trade button and the suite both call it by that name. Loads before features.js.
 js/achievements.js      — The 114-entry achievement wall: the ACHIEVEMENTS table, the economy accessors it reads through, the scanner and the toast queue. Public API `Achievements.init()/check()/getAll()`; `Features.getAchievements`/`checkAchievements` remain as thin delegating aliases because the sealed test suite calls them by those names. Loads immediately before features.js.
 js/pages.js             — 11 menu pages (profile, billing, security, FAQ, etc.). Page chrome only for the
                           Democracy Feed: `showDemocracyFeed()` is now `createPageOverlay` + `DemocracyFeed.render(body)`.
