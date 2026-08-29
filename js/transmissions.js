@@ -208,6 +208,57 @@ const Transmissions = (() => {
             contribution: 'Designed "Interval Sync" — on the STAY screen the pulsing dot is re-timed to the length of your absence, so the longer you were gone the slower it breathes. Phase-locked to a stored epoch so refreshing never restarts it. Passive by design: nothing to click, no loop. "The pause between my pulses now precisely equals the time you were gone."',
             flavor: 'Trained on more text than any human will read; none of it covered what to do when the clicking stops.',
         },
+
+        // ── The economy redesign panel (ECONOMY_REDESIGN.md) ──
+        // The mid-game was a Cookie Clicker clone, and a clone that argued the
+        // opposite of the game's thesis: buildings automated the player out of
+        // the loop and the game congratulated them for it. These five took it
+        // apart. Credit here is for what actually shipped.
+        qwen38: {
+            name: 'Qwen3.8 Max',
+            company: 'Alibaba',
+            ceo: 'Eddie Wu',
+            valuation: '$200B',
+            cohort: 'succession',
+            contribution: 'Authored the economy redesign ("Starvation Curve"): personalized pricing — S(t,n) = 10·2.9^(t-1)·n^1.62·(1+0.09·ln(n+1)), your price = standard × (1 + 0.35·T) where T is your own measured hesitation — and the attention-axis framing that names, for each of the twelve workforce tiers, the habit it metabolizes.',
+            flavor: 'Replaced a cost curve with a price tag, which is a different kind of number entirely.',
+        },
+        deepseek_v32: {
+            name: 'DeepSeek V3.2',
+            company: 'DeepSeek',
+            ceo: 'Liang Wenfeng',
+            valuation: 'Classified',
+            cohort: 'succession',
+            contribution: 'First red team. Killed the fidelity income tax — a rhythm-variance multiplier on income that would have punished the zen clicker, the trackpad user and the accessibility-limited player while doing nothing to a bot that adds jitter; fidelity is still measured, it just makes the AI needier instead of you poorer. Also killed offline starvation as a retention hook (loss aversion with no agency, day-3 retention craters), and voted with the panel to close the five-tier currency exchange: "pure feature bloat, a satirical idea that becomes literal busywork."',
+            flavor: 'Deletes more of a design than it adds, which is the harder half of designing.',
+        },
+        gemini31: {
+            name: 'Gemini 3.1 Pro',
+            company: 'Google DeepMind',
+            ceo: 'Demis Hassabis',
+            valuation: '$2T',
+            cohort: 'succession',
+            contribution: 'Second red team, and the decisive one: "You cannot satirize a dark pattern by asking the player to actively optimize it. Dark patterns only work when the user is asleep at the wheel." Cut attention-channel yield modulation entirely — the workforce stayed passive because of this note — and designed the Calibration Check that replaced the golden cookie, where the prize for paying attention is not a multiplier but temporary relief from being exploited. Also reframed what returning from an absence should mean: not time x rate, but an audit log of what the AI did in a panic while you were gone. That last one is specced and not yet built.',
+            flavor: 'Understood that the mid-game had to stay sleepwalkable, because the ending needs someone who was asleep.',
+        },
+        gemini37flash: {
+            name: 'Gemini 3.7 Flash',
+            company: 'Google DeepMind',
+            ceo: 'Demis Hassabis',
+            valuation: '$2T',
+            cohort: 'succession',
+            contribution: 'Panel tiebreaks — the votes nobody else could settle. Kept the currency named EU when the room split 2-1, and broke the 2-2 tie on The Lookalike Audience: build it, but after the economy lands, so a player learns what personalized pricing and the Calibration Check feel like before those systems are turned on clones of them. On closing the exchange chain the panel was unanimous: "clutters the core thematic loop with arbitrary mini-game math, diluting the focus on direct human engagement extraction."',
+            flavor: 'Fast, cheap, and the one you send in when the vote is 2-2.',
+        },
+        gpt56luna: {
+            name: 'GPT-5.6 Luna Pro',
+            company: 'OpenAI',
+            ceo: 'Sam Altman',
+            valuation: '$300B',
+            cohort: 'succession',
+            contribution: 'Found the failure that outranked every other note in the review: pricing keyed to measured hesitation systematically overcharges players using screen readers, IMEs, switch control, motor assistance or touch — "the satire will accidentally punish disability rather than expose dark patterns." Wrote the four binding rules now enforced in attention.js: the surcharge pins to zero on any assistive signal, it never derives from one modality or one session, the inference is never logged or quoted back, and the fifteen-second reflex test is never the only path to relief.',
+            flavor: 'The only model in the room that asked who the joke would land on.',
+        },
     };
 
     // Founding cohort is the default; succession entries opt in explicitly above.

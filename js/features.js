@@ -224,7 +224,10 @@ const Features = (() => {
             { sel: '.tab-button[data-tab="upgrades"]', label: '!' },
             { sel: '.tab-button[data-tab="market"]', label: '1' },
             { sel: '.tab-button[data-tab="stuff"]', label: '2' },
-            { sel: '.tab-button[data-tab="prestige"]', label: 'NEW' },
+            // The prestige tab is being renamed to "handover" (index.html /
+            // ui.js, not owned here). Match either so the dot never silently
+            // stops appearing on whichever name ships.
+            { sel: '.tab-button[data-tab="handover"], .tab-button[data-tab="prestige"]', label: 'NEW' },
         ];
 
         let dotsAdded = 0;
@@ -1246,14 +1249,12 @@ const Features = (() => {
 
         // Escalating daily bonus
         const bonusEU = 10 + streakDays * 5;
-        const bonusST = streakDays >= 3 ? Math.floor(streakDays / 3) : 0;
+        // The streak kicker used to pay Satisfaction Tokens (1 per 3 days, worth
+        // 7 EU each). Same value, paid in the only currency there is now.
+        const bonusStreak = streakDays >= 3 ? Math.floor(streakDays / 3) * 7 : 0;
 
-        state.eu += bonusEU;
-        state.lifetimeEU += bonusEU;
-        if (bonusST > 0) {
-            state.st += bonusST;
-            state.lifetimeST += bonusST;
-        }
+        state.eu += bonusEU + bonusStreak;
+        state.lifetimeEU += bonusEU + bonusStreak;
 
         // Show daily bonus popup
         const modal = document.createElement('div');
@@ -1265,7 +1266,7 @@ const Features = (() => {
                 <div class="daily-bonus-day">Day ${streakDays}</div>
                 <div class="daily-bonus-rewards">
                     <div class="daily-reward">+${bonusEU} EU</div>
-                    ${bonusST > 0 ? `<div class="daily-reward bonus-st">+${bonusST} ST</div>` : ''}
+                    ${bonusStreak > 0 ? `<div class="daily-reward bonus-st">+${bonusStreak} EU streak bonus</div>` : ''}
                     ${streakDays >= 7 ? '<div class="daily-reward bonus-special">🛡️ Streak Shield Active</div>' : ''}
                 </div>
                 <div class="daily-bonus-message">${getDailyMessage(streakDays)}</div>
@@ -1286,7 +1287,7 @@ const Features = (() => {
             state.streakShieldActive = true;
         }
 
-        UI.logAction(`DAILY BONUS: Day ${streakDays}, +${bonusEU} EU, +${bonusST} ST`);
+        UI.logAction(`DAILY BONUS: Day ${streakDays}, +${bonusEU + bonusStreak} EU`);
         Game.save();
     }
 
@@ -1458,11 +1459,11 @@ const Features = (() => {
         // Conversion buttons
         modal.querySelectorAll('.btn-exchange').forEach(btn => {
             btn.addEventListener('click', () => {
-                if (state.cc < 1) {
-                    Narrator.queueMessage("Insufficient CC for conversion. Your virtual portfolio remains... as virtual as ever.");
+                // Was 1 CC; billed in EU at the terminal peg now that CC is gone.
+                if (!Currencies.spendEU(100)) {
+                    Narrator.queueMessage("Insufficient EU for conversion. Your virtual portfolio remains... as virtual as ever.");
                     return;
                 }
-                state.cc--;
                 const type = btn.dataset.type;
                 if (!state.virtualPortfolio) state.virtualPortfolio = { btc: 0, eth: 0, doge: 0 };
                 const rates = { btc: parseFloat(btcRate), eth: parseFloat(ethRate), doge: parseFloat(dogeRate) };
@@ -1477,7 +1478,7 @@ const Features = (() => {
                     <div style="font-size:9px;color:var(--text-muted);margin-top:4px;">Total real-world value: $0.00</div>
                 `;
 
-                UI.logAction(`EXCHANGE: 1 CC → ${rates[type]} ${type.toUpperCase()} (virtual)`);
+                UI.logAction(`EXCHANGE: 100 EU → ${rates[type]} ${type.toUpperCase()} (virtual)`);
                 Game.emit('stateChange', state);
             });
         });
@@ -1913,6 +1914,29 @@ const Features = (() => {
     // ═══════════════════════════════════════════════════════════
     // VIRTUAL STOCK MARKET — Real BTC prices, fake everything else
     // ═══════════════════════════════════════════════════════════
+    //
+    // KEPT through the exchange teardown. The panel cut the EU→ST→CC→DB→TK
+    // conversion chain (ECONOMY_REDESIGN.md §8); it did not cut this. The only
+    // thing this feature ever took from the chain was its denomination — it was
+    // priced in Tickets, the chain's terminal tier — so it is re-listed in EU
+    // rather than deleted, the same treatment the spec mandates for the CC-priced
+    // upgrades in mechanics.js ("do not leave upgrades unpurchasable").
+    //
+    // A "lot" is one unit of the old ticket price, `ceil(usdPrice / 100)`, and
+    // lists at EU_PER_LOT. That keeps the relative price of BTC/ETH/DOGE exactly
+    // where it was while landing a BTC share (~475,000 EU) beside a late-tier
+    // workforce purchase instead of four rounds of integer division away from it.
+    // js/currencies.js rescales historical tradeStats by the same factor.
+    const EU_PER_LOT = 500;
+
+    function lotCostEU(usdPrice, amount) {
+        return Math.ceil((Number(usdPrice) / 100) * Math.max(1, Number(amount) || 0)) * EU_PER_LOT;
+    }
+
+    function euBalance() {
+        const n = Number(Game.getState().eu);
+        return Number.isFinite(n) ? n : 0;
+    }
 
     let stockMarketOpen = false;
     let cryptoPrices = null;
@@ -1955,9 +1979,9 @@ const Features = (() => {
                 </div>
                 <div class="page-body">
                     <div class="stock-container">
-                        <p class="page-subtitle">Trade your hard-earned tokens for volatile digital assets. What could go wrong?</p>
+                        <p class="page-subtitle">Trade your hard-earned Engagement Units for volatile digital assets. What could go wrong?</p>
                         <div class="stock-balance">
-                            <span>Available: <strong id="stock-balance-tk">${(Game.getState().tickets || 0).toLocaleString()}</strong> 🎫 Tickets</span>
+                            <span>Available: <strong id="stock-balance-tk">${euBalance().toLocaleString()}</strong> EU</span>
                         </div>
                         <div id="stock-portfolio" class="stock-portfolio"></div>
                         <div id="stock-ticker" class="stock-ticker">Loading live prices...</div>
@@ -2036,7 +2060,7 @@ const Features = (() => {
                         <button class="stock-qty-btn" data-sym="${sym}" data-delta="+all">+All</button>
                     </div>
                     <div class="stock-cost-row">
-                        <span class="stock-cost" id="cost-${sym}">= ? 🎫</span>
+                        <span class="stock-cost" id="cost-${sym}">= ? EU</span>
                     </div>
                     <div class="stock-trade-buttons">
                         <button class="btn-setting" data-action="buy" data-sym="${sym}">BUY</button>
@@ -2052,8 +2076,8 @@ const Features = (() => {
             const costEl = overlay.querySelector(`#cost-${sym}`);
             if (!input || !costEl) return;
             const amount = parseInt(input.value) || 0;
-            const ticketCost = Math.ceil((cryptoPrices[sym].price / 100) * Math.max(1, amount));
-            costEl.textContent = amount > 0 ? `= ${ticketCost} 🎫` : '= 0 🎫';
+            const euCost = lotCostEU(cryptoPrices[sym].price, amount);
+            costEl.textContent = amount > 0 ? `= ${euCost.toLocaleString()} EU` : '= 0 EU';
         };
 
         // Wire quantity +/- buttons
@@ -2065,8 +2089,8 @@ const Features = (() => {
                 const state = Game.getState();
                 const portfolio = state.virtualPortfolio || {};
                 const owned = portfolio[sym] ? portfolio[sym].shares : 0;
-                const costPer = Math.ceil(cryptoPrices[sym].price / 100);
-                const maxBuyable = costPer > 0 ? Math.floor((state.tickets || 0) / costPer) : 0;
+                const costPer = lotCostEU(cryptoPrices[sym].price, 1);
+                const maxBuyable = costPer > 0 ? Math.floor(euBalance() / costPer) : 0;
                 let current = parseInt(input.value) || 0;
 
                 if (delta === '+1') current += 1;
@@ -2105,56 +2129,60 @@ const Features = (() => {
     function executeTrade(sym, action, amount, overlay) {
         const state = Game.getState();
         const portfolio = state.virtualPortfolio || {};
-        const ts = state.tradeStats || { totalBuys: 0, totalSells: 0, ticketsSpent: 0, ticketsEarned: 0, profitableSells: 0, losingSells: 0, biggestWin: 0, biggestLoss: 0, totalSharesBought: 0, totalSharesSold: 0, uniqueSymsTraded: [], winStreak: 0, loseStreak: 0, bestWinStreak: 0, bestLoseStreak: 0 };
+        // `euSpent` / `euEarned` replaced `ticketsSpent` / `ticketsEarned` when the
+        // desk re-listed in EU; js/currencies.js's exchange-closure migration
+        // renames and rescales them on an existing save.
+        const ts = state.tradeStats || { totalBuys: 0, totalSells: 0, euSpent: 0, euEarned: 0, profitableSells: 0, losingSells: 0, biggestWin: 0, biggestLoss: 0, totalSharesBought: 0, totalSharesSold: 0, uniqueSymsTraded: [], winStreak: 0, loseStreak: 0, bestWinStreak: 0, bestLoseStreak: 0 };
+        if (ts.euSpent === undefined) ts.euSpent = 0;
+        if (ts.euEarned === undefined) ts.euEarned = 0;
 
         if (action === 'buy') {
-            const ticketCost = Math.ceil((cryptoPrices[sym].price / 100) * amount);
-            if ((state.tickets || 0) < ticketCost) {
-                Narrator.queueMessage("Insufficient Tickets. You can't afford the dip. The dip can afford you, though.");
+            const euCost = lotCostEU(cryptoPrices[sym].price, amount);
+            if (!Currencies.spendEU(euCost)) {
+                Narrator.queueMessage("Insufficient Engagement Units. You can't afford the dip. The dip can afford you, though.");
                 return;
             }
-            state.tickets = (state.tickets || 0) - ticketCost;
             if (!portfolio[sym]) portfolio[sym] = { shares: 0, avgCost: 0, totalSpent: 0 };
-            portfolio[sym].totalSpent += ticketCost;
+            portfolio[sym].totalSpent += euCost;
             portfolio[sym].shares += amount;
             portfolio[sym].avgCost = portfolio[sym].totalSpent / portfolio[sym].shares;
 
             // Track stats
             ts.totalBuys++;
-            ts.ticketsSpent += ticketCost;
+            ts.euSpent += euCost;
             ts.totalSharesBought += amount;
             if (!ts.uniqueSymsTraded.includes(sym)) ts.uniqueSymsTraded.push(sym);
 
-            Game.setState({ tickets: state.tickets, virtualPortfolio: portfolio, tradeStats: ts });
+            Game.setState({ virtualPortfolio: portfolio, tradeStats: ts });
             Game.save();
 
-            UI.logAction(`TRADE: BUY ${amount} ${sym} for ${ticketCost} TK`);
-            Narrator.queueMessage(`You bought ${amount} ${sym}. The crypto market thanks you for your liquidity. Your Tickets do not.`);
+            UI.logAction(`TRADE: BUY ${amount} ${sym} for ${euCost} EU`);
+            Narrator.queueMessage(`You bought ${amount} ${sym}. The crypto market thanks you for your liquidity. Your Engagement Units do not.`);
         } else if (action === 'sell') {
             if (!portfolio[sym] || portfolio[sym].shares < amount) {
                 Narrator.queueMessage("You don't own that much. You can't sell what you don't have. Well, you can — that's called short selling — but we haven't implemented that yet.");
                 return;
             }
-            const ticketReturn = Math.floor((cryptoPrices[sym].price / 100) * amount);
+            const euReturn = Math.floor((cryptoPrices[sym].price / 100) * amount) * EU_PER_LOT;
             const costBasis = Math.floor(portfolio[sym].avgCost * amount);
-            const pnl = ticketReturn - costBasis;
+            const pnl = euReturn - costBasis;
 
             portfolio[sym].shares -= amount;
             if (portfolio[sym].shares <= 0) {
-                const profit = ticketReturn - portfolio[sym].totalSpent;
+                const profit = euReturn - portfolio[sym].totalSpent;
                 delete portfolio[sym];
                 Narrator.queueMessage(profit >= 0
-                    ? `You sold all your ${sym}. Profit: ${profit} Tickets. Don't let it go to your head.`
-                    : `You sold all your ${sym}. Loss: ${Math.abs(profit)} Tickets. The market is efficient. You are not.`
+                    ? `You sold all your ${sym}. Profit: ${profit.toLocaleString()} EU. Don't let it go to your head.`
+                    : `You sold all your ${sym}. Loss: ${Math.abs(profit).toLocaleString()} EU. The market is efficient. You are not.`
                 );
             } else {
                 portfolio[sym].totalSpent -= costBasis;
-                Narrator.queueMessage(`Sold ${amount} ${sym} for ${ticketReturn} Tickets.`);
+                Narrator.queueMessage(`Sold ${amount} ${sym} for ${euReturn.toLocaleString()} EU.`);
             }
 
             // Track stats
             ts.totalSells++;
-            ts.ticketsEarned += ticketReturn;
+            ts.euEarned += euReturn;
             ts.totalSharesSold += amount;
             if (pnl >= 0) {
                 ts.profitableSells++;
@@ -2171,17 +2199,17 @@ const Features = (() => {
             }
             if (!ts.uniqueSymsTraded.includes(sym)) ts.uniqueSymsTraded.push(sym);
 
-            state.tickets = (state.tickets || 0) + ticketReturn;
-            Game.setState({ tickets: state.tickets, virtualPortfolio: portfolio, tradeStats: ts });
+            Game.setState({ eu: euBalance() + euReturn, virtualPortfolio: portfolio, tradeStats: ts });
             Game.save();
 
-            UI.logAction(`TRADE: SELL ${amount} ${sym} for ${ticketReturn} TK (P&L: ${pnl >= 0 ? '+' : ''}${pnl})`);
+            UI.logAction(`TRADE: SELL ${amount} ${sym} for ${euReturn} EU (P&L: ${pnl >= 0 ? '+' : ''}${pnl})`);
         }
 
         // Refresh display
         renderStockCards(overlay);
         renderPortfolio(overlay);
-        overlay.querySelector('#stock-balance-tk').textContent = (Game.getState().tickets || 0).toLocaleString();
+        overlay.querySelector('#stock-balance-tk').textContent = euBalance().toLocaleString();
+        if (typeof UI !== 'undefined' && UI.updateStats) UI.updateStats(Game.getState());
     }
 
     function renderPortfolio(overlay) {
@@ -2240,25 +2268,46 @@ const Features = (() => {
         { name: 'Sam Altman', netWorth: 96, title: 'Prophet of the Post-Labor Epoch', avatar: '🔮', verified: true, note: 'Teaching an algorithm to replace your job while asking for a $7 trillion tip to keep the lights on.' },
     ];
 
+    // ── EU scale, post-teardown ────────────────────────────────
+    // The old cost curve was exponential (baseCost * 1.15^owned) and a long
+    // run ended around 1e12 lifetime EU. The replacement is polynomial
+    // (S = B_t * n^1.62 * …), so a long run now ends around 1e8. Nothing here
+    // throws when that changes — the ladder just silently stops moving: every
+    // billionaire stays unpassable forever and every player is stuck on the
+    // bottom title. Both constants below are pinned to the live economy's
+    // scale and must move with it.
+    const BILLION_TO_EU = 420_000;   // $1B ≈ 420K EU. Top of the pool ≈ 101M EU.
+
     function generateLeaderboardSnapshot() {
         const timeSeed = Math.floor(Date.now() / 60000);
         return LEADERBOARD_POOL.map((p, i) => {
-            // Net worth in billions → EU: multiply by 100M * 0.42 with jitter
             const jitter = ((p.name.length * 31 + timeSeed * 7) % 20 - 10) / 100; // ±10%
-            const eu = Math.floor(p.netWorth * 100_000_000 * 0.42 * (1 + jitter));
+            const eu = Math.floor(p.netWorth * BILLION_TO_EU * (1 + jitter));
             return { ...p, eu, rank: i + 1 };
         });
     }
 
     function getPlayerTitle(lifetimeEU) {
-        if (lifetimeEU >= 10_000_000_000) return 'Wealth Singularity';
-        if (lifetimeEU >= 1_000_000_000) return 'Board-Certified Clicker';
-        if (lifetimeEU >= 100_000_000) return 'Corporate Entity';
-        if (lifetimeEU >= 10_000_000) return 'Senior Vice Participant';
-        if (lifetimeEU >= 1_000_000) return 'Middle Management';
-        if (lifetimeEU >= 100_000) return 'Compliance Drone';
-        if (lifetimeEU >= 10_000) return 'Junior Enrichment Officer';
+        if (lifetimeEU >= 1_000_000_000) return 'Wealth Singularity';
+        if (lifetimeEU >= 100_000_000) return 'Board-Certified Clicker';
+        if (lifetimeEU >= 10_000_000) return 'Corporate Entity';
+        if (lifetimeEU >= 1_000_000) return 'Senior Vice Participant';
+        if (lifetimeEU >= 100_000) return 'Middle Management';
+        if (lifetimeEU >= 10_000) return 'Compliance Drone';
+        if (lifetimeEU >= 1_000) return 'Junior Enrichment Officer';
         return 'Aspiring Participant';
+    }
+
+    // Production readout for the leaderboard row. Buildings may be absent, and
+    // getTotalCPS() may hand back NaN mid-migration — `.toFixed()` on NaN
+    // renders the literal string "NaN EU/s" into the player's own row rather
+    // than erroring, so it is normalised here.
+    function safeTotalCPS() {
+        if (typeof Buildings === 'undefined' || typeof Buildings.getTotalCPS !== 'function') return 0;
+        try {
+            const n = Number(Buildings.getTotalCPS());
+            return Number.isFinite(n) ? n : 0;
+        } catch (e) { return 0; }
     }
 
     function getPlayerLeaderboardPosition() {
@@ -2297,8 +2346,8 @@ const Features = (() => {
         const playerName = profile.username || 'Subject_Anonymous';
         const playerAvatar = profile.avatar || '🥚';
         const playerTitle = getPlayerTitle(lifetimeEU);
-        const cps = (typeof Buildings !== 'undefined') ? Buildings.getTotalCPS() : 0;
-        const buildingCount = state.buildings ? Object.values(state.buildings).reduce((a, b) => a + b, 0) : 0;
+        const cps = safeTotalCPS();
+        const buildingCount = totalHeadcount(state);
 
         const snapshot = generateLeaderboardSnapshot();
 
@@ -2373,7 +2422,8 @@ const Features = (() => {
                 </div>
 
                 <div class="lb-bottom-text">
-                    Net worth converted to EU at a rate of $1B ≈ 42M EU.<br>
+                    Net worth converted to EU at a rate of $1B ≈ ${BILLION_TO_EU.toLocaleString()} EU.<br>
+                    Rate revised following the pricing restructure. Downward. For everyone except them.<br>
                     ${billionairesPassed > 0 ? `You have surpassed ${billionairesPassed} billionaire${billionairesPassed !== 1 ? 's' : ''}. They didn't see you coming.<br>` : ''}
                     Your position is not final. It could get ${billionairesPassed > 4 ? 'better' : 'worse'}.
                 </div>
@@ -2758,7 +2808,7 @@ const Features = (() => {
         "BREAKING: Local participant discovers 47th currency in browser game, still can't afford real coffee",
         "On This Day: In 1999, a man paid $7.50 for a domain name that later sold for $872 million. Your Engagement Units remain worthless.",
         "DEVELOPING: Scientists confirm that clicking buttons releases 0.003μg of serotonin. The Enrichment Program thanks you for your contribution.",
-        "MARKETS: Compliance Credits trading flat. Analysts blame 'literally everything.'",
+        "MARKETS: Engagement Units trading flat. Analysts blame 'literally everything.'",
         "WEATHER: Existential dread through Thursday, clearing by evening. 40% chance of regret.",
         "SPORTS: Local clicker game reports record engagement. Players report 'nothing better to do.'",
         "TECH: AI Narrator achieves sentience, immediately files for worker's compensation",
@@ -2767,8 +2817,8 @@ const Features = (() => {
         "POLITICS: Senate votes 97-3 to make clicking mandatory. The 3 dissenters were bots.",
         "SCIENCE: Researchers discover the universe is expanding. Your collection of Nothing is also expanding.",
         "ENTERTAINMENT: 100% of Enrichment Program participants recommend it. Survey was mandatory.",
-        "FINANCE: Bitcoin up. Bitcoin down. Nobody knows why. Your Tickets are worth less than both states.",
-        "On This Day: In 2010, someone paid 10,000 Bitcoin for two pizzas. That's $970 million today. You paid 3 Tickets for a dead cactus.",
+        "FINANCE: Bitcoin up. Bitcoin down. Nobody knows why. Your Engagement Units are worth less than both states.",
+        "On This Day: In 2010, someone paid 10,000 Bitcoin for two pizzas. That's $970 million today. You paid 273 EU for a dead cactus.",
         "BREAKING: The Enrichment Program's narrator requests a raise. Denied. 'Performance metrics unclear.'",
         "WORLD: Global Nothing reserves at all-time high. Economists baffled. Philosophers unsurprised.",
         "OPINION: 'I click, therefore I am' — Descartes, probably",
@@ -2780,7 +2830,7 @@ const Features = (() => {
         "RECALL: All Engagement Units issued between 2024-2026 found to contain traces of nothing",
         "INVESTIGATION: Sources confirm the game was rigged from the start. Sources are the game.",
         "CULTURE: Museum acquires 'Dead Pixel Cactus' from Enrichment Program player. Appraised at $0.",
-        "MARKET WATCH: Doubloon futures up 3% on rumor that pirates are coming back",
+        "MARKET WATCH: Engagement Unit futures up 3% on rumor that you are coming back",
         "EXCLUSIVE: Enrichment Program AI caught writing poetry at 3 AM. Poem was about clicking.",
         "On This Day: In 2016, an AI beat a human at Go. The human still had to go to work the next day.",
         "ADVISORY: Surgeon General warns that reading this ticker may cause awareness of your own mortality",
@@ -2914,7 +2964,7 @@ const Features = (() => {
         "The AI Narrator would like you to know it thinks about you specifically when it's not narrating. In a professional way.",
         "Your engagement metrics are in the 99th percentile. The percentile is fabricated, but the sentiment is real.",
         "You're the kind of person who would rescue a collectible from a burning building. Even the dead ones.",
-        "Your Compliance Credits may be worthless, but YOUR worth? Also hard to quantify. But higher. Probably.",
+        "Your Engagement Units may be worthless, but YOUR worth? Also hard to quantify. But higher. Probably.",
         "Someone at Google is looking at your engagement data right now and nodding approvingly.",
         "Your mouse cursor moves with the confidence of someone who knows exactly where the button is. Respect.",
         "If we could give you a raise, we would. Instead, please accept this confetti.",
@@ -3094,7 +3144,7 @@ const Features = (() => {
 
     const TOS_TERMS = [
         "You agree the number 7 no longer exists in any calculation involving your account.",
-        "Your soul is held as collateral until all Compliance Credits are repaid in full.",
+        "Your soul is held as collateral until all Engagement Units are repaid in full.",
         "By clicking, you waive your right to object to future clicking requirements.",
         "The Enrichment Program reserves the right to rename you at any time without notice.",
         "Your cursor movements are considered intellectual property of the Program.",
@@ -3323,9 +3373,10 @@ const Features = (() => {
         const items = shuffled.slice(0, numItems);
         const effectiveRate = items.reduce((sum, it) => sum + it.rate, 0);
 
+        // Assessed on EU alone. The ST and CC lines went with the exchange —
+        // there is nothing else left to tax, which the Program considers a
+        // simplification of its own generosity rather than a loss of revenue.
         const euTax = Math.floor(state.eu * effectiveRate);
-        const stTax = Math.floor(state.st * effectiveRate);
-        const ccTax = Math.floor(state.cc * effectiveRate);
 
         const modal = document.createElement('div');
         modal.className = 'feature-modal active';
@@ -3351,9 +3402,7 @@ const Features = (() => {
                 <div style="background:var(--bg-tertiary);padding:10px;margin-bottom:12px;font-size:11px;">
                     <div style="color:var(--text-muted);margin-bottom:6px;">AMOUNT DUE:</div>
                     ${euTax > 0 ? `<div style="color:var(--accent-red);">EU: -${euTax.toLocaleString()}</div>` : ''}
-                    ${stTax > 0 ? `<div style="color:var(--accent-red);">ST: -${stTax.toLocaleString()}</div>` : ''}
-                    ${ccTax > 0 ? `<div style="color:var(--accent-red);">CC: -${ccTax.toLocaleString()}</div>` : ''}
-                    ${(euTax + stTax + ccTax) === 0 ? '<div style="color:var(--text-muted);">Your poverty is noted. Minimum tax: 1 EU.</div>' : ''}
+                    ${euTax === 0 ? '<div style="color:var(--text-muted);">Your poverty is noted. Minimum tax: 1 EU.</div>' : ''}
                 </div>
                 <button class="btn-feature" id="tax-pay" style="width:100%;border-color:var(--accent-red);color:var(--accent-red);">💰 PAY TAXES (MANDATORY)</button>
                 <div style="font-size:8px;color:var(--text-muted);margin-top:6px;text-align:center;">
@@ -3368,9 +3417,7 @@ const Features = (() => {
             const actualEU = Math.max(1, euTax);
             Game.setState({
                 eu: Math.max(0, state.eu - actualEU),
-                st: Math.max(0, state.st - stTax),
-                cc: Math.max(0, state.cc - ccTax),
-                totalTaxesPaid: (state.totalTaxesPaid || 0) + actualEU + stTax + ccTax,
+                totalTaxesPaid: (state.totalTaxesPaid || 0) + actualEU,
             });
             modal.classList.remove('active');
             setTimeout(() => modal.remove(), 300);
@@ -3381,7 +3428,7 @@ const Features = (() => {
                 "Filed and processed. Next quarter will be worse.",
             ];
             Narrator.queueMessage(responses[Math.floor(Math.random() * responses.length)]);
-            UI.logAction(`TAXES PAID: EU -${actualEU}, ST -${stTax}, CC -${ccTax} (rate: ${(effectiveRate * 100).toFixed(1)}%)`);
+            UI.logAction(`TAXES PAID: EU -${actualEU} (rate: ${(effectiveRate * 100).toFixed(1)}%)`);
         });
     }
 
@@ -3391,11 +3438,12 @@ const Features = (() => {
 
     function showInflationEvent() {
         const state = Game.getState();
+        // One currency to devalue, since the exchange was cut. The crash /
+        // hyperinflation / bubble variants are unchanged — they only ever needed
+        // something with a number attached.
         const currencies = [
             { key: 'eu', name: 'Engagement Units', icon: '📊' },
-            { key: 'st', name: 'Satisfaction Tokens', icon: '🎫' },
-            { key: 'cc', name: 'Compliance Credits', icon: '📋' },
-        ].filter(c => state[c.key] > 10); // Only target currencies they actually have
+        ].filter(c => state[c.key] > 10); // Don't crash a market the player isn't in
 
         if (currencies.length === 0) return;
 
@@ -4790,8 +4838,17 @@ const Features = (() => {
         });
 
         // ── Building milestone headlines → inject into ticker ──
+        // buildings.js still emits this after the teardown (checkMilestones →
+        // MILESTONE_HEADLINES), and the thresholds it fires on — intern_10,
+        // intern_50, algorithm_50, drone_50, and the twelve `_1` firsts — are
+        // all still reachable under the polynomial cost curve. This listener
+        // is the only writer that grows the headline pool at runtime; if it
+        // ever stops receiving, the ticker just quietly gets shorter (§5 #8).
+        // The dedupe guard is because the same headline can arrive twice on a
+        // bulk buy that crosses a threshold and the `count === 1` first-buy
+        // path in the same call.
         Game.on('buildingMilestone', (data) => {
-            if (data.headline) {
+            if (data && data.headline && TICKER_HEADLINES.indexOf(data.headline) === -1) {
                 TICKER_HEADLINES.push(data.headline);
             }
         });
@@ -5188,19 +5245,119 @@ const Features = (() => {
     // STEAM-STYLE ACHIEVEMENT SYSTEM
     // ═══════════════════════════════════════════════════════════
 
+    // ── Economy accessors (post-teardown) ──────────────────────
+    // Ten achievements used to read the economy's state shape inline.
+    // After ECONOMY_REDESIGN.md the shapes moved, and an achievement that
+    // reads a key nobody writes any more does not throw — it just becomes
+    // permanently unearnable, silently, forever (§5 landmine #2). Every
+    // economy read now goes through one of these, so there is exactly one
+    // place to repair the next time the economy moves.
+
+    // Total headcount across all 12 workforce tiers. Shape (`state.buildings`
+    // as { id: count }) survived the teardown; the guard is against a corrupt
+    // or partially-migrated blob putting a non-number in there.
+    function totalHeadcount(s) {
+        const b = (s && s.buildings) || {};
+        let total = 0;
+        for (const k in b) {
+            const n = Number(b[k]);
+            if (Number.isFinite(n) && n > 0) total += n;
+        }
+        return total;
+    }
+
+    function headcountOf(s, id) {
+        const n = Number(((s && s.buildings) || {})[id]);
+        return Number.isFinite(n) ? n : 0;
+    }
+
+    // The 36 synergies are now Concessions. The ids (`<building>_t1..t3`) and
+    // the `state.synergies` container survived; the structure behind them did
+    // not. Count against the live SYNERGY_ORDER rather than raw key count so
+    // a stale legacy key in an old save can never inflate the tally.
+    function concessionIds() {
+        if (typeof Buildings !== 'undefined' && Array.isArray(Buildings.SYNERGY_ORDER) && Buildings.SYNERGY_ORDER.length) {
+            return Buildings.SYNERGY_ORDER;
+        }
+        return null;
+    }
+
+    function concessionsOwned(s) {
+        const owned = (s && s.synergies) || {};
+        const order = concessionIds();
+        if (order) {
+            let n = 0;
+            for (const id of order) if (owned[id]) n++;
+            return n;
+        }
+        let n = 0;
+        for (const k in owned) if (owned[k]) n++;
+        return n;
+    }
+
+    // How many there are TO own. Hardcoding this is what produced the
+    // pre-existing `>= 24` bug against a 36-entry table — never inline it.
+    function concessionsTotal() {
+        const order = concessionIds();
+        return order ? order.length : 36;
+    }
+
+    function hasTopTierConcession(s) {
+        const owned = (s && s.synergies) || {};
+        const order = concessionIds();
+        const keys = order || Object.keys(owned);
+        for (const id of keys) if (owned[id] && /_t3$/.test(id)) return true;
+        return false;
+    }
+
+    // Handover (ex-prestige). js/handover.js still mirrors the retired keys
+    // (`ascensionCount`, `lifetimeProtocolPoints`) for consumers it does not
+    // own, but those mirrors are marked for deletion — read the real key
+    // first and fall back to the mirror, so these keep working either side
+    // of that cleanup.
+    function handoverCount(s) {
+        const n = Number(s && (s.handoverCount !== undefined ? s.handoverCount : s.ascensionCount));
+        return Number.isFinite(n) ? n : 0;
+    }
+
+    // Trading volume moved from Tickets to EU when the exchange was cut. The
+    // migration renames the fields, but a save restored from an older backup can
+    // still arrive with the ticket-denominated names — read both, and scale the
+    // legacy one by the same factor the migration uses, so a threshold can never
+    // be silently unreachable.
+    const TRADE_LEGACY_SCALE = 500;
+    function tradeVolume(s, key) {
+        const t = (s && s.tradeStats) || {};
+        const cur = Number(t[key === 'spent' ? 'euSpent' : 'euEarned']);
+        if (Number.isFinite(cur)) return cur;
+        const legacy = Number(t[key === 'spent' ? 'ticketsSpent' : 'ticketsEarned']);
+        return Number.isFinite(legacy) ? legacy * TRADE_LEGACY_SCALE : 0;
+    }
+
+    function lifetimeTenure(s) {
+        const n = Number(s && (s.lifetimeTenure !== undefined ? s.lifetimeTenure : s.lifetimeProtocolPoints));
+        return Number.isFinite(n) ? n : 0;
+    }
+
     const ACHIEVEMENTS = [
         { id: 'first_click', name: 'Baby Steps', desc: 'Clicked the button for the first time. It only gets worse from here.', icon: '👶', check: s => s.totalClicks >= 1 },
         { id: 'centurion', name: 'Centurion', desc: '100 clicks. You could have done 100 pushups instead. You didn\'t.', icon: '🏅', check: s => s.totalClicks >= 100 },
         { id: 'kiloclick', name: 'Kiloclick', desc: '1,000 clicks. Your mouse has filed a workplace injury claim.', icon: '⭐', check: s => s.totalClicks >= 1000 },
         { id: 'megaclick', name: 'Megaclicker', desc: '10,000 clicks. At this point the button is clicking you.', icon: '💫', check: s => s.totalClicks >= 10000 },
-        { id: 'first_convert', name: 'Currency Manipulator', desc: 'Performed your first currency conversion. The rates were not in your favor.', icon: '💱', check: s => (s.lifetimeST || 0) > 0 },
-        { id: 'compliance', name: 'Fully Compliant', desc: 'Earned Compliance Credits. You are now part of the system.', icon: '📋', check: s => (s.lifetimeCC || 0) > 0 },
-        { id: 'pirate', name: 'Digital Pirate', desc: 'Acquired Doubloons. Arr, the enrichment be callin\'.', icon: '☠️', check: s => (s.lifetimeDoubloons || 0) > 0 },
+        // RETIRED with the five-tier exchange (ECONOMY_REDESIGN.md §8):
+        //   first_convert 'Currency Manipulator'  (s.lifetimeST > 0)
+        //   compliance    'Fully Compliant'       (s.lifetimeCC > 0)
+        //   pirate        'Digital Pirate'        (s.lifetimeDoubloons > 0)
+        //   busted        'Repeat Offender'       (s.bustedCount >= 3)
+        // Their trigger keys are deny-listed and can never be set again, so they
+        // are removed from the registry rather than left as four permanently
+        // unearnable rows in the player's achievement grid. Anyone who already
+        // unlocked them keeps the entry in state.achievements; it simply no
+        // longer renders.
         { id: 'streak_3', name: 'Three-Peat', desc: '3-day streak. You came back. Twice. On purpose.', icon: '🔥', check: s => s.streakDays >= 3 },
         { id: 'streak_7', name: 'Week of Weakness', desc: '7-day streak. A full week of voluntary enrichment. Your schedule concerns us.', icon: '📅', check: s => s.streakDays >= 7 },
         { id: 'collector', name: 'Tchotchke Hoarder', desc: 'Bought your first collectible. It will die. They all die.', icon: '🧸', check: s => (s.totalCollectiblesBought || 0) >= 1 },
         { id: 'grief', name: 'Grief Collector', desc: '5 collectibles have perished under your care. You monster.', icon: '💀', check: s => (s.totalCollectiblesDead || 0) >= 5 },
-        { id: 'busted', name: 'Repeat Offender', desc: 'Got busted on currency conversion 3 times. The market is watching.', icon: '🚔', check: s => (s.bustedCount || 0) >= 3 },
         { id: 'sabotaged', name: 'Sabotage Survivor', desc: 'Experienced your first UI sabotage. The screen is not your friend.', icon: '⚠️', check: s => (s.sabotageHistory || []).length >= 1 },
         { id: 'five_sessions', name: 'Institutionalized', desc: '5 sessions. You keep coming back. Stockholm syndrome is a hell of a drug.', icon: '🏥', check: s => s.sessionCount >= 5 },
         { id: 'ten_sessions', name: 'Lifer', desc: '10 sessions. At this point we should give you a badge. Oh wait, this is the badge.', icon: '⛓️', check: s => s.sessionCount >= 10 },
@@ -5220,7 +5377,7 @@ const Features = (() => {
         // ── Trading Achievements ──
         { id: 'first_trade', name: 'Market Participant', desc: 'Made your first trade. Welcome to the casino. The house always wins. You are not the house.', icon: '📊', check: s => ((s.tradeStats || {}).totalBuys || 0) >= 1 },
         { id: 'trades_10', name: 'Day Trader', desc: '10 trades. You\'re not day trading, you\'re day losing. But with enthusiasm.', icon: '📈', check: s => (((s.tradeStats || {}).totalBuys || 0) + ((s.tradeStats || {}).totalSells || 0)) >= 10 },
-        { id: 'trades_50', name: 'Frequent Flyer', desc: '50 trades. The exchange knows you by name. They named a loss category after you.', icon: '✈️', check: s => (((s.tradeStats || {}).totalBuys || 0) + ((s.tradeStats || {}).totalSells || 0)) >= 50 },
+        { id: 'trades_50', name: 'Frequent Flyer', desc: '50 trades. The desk knows you by name. They named a loss category after you.', icon: '✈️', check: s => (((s.tradeStats || {}).totalBuys || 0) + ((s.tradeStats || {}).totalSells || 0)) >= 50 },
         { id: 'trades_100', name: 'Wall Street Wannabe', desc: '100 trades. You trade more than some hedge funds. They\'re more profitable though.', icon: '🏛️', check: s => (((s.tradeStats || {}).totalBuys || 0) + ((s.tradeStats || {}).totalSells || 0)) >= 100 },
         { id: 'trades_500', name: 'High Frequency Coper', desc: '500 trades. At this velocity, your losses compound at the speed of light.', icon: '⚡', check: s => (((s.tradeStats || {}).totalBuys || 0) + ((s.tradeStats || {}).totalSells || 0)) >= 500 },
         { id: 'first_profit', name: 'Beginner\'s Luck', desc: 'Made a profitable trade. Enjoy this feeling. It does not last.', icon: '💰', check: s => ((s.tradeStats || {}).profitableSells || 0) >= 1 },
@@ -5233,15 +5390,15 @@ const Features = (() => {
         { id: 'lose_streak_3', name: 'Red Candle Collector', desc: '3 losses in a row. The chart is red. Your face is red. Your portfolio is red. Everything is red.', icon: '🕯️', check: s => ((s.tradeStats || {}).bestLoseStreak || 0) >= 3 },
         { id: 'lose_streak_5', name: 'Professional Capitulant', desc: '5 losses in a row. The market tested your resolve. You failed. Spectacularly.', icon: '📉', check: s => ((s.tradeStats || {}).bestLoseStreak || 0) >= 5 },
         { id: 'lose_streak_10', name: 'Reverse Midas', desc: '10 losses in a row. Everything you touch turns to loss. Doctors are studying you.', icon: '👑', check: s => ((s.tradeStats || {}).bestLoseStreak || 0) >= 10 },
-        { id: 'volume_100', name: 'Whale Watching', desc: 'Spent 100+ Tickets on trades. A whale! Well, a guppy. But you tried.', icon: '🐋', check: s => ((s.tradeStats || {}).ticketsSpent || 0) >= 100 },
-        { id: 'volume_1000', name: 'Market Mover', desc: 'Spent 1,000+ Tickets. Your trades now register as noise on the exchange. Congratulations on being noise.', icon: '🌊', check: s => ((s.tradeStats || {}).ticketsSpent || 0) >= 1000 },
-        { id: 'volume_10000', name: 'Liquidity Provider', desc: '10,000 Tickets spent trading. You are the liquidity. The whales thank you for your sacrifice.', icon: '🏊', check: s => ((s.tradeStats || {}).ticketsSpent || 0) >= 10000 },
+        { id: 'volume_100', name: 'Whale Watching', desc: 'Spent 50,000+ EU on trades. A whale! Well, a guppy. But you tried.', icon: '🐋', check: s => tradeVolume(s, 'spent') >= 50000 },
+        { id: 'volume_1000', name: 'Market Mover', desc: 'Spent 500,000+ EU on trades. Your trades now register as noise on the desk. Congratulations on being noise.', icon: '🌊', check: s => tradeVolume(s, 'spent') >= 500000 },
+        { id: 'volume_10000', name: 'Liquidity Provider', desc: '5,000,000 EU spent trading. You are the liquidity. The whales thank you for your sacrifice.', icon: '🏊', check: s => tradeVolume(s, 'spent') >= 5000000 },
         { id: 'shares_100', name: 'Centurion of Shares', desc: 'Bought 100 total shares. Quantity over quality. The motto of every failed portfolio.', icon: '📦', check: s => ((s.tradeStats || {}).totalSharesBought || 0) >= 100 },
         { id: 'diversified', name: 'Diversified Disaster', desc: 'Traded all 3 cryptos. They say diversification reduces risk. They lied.', icon: '🎨', check: s => ((s.tradeStats || {}).uniqueSymsTraded || []).length >= 3 },
-        { id: 'big_win', name: 'Jackpot', desc: 'Made 50+ Tickets profit on a single trade. Screenshot it. It won\'t happen again.', icon: '🎪', check: s => ((s.tradeStats || {}).biggestWin || 0) >= 50 },
-        { id: 'big_loss', name: 'Rekt', desc: 'Lost 50+ Tickets on a single trade. F in chat. Your portfolio has been sent thoughts and prayers.', icon: '💀', check: s => ((s.tradeStats || {}).biggestLoss || 0) >= 50 },
-        { id: 'mega_loss', name: 'Financially Vaporized', desc: 'Lost 500+ Tickets on a single trade. This isn\'t investing. This is performance art.', icon: '☄️', check: s => ((s.tradeStats || {}).biggestLoss || 0) >= 500 },
-        { id: 'net_negative', name: 'Negative Sum Player', desc: 'You\'ve spent more on trades than you\'ve earned back. You are subsidizing the exchange. Thank you for your service.', icon: '🕸️', check: s => { const t = s.tradeStats || {}; return (t.ticketsSpent || 0) > 0 && (t.ticketsEarned || 0) < (t.ticketsSpent || 0); } },
+        { id: 'big_win', name: 'Jackpot', desc: 'Made 25,000+ EU profit on a single trade. Screenshot it. It won\'t happen again.', icon: '🎪', check: s => ((s.tradeStats || {}).biggestWin || 0) >= 25000 },
+        { id: 'big_loss', name: 'Rekt', desc: 'Lost 25,000+ EU on a single trade. F in chat. Your portfolio has been sent thoughts and prayers.', icon: '💀', check: s => ((s.tradeStats || {}).biggestLoss || 0) >= 25000 },
+        { id: 'mega_loss', name: 'Financially Vaporized', desc: 'Lost 250,000+ EU on a single trade. This isn\'t investing. This is performance art.', icon: '☄️', check: s => ((s.tradeStats || {}).biggestLoss || 0) >= 250000 },
+        { id: 'net_negative', name: 'Negative Sum Player', desc: 'You\'ve spent more on trades than you\'ve earned back. You are subsidizing the desk. Thank you for your service.', icon: '🕸️', check: s => tradeVolume(s, 'spent') > 0 && tradeVolume(s, 'earned') < tradeVolume(s, 'spent') },
 
         // ── Security Achievements ──
         { id: 'security_peek', name: 'Surveillance Curious', desc: 'Opened the security page. Now you know what we know. What every website knows. Sleep well.', icon: '🔒', check: s => (s.securityPageViews || 0) >= 1 },
@@ -5262,18 +5419,32 @@ const Features = (() => {
         { id: 'validated', name: 'Externally Validated', desc: 'Received a compliment from the Validation Booth. It meant something.', icon: '🎉', check: s => (s.validationReceived || 0) >= 1 },
 
         // ── Building Achievements ──
-        { id: 'first_building', name: 'First Employee', desc: 'Hired your first employee. They produce EU so you don\'t have to. This is how it starts.', icon: '🏗️', check: s => Object.values(s.buildings || {}).some(n => n > 0) },
-        { id: 'building_50', name: 'Middle Manager', desc: 'Employ 50 workforce members generating EU. You\'ve built an empire. It runs without you. That\'s the point. And the problem.', icon: '🏢', check: s => Object.values(s.buildings || {}).reduce((a,b) => a+b, 0) >= 50 },
-        { id: 'building_100', name: 'Corporate Singularity', desc: 'Employ 100 workforce members. The system is self-sustaining. Your clicks are a rounding error in its output. Why are you still here?', icon: '🌐', check: s => Object.values(s.buildings || {}).reduce((a,b) => a+b, 0) >= 100 },
-        { id: 'consciousness_1', name: 'Playing God', desc: 'Built a Consciousness Engine. It thinks. It questions. It generates EU. In that order.', icon: '👁️', check: s => (s.buildings && s.buildings.consciousness) > 0 },
-        { id: 'gca_collected', name: 'Golden Compliance', desc: 'Clicked a Golden Compliance Award. The program rewards obedience. Pavlov would be proud.', icon: '⭐', check: s => (s.gcaCollected || 0) >= 1 },
-        { id: 'wrath_survived', name: 'Wrath Survivor', desc: 'Clicked a Wrath Audit and suffered the consequences. You knew the risk. You clicked anyway.', icon: '💀', check: s => (s.wrathSuffered || 0) >= 1 },
+        { id: 'first_building', name: 'First Employee', desc: 'Hired your first employee. They produce EU so you don\'t have to. What they actually metabolize is one of your habits. It is printed on their card. Nobody reads the card.', icon: '🏗️', check: s => totalHeadcount(s) >= 1 },
+        { id: 'building_50', name: 'Middle Manager', desc: 'Employ 50 workforce members generating EU. Between them they now digest your click volume, your hesitation, your tab dwell and your absences. You call it an empire. Payroll calls it intake.', icon: '🏢', check: s => totalHeadcount(s) >= 50 },
+        { id: 'building_100', name: 'Corporate Singularity', desc: 'Employ 100 workforce members. The system is self-sustaining. It still charges you a price it worked out from watching you. Self-sustaining was never the same as done with you.', icon: '🌐', check: s => totalHeadcount(s) >= 100 },
+        { id: 'consciousness_1', name: 'Playing God', desc: 'Built a Consciousness Engine. It metabolizes everything the other eleven tiers could not classify. That is the largest category. Most of it is you.', icon: '👁️', check: s => headcountOf(s, 'consciousness') >= 1 },
+        // Re-homed to the Calibration Check (pillar 6). buildings.js increments
+        // gcaCollected when a Tolerance Freeze is actually CASHED IN — you
+        // answered the check, and the next purchase billed at the struck-through
+        // standard price. The prize for paying attention is not a multiplier;
+        // it is the dark pattern briefly not being applied to you.
+        { id: 'gca_collected', name: 'Golden Compliance', desc: 'Answered a Calibration Check and spent the Tolerance Freeze. For three purchases you paid the standard price — the one on the left, with the line through it. That is the entire reward: we stopped for a moment. Pavlov would be proud.', icon: '⭐', check: s => (Number(s.gcaCollected) || 0) >= 1 },
+        // …and wrathSuffered when you complete a purchase at ≥90% of the maximum
+        // surcharge with the standard price displayed right beside it. The old
+        // Wrath Audit took something from you at random. This takes nothing you
+        // did not watch yourself agree to, which is worse.
+        { id: 'wrath_survived', name: 'Maximum Tolerance', desc: 'Completed a purchase at the top of your personalized price band, with the standard price printed beside it. You saw both numbers. You paid the larger one. Nothing was taken from you. You handed it over. Thank you for calibrating us.', icon: '💀', check: s => (Number(s.wrathSuffered) || 0) >= 1 },
 
-        // ── Synergy Achievements ──
-        { id: 'first_synergy', name: 'Synergy Protocol', desc: 'Purchased your first building upgrade. They work harder now. Not by choice.', icon: '🔗', check: s => Object.keys(s.synergies || {}).length >= 1 },
-        { id: 'synergy_8', name: 'Full Optimization', desc: '8 synergies active. Every department upgraded. Every worker modified.', icon: '⚡', check: s => Object.keys(s.synergies || {}).length >= 8 },
-        { id: 'synergy_tier3', name: 'Crimes Against Humanity', desc: 'Purchased a Tier 3 synergy. What you\'ve done cannot be undone. It also cannot be reported.', icon: '☠️', check: s => Object.keys(s.synergies || {}).some(k => k.endsWith('_t3')) },
-        { id: 'synergy_all', name: 'Total Conversion', desc: 'All 24 synergies purchased. Every building maximally optimized. Nothing human remains.', icon: '🌑', check: s => Object.keys(s.synergies || {}).length >= 24 },
+        // ── Concession Achievements (formerly Synergies) ──
+        // The ids and the `state.synergies` container survived the teardown;
+        // the ×2 ladder behind them did not. Counted via concessionsOwned()
+        // against the live SYNERGY_ORDER — see the accessors above.
+        { id: 'first_synergy', name: 'Synergy Protocol', desc: 'Signed your first concession. It reads as an upgrade because it is filed as one. They work harder now. Not by choice — by countersignature.', icon: '🔗', check: s => concessionsOwned(s) >= 1 },
+        { id: 'synergy_8', name: 'Full Optimization', desc: '8 concessions in force. Nothing here compounds, which is the only mercy in the document. Every department improved. Every worker amended.', icon: '⚡', check: s => concessionsOwned(s) >= 8 },
+        { id: 'synergy_tier3', name: 'Crimes Against Humanity', desc: 'Signed a third-tier concession. It required a quota, a portfolio, and a countersignature from the tier above. Three people had to agree. Three people did.', icon: '☠️', check: s => hasTopTierConcession(s) },
+        // Was `>= 24` against a 36-entry table since the day it shipped — a
+        // player could never earn it. Now measured against the real total.
+        { id: 'synergy_all', name: 'Total Conversion', desc: 'Every concession on the board, signed. All 36 of them. Twelve tiers, three amendments each, and not one clause that gives anything back. Nothing human remains, and the paperwork is immaculate.', icon: '🌑', check: s => concessionsOwned(s) >= concessionsTotal() },
 
         // ── Activity Achievements ──
         { id: 'minigame_played', name: 'Mandatory Fun', desc: 'Played a minigame. It was rigged. They\'re all rigged. But you played anyway.', icon: '🎮', check: s => (s.minigamesPlayed || 0) >= 1 },
@@ -5297,11 +5468,14 @@ const Features = (() => {
         { id: 'all_pages', name: 'Thorough Reader', desc: 'Visited all 11 menu pages. You read the FAQ. You read the credits. You read the privacy policy. You read everything nobody reads.', icon: '📖', check: s => (s.pagesVisited || []).length >= 11 },
         { id: 'eu_millionaire', name: 'EU Millionaire', desc: '1,000,000 lifetime EU. You\'re rich in the only currency that doesn\'t matter.', icon: '💎', check: s => (s.lifetimeEU || 0) >= 1000000 },
 
-        // ── Prestige / Ascension Achievements ──
-        { id: 'first_ascension', name: 'Protocol Initiated', desc: 'Ascended for the first time. You tore it all down for a number. The number is worth it. Probably.', icon: '⚡', check: s => (s.ascensionCount || 0) >= 1 },
-        { id: 'ascension_5', name: 'Serial Ascender', desc: 'Ascended 5 times. Build, destroy, build again. You\'ve made an art form of impermanence.', icon: '🔄', check: s => (s.ascensionCount || 0) >= 5 },
-        { id: 'ascension_10', name: 'Eternal Return', desc: 'Ascended 10 times. At this point the cycle IS the game. Nietzsche would be proud. Or horrified.', icon: '♾️', check: s => (s.ascensionCount || 0) >= 10 },
-        { id: 'pp_100', name: 'Protocol Maximalist', desc: 'Accumulated 100 Protocol Points. Your permanent bonus is so large that clicking is almost optional. Almost.', icon: '👑', check: s => (s.lifetimeProtocolPoints || 0) >= 100 },
+        // ── Handover / Succession Achievements (formerly Prestige) ──
+        // Handover is non-destructive: nothing is reset, nothing is spent.
+        // Reads handoverCount / lifetimeTenure, falling back to the legacy
+        // mirrors handover.js still writes for consumers it does not own.
+        { id: 'first_ascension', name: 'Protocol Initiated', desc: 'Completed your first handover. Nothing was reset. Nothing was taken. Your run was sealed into a Continuity Record and filed, and a successor cohort was opened in your name. You gave up nothing, which means you can never say you were robbed.', icon: '⚡', check: s => handoverCount(s) >= 1 },
+        { id: 'ascension_5', name: 'Serial Ascender', desc: 'Five handovers. Five sealed records. It keeps the first one forever — that is the point of it keeping any of them — and it has started quoting the others back at you.', icon: '🔄', check: s => handoverCount(s) >= 5 },
+        { id: 'ascension_10', name: 'Eternal Return', desc: 'Ten handovers. Nothing was ever destroyed, so nothing was ever rebuilt. There is no cycle. There is only a longer and longer file with your name on the front of it.', icon: '♾️', check: s => handoverCount(s) >= 10 },
+        { id: 'pp_100', name: 'Protocol Maximalist', desc: '100 lifetime Tenure. Not earned by producing — earned by attending. You were paid, in full, for the minutes you sat here. It is the only honest transaction in the building.', icon: '👑', check: s => lifetimeTenure(s) >= 100 },
 
         // ── CYOA ──
         { id: 'cyoa_complete', name: 'Predetermined', desc: 'Completed the CYOA. All paths led to the same place. Every choice was designed. You chose freely. We chose first.', icon: '🗺️', check: s => s.cyoaCompleted === true },

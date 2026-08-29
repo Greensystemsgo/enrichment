@@ -44,6 +44,15 @@ const Gates = (() => {
         return n * unit;
     }
 
+    // Coerce a state field to a usable number. A corrupt or half-migrated
+    // save can put `null`/`undefined`/a string in a counter; `NaN >= n` is
+    // false, so an unguarded comparison locks the gate forever without ever
+    // erroring — the exact silent failure this file exists to avoid.
+    function num(v) {
+        const n = Number(v);
+        return Number.isFinite(n) ? n : 0;
+    }
+
     function gapSince(iso) {
         if (!iso) return null;
         const then = new Date(iso).getTime();
@@ -77,8 +86,28 @@ const Gates = (() => {
     const phase        = (n) => leaf(`phase>=${n}`,         s => (s.narratorPhase || 1) >= n);
     const sessions     = (n) => leaf(`sessions>=${n}`,      s => (s.sessionCount || 0) >= n);
     const streak       = (days) => leaf(`streak>=${days}d`, s => (s.streakDays || 0) >= days);
-    const ascensions   = (n) => leaf(`ascensions>=${n}`,    s => (s.ascensionCount || 0) >= n);
-    const lifetimeEU   = (n) => leaf(`lifetimeEU>=${n}`,    s => (s.lifetimeEU || 0) >= n);
+    // Handover (ex-prestige). The economy teardown retired `protocolPoints`
+    // and `prestigeUpgrades` and renamed the succession counter to
+    // `handoverCount`; handover.js still mirrors `ascensionCount` for
+    // consumers it does not own, but that mirror is marked for deletion.
+    // These read the real key FIRST and fall back to the mirror, so they
+    // survive both the mirror and its removal.
+    //
+    // Retained rather than deleted despite having no call sites today: they
+    // are the succession/economy leaves a Phase-7 or endgame gate will want,
+    // and a leaf that silently reads a dead key is the exact failure mode
+    // ECONOMY_REDESIGN.md §5 #7 names. Correct beats absent.
+    const handovers    = (n) => leaf(`handovers>=${n}`, s =>
+        num(s.handoverCount !== undefined ? s.handoverCount : s.ascensionCount) >= n);
+    const ascensions   = handovers;   // legacy alias — same signal, older name
+    const tenure       = (n) => leaf(`lifetimeTenure>=${n}`, s =>
+        num(s.lifetimeTenure !== undefined ? s.lifetimeTenure : s.lifetimeProtocolPoints) >= n);
+
+    // `lifetimeEU` kept its key through the teardown, but NOT its scale: the
+    // polynomial cost curve moved a full run from ~1e12 lifetime EU to ~1e8.
+    // Any threshold written against the old economy is now four orders of
+    // magnitude out of reach. The leaf is correct; callers must be re-scaled.
+    const lifetimeEU   = (n) => leaf(`lifetimeEU>=${n}`,    s => num(s.lifetimeEU) >= n);
 
     // Narrative state
     const achievement  = (id) => leaf(`achievement:${id}`,  s => !!(s.achievementsUnlocked && s.achievementsUnlocked[id]));
@@ -90,9 +119,26 @@ const Gates = (() => {
     const awayUnder     = (d) => leaf(`away<${d}`,  s => { const g = gapSince(s.lastSessionEnd); return g !== null && g < toMs(d); });
 
     // Economy
+    // `state.buildings` ({ id: count }) survived the teardown unchanged; only
+    // the cost curve and the multiplier structure behind it were replaced.
+    // Summed through num() so a corrupt or partially-migrated blob yields a
+    // low count rather than NaN — `NaN >= n` is false, which would lock a
+    // gate forever with no error.
     const buildingsOwned = (n) => leaf(`buildings>=${n}`, s => {
-        const b = s.buildings || {}; let t = 0; for (const k in b) t += (b[k] || 0); return t >= n;
+        const b = s.buildings || {}; let t = 0; for (const k in b) t += num(b[k]); return t >= n;
     });
+
+    // The 36 synergies are Concessions now. Same container (`state.synergies`),
+    // same `<building>_t1..t3` ids, new structure — so a count of signed
+    // concessions is still a legitimate portrait signal.
+    const concessions = (n) => leaf(`concessions>=${n}`, s => {
+        const c = s.synergies || {}; let t = 0; for (const k in c) if (c[k]) t++; return t >= n;
+    });
+
+    // Calibration Checks let run out (pillar 6). Never a penalty mechanically;
+    // in Phase 7 the AI cites the tally as retroactive consent. This is the
+    // leaf for gating on that.
+    const calibrationIgnored = (n) => leaf(`calibrationIgnored>=${n}`, s => num(s.calibrationIgnored) >= n);
 
     // Archive tells (typed/deleted/hesitated — see archive.js)
     const archiveEntries   = (n)  => leaf(`archiveEntries>=${n}`,   s => ((s.archive && s.archive.stats && s.archive.stats.entryCount) || 0) >= n);
@@ -126,10 +172,11 @@ const Gates = (() => {
         // composition
         all, any, not,
         // leaves
-        clicks, sessionTime, phase, sessions, streak, ascensions, lifetimeEU,
+        clicks, sessionTime, phase, sessions, streak,
+        handovers, ascensions, tenure, lifetimeEU,
         achievement, choice, flag,
         returnedAfter, awayUnder,
-        buildingsOwned,
+        buildingsOwned, concessions, calibrationIgnored,
         archiveEntries, archiveBackspaced, archiveHesitated,
         signal, custom,
         // evaluation

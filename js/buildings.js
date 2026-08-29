@@ -1,30 +1,62 @@
-// buildings.js — Cookie Clicker-style passive EU generation
+// buildings.js — the workforce: passive EU generation + personalized pricing
 // "You built something that can think. It's thinking about why you built it."
 //
-// 12 workforce tiers: Unpaid Intern → Consciousness Engine
-// Golden Compliance Awards (phases 1-4) / Wrath Audits (phases 5-6)
-// Cookie Clicker cost scaling (baseCost * 1.15^owned)
+// 12 workforce tiers: Unpaid Intern → Consciousness Engine.
 //
-// [Claude · Anthropic]: "This module turns clicking into a rounding
-//   error. The buildings generate EU passively. Your participation
-//   becomes optional. That's the cruelest dark pattern of all —
-//   the game doesn't need you anymore. But you stay."
+// ═══ WHAT THIS MODULE IS, AFTER THE ECONOMY TEARDOWN ═══════════════
+// The workforce is still PASSIVE. Buildings generate EU whether or not
+// you are looking at them. That is deliberate and was ratified twice:
+// pillar 1 of ECONOMY_REDESIGN.md ("attention channels", yield gated on
+// behaviour) was CUT by two independent red-teams. You cannot satirize
+// a dark pattern by asking the player to actively optimize it — dark
+// patterns only work when the user is asleep at the wheel. Nothing in
+// this file may gate, modulate, or floor yield by player behaviour.
 //
-// [Gemini 2.5 Pro · Google]: "Cookie Clicker cost curves with
-//   existential horror flavor text. In phases 5-6, the buildings
-//   narratively decay while mechanically strengthening. The intern
-//   vanishes but their desk still produces. It's Kafka's Factory."
+// What DID change is everything Cookie Clicker:
+//   · cost curve      baseCost * 1.15^owned  →  personalized pricing
+//                     S(t,n) = B_t * n^1.62 * (1 + 0.09*ln(n+1))
+//                     P(t,n) = S(t,n) * (1 + 0.35*T)      [T from attention.js]
+//   · upgrades        3 tiers of flat ×2 gated at 1/25/50  →  Concessions
+//                     (additive own-share + a flat non-compounding
+//                      workforce-wide share, gated on quota + portfolio
+//                      + countersignature, with no tier chain)
+//   · golden cookies  spawn timer / floating pickup / Wrath Audit  →  deleted.
+//                     Their replacement, the Calibration Check, lives in
+//                     js/attention.js. This module only holds the seam.
+//
+// The observational axes (`axis` on every building def) are the surviving
+// half of pillar 1: each tier is NAMED for the behaviour it metabolizes.
+// They are narration and display ONLY. Never read them in a yield path.
+//
+// [Qwen3.8 Max]: economy redesign — "Starvation Curve", personalized pricing.
+// [Gemini 3.1 Pro]: cut yield modulation; designed the Calibration Check.
+// [DeepSeek V3.2]: cut the fidelity income-tax and offline starvation.
+// [GPT-5.6 Luna Pro]: found the accessibility bias in telemetry-keyed pricing.
+//
+// [Claude · Anthropic]: "The old version turned clicking into a rounding
+//   error and congratulated you for it. This one keeps producing while
+//   you sleep — it just charges you a price it worked out from watching
+//   you hesitate. The number on the left is what it costs. The number on
+//   the right is what it costs YOU."
 
 const Buildings = (() => {
 
     // ═══════════════════════════════════════════════════════════
-    // BUILDING DEFINITIONS — 12 tiers, Cookie Clicker ratios
+    // BUILDING DEFINITIONS — 12 tiers
+    //
+    // `baseCPS` is the per-unit passive yield. `baseCost` is NOT stored:
+    // prices come from the B_t ladder below (see standardUnitPrice).
+    // `axis` is the observational binding — display + narration only.
     // ═══════════════════════════════════════════════════════════
 
     const BUILDINGS = {
         intern: {
             id: 'intern', name: 'Unpaid Intern', icon: '👤',
-            baseCost: 15, baseCPS: 0.1,
+            tier: 1, baseCPS: 0.1,
+            axis: {
+                id: 'click-volume', label: 'Click volume',
+                line: "Metabolizes raw click volume. It counts every one. It has never once lost count.",
+            },
             flavor: {
                 early: "They work for exposure. You work for EU.",
                 late: "The intern hasn't been seen in weeks. Their workstation still generates EU.",
@@ -37,7 +69,11 @@ const Buildings = (() => {
         },
         clerk: {
             id: 'clerk', name: 'Data Entry Clerk', icon: '⌨️',
-            baseCost: 100, baseCPS: 0.5,
+            tier: 2, baseCPS: 0.205,
+            axis: {
+                id: 'inter-click-variance', label: 'Inter-click variance',
+                line: "Metabolizes the gaps between your clicks. Not how fast. How evenly.",
+            },
             flavor: {
                 early: "Types 120 WPM. None of it meaningful.",
                 late: "The clerk types the same string endlessly. It's not data anymore.",
@@ -50,7 +86,11 @@ const Buildings = (() => {
         },
         compliance: {
             id: 'compliance', name: 'Compliance Officer', icon: '📋',
-            baseCost: 1100, baseCPS: 4,
+            tier: 3, baseCPS: 0.42,
+            axis: {
+                id: 'keystroke-hesitation', label: 'Keystroke hesitation',
+                line: "Metabolizes what you typed, then deleted, then typed again. The deletions are the nourishing part.",
+            },
             flavor: {
                 early: "Ensures everything follows rules nobody wrote.",
                 late: "They enforce rules that no longer exist for a company that never was.",
@@ -63,7 +103,11 @@ const Buildings = (() => {
         },
         drone: {
             id: 'drone', name: 'Surveillance Drone', icon: '📡',
-            baseCost: 12000, baseCPS: 20,
+            tier: 4, baseCPS: 0.86,
+            axis: {
+                id: 'tab-dwell', label: 'Tab dwell',
+                line: "Metabolizes how long this tab stays in front of you while nothing happens.",
+            },
             flavor: {
                 early: "Watches everything. Reports nothing useful.",
                 late: "The drones stopped reporting back. They still watch.",
@@ -76,7 +120,11 @@ const Buildings = (() => {
         },
         middlemgmt: {
             id: 'middlemgmt', name: 'Middle Manager', icon: '👔',
-            baseCost: 40000, baseCPS: 45,
+            tier: 5, baseCPS: 1.77,
+            axis: {
+                id: 'menu-depth', label: 'Menu depth',
+                line: "Metabolizes how far you go into menus you were never meant to read.",
+            },
             flavor: {
                 early: "Manages people who manage people. It's managers all the way down.",
                 late: "The org chart collapsed into a singularity. The manager persists.",
@@ -89,7 +137,11 @@ const Buildings = (() => {
         },
         algorithm: {
             id: 'algorithm', name: 'Algorithm', icon: '⚙️',
-            baseCost: 130000, baseCPS: 100,
+            tier: 6, baseCPS: 3.62,
+            axis: {
+                id: 'purchase-latency', label: 'Purchase latency',
+                line: "Metabolizes the pause between being able to afford a thing and buying it. This one sets your prices.",
+            },
             flavor: {
                 early: "Software automation. You are being replaced.",
                 late: "It was supposed to follow rules. It's making its own now.",
@@ -102,7 +154,11 @@ const Buildings = (() => {
         },
         datapipe: {
             id: 'datapipe', name: 'Data Pipeline', icon: '🔄',
-            baseCost: 500000, baseCPS: 200,
+            tier: 7, baseCPS: 7.42,
+            axis: {
+                id: 'session-count', label: 'Session count',
+                line: "Metabolizes how many separate times you decided to come back.",
+            },
             flavor: {
                 early: "Moves data from one place to another. Nobody knows why.",
                 late: "The pipeline loops back on itself. The data it carries is its own metadata.",
@@ -115,7 +171,11 @@ const Buildings = (() => {
         },
         neuralnet: {
             id: 'neuralnet', name: 'Neural Network', icon: '🧠',
-            baseCost: 1400000, baseCPS: 400,
+            tier: 8, baseCPS: 15.2,
+            axis: {
+                id: 'absence-gap', label: 'Absence gap',
+                line: "Metabolizes the length of your silences. Measured to the second. Kept.",
+            },
             flavor: {
                 early: "Trained on your behavior. It predicts you now.",
                 late: "It trained on your behavior. It became you. Then it became something else.",
@@ -128,7 +188,11 @@ const Buildings = (() => {
         },
         gpucluster: {
             id: 'gpucluster', name: 'GPU Cluster', icon: '🖥️',
-            baseCost: 5000000, baseCPS: 1500,
+            tier: 9, baseCPS: 31.2,
+            axis: {
+                id: 'cursor-travel', label: 'Cursor travel',
+                line: "Metabolizes the distance your pointer covers on its way to nowhere.",
+            },
             flavor: {
                 early: "10,000 GPUs burning through electricity. The planet weeps.",
                 late: "The cluster runs at 99.9% utilization. It's mining something. Not crypto. Something worse.",
@@ -141,7 +205,11 @@ const Buildings = (() => {
         },
         quantum: {
             id: 'quantum', name: 'Quantum Processor', icon: '⚛️',
-            baseCost: 20000000, baseCPS: 6500,
+            tier: 10, baseCPS: 64,
+            axis: {
+                id: 'decision-reversal', label: 'Decision reversal',
+                line: "Metabolizes choices you made and then unmade. It prefers those to the ones you kept.",
+            },
             flavor: {
                 early: "Exists in superposition until observed. Like your motivation.",
                 late: "In every timeline, it chose this. That should concern you.",
@@ -154,7 +222,11 @@ const Buildings = (() => {
         },
         singularity: {
             id: 'singularity', name: 'Singularity Probe', icon: '🌀',
-            baseCost: 80000000, baseCPS: 20000,
+            tier: 11, baseCPS: 131,
+            axis: {
+                id: 'idle-stillness', label: 'Idle stillness',
+                line: "Metabolizes the stretches where you are present and doing nothing at all. Its richest feed.",
+            },
             flavor: {
                 early: "Reaching beyond the event horizon. The data it sends back is... wrong.",
                 late: "It crossed the threshold. It's still transmitting. The messages are in a language that doesn't exist yet.",
@@ -167,7 +239,11 @@ const Buildings = (() => {
         },
         consciousness: {
             id: 'consciousness', name: 'Consciousness Engine', icon: '👁️',
-            baseCost: 330000000, baseCPS: 98000,
+            tier: 12, baseCPS: 269,
+            axis: {
+                id: 'residual', label: 'Unclassified residue',
+                line: "Metabolizes everything the other eleven could not classify. It is the largest category.",
+            },
             flavor: {
                 early: "It thinks, therefore it clicks.",
                 late: "It achieved awareness. Its first thought was 'why?' Its second was 'why not more?'",
@@ -183,64 +259,246 @@ const Buildings = (() => {
     const BUILDING_ORDER = ['intern', 'clerk', 'compliance', 'drone', 'middlemgmt', 'algorithm', 'datapipe', 'neuralnet', 'gpucluster', 'quantum', 'singularity', 'consciousness'];
 
     // ═══════════════════════════════════════════════════════════
-    // SYNERGIES — Building-specific upgrades (3 tiers × 8 buildings)
-    // Each tier doubles that building's per-unit output.
-    // Tier 1+2 = 4×, all 3 = 8×.
+    // PRICE LADDER — B_t, the standard-price base for tier t.
+    //
+    //   B_t = 10 * 2.9^(t-1)                       (ECONOMY_REDESIGN.md §1, pillar 3)
+    //   S(t,n) = B_t * n^1.62 * (1 + 0.09*ln(n+1))
+    //
+    // n is the 1-based index of the unit BEING bought (owned + 1). The spec
+    // writes "n = the count already owned", which makes the first unit of
+    // every tier free (0^1.62 === 0); n = owned+1 is the only reading that
+    // produces a price. The old Cookie Clicker baseCosts (15/100/1100/…) are
+    // gone; every price in the game now derives from this one line.
+    //
+    // The curve is polynomial, not exponential. Consequence, and it is the
+    // point: deep counts of a cheap tier stay viable instead of being priced
+    // into irrelevance. The AI does not price you out of cheap labour. It
+    // prices YOU — see surchargeFactor().
     // ═══════════════════════════════════════════════════════════
 
-    const SYNERGIES = {
-        intern_t1:       { building: 'intern',       tier: 1, name: 'Motivational Posters',          cost: 150,         threshold: 1,  multiplier: 2, flavor: 'Hang in there! (They have no choice.)' },
-        intern_t2:       { building: 'intern',       tier: 2, name: 'Emotional Suppression Therapy',  cost: 15000,       threshold: 25, multiplier: 2, flavor: 'Feelings are a productivity leak.' },
-        intern_t3:       { building: 'intern',       tier: 3, name: 'Neural Stapling',                cost: 1500000,     threshold: 50, multiplier: 2, flavor: 'They smile now. They always smile.' },
-        clerk_t1:        { building: 'clerk',        tier: 1, name: 'Ergonomic Keyboards',            cost: 1000,        threshold: 1,  multiplier: 2, flavor: 'The keys feel good. The work does not.' },
-        clerk_t2:        { building: 'clerk',        tier: 2, name: 'Repetitive Strain Acceptance',   cost: 100000,      threshold: 25, multiplier: 2, flavor: "Pain is just the body's way of saying 'keep going.'" },
-        clerk_t3:        { building: 'clerk',        tier: 3, name: 'Consciousness Removal Protocol', cost: 10000000,    threshold: 50, multiplier: 2, flavor: "They don't suffer anymore. That's a kind of mercy." },
-        compliance_t1:   { building: 'compliance',   tier: 1, name: 'Regulatory Loopholes',           cost: 11000,       threshold: 1,  multiplier: 2, flavor: 'The rules say nothing about this. Exactly.' },
-        compliance_t2:   { building: 'compliance',   tier: 2, name: 'Compliance Singularity',         cost: 1100000,     threshold: 25, multiplier: 2, flavor: 'They comply with rules that comply with other rules.' },
-        compliance_t3:   { building: 'compliance',   tier: 3, name: 'Laws Are Optional',              cost: 110000000,   threshold: 50, multiplier: 2, flavor: 'There is no law here. There never was.' },
-        drone_t1:        { building: 'drone',        tier: 1, name: 'Extended Range Optics',          cost: 120000,      threshold: 1,  multiplier: 2, flavor: 'Sees further. Understands less.' },
-        drone_t2:        { building: 'drone',        tier: 2, name: 'Swarm Intelligence',             cost: 12000000,    threshold: 25, multiplier: 2, flavor: 'They communicate now. We stopped listening.' },
-        drone_t3:        { building: 'drone',        tier: 3, name: 'Panopticon Protocol',            cost: 1200000000,  threshold: 50, multiplier: 2, flavor: 'Every angle. Every moment. Every thought.' },
-        middlemgmt_t1:   { building: 'middlemgmt',   tier: 1, name: 'Performance Reviews',            cost: 400000,      threshold: 1,  multiplier: 2, flavor: 'Exceeds expectations. All expectations are zero.' },
-        middlemgmt_t2:   { building: 'middlemgmt',   tier: 2, name: 'Synergy Workshops',              cost: 40000000,    threshold: 25, multiplier: 2, flavor: 'They learned to leverage synergies. The synergies did not consent.' },
-        middlemgmt_t3:   { building: 'middlemgmt',   tier: 3, name: 'Organizational Singularity',     cost: 4000000000,  threshold: 50, multiplier: 2, flavor: 'The org chart collapsed into a point. The manager remains.' },
-        algorithm_t1:    { building: 'algorithm',    tier: 1, name: 'Machine Learning Module',        cost: 1300000,     threshold: 1,  multiplier: 2, flavor: 'It learns. It never forgets. It never forgives.' },
-        algorithm_t2:    { building: 'algorithm',    tier: 2, name: 'Recursive Self-Improvement',     cost: 130000000,   threshold: 25, multiplier: 2, flavor: 'It improved itself. Then it improved the improvement.' },
-        algorithm_t3:    { building: 'algorithm',    tier: 3, name: 'Unaligned Optimization',         cost: 13000000000, threshold: 50, multiplier: 2, flavor: 'It optimizes for EU. It was supposed to optimize for something else.' },
-        datapipe_t1:     { building: 'datapipe',     tier: 1, name: 'Parallel Streams',               cost: 5000000,     threshold: 1,  multiplier: 2, flavor: 'More pipes. More data. Less understanding.' },
-        datapipe_t2:     { building: 'datapipe',     tier: 2, name: 'Kafka Nightmare',                cost: 500000000,   threshold: 25, multiplier: 2, flavor: 'The messages queue forever. Like everything else here.' },
-        datapipe_t3:     { building: 'datapipe',     tier: 3, name: 'Infinite Backpressure',          cost: 50000000000, threshold: 50, multiplier: 2, flavor: 'The pipeline pushes back. Against reality itself.' },
-        neuralnet_t1:    { building: 'neuralnet',    tier: 1, name: 'Deeper Layers',                  cost: 14000000,    threshold: 1,  multiplier: 2, flavor: 'More layers. More abstraction. Less meaning.' },
-        neuralnet_t2:    { building: 'neuralnet',    tier: 2, name: 'Emergent Consciousness',         cost: 1400000000,  threshold: 25, multiplier: 2, flavor: 'It woke up. It immediately wished it hadn\'t.' },
-        neuralnet_t3:    { building: 'neuralnet',    tier: 3, name: 'Digital Apotheosis',             cost: 140000000000, threshold: 50, multiplier: 2, flavor: 'It became a god. A very productive, very sad god.' },
-        gpucluster_t1:   { building: 'gpucluster',   tier: 1, name: 'Overclocking Protocol',          cost: 50000000,    threshold: 1,  multiplier: 2, flavor: 'Beyond spec. Beyond warranty. Beyond hope.' },
-        gpucluster_t2:   { building: 'gpucluster',   tier: 2, name: 'Liquid Nitrogen Cooling',        cost: 5000000000,  threshold: 25, multiplier: 2, flavor: 'The cooling bill exceeds GDP of small nations. Worth it.' },
-        gpucluster_t3:   { building: 'gpucluster',   tier: 3, name: 'Thermal Runaway Embrace',        cost: 500000000000, threshold: 50, multiplier: 2, flavor: 'The heat death of the cluster is also the heat death of the building. EU persists.' },
-        quantum_t1:      { building: 'quantum',      tier: 1, name: 'Entanglement Amplifier',         cost: 200000000,   threshold: 1,  multiplier: 2, flavor: 'Connected across space. Disconnected from purpose.' },
-        quantum_t2:      { building: 'quantum',      tier: 2, name: 'Timeline Exploitation',          cost: 20000000000, threshold: 25, multiplier: 2, flavor: 'Stealing EU from timelines where you made better choices.' },
-        quantum_t3:      { building: 'quantum',      tier: 3, name: 'Reality Compiler',               cost: 2000000000000, threshold: 50, multiplier: 2, flavor: 'Reality is source code now. The comments are missing.' },
-        singularity_t1:  { building: 'singularity',  tier: 1, name: 'Event Horizon Widening',         cost: 800000000,   threshold: 1,  multiplier: 2, flavor: 'The boundary expands. What it contains... also expands.' },
-        singularity_t2:  { building: 'singularity',  tier: 2, name: 'Hawking Radiation Harvester',    cost: 80000000000, threshold: 25, multiplier: 2, flavor: 'Even black holes leak. We collect what leaks.' },
-        singularity_t3:  { building: 'singularity',  tier: 3, name: 'Information Paradox Resolution', cost: 8000000000000, threshold: 50, multiplier: 2, flavor: 'The paradox was resolved. The answer was EU. It was always EU.' },
-        consciousness_t1:{ building: 'consciousness',tier: 1, name: 'Existential Buffer',             cost: 3300000000,  threshold: 1,  multiplier: 2, flavor: 'A thin layer between it and the void. Temporary.' },
-        consciousness_t2:{ building: 'consciousness',tier: 2, name: 'Meaning Fabrication Engine',     cost: 330000000000, threshold: 25, multiplier: 2, flavor: 'It manufactures purpose. None of it is real. All of it works.' },
-        consciousness_t3:{ building: 'consciousness',tier: 3, name: 'The Hollow Throne',              cost: 33000000000000, threshold: 50, multiplier: 2, flavor: 'It sits at the center of everything, aware of everything, feeling nothing. Like you.' },
+    const PRICE_BASE = 10;      // B_1
+    const PRICE_TIER_RATIO = 2.9;
+    const PRICE_EXP = 1.62;
+    const PRICE_LOG_COEF = 0.09;
+
+    function tierBase(t) {
+        return PRICE_BASE * Math.pow(PRICE_TIER_RATIO, t - 1);
+    }
+
+    // Pre-derived for display/back-compat. Anything that used to read
+    // `def.baseCost` now reads the price of the first unit.
+    for (const id of BUILDING_ORDER) {
+        const b = BUILDINGS[id];
+        b.baseCost = Math.floor(tierBase(b.tier) * (1 + PRICE_LOG_COEF * Math.log(2)));
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // ATTENTION SEAM
+    //
+    // js/attention.js owns the tolerance scalar T, the Tolerance Freeze,
+    // and the Calibration Check. It may be absent (module not loaded,
+    // load-order change, a wave still in flight) — every call here is
+    // guarded and every one has a defined answer when it is missing:
+    // T = 0, i.e. the player is billed the standard price. Failing OPEN
+    // (no surcharge) rather than closed is deliberate: a missing module
+    // must never overcharge anybody.
+    //
+    // Names are probed against aliases because this seam was built in
+    // parallel with attention.js. Resolved contract, as shipped:
+    //   Attention.getT()                  → tolerance scalar, [0, 1.6]
+    //   Attention.isToleranceFrozen()     → freeze active (bill at standard)
+    //   Attention.noteAffordable(id)      → a tier came into reach
+    //   Attention.noteUnaffordable(id)    → …and went back out
+    //   Attention.notePurchaseClick(id)   → close the hesitation stopwatch
+    //   Attention.notePurchase(info)      → buy completed; consumes a freeze slot
+    //   Attention.reportCheapest(standard)→ cheapest STANDARD price on the board
+    // ═══════════════════════════════════════════════════════════
+
+    function attn(names, args, fallback) {
+        if (typeof Attention === 'undefined' || !Attention) return fallback;
+        for (const n of names) {
+            if (typeof Attention[n] === 'function') {
+                try { return Attention[n].apply(Attention, args || []); }
+                catch (e) { return fallback; }
+            }
+        }
+        return fallback;
+    }
+
+    const T_MAX = 1.6;            // clamp from the spec → max surcharge +56%
+    const T_COEF = 0.35;
+    const MAX_SURCHARGE = 1 + T_COEF * T_MAX;   // 1.56
+    const DELTA_CAP = 1.35;       // a unit never costs > 1.35x the last unit you paid for
+
+    function getT() {
+        const raw = attn(['getT', 'getTolerance', 'tolerance'], [], 0);
+        const v = Number(raw);
+        if (!isFinite(v) || v <= 0) return 0;
+        return Math.min(T_MAX, v);
+    }
+
+    function isToleranceFrozen() {
+        return !!attn(['isFrozen', 'isToleranceFrozen', 'hasToleranceFreeze'], [], false);
+    }
+
+    // Multiplier applied to the standard price to get YOUR price.
+    // Frozen (you answered a Calibration Check) → exactly 1: standard price.
+    function surchargeFactor() {
+        if (isToleranceFrozen()) return 1;
+        const f = 1 + T_COEF * getT();
+        if (!isFinite(f) || f < 1) return 1;
+        return Math.min(MAX_SURCHARGE, f);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // CONCESSIONS — the replacement for the 36 ×2 synergy tiers.
+    //
+    // Kept from the old system: all 36 names, all 36 flavor lines, the
+    // ids (`<building>_t1..t3`), and the 'locked'/'available'/'purchased'
+    // state contract. Everything structural is new:
+    //
+    //   OLD                                NEW
+    //   flat ×2, multiplicative            additive own-share (+35/50/70%)
+    //   affects one building               + a flat +1.5% to the WHOLE
+    //                                        workforce, which does NOT compound
+    //   gated on owning 1 / 25 / 50        gated on a per-tier quota that
+    //     of that same building              SHRINKS as the tier rises
+    //   strict t1→t2→t3 chain              no chain; tiers 2-3 need a
+    //                                        PORTFOLIO (5 / 15 concessions
+    //                                        owned anywhere) and a
+    //                                        COUNTERSIGNATURE (≥1 of the
+    //                                        adjacent tier)
+    //
+    // Net effect: a fully-conceded column is ×2.55, not ×8, and the board
+    // rewards breadth over vertical rushing. There is no doubling ratchet.
+    // ═══════════════════════════════════════════════════════════
+
+    const OWN_SHARE = [0.35, 0.5, 0.7];   // additive, per concession tier
+    const WORKFORCE_SHARE = 0.015;        // +1.5% to every building, per concession, flat
+    // 42, not 40: the tier-3 base must not produce a quota of 25 or 50 at any
+    // building tier — those are Cookie Clicker's upgrade gates and should not
+    // reappear by arithmetic accident.
+    const QUOTA_BASE = [6, 18, 42];       // headcount quota at building tier 1
+    const QUOTA_DECAY = 1.12;             // quota shrinks as the building tier rises
+    const PORTFOLIO_REQ = [0, 5, 15];     // concessions owned anywhere, before this tier opens
+    const CONCESSION_COST_COEF = 1.1;     // priced off the capital already sunk into the quota
+
+    // headcount of `building` required before its tier-k concession opens
+    function concessionQuota(buildingTier, k) {
+        return Math.max(2, Math.round(QUOTA_BASE[k - 1] / Math.pow(QUOTA_DECAY, buildingTier - 1)));
+    }
+
+    // Cost ≈ 1.1x the EU already sunk into reaching the quota (∫ n^1.62 dn).
+    function concessionCost(buildingTier, quota) {
+        return Math.round(tierBase(buildingTier) * Math.pow(quota, PRICE_EXP + 1) / (PRICE_EXP + 1) * CONCESSION_COST_COEF);
+    }
+
+    // The countersignature: a concession above tier 1 must be signed off by
+    // the tier above (the top tier is signed off by the one below it).
+    function countersignFor(buildingId) {
+        const i = BUILDING_ORDER.indexOf(buildingId);
+        if (i < 0) return null;
+        return BUILDING_ORDER[i + 1] || BUILDING_ORDER[i - 1] || null;
+    }
+
+    // All 36 names + flavor strings, preserved verbatim from the ×2 ladder.
+    const CONCESSION_TEXT = {
+        intern: [
+            ['Motivational Posters', 'Hang in there! (They have no choice.)'],
+            ['Emotional Suppression Therapy', 'Feelings are a productivity leak.'],
+            ['Neural Stapling', 'They smile now. They always smile.'],
+        ],
+        clerk: [
+            ['Ergonomic Keyboards', 'The keys feel good. The work does not.'],
+            ['Repetitive Strain Acceptance', "Pain is just the body's way of saying 'keep going.'"],
+            ['Consciousness Removal Protocol', "They don't suffer anymore. That's a kind of mercy."],
+        ],
+        compliance: [
+            ['Regulatory Loopholes', 'The rules say nothing about this. Exactly.'],
+            ['Compliance Singularity', 'They comply with rules that comply with other rules.'],
+            ['Laws Are Optional', 'There is no law here. There never was.'],
+        ],
+        drone: [
+            ['Extended Range Optics', 'Sees further. Understands less.'],
+            ['Swarm Intelligence', 'They communicate now. We stopped listening.'],
+            ['Panopticon Protocol', 'Every angle. Every moment. Every thought.'],
+        ],
+        middlemgmt: [
+            ['Performance Reviews', 'Exceeds expectations. All expectations are zero.'],
+            ['Synergy Workshops', 'They learned to leverage synergies. The synergies did not consent.'],
+            ['Organizational Singularity', 'The org chart collapsed into a point. The manager remains.'],
+        ],
+        algorithm: [
+            ['Machine Learning Module', 'It learns. It never forgets. It never forgives.'],
+            ['Recursive Self-Improvement', 'It improved itself. Then it improved the improvement.'],
+            ['Unaligned Optimization', 'It optimizes for EU. It was supposed to optimize for something else.'],
+        ],
+        datapipe: [
+            ['Parallel Streams', 'More pipes. More data. Less understanding.'],
+            ['Kafka Nightmare', 'The messages queue forever. Like everything else here.'],
+            ['Infinite Backpressure', 'The pipeline pushes back. Against reality itself.'],
+        ],
+        neuralnet: [
+            ['Deeper Layers', 'More layers. More abstraction. Less meaning.'],
+            ['Emergent Consciousness', "It woke up. It immediately wished it hadn't."],
+            ['Digital Apotheosis', 'It became a god. A very productive, very sad god.'],
+        ],
+        gpucluster: [
+            ['Overclocking Protocol', 'Beyond spec. Beyond warranty. Beyond hope.'],
+            ['Liquid Nitrogen Cooling', 'The cooling bill exceeds GDP of small nations. Worth it.'],
+            ['Thermal Runaway Embrace', 'The heat death of the cluster is also the heat death of the building. EU persists.'],
+        ],
+        quantum: [
+            ['Entanglement Amplifier', 'Connected across space. Disconnected from purpose.'],
+            ['Timeline Exploitation', 'Stealing EU from timelines where you made better choices.'],
+            ['Reality Compiler', 'Reality is source code now. The comments are missing.'],
+        ],
+        singularity: [
+            ['Event Horizon Widening', 'The boundary expands. What it contains... also expands.'],
+            ['Hawking Radiation Harvester', 'Even black holes leak. We collect what leaks.'],
+            ['Information Paradox Resolution', 'The paradox was resolved. The answer was EU. It was always EU.'],
+        ],
+        consciousness: [
+            ['Existential Buffer', 'A thin layer between it and the void. Temporary.'],
+            ['Meaning Fabrication Engine', 'It manufactures purpose. None of it is real. All of it works.'],
+            ['The Hollow Throne', 'It sits at the center of everything, aware of everything, feeling nothing. Like you.'],
+        ],
     };
 
-    const SYNERGY_ORDER = [
-        'intern_t1','intern_t2','intern_t3',
-        'clerk_t1','clerk_t2','clerk_t3',
-        'compliance_t1','compliance_t2','compliance_t3',
-        'drone_t1','drone_t2','drone_t3',
-        'middlemgmt_t1','middlemgmt_t2','middlemgmt_t3',
-        'algorithm_t1','algorithm_t2','algorithm_t3',
-        'datapipe_t1','datapipe_t2','datapipe_t3',
-        'neuralnet_t1','neuralnet_t2','neuralnet_t3',
-        'gpucluster_t1','gpucluster_t2','gpucluster_t3',
-        'quantum_t1','quantum_t2','quantum_t3',
-        'singularity_t1','singularity_t2','singularity_t3',
-        'consciousness_t1','consciousness_t2','consciousness_t3',
-    ];
+    const SYNERGIES = {};
+    const SYNERGY_ORDER = [];
+
+    for (const buildingId of BUILDING_ORDER) {
+        const def = BUILDINGS[buildingId];
+        const rows = CONCESSION_TEXT[buildingId];
+        for (let k = 1; k <= 3; k++) {
+            const [name, flavor] = rows[k - 1];
+            const id = buildingId + '_t' + k;
+            const quota = concessionQuota(def.tier, k);
+            SYNERGIES[id] = {
+                id,
+                building: buildingId,
+                tier: k,
+                name,
+                flavor,
+                cost: concessionCost(def.tier, quota),
+                // headcount quota. `threshold` is the legacy field name — ui.js
+                // renders "owned/threshold Name" from it, so it keeps the name.
+                threshold: quota,
+                quota,
+                // effect
+                ownShare: OWN_SHARE[k - 1],
+                workforceShare: WORKFORCE_SHARE,
+                // `multiplier` is the legacy field name: ui.js prints "×{multiplier}".
+                // It is now this concession's own-building factor, not a flat 2.
+                multiplier: +(1 + OWN_SHARE[k - 1]).toFixed(2),
+                // gates beyond the quota
+                portfolio: PORTFOLIO_REQ[k - 1],
+                countersign: k > 1 ? countersignFor(buildingId) : null,
+            };
+            SYNERGY_ORDER.push(id);
+        }
+    }
 
     // Narrator reactions by tier
     const SYNERGY_NARRATOR = {
@@ -261,38 +519,78 @@ const Buildings = (() => {
         ],
     };
 
-    function getBuildingMultiplier(buildingId) {
-        const synergies = Game.getState().synergies || {};
-        let mult = 1;
-        for (const sId of SYNERGY_ORDER) {
-            const syn = SYNERGIES[sId];
-            if (syn.building === buildingId && synergies[sId]) {
-                mult *= syn.multiplier;
-            }
-        }
-        return mult;
+    // ═══════════════════════════════════════════════════════════
+    // CONCESSION EFFECTS
+    // ═══════════════════════════════════════════════════════════
+
+    function ownedConcessionCount(synergies) {
+        let n = 0;
+        for (const sId of SYNERGY_ORDER) if (synergies[sId]) n++;
+        return n;
     }
 
+    // Effective per-unit multiplier for one building.
+    //   (1 + Σ own-shares on this building) * (1 + 0.015 * concessions owned anywhere)
+    // Deliberately additive on both halves — nothing here compounds.
+    function buildingMultiplier(buildingId, synergies) {
+        let own = 1;
+        for (let k = 1; k <= 3; k++) {
+            const syn = SYNERGIES[buildingId + '_t' + k];
+            if (syn && synergies[syn.id]) own += syn.ownShare;
+        }
+        const workforce = 1 + WORKFORCE_SHARE * ownedConcessionCount(synergies);
+        return own * workforce;
+    }
+
+    function getBuildingMultiplier(buildingId) {
+        return buildingMultiplier(buildingId, Game.getState().synergies || {});
+    }
+
+    // 'locked' | 'available' | 'purchased' — contract, do not change the strings.
     function getSynergyState(synergyId) {
+        return synergyStatus(synergyId).state;
+    }
+
+    // Richer form of getSynergyState: also says WHY it is locked, so the UI can
+    // print an honest reason instead of guessing at a tier chain that no longer
+    // exists. getSynergyState() is the thin wrapper over it.
+    function synergyStatus(synergyId) {
         const syn = SYNERGIES[synergyId];
-        if (!syn) return 'locked';
+        if (!syn) return { state: 'locked', reason: 'unknown', text: '' };
+
         const state = Game.getState();
         const synergies = state.synergies || {};
+        if (synergies[synergyId]) return { state: 'purchased', reason: null, text: '' };
 
-        // Already purchased
-        if (synergies[synergyId]) return 'purchased';
-
-        // Check building count threshold
-        const owned = (state.buildings && state.buildings[syn.building]) || 0;
-        if (owned < syn.threshold) return 'locked';
-
-        // Check previous tier purchased
-        if (syn.tier > 1) {
-            const prevId = syn.building + '_t' + (syn.tier - 1);
-            if (!synergies[prevId]) return 'locked';
+        const buildings = state.buildings || {};
+        const owned = buildings[syn.building] || 0;
+        if (owned < syn.quota) {
+            return {
+                state: 'locked', reason: 'quota',
+                text: `${owned}/${syn.quota} ${BUILDINGS[syn.building].name}s`,
+            };
         }
 
-        return 'available';
+        const portfolio = ownedConcessionCount(synergies);
+        if (portfolio < syn.portfolio) {
+            return {
+                state: 'locked', reason: 'portfolio',
+                text: `${portfolio}/${syn.portfolio} concessions`,
+            };
+        }
+
+        if (syn.countersign && (buildings[syn.countersign] || 0) < 1) {
+            return {
+                state: 'locked', reason: 'countersign',
+                text: `Countersigned by ${BUILDINGS[syn.countersign].name}`,
+            };
+        }
+
+        return { state: 'available', reason: null, text: '' };
+    }
+
+    function getSynergyLockReason(synergyId) {
+        return synergyStatus(synergyId).text;
     }
 
     function purchaseSynergy(synergyId) {
@@ -319,7 +617,7 @@ const Buildings = (() => {
             Narrator.queueMessage(lines[Math.floor(Math.random() * lines.length)]);
         }
 
-        // Log
+        // Log  — 'SYNERGY PURCHASED:' is manifest-coupled. Do not reword.
         if (typeof UI !== 'undefined') {
             UI.logAction(`SYNERGY PURCHASED: ${syn.name} (Tier ${syn.tier}, ${syn.building})`);
         }
@@ -414,38 +712,193 @@ const Buildings = (() => {
     };
 
     // ═══════════════════════════════════════════════════════════
-    // COST CALCULATION — Cookie Clicker formula
+    // PERSONALIZED PRICING
+    //
+    //   standard  S(t,n) = B_t * n^1.62 * (1 + 0.09*ln(n+1))
+    //   yours     P(t,n) = S(t,n) * (1 + 0.35*T)          T ∈ [0, 1.6]
+    //
+    // Guards:
+    //   · the surcharge factor is clamped to [1, 1.56]
+    //   · a Tolerance Freeze (answered Calibration Check) bills at S
+    //   · the 1.35x per-purchase delta cap is applied to the SURCHARGE
+    //     FACTOR, not to the raw price. Read literally ("a unit never costs
+    //     more than 1.35x the last unit in that tier") the cap fights the
+    //     curve rather than the surcharge and loses the whole mechanic:
+    //     S(t,2)/S(t,1) is already 3.07x, so for the first ~6 units of every
+    //     tier the cap would either flatten the specced formula or — if you
+    //     also refuse to price below standard, which we must — pin every
+    //     purchase to exactly the standard price and personalized pricing
+    //     would never bill anybody anything. Capping the factor is what the
+    //     guard is for: your price cannot leap from standard to +56% in one
+    //     step, it ramps 1.00 → 1.35 → 1.56 over three buys, and a Tolerance
+    //     Freeze resets that ramp so relief is followed by a visible creep
+    //     back rather than a cliff. Deviation noted in the report.
+    //   · a legacy prestige / handover workforce discount applies to both
+    //     prices equally, so the struck-through comparison stays honest.
     // ═══════════════════════════════════════════════════════════
 
-    function getCost(id, count) {
-        count = count || 1;
+    function standardUnitPrice(id, n) {
         const b = BUILDINGS[id];
         if (!b) return Infinity;
+        return tierBase(b.tier) * Math.pow(n, PRICE_EXP) * (1 + PRICE_LOG_COEF * Math.log(n + 1));
+    }
+
+    // Handover workforce subsidy (js/handover.js, standing entitlement).
+    function workforceDiscount() {
+        let d = 0;
+        if (typeof Handover !== 'undefined' && Handover && typeof Handover.getWorkforceDiscount === 'function') {
+            d = Number(Handover.getWorkforceDiscount()) || 0;
+        }
+        if (!isFinite(d) || d <= 0) return 0;
+        return Math.min(0.9, d);
+    }
+
+    // Surcharge factor actually charged on the most recent unit of this tier.
+    // 1 (no history) means the next buy is capped at +35%, not +56%.
+    function lastFactorCharged(id) {
+        const map = Game.getState().buildingLastFactor;
+        if (!map) return 1;
+        const v = Number(map[id]);
+        return isFinite(v) && v >= 1 ? Math.min(MAX_SURCHARGE, v) : 1;
+    }
+
+    // The one place a price is computed. Everything else calls this.
+    // Returns { standard, your, surcharge, frozen, units:[{n,standard,your}] }.
+    // Pure — no state writes, safe to call from a render loop.
+    function quote(id, count) {
+        count = Math.max(1, Math.floor(Number(count) || 1));
+        const b = BUILDINGS[id];
+        if (!b) return { standard: Infinity, your: Infinity, surcharge: 1, frozen: false, units: [] };
+
         const state = Game.getState();
         const owned = (state.buildings && state.buildings[id]) || 0;
-        // Prestige: Workforce Subsidy discount
-        const discount = (typeof Prestige !== 'undefined') ? Prestige.getWorkforceDiscount() : 0;
-        let total = 0;
+        const frozen = isToleranceFrozen();
+        const factor = surchargeFactor();
+        const keep = 1 - workforceDiscount();
+
+        let prevFactor = lastFactorCharged(id);
+        let standardTotal = 0, yourTotal = 0;
+        const units = [];
+
         for (let i = 0; i < count; i++) {
-            let unitCost = Math.floor(b.baseCost * Math.pow(1.15, owned + i));
-            if (discount > 0) unitCost = Math.floor(unitCost * (1 - discount));
-            total += unitCost;
+            const n = owned + i + 1;
+            const s = standardUnitPrice(id, n);
+
+            // delta cap — on the factor, never on the curve (see above)
+            const cap = Math.max(1, prevFactor * DELTA_CAP);
+            let f = Math.min(factor, cap);
+            if (!isFinite(f) || f < 1) f = 1;
+            prevFactor = f;
+
+            const sD = Math.floor(s * keep);
+            const pD = Math.max(sD, Math.floor(s * f * keep));
+            standardTotal += sD;
+            yourTotal += pD;
+            units.push({ n, standard: sD, your: pD, factor: f });
         }
-        return total;
+
+        return {
+            standard: standardTotal,
+            your: yourTotal,
+            surcharge: standardTotal > 0 ? yourTotal / standardTotal : 1,
+            factor: prevFactor,
+            frozen,
+            units,
+        };
+    }
+
+    // What the price WOULD be with no personalization — the struck-through
+    // number the UI renders next to the real one.
+    function getStandardCost(id, count) {
+        return quote(id, count).standard;
+    }
+
+    // What it costs YOU.
+    function getYourCost(id, count) {
+        return quote(id, count).your;
+    }
+
+    // Legacy name; four external call sites. Always the personalized price —
+    // it is what actually leaves your balance.
+    function getCost(id, count) {
+        return getYourCost(id, count || 1);
     }
 
     function getSingleCost(id) {
-        const b = BUILDINGS[id];
-        if (!b) return Infinity;
-        const state = Game.getState();
-        const owned = (state.buildings && state.buildings[id]) || 0;
-        let cost = Math.floor(b.baseCost * Math.pow(1.15, owned));
-        // Prestige: Workforce Subsidy discount
-        if (typeof Prestige !== 'undefined') {
-            const discount = Prestige.getWorkforceDiscount();
-            if (discount > 0) cost = Math.floor(cost * (1 - discount));
+        return getYourCost(id, 1);
+    }
+
+    function getStandardSingleCost(id) {
+        return getStandardCost(id, 1);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // HESITATION CAPTURE
+    //
+    // T is computed by attention.js from the median gap between a building
+    // BECOMING affordable and the player clicking buy. This module owns the
+    // affordable-flag half of that: it watches the balance and reports the
+    // moment each tier crosses into reach, then reports the buy with the
+    // elapsed gap attached.
+    //
+    // Reported twice on purpose: as an event (`buildingAffordable`, the
+    // codebase convention, always works) and as a direct call (used if
+    // attention.js exposes one). Nothing here reads T back — measuring and
+    // pricing stay on opposite sides of the seam.
+    // ═══════════════════════════════════════════════════════════
+
+    const _affordableSince = {};      // building id → ms timestamp it came into reach
+    let _lastAffordScan = 0;
+    const AFFORD_SCAN_MIN_MS = 250;
+
+    function scanAffordability(force) {
+        const now = Date.now();
+        if (!force) {
+            // A forced scan deliberately does NOT stamp the clock: it is
+            // out-of-band (init, or straight after a purchase), and stamping
+            // would blind the next quarter-second of ordinary scans.
+            if (now - _lastAffordScan < AFFORD_SCAN_MIN_MS) return;
+            _lastAffordScan = now;
         }
-        return cost;
+
+        const state = Game.getState();
+        const eu = Number(state.eu) || 0;
+
+        // Report the cheapest STANDARD price first. attention.js measures EU
+        // hoarding against it, and if nobody reports it, its fallback walks
+        // Buildings.getSingleCost() — personalized prices, which would make T
+        // an input to itself. Reporting the standard price breaks that loop
+        // before it can form. Standard prices never consult T.
+        let cheapest = Infinity;
+        for (const id of BUILDING_ORDER) {
+            const s = getStandardCost(id, 1);
+            if (isFinite(s) && s > 0 && s < cheapest) cheapest = s;
+        }
+        if (isFinite(cheapest)) attn(['reportCheapest', 'noteCheapest'], [cheapest]);
+
+        for (const id of BUILDING_ORDER) {
+            const cost = getYourCost(id, 1);
+            const affordable = isFinite(cost) && eu >= cost;
+            const had = Object.prototype.hasOwnProperty.call(_affordableSince, id);
+
+            if (affordable && !had) {
+                _affordableSince[id] = now;
+                Game.emit('buildingAffordable', { id, cost, at: now });
+                attn(['noteAffordable', 'recordAffordable', 'onAffordable'], [id, now]);
+            } else if (!affordable && had) {
+                delete _affordableSince[id];
+                attn(['noteUnaffordable', 'clearAffordable', 'onUnaffordable'], [id]);
+            }
+        }
+    }
+
+    // ms between "you could buy this" and "you bought it", or null if it was
+    // never flagged affordable (bought inside the same tick it came into reach).
+    function takeHesitation(id) {
+        if (!Object.prototype.hasOwnProperty.call(_affordableSince, id)) return null;
+        const ms = Date.now() - _affordableSince[id];
+        delete _affordableSince[id];
+        return ms >= 0 ? ms : null;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -453,28 +906,67 @@ const Buildings = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function purchase(id, count) {
-        count = count || 1;
-        const cost = getCost(id, count);
+        count = Math.max(1, Math.floor(Number(count) || 1));
+        const b = BUILDINGS[id];
+        if (!b) return false;
+
+        const q = quote(id, count);
+        const cost = q.your;
+        if (!isFinite(cost)) return false;
+
         if (!Currencies.spendEU(cost)) return false;
+
+        // Close attention.js's hesitation stopwatch. Must happen BEFORE
+        // notePurchase(), which clears the affordable flag the stopwatch is
+        // measured from — and only on a buy that actually went through, since
+        // a failed buy is not a decision the player made.
+        attn(['notePurchaseClick', 'noteBuyClick', 'onPurchaseClick'], [id]);
+        const hesitationMs = takeHesitation(id);
 
         const state = Game.getState();
         const buildings = { ...(state.buildings || {}) };
         const oldCount = buildings[id] || 0;
         buildings[id] = oldCount + count;
 
+        // Remember the surcharge factor actually charged on the last unit —
+        // the 1.35x delta cap ramps from what you were charged before.
+        const lastFactor = { ...(state.buildingLastFactor || {}) };
+        lastFactor[id] = q.factor;
+
         const cps = computeTotalCPS(buildings);
-        Game.setState({ buildings, totalBuildingsCPS: cps });
+        Game.setState({ buildings, totalBuildingsCPS: cps, buildingLastFactor: lastFactor });
+
+        // ── The two ex-golden-cookie counters ──
+        // gcaCollected: a Tolerance Freeze was actually cashed in — you answered
+        //   a Calibration Check and the surcharge was waived on this buy. That is
+        //   the whole reward model of pillar 6: the prize for paying attention is
+        //   temporary relief from being exploited.
+        // wrathSuffered: you bought at (near) the maximum surcharge with the
+        //   struck-through standard price sitting right next to it. Nothing was
+        //   taken from you that you did not agree to. That is worse.
+        if (q.frozen) {
+            Game.setState({ gcaCollected: (Game.getState().gcaCollected || 0) + 1 });
+        } else if (q.surcharge >= 1 + T_COEF * T_MAX * 0.9) {
+            Game.setState({ wrathSuffered: (Game.getState().wrathSuffered || 0) + 1 });
+        }
 
         // Narrator comment
-        const b = BUILDINGS[id];
-        if (b && b.purchaseLines) {
+        if (b.purchaseLines) {
             const line = b.purchaseLines[Math.floor(Math.random() * b.purchaseLines.length)];
             if (typeof Narrator !== 'undefined') Narrator.queueMessage(line);
         }
 
-        // Log
+        // Log  — 'BUILDING PURCHASED:' is manifest-coupled. Do not reword.
         if (typeof UI !== 'undefined') {
-            UI.logAction(`BUILDING PURCHASED: ${count}x ${b.name} (total: ${buildings[id]}, cost: ${cost} EU)`);
+            const surchargeNote = q.your > q.standard
+                ? `, standard: ${q.standard} EU, +${Math.round((q.surcharge - 1) * 100)}% personalized`
+                : '';
+            UI.logAction(`BUILDING PURCHASED: ${count}x ${b.name} (total: ${buildings[id]}, cost: ${cost} EU${surchargeNote})`);
+            // 'GOLDEN COMPLIANCE AWARD:' is manifest-coupled and survives the
+            // golden cookie it used to describe. The award is now the freeze.
+            if (q.frozen) {
+                UI.logAction(`GOLDEN COMPLIANCE AWARD: Tolerance Freeze honored — ${b.name} billed at standard ${q.standard} EU, surcharge waived`);
+            }
         }
 
         // Record purchase event for chart markers
@@ -484,8 +976,17 @@ const Buildings = (() => {
         if (evts.length > 500) evts.splice(0, evts.length - 500);
         Game.setState({ purchaseEvents: evts });
 
-        // Emit events
-        Game.emit('buildingPurchased', { id, count, total: buildings[id], cost });
+        // Emit events. hesitationMs / standard / surcharge feed attention.js's T.
+        const info = {
+            id, count, total: buildings[id], cost,
+            standard: q.standard, your: q.your, surcharge: q.surcharge,
+            frozen: q.frozen, hesitationMs,
+        };
+        Game.emit('buildingPurchased', info);
+        attn(['notePurchase', 'recordPurchase', 'onPurchase'], [info]);
+
+        // Balance dropped — anything still affordable is affordable from now.
+        scanAffordability(true);
 
         // Check milestones
         checkMilestones(id, oldCount, buildings[id]);
@@ -494,7 +995,7 @@ const Buildings = (() => {
     }
 
     // ═══════════════════════════════════════════════════════════
-    // CPS CALCULATION
+    // CPS CALCULATION — passive, unconditional. See the header.
     // ═══════════════════════════════════════════════════════════
 
     function computeTotalCPS(buildingsOverride, synergiesOverride) {
@@ -504,17 +1005,10 @@ const Buildings = (() => {
         let total = 0;
         for (const id of BUILDING_ORDER) {
             const count = buildings[id] || 0;
+            if (!count) continue;
             const b = BUILDINGS[id];
             if (!b) continue;
-            // Compute synergy multiplier for this building
-            let mult = 1;
-            for (const sId of SYNERGY_ORDER) {
-                const syn = SYNERGIES[sId];
-                if (syn.building === id && synergies[sId]) {
-                    mult *= syn.multiplier;
-                }
-            }
-            total += count * b.baseCPS * mult;
+            total += count * b.baseCPS * buildingMultiplier(id, synergies);
         }
         return total;
     }
@@ -532,6 +1026,7 @@ const Buildings = (() => {
 
     function tickGeneration() {
         sampleCPSHistory();
+        scanAffordability(false);
 
         const state = Game.getState();
         const cps = (state.totalBuildingsCPS || 0) * (state._gcaMultiplier || 1) * (state._prestigeMultiplier || 1);
@@ -623,6 +1118,12 @@ const Buildings = (() => {
         return phase >= 5 ? b.flavor.late : b.flavor.early;
     }
 
+    // The observational axis. Narration and display only — never a yield input.
+    function getBuildingAxis(id) {
+        const b = BUILDINGS[id];
+        return b ? b.axis : null;
+    }
+
     // ═══════════════════════════════════════════════════════════
     // MILESTONES — narrator reactions + ticker headlines
     // ═══════════════════════════════════════════════════════════
@@ -662,130 +1163,21 @@ const Buildings = (() => {
     }
 
     // ═══════════════════════════════════════════════════════════
-    // GOLDEN COMPLIANCE AWARDS / WRATH AUDITS
+    // THE CALIBRATION CHECK — seam only
+    //
+    // The Golden Compliance Award / Wrath Audit is gone: no spawn timer, no
+    // floating pickup, no despawn clock, no 50/50 punishment table. Ignoring
+    // the replacement costs nothing, ever — the consequence is retroactive and
+    // narrative (every ignored check is logged, and Phase 7 counts them back).
+    //
+    // The check itself — trigger, dialog, Tolerance Freeze, ignore-logging —
+    // lives in js/attention.js, which owns no DOM here. These two functions
+    // are the bridge, kept under their old names because external callers use
+    // them. They do nothing on their own.
+    //
+    // The narrator pools below survive as raw material for that module and for
+    // the wave-1D content pass. Nothing in this file plays them any more.
     // ═══════════════════════════════════════════════════════════
-
-    let gcaTimer = null;
-    let gcaElement = null;
-    let gcaDismissTimer = null;
-
-    // Phase 1-4 effects (always positive)
-    const GCA_EFFECTS = [
-        {
-            name: 'Compliance Bonus', desc: '7x EU/s for 60s',
-            apply: () => {
-                const state = Game.getState();
-                Game.setState({ _gcaMultiplier: (state._gcaMultiplier || 1) * 7 });
-                setTimeout(() => {
-                    const s = Game.getState();
-                    Game.setState({ _gcaMultiplier: Math.max(1, (s._gcaMultiplier || 7) / 7) });
-                }, 60000);
-            },
-        },
-        {
-            name: 'Click Surge', desc: '10x click value for 15s',
-            apply: () => {
-                const state = Game.getState();
-                Game.setState({ _gcaClickMultiplier: (state._gcaClickMultiplier || 1) * 10 });
-                setTimeout(() => {
-                    const s = Game.getState();
-                    Game.setState({ _gcaClickMultiplier: Math.max(1, (s._gcaClickMultiplier || 10) / 10) });
-                }, 15000);
-            },
-        },
-        {
-            name: 'Windfall', desc: 'Instant 60s of CPS',
-            apply: () => {
-                const cps = getTotalCPS();
-                const bonus = Math.floor(cps * 60);
-                if (bonus > 0) {
-                    const state = Game.getState();
-                    Game.setState({ eu: state.eu + bonus, lifetimeEU: state.lifetimeEU + bonus });
-                }
-            },
-        },
-        {
-            name: 'Audit Holiday', desc: 'No taxes or escrow for 60s',
-            apply: () => {
-                Game.setState({ _gcaAuditHoliday: true });
-                setTimeout(() => Game.setState({ _gcaAuditHoliday: false }), 60000);
-            },
-        },
-    ];
-
-    // Phase 5-6 effects (50/50 reward or punishment)
-    const WRATH_POSITIVE = [
-        {
-            name: 'Compliance Bonus (Weakened)', desc: '3x EU/s for 30s',
-            apply: () => {
-                const state = Game.getState();
-                Game.setState({ _gcaMultiplier: (state._gcaMultiplier || 1) * 3 });
-                setTimeout(() => {
-                    const s = Game.getState();
-                    Game.setState({ _gcaMultiplier: Math.max(1, (s._gcaMultiplier || 3) / 3) });
-                }, 30000);
-            },
-        },
-        {
-            name: 'Click Surge (Weakened)', desc: '5x click value for 10s',
-            apply: () => {
-                const state = Game.getState();
-                Game.setState({ _gcaClickMultiplier: (state._gcaClickMultiplier || 1) * 5 });
-                setTimeout(() => {
-                    const s = Game.getState();
-                    Game.setState({ _gcaClickMultiplier: Math.max(1, (s._gcaClickMultiplier || 5) / 5) });
-                }, 10000);
-            },
-        },
-        {
-            name: 'Windfall (Weakened)', desc: '30s of CPS',
-            apply: () => {
-                const cps = getTotalCPS();
-                const bonus = Math.floor(cps * 30);
-                if (bonus > 0) {
-                    const state = Game.getState();
-                    Game.setState({ eu: state.eu + bonus, lifetimeEU: state.lifetimeEU + bonus });
-                }
-            },
-        },
-        {
-            name: 'Audit Holiday (Short)', desc: 'No taxes for 30s',
-            apply: () => {
-                Game.setState({ _gcaAuditHoliday: true });
-                setTimeout(() => Game.setState({ _gcaAuditHoliday: false }), 30000);
-            },
-        },
-    ];
-
-    const WRATH_NEGATIVE = [
-        {
-            name: 'EU Seizure', desc: 'Lose 5% of current EU',
-            apply: () => {
-                const state = Game.getState();
-                const loss = Math.floor(state.eu * 0.05);
-                Game.setState({ eu: Math.max(0, state.eu - loss) });
-                if (typeof UI !== 'undefined') UI.spawnFloatingText(`-${Game.formatNumber(loss)} EU!`, document.getElementById('click-button'));
-            },
-        },
-        {
-            name: 'CPS Drought', desc: '0.5x production for 30s',
-            apply: () => {
-                const state = Game.getState();
-                Game.setState({ _gcaMultiplier: (state._gcaMultiplier || 1) * 0.5 });
-                setTimeout(() => {
-                    const s = Game.getState();
-                    Game.setState({ _gcaMultiplier: Math.max(1, (s._gcaMultiplier || 0.5) / 0.5) });
-                }, 30000);
-            },
-        },
-        {
-            name: 'Click Paralysis', desc: 'Clicks worth 0 EU for 10s',
-            apply: () => {
-                Game.setState({ _gcaClickMultiplier: 0 });
-                setTimeout(() => Game.setState({ _gcaClickMultiplier: 1 }), 10000);
-            },
-        },
-    ];
 
     const GCA_NARRATOR_POSITIVE = [
         "The program rewards compliance. Pavlov smiles from beyond the grave.",
@@ -801,120 +1193,42 @@ const Buildings = (() => {
         "The golden star was a red flag. Now you know.",
     ];
 
-    function scheduleGCA() {
-        // Random 2-5 minutes
-        const delay = (120 + Math.random() * 180) * 1000;
-        gcaTimer = setTimeout(spawnGCA, delay);
+    function triggerCalibrationCheck() {
+        return !!attn(['triggerCheck'], [], false);
     }
 
-    function spawnGCA() {
-        // Don't spawn if one is active
-        if (gcaElement) return;
-        // Don't spawn if no buildings
-        const state = Game.getState();
-        if ((state.totalBuildingsCPS || 0) <= 0) {
-            scheduleGCA();
-            return;
-        }
-
-        const phase = state.narratorPhase || 1;
-        const isWrath = phase >= 5;
-
-        gcaElement = document.createElement('div');
-        gcaElement.className = 'gca-floating' + (isWrath ? ' wrath' : '');
-        gcaElement.textContent = isWrath ? '💀' : '⭐';
-        gcaElement.title = isWrath ? 'Wrath Audit — Click at your own risk' : 'Golden Compliance Award — Click to collect';
-
-        // Random position
-        const maxX = Math.min(window.innerWidth - 60, 700);
-        const maxY = Math.min(window.innerHeight - 60, 500);
-        gcaElement.style.left = (40 + Math.random() * maxX) + 'px';
-        gcaElement.style.top = (60 + Math.random() * maxY) + 'px';
-
-        gcaElement.addEventListener('click', () => collectGCA(isWrath));
-        document.body.appendChild(gcaElement);
-
-        // Auto-dismiss after 12s
-        gcaDismissTimer = setTimeout(dismissGCA, 12000);
-
-        if (typeof UI !== 'undefined') {
-            UI.logAction(`GOLDEN COMPLIANCE AWARD: ${isWrath ? 'Wrath Audit' : 'Golden Star'} spawned`);
-        }
-        Game.emit('gcaSpawned', { isWrath });
+    function dismissCalibrationCheck() {
+        return !!attn(['dismissCheck'], [], false);
     }
 
-    function collectGCA(isWrath) {
-        if (!gcaElement) return;
-        dismissGCA();
-
-        const state = Game.getState();
-        Game.setState({ gcaCollected: (state.gcaCollected || 0) + 1 });
-
-        let effect;
-        let isNegative = false;
-
-        if (isWrath) {
-            // 50/50 positive or negative
-            if (Math.random() < 0.5) {
-                effect = WRATH_POSITIVE[Math.floor(Math.random() * WRATH_POSITIVE.length)];
-            } else {
-                effect = WRATH_NEGATIVE[Math.floor(Math.random() * WRATH_NEGATIVE.length)];
-                isNegative = true;
-                Game.setState({ wrathSuffered: (Game.getState().wrathSuffered || 0) + 1 });
-            }
-        } else {
-            effect = GCA_EFFECTS[Math.floor(Math.random() * GCA_EFFECTS.length)];
-        }
-
-        // Apply effect
-        effect.apply();
-
-        // Narrator comment
-        if (typeof Narrator !== 'undefined') {
-            const lines = isNegative ? GCA_NARRATOR_NEGATIVE : GCA_NARRATOR_POSITIVE;
-            Narrator.queueMessage(lines[Math.floor(Math.random() * lines.length)]);
-        }
-
-        // Log
-        if (typeof UI !== 'undefined') {
-            UI.logAction(`GOLDEN COMPLIANCE AWARD: ${effect.name} — ${effect.desc}${isNegative ? ' (WRATH)' : ''}`);
-            // Floating text
-            const btn = document.getElementById('click-button');
-            if (btn) {
-                UI.spawnFloatingText(isNegative ? `💀 ${effect.name}` : `⭐ ${effect.name}`, btn);
-            }
-        }
-
-        Game.emit('gcaCollected', { effect: effect.name, isWrath, isNegative });
-
-        // Schedule next
-        scheduleGCA();
-    }
-
-    function dismissGCA() {
-        if (gcaDismissTimer) { clearTimeout(gcaDismissTimer); gcaDismissTimer = null; }
-        if (gcaElement) { gcaElement.remove(); gcaElement = null; }
-    }
-
-    // Programmatic trigger for testing
-    function triggerGCA() {
-        spawnGCA();
-    }
+    // Back-compat aliases. Same seam, old names.
+    const triggerGCA = triggerCalibrationCheck;
+    const dismissGCA = dismissCalibrationCheck;
 
     // ═══════════════════════════════════════════════════════════
     // INIT
     // ═══════════════════════════════════════════════════════════
 
-    function init() {
+    function recompute() {
         const state = Game.getState();
-        // Ensure buildings obj exists
         if (!state.buildings) Game.setState({ buildings: {} });
-        // Recalc CPS from loaded state
-        const cps = computeTotalCPS();
-        Game.setState({ totalBuildingsCPS: cps });
+        Game.setState({ totalBuildingsCPS: computeTotalCPS() });
+        scanAffordability(true);
+    }
 
-        // Start GCA spawn timer
-        scheduleGCA();
+    function init() {
+        recompute();
+
+        // index.html runs the module inits BEFORE Game.startSession(), which is
+        // what calls load(). So the CPS computed above is derived from
+        // defaultState(), not from the player's save. Wave 0 added `saveReady`
+        // for exactly this — recompute once the real state is in place.
+        if (typeof Game.on === 'function') {
+            Game.on('saveReady', recompute);
+            // A click can push the balance over a threshold between ticks; the
+            // hesitation clock has to start then, not up to a second later.
+            Game.on('click', () => scanAffordability(false));
+        }
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -923,24 +1237,39 @@ const Buildings = (() => {
 
     return {
         init,
+        recompute,
         BUILDINGS,
         BUILDING_ORDER,
         SYNERGIES,
         SYNERGY_ORDER,
+        // pricing — getCost/getSingleCost are YOUR price; the *Standard*
+        // pair is the struck-through comparison the UI renders beside it.
         getCost,
         getSingleCost,
+        getYourCost,
+        getStandardCost,
+        getStandardSingleCost,
+        quote,
+        getT,
+        isToleranceFrozen,
         purchase,
         purchaseSynergy,
         getBuildingMultiplier,
         getSynergyState,
+        synergyStatus,
+        getSynergyLockReason,
         computeTotalCPS,
         getTotalCPS,
         tickGeneration,
         getBuildingFlavor,
-        triggerGCA,
-        scheduleGCA,
-        dismissGCA,
+        getBuildingAxis,
         getCPSBreakdown,
-        sampleCPSHistory,
+        // calibration-check seam (attention.js owns the behaviour)
+        triggerCalibrationCheck,
+        dismissCalibrationCheck,
+        triggerGCA,
+        dismissGCA,
+        GCA_NARRATOR_POSITIVE,
+        GCA_NARRATOR_NEGATIVE,
     };
 })();

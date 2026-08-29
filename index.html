@@ -22,14 +22,6 @@
                 <span class="ticker-sep">|</span>
                 <span class="ticker-item ticker-eps" id="ticker-eps" title="EU per second — Passive income from workforce"><span class="ticker-label">EU/s</span> <span class="ticker-val" id="eps-value">0</span></span>
                 <span class="ticker-sep">|</span>
-                <span class="ticker-item" id="ticker-st" title="Satisfaction Tokens — Converted from EU at unfavorable rates"><span class="ticker-label">ST</span> <span class="ticker-val">0</span></span>
-                <span class="ticker-sep">|</span>
-                <span class="ticker-item" id="ticker-cc" title="Compliance Credits — Premium currency, converted from ST"><span class="ticker-label">CC</span> <span class="ticker-val">0</span></span>
-                <span class="ticker-sep">|</span>
-                <span class="ticker-item" id="ticker-db" title="Doubloons — Pirate currency, converted from CC (subject to Crown seizure)"><span class="ticker-label">DB</span> <span class="ticker-val">0</span></span>
-                <span class="ticker-sep">|</span>
-                <span class="ticker-item" id="ticker-tk" title="Tickets — Final currency tier, used for stock market trading"><span class="ticker-label">TK</span> <span class="ticker-val">0</span></span>
-                <span class="ticker-sep">|</span>
                 <span class="ticker-item ticker-yrs" id="ticker-yrs" title="Years Liquidated — Life years exchanged for Engagement Units"><span class="ticker-label">YRS</span> <span class="ticker-val">0</span></span>
                 <span class="ticker-sep">|</span>
                 <span class="ticker-item ticker-streak" id="ticker-streak" title="Streak Days — Consecutive daily visits"><span class="ticker-label">DAYS</span> <span class="ticker-val" id="streak-count">0</span></span>
@@ -57,7 +49,7 @@
             <button class="tab-button" data-tab="upgrades" title="Purchase upgrades and activate system diagnostics">🧬 Conditioning</button>
             <button class="tab-button" data-tab="stuff" title="View your tchotchke collection and inventory of nothing">🗄️ Holdings</button>
             <button class="tab-button" data-tab="log" title="Complete surveillance log of all your actions">👁️ Dossier</button>
-            <button class="tab-button" data-tab="prestige" title="Protocol Ascension — Reset for permanent power">⚡ Ascension</button>
+            <button class="tab-button" data-tab="prestige" title="Handover — succession without loss. Nothing is reset.">⇥ Handover</button>
         </div>
 
         <!-- Tab Content -->
@@ -107,27 +99,13 @@
 
             <!-- Market Tab -->
             <div class="tab-pane" data-tab="market">
-                <!-- All Currencies — single compact row -->
+                <!-- The only currency. The four tiers above it (ST / CC / Doubloons /
+                     Tickets) and the exchange that produced them were cut by the design
+                     panel — see ECONOMY_REDESIGN.md §8 and the header of js/currencies.js. -->
                 <div class="currency-panel currency-panel-compact">
-                    <div class="currency-box driftable" title="Engagement Units — Primary currency earned by clicking. Convert to ST at unfavorable rates.">
+                    <div class="currency-box driftable" title="Engagement Units — the only currency. Earned by clicking and by your workforce.">
                         <div class="currency-label corruptible">EU</div>
                         <div class="currency-value" id="eu-display">0</div>
-                    </div>
-                    <div class="currency-box driftable" title="Satisfaction Tokens — Converted from EU at 7:1. Convert to CC at even worse rates.">
-                        <div class="currency-label corruptible">ST</div>
-                        <div class="currency-value" id="st-display">0</div>
-                    </div>
-                    <div class="currency-box driftable" title="Compliance Credits — Premium currency, converted from ST at 13:1.">
-                        <div class="currency-label corruptible">CC</div>
-                        <div class="currency-value" id="cc-display">0</div>
-                    </div>
-                    <div class="currency-box driftable pirate-box" title="Doubloons — Pirate currency, converted from CC. Subject to Crown seizure.">
-                        <div class="currency-label corruptible">☠️ DB</div>
-                        <div class="currency-value pirate-value" id="db-display">0</div>
-                    </div>
-                    <div class="currency-box driftable pirate-box" title="Tickets — Final currency tier. Used for stock market trading.">
-                        <div class="currency-label corruptible">🎫 TK</div>
-                        <div class="currency-value pirate-value" id="tk-display">0</div>
                     </div>
                 </div>
 
@@ -135,16 +113,13 @@
                 <div class="topup-bar">
                     <div class="topup-label corruptible">Mandatory Contributions</div>
                     <div class="topup-buttons">
-                        <button class="btn-topup" id="topup-exchange" title="Convert currencies at dynamic exchange rates">💱 Exchange</button>
-                        <button class="btn-topup" id="topup-trade" title="Buy and sell crypto with Tickets on the stock market">📈 Trade</button>
+                        <button class="btn-topup" id="topup-exchange" title="Convert Engagement Units into a virtual crypto portfolio at rates personalized to you">💱 Exchange</button>
+                        <button class="btn-topup" id="topup-trade" title="Buy and sell crypto with Engagement Units on the stock market">📈 Trade</button>
                         <button class="btn-topup" id="topup-appraise" title="Calculate your Human Capital Index and liquidate years">💀 Appraise</button>
                         <button class="btn-topup btn-interrogate" id="topup-interrogate" title="Query live external APIs for real-world data">🧠 Interrogate</button>
                         <button class="btn-topup btn-synch" id="topup-synch" title="Run the Synchronicity Engine — manufactured correlations between real-world events and your behavior">🔮 Synchronize</button>
                     </div>
                 </div>
-
-                <!-- Rate Charts -->
-                <div id="rate-charts" class="rate-charts"></div>
             </div>
 
             <!-- Log Tab -->
@@ -158,8 +133,12 @@
                 </div>
             </div>
 
-            <!-- Prestige / Ascension Tab -->
-            <div class="tab-pane" data-tab="prestige" id="prestige-pane"></div>
+            <!-- Handover Tab (built entirely by js/handover.js render()).
+                 data-tab stays "prestige": features.js notification dots,
+                 ui.js validTabs, the persisted state.activeTab and the test
+                 suite all key off that string. Only the pane id and the
+                 visible label moved to the new name. -->
+            <div class="tab-pane" data-tab="prestige" id="handover-pane"></div>
 
             <!-- Stuff Tab -->
             <div class="tab-pane" data-tab="stuff">
@@ -255,12 +234,13 @@
     <script src="js/gates.js"></script>
     <script src="js/lifecycle.js"></script>
     <script src="js/surface.js"></script>
+    <script src="js/attention.js"></script>
     <script src="js/sounds.js"></script>
     <script src="js/narrator.js"></script>
     <script src="js/currencies.js"></script>
     <script src="js/mechanics.js"></script>
     <script src="js/buildings.js"></script>
-    <script src="js/prestige.js"></script>
+    <script src="js/handover.js"></script>
     <script src="js/transmissions.js"></script>
     <script src="js/chat.js"></script>
     <script src="js/gacha.js"></script>
@@ -296,6 +276,14 @@
             Narrator.init();
             Currencies.init();
             Mechanics.init();
+
+            // Attention — tolerance scalar T, non-punitive fidelity, the
+            // Calibration Check. MUST init before Buildings: buildings.js asks
+            // it for T on every price it quotes, and a missing/uninitialized
+            // Attention fails open to T=0 (standard price), which would quietly
+            // switch personalized pricing off instead of erroring.
+            if (typeof Attention !== 'undefined') Attention.init();
+
             Buildings.init();
             Transmissions.init();
             DeadInternetChat.init();

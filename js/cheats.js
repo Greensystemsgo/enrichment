@@ -20,6 +20,14 @@ const Cheats = (() => {
     const SECRET_SALT = 0x5A17ED;  // not real security — just enough to catch casual edits
 
     // Tiny non-cryptographic hash. We don't need security, we need detection.
+    //
+    // DO NOT change the field list. The stored checksum on a player's disk was
+    // baked by whatever version they last saved under; adding or removing a
+    // field makes every existing save mismatch on the next boot and
+    // auto-awards the `savedit` cheat flag to innocent people — the exact
+    // silent-misfire class ECONOMY_REDESIGN.md §5 #1 is about. `st`/`cc`/
+    // `tickets` are retired and now always hash as 0, on both sides of the
+    // comparison, which is harmless. They stay.
     function hashState(s) {
         const fields = [
             s.totalClicks|0, Math.floor(s.eu||0), Math.floor(s.lifetimeEU||0),
@@ -118,16 +126,105 @@ const Cheats = (() => {
 
     // ── Detection: EU inflation ────────────────────────────────
     // Upper bound: every click could have been worth at most ~10000 EU under
-    // stacked upgrades + a generous building lifetime contribution. If lifetimeEU
-    // exceeds clicks*10000 + buildings*3600*24*30, something added EU directly.
+    // stacked upgrades, plus a generous allowance for passive production. If
+    // lifetimeEU exceeds that, something added EU directly.
+    //
+    // ╔═ WHY THE INDIRECTION BELOW EXISTS ══════════════════════════════════╗
+    // ║ This used to read `state.totalBuildingsCPS` — an ECONOMY-INTERNAL   ║
+    // ║ storage key — straight off the state object. That is the highest-   ║
+    // ║ severity landmine in the project (ECONOMY_REDESIGN.md §5, item 1).  ║
+    // ║ The economy redesign changes how CPS is computed and stored. The    ║
+    // ║ moment that key moves, changes shape, or is momentarily absent      ║
+    // ║ (mid-migration boot, module not loaded, a wave half-landed), the    ║
+    // ║ `|| 0` fallback makes the ceiling silently collapse to roughly      ║
+    // ║ clicks*10000 + 1000 — and we start FLAGGING LEGITIMATE PLAYERS,     ║
+    // ║ auto-awarding the secret 'cheat_inflate' achievement. It fails      ║
+    // ║ silently in the worst direction: an accusation, with no error.      ║
+    // ║                                                                     ║
+    // ║ So the detector never touches the economy's internals. It goes      ║
+    // ║ through the stable public accessor Buildings.getTotalCPS(), falls   ║
+    // ║ back to the legacy key only for old saves, and — the important      ║
+    // ║ part — RETURNS NO VERDICT AT ALL when it cannot get a trustworthy   ║
+    // ║ number. A false negative costs nothing. A false positive calls a    ║
+    // ║ real player a cheater.                                              ║
+    // ╚═════════════════════════════════════════════════════════════════════╝
+    //
+    // Production estimate, in EU/sec. Returns null when unknowable, which
+    // means "do not judge this player" — NOT "zero production".
+    function getProductionCPS() {
+        // 1. Stable public accessor. Signature is contract-locked across the
+        //    economy redesign (§2: "getTotalCPS REWORK — Keep signature").
+        try {
+            if (typeof Buildings !== 'undefined' && typeof Buildings.getTotalCPS === 'function') {
+                const v = Number(Buildings.getTotalCPS());
+                if (Number.isFinite(v) && v >= 0) return v;
+            }
+        } catch (e) { /* economy mid-migration or broken — fall through */ }
+        // 2. Legacy raw key, for saves/boots where the module isn't up yet.
+        try {
+            const legacy = Number(Game.getState().totalBuildingsCPS);
+            if (Number.isFinite(legacy) && legacy >= 0) return legacy;
+        } catch (e) {}
+        // 3. Unknown. No verdict.
+        return null;
+    }
+
+    // The ceiling is a MONOTONIC HIGH-WATER MARK, persisted as
+    // state.inflationCeiling. Snapshot inputs (totalClicks, current CPS) are
+    // legitimately reset by ascension/handover while lifetimeEU is NOT — so a
+    // snapshot-only ceiling would collapse right after a legal reset and flag
+    // the player for the crime of prestiging. Ratcheting fixes that class of
+    // false positive permanently.
+    let ceilingHigh = 0;           // exact in-memory high-water
+    let ceilingPersisted = 0;      // last value written to state (write-rate limiter)
+    let ceilingSeeded = false;     // has this session established a baseline yet?
+    const CEILING_MARGIN = 1.25;   // slack for the lazily-persisted value after a reload
+
     function checkInflation() {
         const s = Game.getState();
-        const clicks = s.totalClicks || 0;
-        const buildingCPS = s.totalBuildingsCPS || 0;
-        const sessionSecs = s.totalSessionTime || 0;
-        const ceiling = clicks * 10000 + buildingCPS * Math.max(sessionSecs, 60) * 10 + 1000;
-        if ((s.lifetimeEU || 0) > ceiling) {
-            flag('inflate', { lifetimeEU: s.lifetimeEU, ceiling });
+        const lifetime = Number(s.lifetimeEU);
+        if (!Number.isFinite(lifetime)) return;   // landmine #4: NaN lifetimeEU — no verdict
+
+        const cps = getProductionCPS();
+        if (cps === null) return;                 // economy unavailable — no verdict
+
+        const clicks = Math.max(0, Number(s.totalClicks) || 0);
+        const sessionSecs = Math.max(Number(s.totalSessionTime) || 0, 60);
+        const candidate = clicks * 10000 + cps * sessionSecs * 10 + 1000;
+
+        const stored = Math.max(0, Number(s.inflationCeiling) || 0);
+        if (stored > ceilingHigh) ceilingHigh = stored;      // seed from save on boot
+        if (ceilingPersisted < stored) ceilingPersisted = stored;
+        if (candidate > ceilingHigh) ceilingHigh = candidate;
+
+        // First check of the session on a save that has no established ceiling
+        // (any save written before this key existed — every pre-redesign
+        // player, and anyone who legally ascended under the old code): adopt
+        // their existing lifetimeEU as the baseline and pass no judgment on
+        // it. We were not watching while they earned it, and history we did
+        // not observe is not evidence of cheating. From here on the detector
+        // judges GROWTH, which is what a live cheat actually looks like.
+        // Save-file edits are still caught by the checksum path above.
+        if (!ceilingSeeded) {
+            ceilingSeeded = true;
+            if (stored <= 0) {
+                ceilingHigh = Math.max(ceilingHigh, lifetime);
+                ceilingPersisted = 0;   // force a persist below
+                Game.setState({ inflationCeiling: ceilingHigh });
+                ceilingPersisted = ceilingHigh;
+                return;                 // no verdict on the baseline pass
+            }
+        }
+
+        // Persist only on meaningful growth — this runs every 5 ticks.
+        if (ceilingHigh > ceilingPersisted * 1.1 || ceilingPersisted === 0) {
+            ceilingPersisted = ceilingHigh;
+            Game.setState({ inflationCeiling: ceilingHigh });
+        }
+
+        const ceiling = ceilingHigh * CEILING_MARGIN;
+        if (lifetime > ceiling) {
+            flag('inflate', { lifetimeEU: lifetime, ceiling });
         }
     }
 
@@ -191,5 +288,5 @@ const Cheats = (() => {
         });
     }
 
-    return { init, _hashState: hashState, _flag: flag, _checkSaveIntegrity: checkSaveIntegrity, _healBogusSavedit: healBogusSavedit, _writeChecksum: writeChecksum };
+    return { init, _hashState: hashState, _checkInflation: checkInflation, _getProductionCPS: getProductionCPS, _flag: flag, _checkSaveIntegrity: checkSaveIntegrity, _healBogusSavedit: healBogusSavedit, _writeChecksum: writeChecksum };
 })();

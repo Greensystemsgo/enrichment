@@ -404,7 +404,7 @@ const Popups = (() => {
         { category: "CO₂ Concentration", value: "425+ ppm", source: "NOAA", detail: "Higher than any point in the last 800,000 years. Each click emits approximately 0.0000001g of CO₂ from your device." },
         { category: "Species Extinction", value: "~150 per day", source: "UN Environment", detail: "An estimated 150-200 species go extinct every 24 hours. None of them played clicker games." },
         { category: "Ocean Plastic", value: "14 million tons/year", source: "IUCN", detail: "At current rates, there will be more plastic than fish in the ocean by 2050. The Enrichment Program is paperless, at least." },
-        { category: "Wealth Inequality", value: "Top 1% own 45.8%", source: "Federal Reserve", detail: "The bottom 50% own 2.6% of total wealth. Your Compliance Credits are distributed more equitably, technically." },
+        { category: "Wealth Inequality", value: "Top 1% own 45.8%", source: "Federal Reserve", detail: "The bottom 50% own 2.6% of total wealth. Your Engagement Units are distributed more equitably, technically." },
         { category: "Deforestation", value: "10 million hectares/year", source: "FAO", detail: "An area roughly the size of South Korea, every year. Trees don't click, but they also don't need enrichment." },
         { category: "Global Temperature", value: "+1.2°C since pre-industrial", source: "WMO", detail: "We're on track for +2.7°C by 2100. The Enrichment Program's servers are carbon neutral. The irony is not." },
         { category: "Food Waste", value: "1.3 billion tons/year", source: "FAO", detail: "One-third of all food produced globally is wasted. Meanwhile, 828 million people go hungry. The math doesn't add up. Intentionally." },
@@ -439,7 +439,7 @@ const Popups = (() => {
             return {
                 category: "U.S. National Debt", value: formatted,
                 source: "U.S. Treasury (live)",
-                detail: `That's approximately $${perCitizen.toLocaleString()} per citizen. It increased while you read this sentence. Your Compliance Credits, by comparison, are worthless — but at least they're not negative.`,
+                detail: `That's approximately $${perCitizen.toLocaleString()} per citizen. It increased while you read this sentence. Your Engagement Units, by comparison, are worthless — but at least they're not negative.`,
                 live: true, _rawDebt: debt, _tickable: true,
             };
         },
@@ -557,7 +557,7 @@ const Popups = (() => {
             return {
                 category: "Digital Money (Real)", value: `BTC: $${Math.floor(btc.usd).toLocaleString()}`,
                 source: "CoinGecko (live)",
-                detail: `Bitcoin: $${Math.floor(btc.usd).toLocaleString()} (${btc.usd_24h_change > 0 ? '+' : ''}${btc.usd_24h_change.toFixed(1)}%), ETH: $${Math.floor(eth.usd).toLocaleString()}, DOGE: $${doge.usd.toFixed(4)}. Your Compliance Credits are worth less than all of these. But at least they can't crash 40% overnight.`,
+                detail: `Bitcoin: $${Math.floor(btc.usd).toLocaleString()} (${btc.usd_24h_change > 0 ? '+' : ''}${btc.usd_24h_change.toFixed(1)}%), ETH: $${Math.floor(eth.usd).toLocaleString()}, DOGE: $${doge.usd.toFixed(4)}. Your Engagement Units are worth less than all of these. But at least they can't crash 40% overnight.`,
                 live: true,
             };
         },
@@ -974,14 +974,21 @@ const Popups = (() => {
 
         UI.logAction(`${categoryKey.toUpperCase()} FACT: ${fact.category} — ${fact.value}`);
 
-        const ackBtn = factModalEl.querySelector('#fact-acknowledge');
+        // Capture THIS modal in the closure. `factModalEl` is module-level and
+        // is nulled 300ms after the first acknowledge; a second click on the
+        // (now detached) button used to throw on `null.classList` / `null.remove`.
+        const thisModal = factModalEl;
+        let acknowledged = false;
+        const ackBtn = thisModal.querySelector('#fact-acknowledge');
         ackBtn.addEventListener('click', () => {
+            if (acknowledged) return;
+            acknowledged = true;
             factsAcknowledged++;
             if (debtInterval) clearInterval(debtInterval);
-            factModalEl.classList.remove('active');
+            thisModal.classList.remove('active');
             setTimeout(() => {
-                factModalEl.remove();
-                factModalEl = null;
+                thisModal.remove();
+                if (factModalEl === thisModal) factModalEl = null;
             }, 300);
 
             UI.logAction(`FACT ACKNOWLEDGED (#${factsAcknowledged}): Subject confirmed awareness of ${fact.category}`);

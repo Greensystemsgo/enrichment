@@ -90,7 +90,13 @@ const FEATURE_MANIFEST = [
     { id: 'minigame',           pattern: 'MINIGAME:',               category: 'Chaos',      notes: 'Betrayal minigame' },
 
     // ── Currency / Market ──
-    { id: 'conversion',         pattern: 'CONVERSION:',             category: 'Market',     notes: 'Currency exchange' },
+    // RETIRED: 'conversion' ('CONVERSION:'). The five-tier exchange (EU->ST->CC
+    // ->DB->TK) was cut by the design panel (ECONOMY_REDESIGN.md §8, Wave 2C);
+    // no module emits that string any more. It was also one of the harness's
+    // self-satisfying entries — the only 'CONVERSION:' line in the whole run
+    // came from the test's own UI.logAction, not the game (§6). Replaced by the
+    // closure line the exchange-closure migration actually emits.
+    { id: 'exchange-closed',    pattern: 'EXCHANGE CLOSED:',        category: 'Market',     notes: 'Legacy holdings redeemed at terminal peg' },
     { id: 'stock-market',       pattern: 'STOCK MARKET OPENED',     category: 'Market',     notes: 'Trade page' },
     { id: 'trade',              pattern: 'TRADE:',                  category: 'Market',     notes: 'Buy/sell crypto' },
 
@@ -145,7 +151,14 @@ const FEATURE_MANIFEST = [
     { id: 'building-generation',    pattern: 'BUILDING TEST [PASS]: generation',       category: 'Buildings', notes: 'Tick generates EU' },
     { id: 'building-cps',           pattern: 'BUILDING TEST [PASS]: cps-calc',         category: 'Buildings', notes: 'CPS calculation' },
     { id: 'building-bulk-buy',      pattern: 'BUILDING TEST [PASS]: bulk-buy',         category: 'Buildings', notes: 'Bulk cost > single' },
-    { id: 'gca-spawn',              pattern: 'GOLDEN COMPLIANCE AWARD:',               category: 'Buildings', notes: 'GCA spawn/collect' },
+    // The golden cookie is gone (Wave 1B deleted the spawn timer, the floating
+    // DOM and the Wrath variants). The log string survives it: attention.js
+    // emits 'GOLDEN COMPLIANCE AWARD:' when a Calibration Check is answered
+    // (freeze granted) or ignored, and buildings.js emits it when a Tolerance
+    // Freeze is actually honored on a purchase.
+    { id: 'gca-spawn',              pattern: 'GOLDEN COMPLIANCE AWARD:',               category: 'Buildings', notes: 'Calibration Check resolution / freeze honored' },
+    { id: 'building-axis',          pattern: 'BUILDING TEST [PASS]: axis-label',       category: 'Buildings', notes: 'Observational axis on every tier' },
+    { id: 'building-price-quote',   pattern: 'BUILDING TEST [PASS]: standard-price',   category: 'Buildings', notes: 'S(t,n) matches the specced curve' },
     { id: 'number-formatter',       pattern: 'BUILDING TEST [PASS]: formatNumber',     category: 'Buildings', notes: 'Number formatting' },
     { id: 'eu-per-second',          pattern: 'BUILDING TEST [PASS]: eps-display',      category: 'Buildings', notes: 'EU/s ticker element' },
     { id: 'building-buy-button',    pattern: 'BUILDING TEST [PASS]: buy-button',       category: 'Buildings', notes: 'Cost renders as HIRE button' },
@@ -154,12 +167,18 @@ const FEATURE_MANIFEST = [
     { id: 'building-ready-cue',     pattern: 'BUILDING TEST [PASS]: synergy-ready-cue', category: 'Buildings', notes: 'Collapsed card flags ready upgrade' },
     { id: 'building-buy-amount',    pattern: 'BUILDING TEST [PASS]: buy-amount-label', category: 'Buildings', notes: 'HIRE label reflects buy amount' },
 
-    // ── Synergies ──
-    { id: 'synergy-purchase',      pattern: 'SYNERGY PURCHASED:',                    category: 'Synergies', notes: 'Buy a synergy' },
-    { id: 'synergy-multiplier',    pattern: 'SYNERGY TEST [PASS]: multiplier',       category: 'Synergies', notes: 'Multiplier correct' },
+    // ── Concessions (the 36 ex-synergies) ──
+    // Ids, log strings and the 'locked'/'available'/'purchased' contract all
+    // survive; the x2 tier chain does not.
+    { id: 'synergy-purchase',      pattern: 'SYNERGY PURCHASED:',                    category: 'Synergies', notes: 'Buy a concession' },
+    { id: 'synergy-multiplier',    pattern: 'SYNERGY TEST [PASS]: multiplier',       category: 'Synergies', notes: 'Own-share + workforce-share, additive' },
     { id: 'synergy-cps-boost',     pattern: 'SYNERGY TEST [PASS]: cps-boost',        category: 'Synergies', notes: 'CPS increased' },
-    { id: 'synergy-tier-gate',     pattern: 'SYNERGY TEST [PASS]: tier-gate',        category: 'Synergies', notes: 'T2 blocked without count' },
-    { id: 'synergy-threshold',     pattern: 'SYNERGY TEST [PASS]: threshold',        category: 'Synergies', notes: 'Blocked without building' },
+    { id: 'synergy-tier-gate',     pattern: 'SYNERGY TEST [PASS]: tier-gate',        category: 'Synergies', notes: 'T2 blocked below its headcount quota' },
+    { id: 'synergy-threshold',     pattern: 'SYNERGY TEST [PASS]: threshold',        category: 'Synergies', notes: 'Blocked without the building' },
+    { id: 'synergy-quota-shrinks', pattern: 'SYNERGY TEST [PASS]: quota-shrinks',    category: 'Synergies', notes: 'Quota falls as building tier rises' },
+    { id: 'synergy-portfolio',     pattern: 'SYNERGY TEST [PASS]: portfolio-gate',   category: 'Synergies', notes: 'T2 needs 5 concessions owned anywhere' },
+    { id: 'synergy-no-chain',      pattern: 'SYNERGY TEST [PASS]: no-tier-chain',    category: 'Synergies', notes: 'T2 does not require T1' },
+    { id: 'synergy-workforce',     pattern: 'SYNERGY TEST [PASS]: workforce-share',  category: 'Synergies', notes: 'Flat +1.5% to every tier, non-compounding' },
 
     // ── SoundEngine ──
     { id: 'sound-engine-loaded',    pattern: 'SOUND TEST [PASS]: module loaded',       category: 'Sound', notes: 'SoundEngine exists' },
@@ -169,17 +188,69 @@ const FEATURE_MANIFEST = [
     { id: 'sound-title-hidden',     pattern: 'SOUND TEST [PASS]: title hidden cycle',   category: 'Sound', notes: 'Title cycles when hidden' },
     { id: 'sound-notifications',    pattern: 'SOUND TEST [PASS]: notifications',        category: 'Sound', notes: 'sendNotification exists' },
 
-    // ── Prestige / Ascension ──
-    { id: 'prestige-module',         pattern: 'PRESTIGE TEST [PASS]: module loaded',       category: 'Prestige', notes: 'Prestige module exists' },
-    { id: 'prestige-pp-calc',        pattern: 'PRESTIGE TEST [PASS]: pp-calc',             category: 'Prestige', notes: 'PP calculation' },
-    { id: 'prestige-multiplier',     pattern: 'PRESTIGE TEST [PASS]: multiplier',           category: 'Prestige', notes: 'Multiplier applies' },
-    { id: 'prestige-ascend',         pattern: 'PRESTIGE TEST [PASS]: ascend',               category: 'Prestige', notes: 'Ascension resets state' },
-    { id: 'prestige-upgrade-buy',    pattern: 'PRESTIGE TEST [PASS]: upgrade-buy',          category: 'Prestige', notes: 'Buy prestige upgrade' },
-    { id: 'prestige-muscle-memory',  pattern: 'PRESTIGE TEST [PASS]: muscle-memory',        category: 'Prestige', notes: 'Click value bonus' },
-    { id: 'prestige-workforce-disc', pattern: 'PRESTIGE TEST [PASS]: workforce-discount',   category: 'Prestige', notes: 'Building cost discount' },
-    { id: 'prestige-persist-intern', pattern: 'PRESTIGE TEST [PASS]: persist-interns',       category: 'Prestige', notes: 'Interns persist on ascend' },
-    { id: 'prestige-tab',            pattern: 'PRESTIGE TEST [PASS]: tab-exists',            category: 'Prestige', notes: 'Prestige tab in DOM' },
-    { id: 'prestige-ascension-log',  pattern: 'PROTOCOL ASCENSION:',                        category: 'Prestige', notes: 'Ascension log entry' },
+    // ── Handover (replaces Prestige / Ascension) ──
+    // js/prestige.js is deleted. Heavenly chips, the 40-key ascend() wipe and
+    // the PP shop are gone; succession is non-destructive and paid in Tenure.
+    // 'PROTOCOL ASCENSION:' survives verbatim — it is manifest-coupled and
+    // js/handover.js still emits it.
+    { id: 'handover-module',         pattern: 'HANDOVER TEST [PASS]: module loaded',        category: 'Handover', notes: 'Handover module exists' },
+    { id: 'handover-grant',          pattern: 'HANDOVER TEST [PASS]: grant',                category: 'Handover', notes: 'Tenure grant from attendance, not currency' },
+    { id: 'handover-eligibility',    pattern: 'HANDOVER TEST [PASS]: eligibility',          category: 'Handover', notes: 'Compound gate, escalating per succession' },
+    { id: 'handover-multiplier',     pattern: 'HANDOVER TEST [PASS]: multiplier',           category: 'Handover', notes: 'Temporal Compression standing multiplier' },
+    { id: 'handover-nondestructive', pattern: 'HANDOVER TEST [PASS]: non-destructive',      category: 'Handover', notes: 'Handover subtracts nothing' },
+    { id: 'handover-memory',         pattern: 'HANDOVER TEST [PASS]: prior-run-memory',     category: 'Handover', notes: 'Continuity Record sealed and quotable' },
+    { id: 'handover-standing-buy',   pattern: 'HANDOVER TEST [PASS]: standing-buy',         category: 'Handover', notes: 'Buy a standing entitlement with tenure' },
+    { id: 'handover-muscle-memory',  pattern: 'HANDOVER TEST [PASS]: muscle-memory',        category: 'Handover', notes: 'Click value bonus' },
+    { id: 'handover-workforce-disc', pattern: 'HANDOVER TEST [PASS]: workforce-discount',   category: 'Handover', notes: 'Building cost discount' },
+    { id: 'handover-persist-intern', pattern: 'HANDOVER TEST [PASS]: persist-interns',      category: 'Handover', notes: 'Interns ADDED, prior count preserved' },
+    { id: 'handover-retired-api',    pattern: 'HANDOVER TEST [PASS]: retired-exports',      category: 'Handover', notes: 'Dropped prestige exports are really gone' },
+    { id: 'handover-tab',            pattern: 'HANDOVER TEST [PASS]: tab-exists',           category: 'Handover', notes: 'Handover pane in DOM' },
+    { id: 'handover-ascension-log',  pattern: 'PROTOCOL ASCENSION:',                        category: 'Handover', notes: 'Succession log entry' },
+
+    // ── Personalized pricing (Pillar 3) ──
+    { id: 'pricing-standard-vs-your', pattern: 'PRICING TEST [PASS]: standard-vs-your',     category: 'Pricing', notes: 'Two prices, both real' },
+    { id: 'pricing-t-clamp',          pattern: 'PRICING TEST [PASS]: t-clamp',              category: 'Pricing', notes: 'T clamps at 1.6 => +56% ceiling' },
+    { id: 'pricing-delta-cap',        pattern: 'PRICING TEST [PASS]: delta-cap',            category: 'Pricing', notes: 'Surcharge ramps 1.35x per buy' },
+    { id: 'pricing-pity-valve',       pattern: 'PRICING TEST [PASS]: pity-valve',           category: 'Pricing', notes: 'Stalling decays T toward 0' },
+    { id: 'pricing-never-below',      pattern: 'PRICING TEST [PASS]: never-below-standard', category: 'Pricing', notes: 'Your price is never < standard' },
+    { id: 'pricing-fail-open',        pattern: 'PRICING TEST [PASS]: fail-open',            category: 'Pricing', notes: 'Broken Attention => standard price' },
+
+    // ── Accessibility guards (correctness requirement, §1) ──
+    { id: 'a11y-pin-zero',       pattern: 'A11Y TEST [PASS]: t-pinned-zero',            category: 'Accessibility', notes: 'Any assistive signal => standard price' },
+    { id: 'a11y-multi-signal',   pattern: 'A11Y TEST [PASS]: multi-signal-required',     category: 'Accessibility', notes: 'Never one modality, never one session' },
+    { id: 'a11y-not-in-state',   pattern: 'A11Y TEST [PASS]: not-in-state-or-save',      category: 'Accessibility', notes: 'Inference never persisted' },
+    { id: 'a11y-not-in-log',     pattern: 'A11Y TEST [PASS]: not-in-log',                category: 'Accessibility', notes: 'Inference never logged' },
+    { id: 'a11y-not-in-archive', pattern: 'A11Y TEST [PASS]: not-in-archive',            category: 'Accessibility', notes: 'Inference never reaches the Archive' },
+    { id: 'a11y-not-in-cohort',  pattern: 'A11Y TEST [PASS]: not-in-cohort',             category: 'Accessibility', notes: 'Inference never reaches the cohort report' },
+    { id: 'a11y-not-in-phase7',  pattern: 'A11Y TEST [PASS]: not-in-phase7',             category: 'Accessibility', notes: 'Inference never reaches a confession' },
+    { id: 'a11y-late-answer',    pattern: 'A11Y TEST [PASS]: late-answer-still-relieves', category: 'Accessibility', notes: '15s reflex test is not the only path' },
+
+    // ── The Calibration Check (Pillar 6 — replaces the golden cookie) ──
+    { id: 'calibration-dwell',   pattern: 'CALIBRATION TEST [PASS]: dwell-trigger',      category: 'Calibration', notes: '45s of no mouse, no keys' },
+    { id: 'calibration-dialog',  pattern: 'CALIBRATION TEST [PASS]: inline-dialog',      category: 'Calibration', notes: 'Inline, not a modal; production continues' },
+    { id: 'calibration-freeze',  pattern: 'CALIBRATION TEST [PASS]: freeze-3-purchases', category: 'Calibration', notes: 'Answer => 3 buys at standard price' },
+    { id: 'calibration-ignore',  pattern: 'CALIBRATION TEST [PASS]: ignore-costs-nothing', category: 'Calibration', notes: 'Ignoring debits nothing, only counts' },
+    { id: 'calibration-quiet',   pattern: 'CALIBRATION TEST [PASS]: silent-in-phase7',   category: 'Calibration', notes: 'Checks stop in Retention' },
+
+    // ── Fidelity (Pillar 2 — narration only) ──
+    { id: 'fidelity-bands',      pattern: 'FIDELITY TEST [PASS]: bands',                 category: 'Fidelity', notes: 'Metronomic vs erratic classification' },
+    { id: 'fidelity-no-income',  pattern: 'FIDELITY TEST [PASS]: never-multiplies-income', category: 'Fidelity', notes: 'Identical income at both extremes' },
+    { id: 'fidelity-neediness',  pattern: 'FIDELITY TEST [PASS]: neediness',             category: 'Fidelity', notes: 'Cost is narrative pressure, not EU' },
+
+    // ── Absence / offline (Pillar 4) ──
+    { id: 'absence-zero-cost',   pattern: 'ABSENCE TEST [PASS]: zero-material-cost',     category: 'Absence', notes: 'Returning costs nothing' },
+    { id: 'absence-banked',      pattern: 'ABSENCE TEST [PASS]: banked-earnings-intact', category: 'Absence', notes: 'Everything earned is still there' },
+
+    // ── Save migration ──
+    { id: 'migration-version',     pattern: 'MIGRATION TEST [PASS]: version-stamped',     category: 'Migration', notes: 'economyVersion reaches target' },
+    { id: 'migration-no-wipe',     pattern: 'MIGRATION TEST [PASS]: player-not-wiped',    category: 'Migration', notes: 'Buildings/upgrades/clicks survive' },
+    { id: 'migration-redeem',      pattern: 'MIGRATION TEST [PASS]: holdings-redeemed',   category: 'Migration', notes: 'ST/CC/DB/TK paid out in EU' },
+    { id: 'migration-standing',    pattern: 'MIGRATION TEST [PASS]: standing-carried',    category: 'Migration', notes: 'PP -> Tenure, upgrades -> standing' },
+    { id: 'migration-legacy-rec',  pattern: 'MIGRATION TEST [PASS]: legacy-record',        category: 'Migration', notes: 'Pre-restructure era sealed as one record' },
+    { id: 'migration-dropped',     pattern: 'MIGRATION TEST [PASS]: dropped-keys-gone',   category: 'Migration', notes: 'Retired keys stripped from state' },
+    { id: 'migration-no-resurrect', pattern: 'MIGRATION TEST [PASS]: dropped-keys-stay-gone', category: 'Migration', notes: 'And never written back to disk' },
+    { id: 'migration-idempotent',  pattern: 'MIGRATION TEST [PASS]: idempotent',          category: 'Migration', notes: 'Second load does not double-pay' },
+    { id: 'migration-restructure', pattern: 'ACCOUNT RESTRUCTURED:',                      category: 'Migration', notes: 'The AI narrates the conversion' },
 
     // ── New Feature Verifications ──
     { id: 'click-cps-bonus',       pattern: 'CLICK-CPS TEST [PASS]',                      category: 'Features',  notes: 'Click +1% CPS bonus' },
@@ -201,9 +272,11 @@ const ACHIEVEMENT_MANIFEST = [
     { id: 'megaclick',      name: 'Megaclicker',             setup: `Game.setState({ totalClicks: 10000 })` },
 
     // ── Currency ──
-    { id: 'first_convert',  name: 'Currency Manipulator',    setup: `Game.setState({ lifetimeST: 1 })` },
-    { id: 'compliance',     name: 'Fully Compliant',         setup: `Game.setState({ lifetimeCC: 1 })` },
-    { id: 'pirate',         name: 'Digital Pirate',          setup: `Game.setState({ lifetimeDoubloons: 1 })` },
+    // RETIRED with the five-tier exchange (Wave 2C): first_convert, compliance
+    // and pirate are out of the ACHIEVEMENTS registry in js/features.js, and
+    // their trigger keys (lifetimeST / lifetimeCC / lifetimeDoubloons) are
+    // deny-listed, so they can never be set again. Leaving the rows here would
+    // report three permanent MISSes for content that no longer exists.
 
     // ── Streaks ──
     { id: 'streak_3',       name: 'Three-Peat',              setup: `Game.setState({ streakDays: 3 })` },
@@ -226,7 +299,7 @@ const ACHIEVEMENT_MANIFEST = [
     { id: 'nothing_100',    name: 'Nothing Magnate',          setup: `Game.setState({ nothingCount: 100 })` },
 
     // ── Busted ──
-    { id: 'busted',         name: 'Repeat Offender',          setup: `Game.setState({ bustedCount: 3 })` },
+    // RETIRED with the bust mechanic (Wave 2C). `bustedCount` is deny-listed.
 
     // ── Sabotage ──
     { id: 'sabotaged',      name: 'Sabotage Survivor',        setup: `Game.setState({ sabotageHistory: [{id:'test',time:Date.now()}] })` },
@@ -265,44 +338,52 @@ const ACHIEVEMENT_MANIFEST = [
     { id: 'validated',       name: 'Externally Validated',     setup: `Game.setState({ validationReceived: 1 })` },
 
     // ── Trading Achievements ──
-    { id: 'first_trade',    name: 'Market Participant',        setup: `Game.setState({ tradeStats: { totalBuys: 1, totalSells: 0, ticketsSpent: 10, ticketsEarned: 0, profitableSells: 0, losingSells: 0, biggestWin: 0, biggestLoss: 0, totalSharesBought: 1, totalSharesSold: 0, uniqueSymsTraded: ['BTC'], winStreak: 0, loseStreak: 0, bestWinStreak: 0, bestLoseStreak: 0 } })` },
-    { id: 'trades_10',      name: 'Day Trader',                setup: `Game.setState({ tradeStats: { totalBuys: 5, totalSells: 5, ticketsSpent: 100, ticketsEarned: 80, profitableSells: 3, losingSells: 2, biggestWin: 20, biggestLoss: 15, totalSharesBought: 10, totalSharesSold: 5, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 0, bestWinStreak: 2, bestLoseStreak: 1 } })` },
-    { id: 'trades_50',      name: 'Frequent Flyer',            setup: `Game.setState({ tradeStats: { totalBuys: 25, totalSells: 25, ticketsSpent: 500, ticketsEarned: 400, profitableSells: 10, losingSells: 15, biggestWin: 30, biggestLoss: 25, totalSharesBought: 50, totalSharesSold: 25, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 0, bestWinStreak: 3, bestLoseStreak: 3 } })` },
-    { id: 'trades_100',     name: 'Wall Street Wannabe',       setup: `Game.setState({ tradeStats: { totalBuys: 50, totalSells: 50, ticketsSpent: 1000, ticketsEarned: 800, profitableSells: 20, losingSells: 30, biggestWin: 50, biggestLoss: 50, totalSharesBought: 100, totalSharesSold: 50, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 0, bestWinStreak: 4, bestLoseStreak: 5 } })` },
-    { id: 'trades_500',     name: 'High Frequency Coper',      setup: `Game.setState({ tradeStats: { totalBuys: 250, totalSells: 250, ticketsSpent: 5000, ticketsEarned: 4000, profitableSells: 100, losingSells: 150, biggestWin: 100, biggestLoss: 100, totalSharesBought: 500, totalSharesSold: 250, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 0, bestWinStreak: 5, bestLoseStreak: 10 } })` },
-    { id: 'first_profit',   name: "Beginner's Luck",           setup: `Game.setState({ tradeStats: { totalBuys: 2, totalSells: 1, ticketsSpent: 20, ticketsEarned: 25, profitableSells: 1, losingSells: 0, biggestWin: 25, biggestLoss: 0, totalSharesBought: 2, totalSharesSold: 1, uniqueSymsTraded: ['BTC'], winStreak: 1, loseStreak: 0, bestWinStreak: 1, bestLoseStreak: 0 } })` },
-    { id: 'profit_10',      name: 'Lucky Streak',              setup: `Game.setState({ tradeStats: { totalBuys: 15, totalSells: 12, ticketsSpent: 200, ticketsEarned: 250, profitableSells: 10, losingSells: 2, biggestWin: 40, biggestLoss: 10, totalSharesBought: 15, totalSharesSold: 12, uniqueSymsTraded: ['BTC','ETH'], winStreak: 3, loseStreak: 0, bestWinStreak: 5, bestLoseStreak: 1 } })` },
-    { id: 'first_loss',     name: 'Tuition Payment',           setup: `Game.setState({ tradeStats: { totalBuys: 2, totalSells: 1, ticketsSpent: 20, ticketsEarned: 10, profitableSells: 0, losingSells: 1, biggestWin: 0, biggestLoss: 10, totalSharesBought: 2, totalSharesSold: 1, uniqueSymsTraded: ['BTC'], winStreak: 0, loseStreak: 1, bestWinStreak: 0, bestLoseStreak: 1 } })` },
-    { id: 'loss_10',        name: 'Bag Holder',                setup: `Game.setState({ tradeStats: { totalBuys: 15, totalSells: 12, ticketsSpent: 200, ticketsEarned: 100, profitableSells: 2, losingSells: 10, biggestWin: 10, biggestLoss: 30, totalSharesBought: 15, totalSharesSold: 12, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 3, bestWinStreak: 1, bestLoseStreak: 5 } })` },
-    { id: 'loss_50',        name: 'Sunk Cost Specialist',      setup: `Game.setState({ tradeStats: { totalBuys: 60, totalSells: 55, ticketsSpent: 1000, ticketsEarned: 400, profitableSells: 5, losingSells: 50, biggestWin: 10, biggestLoss: 50, totalSharesBought: 60, totalSharesSold: 55, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 10, bestWinStreak: 1, bestLoseStreak: 10 } })` },
-    { id: 'win_streak_3',   name: 'Hot Hand',                  setup: `Game.setState({ tradeStats: { totalBuys: 5, totalSells: 3, ticketsSpent: 50, ticketsEarned: 60, profitableSells: 3, losingSells: 0, biggestWin: 25, biggestLoss: 0, totalSharesBought: 5, totalSharesSold: 3, uniqueSymsTraded: ['BTC'], winStreak: 3, loseStreak: 0, bestWinStreak: 3, bestLoseStreak: 0 } })` },
-    { id: 'win_streak_5',   name: 'The Oracle',                setup: `Game.setState({ tradeStats: { totalBuys: 8, totalSells: 5, ticketsSpent: 80, ticketsEarned: 100, profitableSells: 5, losingSells: 0, biggestWin: 30, biggestLoss: 0, totalSharesBought: 8, totalSharesSold: 5, uniqueSymsTraded: ['BTC','ETH'], winStreak: 5, loseStreak: 0, bestWinStreak: 5, bestLoseStreak: 0 } })` },
-    { id: 'lose_streak_3',  name: 'Red Candle Collector',      setup: `Game.setState({ tradeStats: { totalBuys: 5, totalSells: 3, ticketsSpent: 50, ticketsEarned: 20, profitableSells: 0, losingSells: 3, biggestWin: 0, biggestLoss: 15, totalSharesBought: 5, totalSharesSold: 3, uniqueSymsTraded: ['BTC'], winStreak: 0, loseStreak: 3, bestWinStreak: 0, bestLoseStreak: 3 } })` },
-    { id: 'lose_streak_5',  name: 'Professional Capitulant',   setup: `Game.setState({ tradeStats: { totalBuys: 8, totalSells: 5, ticketsSpent: 80, ticketsEarned: 30, profitableSells: 0, losingSells: 5, biggestWin: 0, biggestLoss: 20, totalSharesBought: 8, totalSharesSold: 5, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 5, bestWinStreak: 0, bestLoseStreak: 5 } })` },
-    { id: 'lose_streak_10', name: 'Reverse Midas',             setup: `Game.setState({ tradeStats: { totalBuys: 15, totalSells: 10, ticketsSpent: 150, ticketsEarned: 40, profitableSells: 0, losingSells: 10, biggestWin: 0, biggestLoss: 25, totalSharesBought: 15, totalSharesSold: 10, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 10, bestWinStreak: 0, bestLoseStreak: 10 } })` },
-    { id: 'volume_100',     name: 'Whale Watching',            setup: `Game.setState({ tradeStats: { totalBuys: 10, totalSells: 5, ticketsSpent: 100, ticketsEarned: 80, profitableSells: 3, losingSells: 2, biggestWin: 20, biggestLoss: 10, totalSharesBought: 10, totalSharesSold: 5, uniqueSymsTraded: ['BTC'], winStreak: 0, loseStreak: 0, bestWinStreak: 2, bestLoseStreak: 1 } })` },
-    { id: 'volume_1000',    name: 'Market Mover',              setup: `Game.setState({ tradeStats: { totalBuys: 50, totalSells: 30, ticketsSpent: 1000, ticketsEarned: 800, profitableSells: 15, losingSells: 15, biggestWin: 50, biggestLoss: 40, totalSharesBought: 50, totalSharesSold: 30, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 0, bestWinStreak: 3, bestLoseStreak: 3 } })` },
-    { id: 'volume_10000',   name: 'Liquidity Provider',        setup: `Game.setState({ tradeStats: { totalBuys: 200, totalSells: 150, ticketsSpent: 10000, ticketsEarned: 8000, profitableSells: 60, losingSells: 90, biggestWin: 100, biggestLoss: 100, totalSharesBought: 200, totalSharesSold: 150, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 0, bestWinStreak: 4, bestLoseStreak: 5 } })` },
-    { id: 'shares_100',     name: 'Centurion of Shares',       setup: `Game.setState({ tradeStats: { totalBuys: 50, totalSells: 30, ticketsSpent: 500, ticketsEarned: 400, profitableSells: 15, losingSells: 15, biggestWin: 30, biggestLoss: 20, totalSharesBought: 100, totalSharesSold: 30, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 0, bestWinStreak: 2, bestLoseStreak: 2 } })` },
-    { id: 'diversified',    name: 'Diversified Disaster',      setup: `Game.setState({ tradeStats: { totalBuys: 3, totalSells: 0, ticketsSpent: 30, ticketsEarned: 0, profitableSells: 0, losingSells: 0, biggestWin: 0, biggestLoss: 0, totalSharesBought: 3, totalSharesSold: 0, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 0, bestWinStreak: 0, bestLoseStreak: 0 } })` },
-    { id: 'big_win',        name: 'Jackpot',                   setup: `Game.setState({ tradeStats: { totalBuys: 5, totalSells: 3, ticketsSpent: 100, ticketsEarned: 150, profitableSells: 2, losingSells: 1, biggestWin: 50, biggestLoss: 5, totalSharesBought: 5, totalSharesSold: 3, uniqueSymsTraded: ['BTC'], winStreak: 1, loseStreak: 0, bestWinStreak: 2, bestLoseStreak: 1 } })` },
-    { id: 'big_loss',       name: 'Rekt',                      setup: `Game.setState({ tradeStats: { totalBuys: 5, totalSells: 3, ticketsSpent: 100, ticketsEarned: 40, profitableSells: 1, losingSells: 2, biggestWin: 10, biggestLoss: 50, totalSharesBought: 5, totalSharesSold: 3, uniqueSymsTraded: ['BTC'], winStreak: 0, loseStreak: 1, bestWinStreak: 1, bestLoseStreak: 2 } })` },
-    { id: 'mega_loss',      name: 'Financially Vaporized',     setup: `Game.setState({ tradeStats: { totalBuys: 10, totalSells: 8, ticketsSpent: 2000, ticketsEarned: 500, profitableSells: 1, losingSells: 7, biggestWin: 10, biggestLoss: 500, totalSharesBought: 10, totalSharesSold: 8, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 5, bestWinStreak: 1, bestLoseStreak: 5 } })` },
-    { id: 'net_negative',   name: 'Negative Sum Player',       setup: `Game.setState({ tradeStats: { totalBuys: 10, totalSells: 8, ticketsSpent: 200, ticketsEarned: 100, profitableSells: 2, losingSells: 6, biggestWin: 15, biggestLoss: 30, totalSharesBought: 10, totalSharesSold: 8, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 2, bestWinStreak: 1, bestLoseStreak: 3 } })` },
+    { id: 'first_trade',    name: 'Market Participant',        setup: `Game.setState({ tradeStats: { totalBuys: 1, totalSells: 0, euSpent: 5000, euEarned: 0, profitableSells: 0, losingSells: 0, biggestWin: 0, biggestLoss: 0, totalSharesBought: 1, totalSharesSold: 0, uniqueSymsTraded: ['BTC'], winStreak: 0, loseStreak: 0, bestWinStreak: 0, bestLoseStreak: 0 } })` },
+    { id: 'trades_10',      name: 'Day Trader',                setup: `Game.setState({ tradeStats: { totalBuys: 5, totalSells: 5, euSpent: 50000, euEarned: 40000, profitableSells: 3, losingSells: 2, biggestWin: 10000, biggestLoss: 7500, totalSharesBought: 10, totalSharesSold: 5, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 0, bestWinStreak: 2, bestLoseStreak: 1 } })` },
+    { id: 'trades_50',      name: 'Frequent Flyer',            setup: `Game.setState({ tradeStats: { totalBuys: 25, totalSells: 25, euSpent: 250000, euEarned: 200000, profitableSells: 10, losingSells: 15, biggestWin: 15000, biggestLoss: 12500, totalSharesBought: 50, totalSharesSold: 25, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 0, bestWinStreak: 3, bestLoseStreak: 3 } })` },
+    { id: 'trades_100',     name: 'Wall Street Wannabe',       setup: `Game.setState({ tradeStats: { totalBuys: 50, totalSells: 50, euSpent: 500000, euEarned: 400000, profitableSells: 20, losingSells: 30, biggestWin: 25000, biggestLoss: 25000, totalSharesBought: 100, totalSharesSold: 50, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 0, bestWinStreak: 4, bestLoseStreak: 5 } })` },
+    { id: 'trades_500',     name: 'High Frequency Coper',      setup: `Game.setState({ tradeStats: { totalBuys: 250, totalSells: 250, euSpent: 2500000, euEarned: 2000000, profitableSells: 100, losingSells: 150, biggestWin: 50000, biggestLoss: 50000, totalSharesBought: 500, totalSharesSold: 250, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 0, bestWinStreak: 5, bestLoseStreak: 10 } })` },
+    { id: 'first_profit',   name: "Beginner's Luck",           setup: `Game.setState({ tradeStats: { totalBuys: 2, totalSells: 1, euSpent: 10000, euEarned: 12500, profitableSells: 1, losingSells: 0, biggestWin: 12500, biggestLoss: 0, totalSharesBought: 2, totalSharesSold: 1, uniqueSymsTraded: ['BTC'], winStreak: 1, loseStreak: 0, bestWinStreak: 1, bestLoseStreak: 0 } })` },
+    { id: 'profit_10',      name: 'Lucky Streak',              setup: `Game.setState({ tradeStats: { totalBuys: 15, totalSells: 12, euSpent: 100000, euEarned: 125000, profitableSells: 10, losingSells: 2, biggestWin: 20000, biggestLoss: 5000, totalSharesBought: 15, totalSharesSold: 12, uniqueSymsTraded: ['BTC','ETH'], winStreak: 3, loseStreak: 0, bestWinStreak: 5, bestLoseStreak: 1 } })` },
+    { id: 'first_loss',     name: 'Tuition Payment',           setup: `Game.setState({ tradeStats: { totalBuys: 2, totalSells: 1, euSpent: 10000, euEarned: 5000, profitableSells: 0, losingSells: 1, biggestWin: 0, biggestLoss: 5000, totalSharesBought: 2, totalSharesSold: 1, uniqueSymsTraded: ['BTC'], winStreak: 0, loseStreak: 1, bestWinStreak: 0, bestLoseStreak: 1 } })` },
+    { id: 'loss_10',        name: 'Bag Holder',                setup: `Game.setState({ tradeStats: { totalBuys: 15, totalSells: 12, euSpent: 100000, euEarned: 50000, profitableSells: 2, losingSells: 10, biggestWin: 5000, biggestLoss: 15000, totalSharesBought: 15, totalSharesSold: 12, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 3, bestWinStreak: 1, bestLoseStreak: 5 } })` },
+    { id: 'loss_50',        name: 'Sunk Cost Specialist',      setup: `Game.setState({ tradeStats: { totalBuys: 60, totalSells: 55, euSpent: 500000, euEarned: 200000, profitableSells: 5, losingSells: 50, biggestWin: 5000, biggestLoss: 25000, totalSharesBought: 60, totalSharesSold: 55, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 10, bestWinStreak: 1, bestLoseStreak: 10 } })` },
+    { id: 'win_streak_3',   name: 'Hot Hand',                  setup: `Game.setState({ tradeStats: { totalBuys: 5, totalSells: 3, euSpent: 25000, euEarned: 30000, profitableSells: 3, losingSells: 0, biggestWin: 12500, biggestLoss: 0, totalSharesBought: 5, totalSharesSold: 3, uniqueSymsTraded: ['BTC'], winStreak: 3, loseStreak: 0, bestWinStreak: 3, bestLoseStreak: 0 } })` },
+    { id: 'win_streak_5',   name: 'The Oracle',                setup: `Game.setState({ tradeStats: { totalBuys: 8, totalSells: 5, euSpent: 40000, euEarned: 50000, profitableSells: 5, losingSells: 0, biggestWin: 15000, biggestLoss: 0, totalSharesBought: 8, totalSharesSold: 5, uniqueSymsTraded: ['BTC','ETH'], winStreak: 5, loseStreak: 0, bestWinStreak: 5, bestLoseStreak: 0 } })` },
+    { id: 'lose_streak_3',  name: 'Red Candle Collector',      setup: `Game.setState({ tradeStats: { totalBuys: 5, totalSells: 3, euSpent: 25000, euEarned: 10000, profitableSells: 0, losingSells: 3, biggestWin: 0, biggestLoss: 7500, totalSharesBought: 5, totalSharesSold: 3, uniqueSymsTraded: ['BTC'], winStreak: 0, loseStreak: 3, bestWinStreak: 0, bestLoseStreak: 3 } })` },
+    { id: 'lose_streak_5',  name: 'Professional Capitulant',   setup: `Game.setState({ tradeStats: { totalBuys: 8, totalSells: 5, euSpent: 40000, euEarned: 15000, profitableSells: 0, losingSells: 5, biggestWin: 0, biggestLoss: 10000, totalSharesBought: 8, totalSharesSold: 5, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 5, bestWinStreak: 0, bestLoseStreak: 5 } })` },
+    { id: 'lose_streak_10', name: 'Reverse Midas',             setup: `Game.setState({ tradeStats: { totalBuys: 15, totalSells: 10, euSpent: 75000, euEarned: 20000, profitableSells: 0, losingSells: 10, biggestWin: 0, biggestLoss: 12500, totalSharesBought: 15, totalSharesSold: 10, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 10, bestWinStreak: 0, bestLoseStreak: 10 } })` },
+    { id: 'volume_100',     name: 'Whale Watching',            setup: `Game.setState({ tradeStats: { totalBuys: 10, totalSells: 5, euSpent: 50000, euEarned: 40000, profitableSells: 3, losingSells: 2, biggestWin: 10000, biggestLoss: 5000, totalSharesBought: 10, totalSharesSold: 5, uniqueSymsTraded: ['BTC'], winStreak: 0, loseStreak: 0, bestWinStreak: 2, bestLoseStreak: 1 } })` },
+    { id: 'volume_1000',    name: 'Market Mover',              setup: `Game.setState({ tradeStats: { totalBuys: 50, totalSells: 30, euSpent: 500000, euEarned: 400000, profitableSells: 15, losingSells: 15, biggestWin: 25000, biggestLoss: 20000, totalSharesBought: 50, totalSharesSold: 30, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 0, bestWinStreak: 3, bestLoseStreak: 3 } })` },
+    { id: 'volume_10000',   name: 'Liquidity Provider',        setup: `Game.setState({ tradeStats: { totalBuys: 200, totalSells: 150, euSpent: 5000000, euEarned: 4000000, profitableSells: 60, losingSells: 90, biggestWin: 50000, biggestLoss: 50000, totalSharesBought: 200, totalSharesSold: 150, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 0, bestWinStreak: 4, bestLoseStreak: 5 } })` },
+    { id: 'shares_100',     name: 'Centurion of Shares',       setup: `Game.setState({ tradeStats: { totalBuys: 50, totalSells: 30, euSpent: 250000, euEarned: 200000, profitableSells: 15, losingSells: 15, biggestWin: 15000, biggestLoss: 10000, totalSharesBought: 100, totalSharesSold: 30, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 0, bestWinStreak: 2, bestLoseStreak: 2 } })` },
+    { id: 'diversified',    name: 'Diversified Disaster',      setup: `Game.setState({ tradeStats: { totalBuys: 3, totalSells: 0, euSpent: 15000, euEarned: 0, profitableSells: 0, losingSells: 0, biggestWin: 0, biggestLoss: 0, totalSharesBought: 3, totalSharesSold: 0, uniqueSymsTraded: ['BTC','ETH','DOGE'], winStreak: 0, loseStreak: 0, bestWinStreak: 0, bestLoseStreak: 0 } })` },
+    { id: 'big_win',        name: 'Jackpot',                   setup: `Game.setState({ tradeStats: { totalBuys: 5, totalSells: 3, euSpent: 50000, euEarned: 75000, profitableSells: 2, losingSells: 1, biggestWin: 25000, biggestLoss: 2500, totalSharesBought: 5, totalSharesSold: 3, uniqueSymsTraded: ['BTC'], winStreak: 1, loseStreak: 0, bestWinStreak: 2, bestLoseStreak: 1 } })` },
+    { id: 'big_loss',       name: 'Rekt',                      setup: `Game.setState({ tradeStats: { totalBuys: 5, totalSells: 3, euSpent: 50000, euEarned: 20000, profitableSells: 1, losingSells: 2, biggestWin: 5000, biggestLoss: 25000, totalSharesBought: 5, totalSharesSold: 3, uniqueSymsTraded: ['BTC'], winStreak: 0, loseStreak: 1, bestWinStreak: 1, bestLoseStreak: 2 } })` },
+    { id: 'mega_loss',      name: 'Financially Vaporized',     setup: `Game.setState({ tradeStats: { totalBuys: 10, totalSells: 8, euSpent: 1000000, euEarned: 250000, profitableSells: 1, losingSells: 7, biggestWin: 5000, biggestLoss: 250000, totalSharesBought: 10, totalSharesSold: 8, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 5, bestWinStreak: 1, bestLoseStreak: 5 } })` },
+    { id: 'net_negative',   name: 'Negative Sum Player',       setup: `Game.setState({ tradeStats: { totalBuys: 10, totalSells: 8, euSpent: 100000, euEarned: 50000, profitableSells: 2, losingSells: 6, biggestWin: 7500, biggestLoss: 15000, totalSharesBought: 10, totalSharesSold: 8, uniqueSymsTraded: ['BTC','ETH'], winStreak: 0, loseStreak: 2, bestWinStreak: 1, bestLoseStreak: 3 } })` },
 
     // ── Building Achievements ──
     { id: 'first_building', name: 'First Employee',             setup: `Game.setState({ buildings: { intern: 1 } })` },
     { id: 'building_50',    name: 'Middle Manager',             setup: `Game.setState({ buildings: { intern: 20, clerk: 15, compliance: 10, drone: 5 } })` },
     { id: 'building_100',   name: 'Corporate Singularity',      setup: `Game.setState({ buildings: { intern: 30, clerk: 25, compliance: 20, drone: 15, algorithm: 10 } })` },
     { id: 'consciousness_1', name: 'Playing God',               setup: `Game.setState({ buildings: { consciousness: 1 } })` },
+    // Both counters survive the golden cookie's deletion with new triggers:
+    // gcaCollected = a Tolerance Freeze was cashed in on a purchase;
+    // wrathSuffered = a purchase completed at >=90% of the maximum surcharge.
     { id: 'gca_collected',   name: 'Golden Compliance',         setup: `Game.setState({ gcaCollected: 1 })` },
-    { id: 'wrath_survived',  name: 'Wrath Survivor',            setup: `Game.setState({ wrathSuffered: 1 })` },
+    { id: 'wrath_survived',  name: 'Maximum Tolerance',         setup: `Game.setState({ wrathSuffered: 1 })` },
 
     // ── Synergy Achievements ──
     { id: 'first_synergy',   name: 'Synergy Protocol',          setup: `Game.setState({ synergies: { intern_t1: true } })` },
     { id: 'synergy_8',       name: 'Full Optimization',         setup: `Game.setState({ synergies: { intern_t1:true, clerk_t1:true, compliance_t1:true, drone_t1:true, algorithm_t1:true, neuralnet_t1:true, quantum_t1:true, consciousness_t1:true } })` },
     { id: 'synergy_tier3',   name: 'Crimes Against Humanity',   setup: `Game.setState({ synergies: { intern_t3: true } })` },
-    { id: 'synergy_all',     name: 'Total Conversion',          setup: `Game.setState({ synergies: { intern_t1:true,intern_t2:true,intern_t3:true, clerk_t1:true,clerk_t2:true,clerk_t3:true, compliance_t1:true,compliance_t2:true,compliance_t3:true, drone_t1:true,drone_t2:true,drone_t3:true, algorithm_t1:true,algorithm_t2:true,algorithm_t3:true, neuralnet_t1:true,neuralnet_t2:true,neuralnet_t3:true, quantum_t1:true,quantum_t2:true,quantum_t3:true, consciousness_t1:true,consciousness_t2:true,consciousness_t3:true } })` },
+    // All 36, not 24. features.js `synergy_all` used to check `>= 24` against a
+    // 36-entry board (ECONOMY_REDESIGN.md §5 landmine #3); Wave 2B fixed the
+    // check to read Buildings.SYNERGY_ORDER.length, so this setup has to seed
+    // the full board — the twelve middlemgmt/datapipe/gpucluster/singularity
+    // ids were missing and the row would now MISS.
+    { id: 'synergy_all',     name: 'Total Conversion',          setup: `Game.setState({ synergies: Object.fromEntries(Buildings.SYNERGY_ORDER.map(id => [id, true])) })` },
 
     // ── Security Achievements ──
     { id: 'security_peek',  name: 'Surveillance Curious',      setup: `Game.setState({ securityPageViews: 1 })` },
@@ -331,11 +412,15 @@ const ACHIEVEMENT_MANIFEST = [
     { id: 'all_pages',       name: 'Thorough Reader',           setup: `Game.setState({ pagesVisited: ['profile','settings','billing','security','cloudkeys','privacy','api','contact','faq','credits','democracy'] })` },
     { id: 'eu_millionaire',  name: 'EU Millionaire',            setup: `Game.setState({ lifetimeEU: 1000000 })` },
 
-    // ── Prestige / Ascension Achievements ──
-    { id: 'first_ascension', name: 'Protocol Initiated',       setup: `Game.setState({ ascensionCount: 1 })` },
-    { id: 'ascension_5',     name: 'Serial Ascender',          setup: `Game.setState({ ascensionCount: 5 })` },
-    { id: 'ascension_10',    name: 'Eternal Return',           setup: `Game.setState({ ascensionCount: 10 })` },
-    { id: 'pp_100',          name: 'Protocol Maximalist',      setup: `Game.setState({ lifetimeProtocolPoints: 100 })` },
+    // ── Handover Achievements (ids kept; keys re-pointed) ──
+    // features.js now reads `handoverCount` / `lifetimeTenure` first and falls
+    // back to handover.js's `ascensionCount` / `lifetimeProtocolPoints` mirrors.
+    // These setups drive the REAL keys so the rows keep meaning something after
+    // the compatibility mirrors are deleted.
+    { id: 'first_ascension', name: 'Protocol Initiated',       setup: `Game.setState({ handoverCount: 1, ascensionCount: 0 })` },
+    { id: 'ascension_5',     name: 'Serial Ascender',          setup: `Game.setState({ handoverCount: 5, ascensionCount: 0 })` },
+    { id: 'ascension_10',    name: 'Eternal Return',           setup: `Game.setState({ handoverCount: 10, ascensionCount: 0 })` },
+    { id: 'pp_100',          name: 'Protocol Maximalist',      setup: `Game.setState({ lifetimeTenure: 100, lifetimeProtocolPoints: 0 })` },
 
     // ── Synchronicity Engine ──
     { id: 'synch_first',     name: 'Statistical Anomaly',       setup: `Game.setState({ synchSeen: 1 })` },
@@ -522,6 +607,70 @@ async function visitAllPages(page) {
     });
 
     await page.waitForTimeout(600);
+}
+
+// ═══════════════════════════════════════════════════════════
+// TICK CONTROL + ECONOMY RESEED
+// ═══════════════════════════════════════════════════════════
+//
+// ECONOMY_REDESIGN.md §6 names two harness bugs that predate this project:
+//
+//   1. "Live tick races": Buildings.tickGeneration() runs every second for the
+//      whole run and is never paused, so it mutates eu / lifetimeEU /
+//      _buildingEUBuffer / cpsHistory underneath any exact-equality assertion.
+//      Game.stopTick() suspends the master clock; the auto-clicker runs on its
+//      own interval, so reseedEconomy() zeroes autoClickRate too.
+//   2. "Order-dependent contamination": narratorPhase and the endgame flags are
+//      mutated across phases (5 sets phase 7 flags, 6 sets phase 5, 8c sets 4,
+//      8g sets 3). Every economy block below reseeds EVERYTHING it reads rather
+//      than inheriting whatever the previous phase left behind.
+
+async function suspendTick(page) {
+    await page.evaluate(() => { if (typeof Game !== 'undefined' && Game.stopTick) Game.stopTick(); });
+}
+
+async function resumeTick(page) {
+    await page.evaluate(() => { if (typeof Game !== 'undefined' && Game.startTick) Game.startTick(); });
+}
+
+// Full reseed of every key the economy blocks read. Deliberately exhaustive:
+// a key left out here is a silent cross-phase dependency.
+async function reseedEconomy(page, patch) {
+    await page.evaluate((extra) => {
+        Game.setState({
+            // narrator / mode — Attention and the Calibration Check go silent
+            // in any non-active mode, and sabotage amplitude is phase-keyed.
+            narratorPhase: 3,
+            phase7Triggered: false, phase7Choice: null, phase7EternalReached: false,
+            theVisitTriggered: false, theVisitCompleted: false,
+            // economy — funded and mid-game, so the phases AFTER the economy
+            // block inherit a sane state rather than a wiped one.
+            eu: 1_000_000, lifetimeEU: 1_000_000,
+            buildings: {}, synergies: {}, buildingLastFactor: {},
+            totalBuildingsCPS: 0, _buildingEUBuffer: 0,
+            purchaseEvents: [], cpsHistory: [],
+            // multipliers (all four are read by the click pipeline and by CPS)
+            _gcaMultiplier: 1, _gcaClickMultiplier: 1, _gcaAuditHoliday: false,
+            _prestigeMultiplier: 1, _standingMultiplier: 1,
+            // handover / standing
+            standing: {}, tenure: 0, lifetimeTenure: 0, handoverCount: 0,
+            ascensionCount: 0, lifetimeProtocolPoints: 0,
+            continuityRecords: [], runLedger: null, cohortDesignation: null,
+            // attention / calibration
+            toleranceFreezeRemaining: 0,
+            calibrationShown: 0, calibrationAnswered: 0, calibrationIgnored: 0,
+            cohortClickRhythmMs: [],
+            // click-pipeline modifiers
+            autoClickRate: 0, upgrades: {}, collectibles: [],
+            clickDepreciation: false, sentimentalDecay: false, efficiencyParadox: false,
+            existentialTaxRate: 0, clickAuditActive: false, dopamineThrottle: false,
+            totalClicks: 7000,
+        });
+        if (typeof Game.refreshMode === 'function') Game.refreshMode();
+        if (typeof Game.updateAutoClicker === 'function') Game.updateAutoClicker();
+        if (typeof Attention !== 'undefined' && Attention._resetForTest) Attention._resetForTest();
+        if (extra) Game.setState(extra);
+    }, patch || null);
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -803,7 +952,7 @@ async function main() {
                     progress.push({
                         clicks: done,
                         phase: s.narratorPhase,
-                        eu: s.eu, st: s.st, cc: s.cc,
+                        eu: s.eu, cps: (s.totalBuildingsCPS || 0),
                     });
                 }
 
@@ -814,7 +963,7 @@ async function main() {
                     progress.push({
                         clicks: done,
                         phase: s.narratorPhase,
-                        eu: s.eu, st: s.st, cc: s.cc,
+                        eu: s.eu, cps: (s.totalBuildingsCPS || 0),
                     });
                     resolve(progress);
                 }
@@ -825,7 +974,7 @@ async function main() {
     }, TOTAL_CLICKS);
 
     for (const p of clickResult) {
-        console.log(`    ${p.clicks}/${TOTAL_CLICKS} clicks | Phase ${p.phase} | EU:${p.eu} ST:${p.st} CC:${p.cc}`);
+        console.log(`    ${p.clicks}/${TOTAL_CLICKS} clicks | Phase ${p.phase} | EU:${p.eu} | CPS:${p.cps}`);
     }
 
     await page.waitForTimeout(2000);
@@ -1049,7 +1198,7 @@ async function main() {
 
         // 6. Tax Season — show and pay (button id: tax-pay, NOT tax-pay-btn)
         try {
-            Game.setState({ eu: 5000, st: 100, cc: 10 });
+            Game.setState({ eu: 5000 });   // tax season is EU-only since the exchange closed
             Features.showTaxSeason();
             await new Promise(r => setTimeout(r, 500));
             const taxPayBtn = document.getElementById('tax-pay');
@@ -1221,14 +1370,13 @@ async function main() {
         // achievements; clear it so it doesn't leave the game in a terminal
         // state (which Surface correctly treats as "deny all popups").
         Game.setState({ phase7Choice: null, phase7Triggered: false });
+        // The desk re-listed in EU (features.js EU_PER_LOT = 500): one BTC share
+        // is ~475,000 EU, so the old `eu: 5000` funded exactly zero trades and
+        // the 'TRADE:' manifest entry would have gone missing. ST/CC/DB/TK are
+        // deny-listed and no longer exist.
         Game.setState({
             totalClicks: 7000,
-            eu: 5000,
-            st: 100,
-            cc: 10,
-            doubloons: 50,
-            tickets: 500,
-            lifetimeTickets: 500,
+            eu: 50_000_000,
             narratorPhase: 5,
             investmentScore: 5000,
         });
@@ -1288,54 +1436,69 @@ async function main() {
     await visitAllPages(page);
 
     // ════════════════════════════════════════════════════════
-    // PHASE 8: Full conversion chain
+    // PHASE 8: Exchange closure (was: full conversion chain)
     // ════════════════════════════════════════════════════════
-    console.log('\n  Phase 8: Full conversion chain...');
+    //
+    // DELETED: the EU->ST->CC->DB->TK conversion walk. The design panel cut the
+    // five-tier exchange 4-0 (ECONOMY_REDESIGN.md §8) and Wave 2C removed
+    // `Currencies.doConvertEU/ST/CC/DB` outright — the old page.evaluate would
+    // now REJECT on the first call, which aborts the block rather than failing
+    // it. Its `conversion` manifest entry was also self-satisfying: the only
+    // 'CONVERSION:' line in the entire run came from this test's own
+    // UI.logAction, never from the game (§6 "Fix while we're in here").
+    //
+    // What replaces it is a real assertion about the closure: the conversion
+    // API is gone, EU is the only spendable currency, and the retired keys do
+    // not exist on live state.
+    console.log('\n  Phase 8: Exchange closure verification...');
 
-    const conversionResult = await page.evaluate(() => {
-        const log = [];
+    const closureResults = await page.evaluate(() => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
 
-        // Ensure we have enough EU
-        Game.setState({ eu: 10000, lifetimeEU: 10000 });
-        log.push(`Starting EU: ${Game.getState().eu}`);
+        // ── The conversion chain is really gone ──
+        try {
+            const dead = ['doConvertEU', 'doConvertST', 'doConvertCC', 'doConvertDB',
+                          'convertEUtoST', 'convertSTtoCC', 'convertCCtoDB', 'convertDBtoTK',
+                          'getDynamicRate', 'checkCrownSeizure', 'getPlayerPresident', 'RATES'];
+            const alive = dead.filter(k => typeof Currencies[k] !== 'undefined');
+            if (alive.length === 0) pass('exchange: conversion/market/crown API removed');
+            else fail('exchange', `still exported: ${alive.join(', ')}`);
+        } catch (e) { fail('exchange', e.message); }
 
-        // EU → ST
-        if (Game.getState().eu >= 7) {
-            Currencies.doConvertEU();
+        // ── EU is the one real spend path ──
+        try {
+            Game.setState({ eu: 1000 });
+            const ok = Currencies.spendEU(400) === true
+                && Game.getState().eu === 600
+                && Currencies.spendEU(10000) === false
+                && Game.getState().eu === 600;
+            if (ok) pass('spend-eu: debits exactly, refuses overdraft');
+            else fail('spend-eu', `eu=${Game.getState().eu}`);
+        } catch (e) { fail('spend-eu', e.message); }
+
+        // ── Retired keys are not on live state ──
+        try {
             const s = Game.getState();
-            UI.logAction(`CONVERSION: EU->ST (${s.st} ST produced)`);
-            log.push(`EU->ST: ${s.st} ST`);
-        }
+            const retired = ['st', 'cc', 'doubloons', 'tickets', 'lifetimeST', 'lifetimeCC',
+                             'lifetimeDoubloons', 'lifetimeTickets', 'bustedCount',
+                             'crownSeizures', 'crownPresident'];
+            const present = retired.filter(k => Object.prototype.hasOwnProperty.call(s, k));
+            if (present.length === 0) pass('retired-keys: absent from live state');
+            else fail('retired-keys', `present: ${present.join(', ')}`);
+        } catch (e) { fail('retired-keys', e.message); }
 
-        // ST → CC
-        if (Game.getState().st >= 13) {
-            Currencies.doConvertST();
-            const s = Game.getState();
-            UI.logAction(`CONVERSION: ST->CC (${s.cc} CC produced)`);
-            log.push(`ST->CC: ${s.cc} CC`);
+        for (const r of results) {
+            UI.logAction(`EXCHANGE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
         }
-
-        // CC → DB
-        if (Game.getState().cc >= 5) {
-            Currencies.doConvertCC();
-            const s = Game.getState();
-            UI.logAction(`CONVERSION: CC->DB (${s.doubloons} DB produced)`);
-            log.push(`CC->DB: ${s.doubloons} DB`);
-        }
-
-        // DB → TK
-        if ((Game.getState().doubloons || 0) >= 10) {
-            Currencies.doConvertDB();
-            const s = Game.getState();
-            UI.logAction(`CONVERSION: DB->TK (${s.tickets} TK produced)`);
-            log.push(`DB->TK: ${s.tickets} TK`);
-        }
-
-        return log;
+        return results;
     });
 
-    for (const l of conversionResult) console.log(`    ${l}`);
-    await page.waitForTimeout(500);
+    for (const r of closureResults) {
+        console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    }
+    await page.waitForTimeout(300);
 
     // ════════════════════════════════════════════════════════
     // PHASE 8b: Upgrade Effects Verification
@@ -1347,22 +1510,28 @@ async function main() {
         const pass = (name) => results.push({ name, ok: true });
         const fail = (name, reason) => results.push({ name, ok: false, reason });
 
-        // Give enough CC to buy upgrades
-        Game.setState({ cc: 9999, eu: 1000, lifetimeEU: 1000, totalClicks: 7000 });
+        // Wave 2C repriced all 19 surviving upgrades from CC to EU at the
+        // terminal peg (450 - 4,500 EU) and switched purchaseUpgrade() to
+        // Currencies.spendEU. Topping up `cc` now funds nothing — it is a
+        // deny-listed key — and `eu: 1000` did not cover a single upgrade,
+        // so all 17 UPGRADE manifest entries would have gone MISSING.
+        // Efficiency Paradox can multiply a 4,500 EU upgrade by 16, hence
+        // the headroom.
+        Game.setState({ eu: 10_000_000, lifetimeEU: 10_000_000, totalClicks: 7000 });
 
         // ── Cost Scaling (buy 3x, floor(5*1.15^3)=7 > 5) ──
         const cost0 = Mechanics.getUpgradeCost('autoClicker');
-        for (let i = 0; i < 3; i++) { Game.setState({ cc: 9999 }); Mechanics.purchaseUpgrade('autoClicker'); }
+        for (let i = 0; i < 3; i++) { Game.setState({ eu: 10_000_000 }); Mechanics.purchaseUpgrade('autoClicker'); }
         const cost3 = Mechanics.getUpgradeCost('autoClicker');
         if (cost3 > cost0) pass('cost-scaling: autoClicker price increases after 3 buys');
         else fail('cost-scaling', `cost0=${cost0} cost3=${cost3}, expected cost3 > cost0`);
 
         // ── Repeatable max level ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         const acBefore = Game.getState().upgrades.autoClicker || 0;
         // Buy up to max (20) — just buy a few to verify repeatable
         for (let i = 0; i < 3; i++) {
-            Game.setState({ cc: 9999 });
+            Game.setState({ eu: 10_000_000 });
             Mechanics.purchaseUpgrade('autoClicker');
         }
         const acAfter = Game.getState().upgrades.autoClicker || 0;
@@ -1370,7 +1539,7 @@ async function main() {
         else fail('repeatable', `level didn't increase: before=${acBefore} after=${acAfter}`);
 
         // ── Click Depreciation ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         Mechanics.purchaseUpgrade('emotionalDepreciation');
         const s1 = Game.getState();
         if (s1.clickDepreciation === true) pass('clickDepreciation: flag set');
@@ -1383,7 +1552,7 @@ async function main() {
         else fail('clickDepreciation: computeClickValue', `gross=${cv.gross}`);
 
         // ── Existential Tax ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         Mechanics.purchaseUpgrade('existentialTax');
         const s2 = Game.getState();
         if (s2.existentialTaxRate === 0.10) pass('existentialTax: rate set to 0.10');
@@ -1396,25 +1565,25 @@ async function main() {
         else fail('existentialTax: computeClickValue', `taxAmount=${cv2.taxAmount}, gross=${cv2.gross}`);
 
         // ── Click Audit (escrowed) ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         Mechanics.purchaseUpgrade('clickAudit');
         if (Game.getState().clickAuditActive === true) pass('clickAudit: flag set');
         else fail('clickAudit', 'flag not set');
 
         // ── Dopamine Throttle ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         Mechanics.purchaseUpgrade('dopamineThrottle');
         if (Game.getState().dopamineThrottle === true) pass('dopamineThrottle: flag set');
         else fail('dopamineThrottle', 'flag not set');
 
         // ── Sentimental Decay ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         Mechanics.purchaseUpgrade('sentimentalDecay');
         if (Game.getState().sentimentalDecay === true) pass('sentimentalDecay: flag set');
         else fail('sentimentalDecay', 'flag not set');
 
         // ── Efficiency Paradox (repeatable, affects other costs) ──
-        Game.setState({ cc: 9999, efficiencyParadox: false, upgrades: { ...Game.getState().upgrades, efficiencyParadox: 0 } });
+        Game.setState({ eu: 10_000_000, efficiencyParadox: false, upgrades: { ...Game.getState().upgrades, efficiencyParadox: 0 } });
         const costBefore = Mechanics.getUpgradeCost('streakShield');
         Mechanics.purchaseUpgrade('efficiencyParadox');
         const costAfter = Mechanics.getUpgradeCost('streakShield');
@@ -1422,31 +1591,31 @@ async function main() {
         else fail('efficiencyParadox', `before=${costBefore} after=${costAfter}`);
 
         // ── Retroactive Sadness ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         Mechanics.purchaseUpgrade('retroactiveSadness');
         if (Game.getState().retroactiveSadness === true) pass('retroactiveSadness: flag set');
         else fail('retroactiveSadness', 'flag not set');
 
         // ── Gaslight Mode (timed, check DOM effect starts) ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         Mechanics.purchaseUpgrade('gaslightMode');
         if (Game.getState().gaslightMode === true) pass('gaslightMode: flag set');
         else fail('gaslightMode', 'flag not set');
 
         // ── Comparison Engine ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         Mechanics.purchaseUpgrade('comparisonEngine');
         if (Game.getState().comparisonEngine === true) pass('comparisonEngine: flag set');
         else fail('comparisonEngine', 'flag not set');
 
         // ── Open Source Guilt ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         Mechanics.purchaseUpgrade('openSourceGuilt');
         if (Game.getState().openSourceGuilt === true) pass('openSourceGuilt: flag set');
         else fail('openSourceGuilt', 'flag not set');
 
         // ── Quiet Analytics (check eye icon spawns) ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         Mechanics.purchaseUpgrade('quietAnalytics');
         if (Game.getState().quietAnalytics === true) pass('quietAnalytics: flag set');
         else fail('quietAnalytics', 'flag not set');
@@ -1456,7 +1625,7 @@ async function main() {
         else fail('quietAnalytics: eye icon', 'element not found');
 
         // ── Sunk Cost Display (check bar spawns) ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         Mechanics.purchaseUpgrade('sunkenCostDisplay');
         if (Game.getState().showSunkCost === true) pass('sunkCostDisplay: flag set');
         else fail('sunkCostDisplay', 'flag not set');
@@ -1466,13 +1635,13 @@ async function main() {
         else fail('sunkCostDisplay: bar', 'element not found or hidden');
 
         // ── Wu Wei Engine ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         Mechanics.purchaseUpgrade('wuWeiEngine');
         if (Game.getState().wuWeiEngine === true) pass('wuWeiEngine: flag set');
         else fail('wuWeiEngine', 'flag not set');
 
         // ── Years Liquidator ──
-        Game.setState({ cc: 9999 });
+        Game.setState({ eu: 10_000_000 });
         Mechanics.purchaseUpgrade('yearsLiquidator');
         if (Game.getState().showYearsLiquidated === true) pass('yearsLiquidator: flag set');
         else fail('yearsLiquidator', 'flag not set');
@@ -1582,6 +1751,13 @@ async function main() {
     // ════════════════════════════════════════════════════════
     console.log('\n  Phase 8d: Buildings & workforce verification...');
 
+    // §6: suspend the master clock and reseed every economy key this block
+    // reads. tickGeneration() would otherwise move eu/lifetimeEU/cpsHistory
+    // mid-assertion, and phases 5/6 left narratorPhase and the endgame flags
+    // somewhere else entirely.
+    await suspendTick(page);
+    await reseedEconomy(page);
+
     const buildingResults = await page.evaluate(async () => {
         const results = [];
         const pass = (name) => results.push({ name, ok: true });
@@ -1599,36 +1775,108 @@ async function main() {
         } catch (e) { fail('formatNumber', e.message); }
 
         // ── Building count ──
+        // Still 12: the panel voted 4-0 to KEEP 12 tiers, and §2 marks the
+        // BUILDINGS defs KEEP. What changed underneath is baseCost (deleted) and
+        // baseCPS (re-tuned), so the count is also cross-checked against the
+        // defs table — a tier dropped from BUILDINGS but left in BUILDING_ORDER
+        // would otherwise pass this and then price at Infinity.
         try {
-            if (Buildings.BUILDING_ORDER.length === 12) pass('building-count: 12 buildings');
-            else fail('building-count', `expected 12, got ${Buildings.BUILDING_ORDER.length}`);
+            const order = Buildings.BUILDING_ORDER;
+            const orphans = order.filter(id => !Buildings.BUILDINGS[id]);
+            const unlisted = Object.keys(Buildings.BUILDINGS).filter(id => !order.includes(id));
+            if (order.length === 12 && orphans.length === 0 && unlisted.length === 0) pass('building-count: 12 buildings, order and defs agree');
+            else fail('building-count', `len=${order.length} orphans=[${orphans}] unlisted=[${unlisted}]`);
         } catch (e) { fail('building-count', e.message); }
 
-        // ── Synergy count ──
+        // ── Concession count ──
+        // Still 36: §2 says REPLACE the structure but "keep all 36 names + flavor
+        // strings as content for the replacement", and the ids are the contract
+        // features.js and ui.js read.
         try {
-            if (Buildings.SYNERGY_ORDER.length === 36) pass('synergy-count: 36 synergies');
-            else fail('synergy-count', `expected 36, got ${Buildings.SYNERGY_ORDER.length}`);
+            const order = Buildings.SYNERGY_ORDER;
+            const orphans = order.filter(id => !Buildings.SYNERGIES[id]);
+            const shaped = order.every(id => {
+                const c = Buildings.SYNERGIES[id];
+                return c && c.name && c.flavor && c.tier >= 1 && c.tier <= 3 && c.cost > 0;
+            });
+            if (order.length === 36 && orphans.length === 0 && shaped) pass('synergy-count: 36 concessions, all named, tiered and priced');
+            else fail('synergy-count', `len=${order.length} orphans=[${orphans}] shaped=${shaped}`);
         } catch (e) { fail('synergy-count', e.message); }
 
+        // ── The standard price curve, exactly as specced ──
+        //   S(t,n) = B_t * n^1.62 * (1 + 0.09*ln(n+1))   with B_t = 10 * 2.9^(t-1)
+        // This is the piece that replaced Cookie Clicker's baseCost*1.15^owned,
+        // so it is asserted against the formula rather than against "bigger than
+        // last time" — a broken exponent would still pass a monotonicity check.
+        try {
+            const S = (tier, n) => 10 * Math.pow(2.9, tier - 1) * Math.pow(n, 1.62) * (1 + 0.09 * Math.log(n + 1));
+            Game.setState({ eu: 1e9, lifetimeEU: 1e9, buildings: {}, buildingLastFactor: {} });
+            const checks = [];
+            for (const id of Buildings.BUILDING_ORDER) {
+                const tier = Buildings.BUILDINGS[id].tier;
+                Game.setState({ buildings: {} });
+                const got = Buildings.getStandardSingleCost(id);
+                const want = Math.floor(S(tier, 1));
+                if (got !== want) checks.push(`${id}: got ${got} want ${want}`);
+            }
+            // ...and the curve is polynomial, not exponential: the 10th unit of
+            // tier 1 must be 10^1.62-ish x the first, nowhere near 1.15^9.
+            Game.setState({ buildings: { intern: 9 } });
+            const tenth = Buildings.getStandardSingleCost('intern');
+            const wantTenth = Math.floor(S(1, 10));
+            if (tenth !== wantTenth) checks.push(`intern#10: got ${tenth} want ${wantTenth}`);
+            Game.setState({ buildings: {} });
+            if (checks.length === 0) pass('standard-price: S(t,n) matches the specced curve for all 12 tiers');
+            else fail('standard-price', checks.join('; '));
+        } catch (e) { fail('standard-price', e.message); }
+
         // ── Give EU and buy intern ──
-        Game.setState({ eu: 1000000, lifetimeEU: 1000000, buildings: {} });
+        Game.setState({ eu: 1000000, lifetimeEU: 1000000, buildings: {}, buildingLastFactor: {} });
 
         // ── Cost scaling ──
         try {
             const cost0 = Buildings.getSingleCost('intern');
             Buildings.purchase('intern', 1);
             const cost1 = Buildings.getSingleCost('intern');
-            if (cost1 > cost0) pass('cost-scaling: intern price increases after buy');
-            else fail('cost-scaling', `cost0=${cost0} cost1=${cost1}`);
+            // First intern is 10 EU (B_1 * 1 * (1+0.09*ln2)); the second is
+            // 10 * 2^1.62 * (1+0.09*ln3) = 33.
+            const want0 = 10, want1 = 33;
+            if (cost0 === want0 && cost1 === want1) pass('cost-scaling: intern 10 EU -> 33 EU');
+            else fail('cost-scaling', `cost0=${cost0} (want ${want0}) cost1=${cost1} (want ${want1})`);
         } catch (e) { fail('cost-scaling', e.message); }
 
         // ── CPS calc ──
         try {
-            Game.setState({ eu: 1000000, buildings: { intern: 10 } });
+            Game.setState({ eu: 1000000, buildings: { intern: 10 }, synergies: {} });
             const cps = Buildings.computeTotalCPS();
-            if (cps > 0) pass('cps-calc: 10 interns produce > 0 CPS');
-            else fail('cps-calc', `cps=${cps}`);
+            // Passive production was RESTORED (pillar 1 demoted to observation):
+            // no behavioral gating, no floor, no axis modulation. 10 interns at
+            // 0.1 EU/s each with no concessions is exactly 1.0.
+            const want = 10 * Buildings.BUILDINGS.intern.baseCPS;
+            if (Math.abs(cps - want) < 1e-9) pass('cps-calc: 10 interns produce exactly 1 EU/s');
+            else fail('cps-calc', `cps=${cps} want=${want}`);
         } catch (e) { fail('cps-calc', e.message); }
+
+        // ── Observational axis (pillar 1's only surviving expression) ──
+        try {
+            const missing = [];
+            const seen = new Set();
+            for (const id of Buildings.BUILDING_ORDER) {
+                const a = Buildings.getBuildingAxis(id);
+                if (!a || !a.id || !a.label || !a.line) { missing.push(id); continue; }
+                if (seen.has(a.id)) missing.push(`${id}: duplicate axis ${a.id}`);
+                seen.add(a.id);
+            }
+            // And the axis must never touch yield: flipping it cannot change CPS.
+            Game.setState({ buildings: { intern: 10 }, synergies: {} });
+            const before = Buildings.computeTotalCPS();
+            const axis = Buildings.BUILDINGS.intern.axis;
+            Buildings.BUILDINGS.intern.axis = { id: 'x', label: 'X', line: 'X' };
+            const after = Buildings.computeTotalCPS();
+            Buildings.BUILDINGS.intern.axis = axis;
+            if (missing.length === 0 && before === after) pass('axis-label: 12 distinct axes, none of them wired to yield');
+            else fail('axis-label', missing.length ? missing.join('; ') : `cps moved ${before} -> ${after}`);
+        } catch (e) { fail('axis-label', e.message); }
 
         // ── Generation ──
         try {
@@ -1641,20 +1889,34 @@ async function main() {
 
         // ── Bulk buy cost ──
         try {
-            Game.setState({ eu: 1000000, buildings: { clerk: 0 } });
+            Game.setState({ eu: 1000000, buildings: { clerk: 0 }, buildingLastFactor: {} });
             const single = Buildings.getCost('clerk', 1);
             const bulk = Buildings.getCost('clerk', 10);
-            if (bulk > single) pass('bulk-buy: x10 cost > x1 cost');
-            else fail('bulk-buy', `single=${single} bulk=${bulk}`);
+            // x10 must be the SUM of the next ten unit prices, not ten times the
+            // next one — the quote walks n = owned+1 .. owned+count.
+            const q = Buildings.quote('clerk', 10);
+            const summed = q.units.reduce((a, u) => a + u.your, 0);
+            if (bulk > single && q.units.length === 10 && bulk === summed) {
+                pass('bulk-buy: x10 cost is the sum of the next 10 unit prices');
+            } else {
+                fail('bulk-buy', `single=${single} bulk=${bulk} summed=${summed} units=${q.units.length}`);
+            }
         } catch (e) { fail('bulk-buy', e.message); }
 
         // ── New building: middlemgmt purchasable ──
+        // Tier 5 => B_5 = 10 * 2.9^4 = 707.28; first unit = 751 EU. The old
+        // baseCost was 100,000, which is why this setup handed over 100,000 EU.
         try {
-            Game.setState({ eu: 100000, lifetimeEU: 100000, buildings: {} });
+            Game.setState({ eu: 100000, lifetimeEU: 100000, buildings: {}, buildingLastFactor: {} });
+            const price = Buildings.getSingleCost('middlemgmt');
             const bought = Buildings.purchase('middlemgmt', 1);
-            const owned = (Game.getState().buildings || {}).middlemgmt || 0;
-            if (bought && owned === 1) pass('middlemgmt: purchasable and owned');
-            else fail('middlemgmt', `bought=${bought} owned=${owned}`);
+            const st = Game.getState();
+            const owned = (st.buildings || {}).middlemgmt || 0;
+            if (bought && owned === 1 && price === 751 && st.eu === 100000 - 751) {
+                pass('middlemgmt: 751 EU, purchasable, balance debited exactly');
+            } else {
+                fail('middlemgmt', `bought=${bought} owned=${owned} price=${price} eu=${st.eu}`);
+            }
         } catch (e) { fail('middlemgmt', e.message); }
 
         // ── EU/s display element ──
@@ -1699,28 +1961,47 @@ async function main() {
             else fail('cps-history', `history length=${hist.length}`);
         } catch (e) { fail('cps-history', e.message); }
 
-        // ── GCA trigger ──
+        // ── The golden cookie is gone, and its DOM with it ──
+        //
+        // §6: "GCA test cannot fail (:1702-1716) — both branches call pass()."
+        // The old test spawned a .gca-floating pickup and then passed whether or
+        // not it appeared, so it asserted precisely nothing. Wave 1B deleted the
+        // spawn timer, GCA_EFFECTS, both Wrath tables and the floating DOM, and
+        // Wave 2A deleted the .gca-floating CSS. This version FAILS if any of
+        // that comes back, and fails if the replacement seam is not wired.
         try {
-            Game.setState({ eu: 10000, totalBuildingsCPS: 10, _gcaMultiplier: 1, gcaCollected: 0 });
-            Buildings.triggerGCA();
+            Game.setState({ eu: 10000, totalBuildingsCPS: 10, _gcaMultiplier: 1 });
+            const before = document.querySelectorAll('.gca-floating').length;
+            Buildings.triggerGCA();          // back-compat alias -> Attention seam
             await new Promise(r => setTimeout(r, 200));
-            const gcaEl = document.querySelector('.gca-floating');
-            if (gcaEl) {
-                gcaEl.click();
-                pass('gca: triggered and clicked');
+            const after = document.querySelectorAll('.gca-floating').length;
+            const deadExports = ['scheduleGCA', 'spawnGCA', 'collectGCA', 'GCA_EFFECTS',
+                                 'WRATH_POSITIVE', 'WRATH_NEGATIVE']
+                                .filter(k => typeof Buildings[k] !== 'undefined');
+            // The pickup must not exist; the multiplier it used to set must be
+            // untouched; the replacement seam must be present by name.
+            const mult = Game.getState()._gcaMultiplier;
+            const seamed = typeof Buildings.triggerCalibrationCheck === 'function'
+                        && typeof Buildings.dismissCalibrationCheck === 'function';
+            if (before === 0 && after === 0 && deadExports.length === 0 && mult === 1 && seamed) {
+                pass('gca-removed: no pickup, no multiplier, no dead exports; calibration seam present');
             } else {
-                pass('gca: triggered (no DOM in headless is OK)');
+                fail('gca-removed', `floating=${before}->${after} exports=[${deadExports}] mult=${mult} seam=${seamed}`);
             }
             Buildings.dismissGCA();
-        } catch (e) { fail('gca', e.message); }
+        } catch (e) { fail('gca-removed', e.message); }
 
         // ── Workforce UI: render affordance + value formatting ──
         // Force the buildings tab active so renderBuildings() actually paints.
         try {
             const pane = document.querySelector('.tab-pane[data-tab="buildings"]');
             if (pane) pane.classList.add('active');
-            // Own a sub-1 CPS producer (intern = 0.1/s) and an affordable synergy threshold.
-            Game.setState({ eu: 1e7, lifetimeEU: 1e7, buildings: { intern: 4 }, synergies: {}, _gcaMultiplier: 1, _prestigeMultiplier: 1 });
+            // Own a sub-1 CPS producer (intern = 0.1/s) and clear intern_t1's
+            // headcount quota. That quota is 6 now, not 1: with intern:4 the
+            // whole board has NO available concession, `.synergy-cost.buyable`
+            // and `.tier-pill.ready` are both absent, and two manifest entries
+            // (synergy-pill, synergy-ready-cue) silently go missing.
+            Game.setState({ eu: 1e7, lifetimeEU: 1e7, buildings: { intern: 6 }, synergies: {}, buildingLastFactor: {}, _gcaMultiplier: 1, _prestigeMultiplier: 1 });
             UI.renderBuildings();
 
             // (a) HIRE button — cost is a real <button> with the HIRE label, not bare text.
@@ -1736,7 +2017,7 @@ async function main() {
             if (/0\.1 EU\/s each/.test(cpsText) && !/^0 EU\/s/.test(cpsText)) pass('cps-decimals: fractional rate shows 0.1, not 0');
             else fail('cps-decimals', `cps line="${cpsText}"`);
 
-            // (c) Available synergy renders a buyable pill (intern_t1: threshold 1, owned 4, affordable).
+            // (c) Available concession renders a buyable pill (intern_t1: quota 6, owned 6, 459 EU).
             const internSyn = document.querySelector('.synergy-item[class*="available"] .synergy-cost.buyable')
                 || document.querySelector('.synergy-cost.buyable');
             if (internSyn) pass('synergy-pill: available synergy cost has buyable affordance');
@@ -1785,51 +2066,148 @@ async function main() {
     await page.waitForTimeout(500);
 
     // ════════════════════════════════════════════════════════
-    // PHASE 8e: Synergy Protocols verification
+    // PHASE 8e: Concessions (the 36 ex-synergies) verification
     // ════════════════════════════════════════════════════════
-    console.log('\n  Phase 8e: Synergy Protocols verification...');
+    //
+    // The x2 ladder gated at 1/25/50 owned was Cookie Clicker's upgrade
+    // structure and is gone. What replaced it: an additive own-share
+    // (+35/50/70%) plus a FLAT, non-compounding +1.5% to the whole workforce
+    // per concession, gated on a headcount quota that SHRINKS as the building
+    // tier rises, a portfolio requirement, and a countersignature — with no
+    // t1->t2->t3 chain. Ids, log strings and the
+    // 'locked'/'available'/'purchased' contract are unchanged.
+    console.log('\n  Phase 8e: Concession verification...');
+
+    await reseedEconomy(page);
 
     const synergyResults = await page.evaluate(async () => {
         const results = [];
         const pass = (name) => results.push({ name, ok: true });
         const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const near = (a, b) => Math.abs(a - b) < 1e-9;
 
-        // Reset state for clean test
-        Game.setState({ eu: 1000000, lifetimeEU: 1000000, buildings: { intern: 1 }, synergies: {}, totalBuildingsCPS: 0 });
+        // intern_t1's headcount quota is 6 (it was 1). Below it the concession
+        // is not available and purchaseSynergy() returns false, which used to
+        // take THREE manifest entries down with it (multiplier, cps-boost and
+        // 'SYNERGY PURCHASED:' — nothing else in the run emits that string).
+        Game.setState({
+            eu: 1000000, lifetimeEU: 1000000,
+            buildings: { intern: 6 }, synergies: {}, buildingLastFactor: {},
+            totalBuildingsCPS: 0,
+        });
 
-        // ── Purchase intern_t1 and verify multiplier ──
+        // ── Purchase intern_t1 and verify the multiplier ──
         try {
+            const cost = Buildings.SYNERGIES.intern_t1.cost;
+            const euBefore = Game.getState().eu;
             const bought = Buildings.purchaseSynergy('intern_t1');
-            if (!bought) { fail('multiplier', 'purchaseSynergy returned false'); }
-            else {
+            if (!bought) {
+                fail('multiplier', `purchaseSynergy returned false (state=${Buildings.getSynergyState('intern_t1')})`);
+            } else {
                 const mult = Buildings.getBuildingMultiplier('intern');
-                if (mult === 2) pass('multiplier: intern multiplier = 2 after T1');
-                else fail('multiplier', `expected 2, got ${mult}`);
+                // own-share 1 + 0.35, times workforce-share 1 + 0.015*1
+                const want = 1.35 * 1.015;
+                const debited = euBefore - Game.getState().eu;
+                if (near(mult, want) && debited === cost) {
+                    pass('multiplier: intern x1.37025 after T1 (own 1.35 x workforce 1.015)');
+                } else {
+                    fail('multiplier', `mult=${mult} want=${want} debited=${debited} cost=${cost}`);
+                }
             }
         } catch (e) { fail('multiplier', e.message); }
 
-        // ── Verify CPS increased ──
+        // ── Verify CPS increased, by exactly the right amount ──
         try {
             const cps = Buildings.computeTotalCPS();
-            // 1 intern × 0.1 baseCPS × 2 multiplier = 0.2
-            if (cps > 0.1) pass('cps-boost: CPS increased after synergy');
-            else fail('cps-boost', `cps=${cps}, expected > 0.1`);
+            const want = 6 * Buildings.BUILDINGS.intern.baseCPS * 1.35 * 1.015;
+            if (near(cps, want)) pass('cps-boost: CPS is headcount x baseCPS x concession multiplier');
+            else fail('cps-boost', `cps=${cps} want=${want}`);
         } catch (e) { fail('cps-boost', e.message); }
 
-        // ── Verify T2 blocked without 25 interns ──
+        // ── T2 blocked below its quota (18 interns), and it says why ──
         try {
             Game.setState({ eu: 1000000 });
-            const stateT2 = Buildings.getSynergyState('intern_t2');
-            if (stateT2 === 'locked') pass('tier-gate: T2 locked without 25 interns');
-            else fail('tier-gate', `expected locked, got ${stateT2}`);
+            const st = Buildings.synergyStatus('intern_t2');
+            if (Buildings.getSynergyState('intern_t2') === 'locked' && st.reason === 'quota' && /18/.test(st.text)) {
+                pass('tier-gate: T2 locked below its 18-intern quota');
+            } else {
+                fail('tier-gate', `state=${st.state} reason=${st.reason} text="${st.text}"`);
+            }
         } catch (e) { fail('tier-gate', e.message); }
 
-        // ── Verify synergy for building with 0 count is blocked ──
+        // ── A concession on a building you do not own is blocked ──
         try {
-            const stateClerk = Buildings.getSynergyState('clerk_t1');
-            if (stateClerk === 'locked') pass('threshold: clerk_t1 locked with 0 clerks');
-            else fail('threshold', `expected locked, got ${stateClerk}`);
+            const st = Buildings.synergyStatus('clerk_t1');
+            if (st.state === 'locked' && st.reason === 'quota') pass('threshold: clerk_t1 locked with 0 clerks');
+            else fail('threshold', `state=${st.state} reason=${st.reason}`);
         } catch (e) { fail('threshold', e.message); }
+
+        // ── The quota SHRINKS as the building tier rises ──
+        // This is the inversion of Cookie Clicker's 1/25/50 ladder: the deeper
+        // into the workforce you go, the fewer of them have to sign.
+        try {
+            const problems = [];
+            let prev = Infinity;
+            for (const id of Buildings.BUILDING_ORDER) {
+                const q = Buildings.SYNERGIES[id + '_t1'].quota;
+                if (q > prev) problems.push(`${id}: quota ${q} > previous tier's ${prev}`);
+                prev = q;
+            }
+            // ...and none of the CC gates may reappear by arithmetic accident.
+            for (const sid of Buildings.SYNERGY_ORDER) {
+                const q = Buildings.SYNERGIES[sid].quota;
+                if (q === 1 || q === 25 || q === 50) problems.push(`${sid}: quota ${q} is a Cookie Clicker gate`);
+            }
+            const first = Buildings.SYNERGIES.intern_t1.quota;
+            const last  = Buildings.SYNERGIES.consciousness_t1.quota;
+            if (problems.length === 0 && first === 6 && last === 2 && last < first) {
+                pass('quota-shrinks: 6 interns down to 2 engines, never 1/25/50');
+            } else {
+                fail('quota-shrinks', problems.length ? problems.join('; ') : `first=${first} last=${last}`);
+            }
+        } catch (e) { fail('quota-shrinks', e.message); }
+
+        // ── Tier 2 needs a PORTFOLIO, not its own tier 1 ──
+        try {
+            const five = { clerk_t1: true, compliance_t1: true, drone_t1: true, algorithm_t1: true, datapipe_t1: true };
+            // quota met, countersignature met, portfolio empty => locked on portfolio
+            Game.setState({ buildings: { intern: 42, clerk: 1 }, synergies: {} });
+            const noPortfolio = Buildings.synergyStatus('intern_t2');
+            // portfolio met, countersignature missing => locked on countersignature
+            Game.setState({ buildings: { intern: 42 }, synergies: { ...five } });
+            const noCountersign = Buildings.synergyStatus('intern_t2');
+            if (noPortfolio.state === 'locked' && noPortfolio.reason === 'portfolio'
+                && noCountersign.state === 'locked' && noCountersign.reason === 'countersign') {
+                pass('portfolio-gate: T2 needs 5 concessions owned anywhere + a countersignature');
+            } else {
+                fail('portfolio-gate', `portfolio=${noPortfolio.reason} countersign=${noCountersign.reason}`);
+            }
+        } catch (e) { fail('portfolio-gate', e.message); }
+
+        // ── ...and it does NOT need intern_t1. There is no chain. ──
+        try {
+            const five = { clerk_t1: true, compliance_t1: true, drone_t1: true, algorithm_t1: true, datapipe_t1: true };
+            Game.setState({ buildings: { intern: 42, clerk: 1 }, synergies: { ...five } });
+            const st = Buildings.synergyStatus('intern_t2');
+            const t1Owned = !!(Game.getState().synergies || {}).intern_t1;
+            if (st.state === 'available' && !t1Owned) pass('no-tier-chain: T2 opens without T1 ever being bought');
+            else fail('no-tier-chain', `state=${st.state} reason=${st.reason} t1Owned=${t1Owned}`);
+        } catch (e) { fail('no-tier-chain', e.message); }
+
+        // ── The workforce share is flat and does NOT compound ──
+        try {
+            Game.setState({ buildings: { intern: 1, clerk: 1 }, synergies: { clerk_t1: true, compliance_t1: true } });
+            const internTwo = Buildings.getBuildingMultiplier('intern');   // no own-share here
+            const clerkTwo  = Buildings.getBuildingMultiplier('clerk');    // own-share 1.35
+            Game.setState({ synergies: { clerk_t1: true, compliance_t1: true, drone_t1: true, algorithm_t1: true } });
+            const internFour = Buildings.getBuildingMultiplier('intern');
+            const ok = near(internTwo, 1.03)                 // 1 + 0.015*2, flat
+                    && near(clerkTwo, 1.35 * 1.03)
+                    && near(internFour, 1.06)                // 1 + 0.015*4, NOT 1.015^4
+                    && !near(internFour, Math.pow(1.015, 4));
+            if (ok) pass('workforce-share: +1.5% per concession to every tier, additive');
+            else fail('workforce-share', `intern2=${internTwo} clerk2=${clerkTwo} intern4=${internFour}`);
+        } catch (e) { fail('workforce-share', e.message); }
 
         // Log results
         for (const r of results) {
@@ -1842,7 +2220,7 @@ async function main() {
 
     const synergyPassed = synergyResults.filter(r => r.ok).length;
     const synergyFailed = synergyResults.filter(r => !r.ok).length;
-    console.log(`    Synergy tests: ${synergyPassed} passed, ${synergyFailed} failed out of ${synergyResults.length}`);
+    console.log(`    Concession tests: ${synergyPassed} passed, ${synergyFailed} failed out of ${synergyResults.length}`);
     for (const r of synergyResults) {
         const icon = r.ok ? 'PASS' : 'FAIL';
         console.log(`    [${icon}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
@@ -1850,124 +2228,284 @@ async function main() {
     await page.waitForTimeout(500);
 
     // ════════════════════════════════════════════════════════
-    // PHASE 8f: Prestige / Ascension verification
+    // PHASE 8f: Handover verification (replaces Prestige / Ascension)
     // ════════════════════════════════════════════════════════
-    console.log('\n  Phase 8f: Prestige / Ascension verification...');
+    //
+    // js/prestige.js is deleted. Every assertion in the old block tested
+    // something that no longer exists:
+    //   calculatePotentialPP()  floor(sqrt(lifetimeEU/1e6))  -> DROPPED export
+    //   recalcMultiplier()      1 + pp*0.01                  -> now standing-only
+    //   ascend()                40-key hard reset            -> non-destructive
+    //   getUpgradeCost / prestigeUpgrades                    -> tenure / standing
+    // The single most important inversion: the old block asserted that ascend()
+    // ZEROED the player. handover() must now be proven to zero NOTHING.
+    console.log('\n  Phase 8f: Handover verification...');
 
-    const prestigeResults = await page.evaluate(async () => {
+    await reseedEconomy(page);
+
+    const handoverResults = await page.evaluate(async () => {
         const results = [];
         const pass = (name) => results.push({ name, ok: true });
         const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const near = (a, b, eps) => Math.abs(a - b) < (eps || 1e-9);
 
         // ── Module exists ──
         try {
-            if (typeof Prestige !== 'undefined' && Prestige.init) pass('module loaded');
-            else fail('module loaded', 'Prestige not defined');
+            if (typeof Handover !== 'undefined' && Handover.init && Handover.handover) pass('module loaded');
+            else fail('module loaded', 'Handover not defined');
         } catch (e) { fail('module loaded', e.message); }
 
-        // ── PP calculation ──
+        // ── The dropped prestige API is really gone ──
+        // §2 lists these as DROP. A shim that still answers is a silent
+        // regression: callers keep working and nobody notices the design
+        // never changed.
         try {
-            Game.setState({ lifetimeEU: 4000000, protocolPoints: 0 });
-            const pp = Prestige.calculatePotentialPP();
-            // sqrt(4M / 1M) = 2
-            if (pp === 2) pass('pp-calc: sqrt(4M/1M) = 2');
-            else fail('pp-calc', `expected 2, got ${pp}`);
-        } catch (e) { fail('pp-calc', e.message); }
+            const dropped = ['calculatePotentialPP', 'calculateNewPP', 'canAscend', 'getUpgradeCost',
+                             'applyPrestigeStartBonuses', 'PRESTIGE_UPGRADES', 'UPGRADE_ORDER',
+                             'getExchangeDiscount', 'getPrestigeMultiplier'];
+            const alive = dropped.filter(k => typeof Handover[k] !== 'undefined');
+            const hasNew = typeof Handover.computeGrant === 'function'
+                        && typeof Handover.canHandover === 'function'
+                        && typeof Handover.getRecords === 'function'
+                        && Array.isArray(Handover.STANDING_ORDER)
+                        && Handover.STANDING_ORDER.length === 8;
+            if (alive.length === 0 && hasNew) pass('retired-exports: prestige API dropped, handover API present');
+            else fail('retired-exports', `still exported: [${alive}] hasNew=${hasNew}`);
+        } catch (e) { fail('retired-exports', e.message); }
 
-        // ── Multiplier calculation ──
+        // ── The grant is paid for ATTENDANCE, not for currency ──
+        // Explicitly: it is not a root of lifetimeEU. Doubling lifetime EU must
+        // not move it by a single point.
         try {
-            Game.setState({ protocolPoints: 10, _prestigeMultiplier: 1, prestigeUpgrades: {} });
-            Prestige.recalcMultiplier();
-            const mult = Prestige.getPrestigeMultiplier();
-            // 10 PP = 1 + 0.10 = 1.10
-            if (Math.abs(mult - 1.10) < 0.001) pass('multiplier: 10 PP = ×1.10');
-            else fail('multiplier', `expected 1.10, got ${mult}`);
+            Game.setState({ standing: {}, handoverCount: 0, lifetimeEU: 4000000 });
+            const ledger = { attendedMs: 30 * 60000, clicks: 2000, sessions: 3, phaseReached: 4, euEarned: 1e6, peakCps: 12 };
+            const grant = Handover.computeGrant(ledger);
+            // floor(30/5)=6 presence + 3 sessions + 4*2 phase + floor(2000/500)=4
+            const want = 6 + 3 + 8 + 4;
+            Game.setState({ lifetimeEU: 400000000 });
+            const grantRich = Handover.computeGrant(ledger);
+            // Severance Clause is the only thing that scales it.
+            Game.setState({ standing: { severance_clause: 2 } });
+            const grantSeverance = Handover.computeGrant(ledger);
+            Game.setState({ standing: {} });
+            if (grant === want && grantRich === want && grantSeverance === Math.floor(want * 1.30)) {
+                pass(`grant: ${want} tenure from attendance; immune to lifetimeEU; +30% at Severance L2`);
+            } else {
+                fail('grant', `grant=${grant} want=${want} rich=${grantRich} severance=${grantSeverance}`);
+            }
+        } catch (e) { fail('grant', e.message); }
+
+        // ── Eligibility is a compound gate that escalates per succession ──
+        try {
+            Game.setState({
+                narratorPhase: 1, handoverCount: 0,
+                runLedger: { startedAt: Date.now(), attendedMs: 0, clicks: 0, euEarned: 0, sessions: 1, peakCps: 0, phaseReached: 1, index: 0 },
+            });
+            const cold = Handover.canHandover();
+            // phase alone is not enough
+            Game.setState({ narratorPhase: 4 });
+            const phaseOnly = Handover.canHandover();
+            // ...nor is attendance alone
+            Game.setState({ runLedger: { ...Game.getState().runLedger, attendedMs: 20 * 60000 } });
+            const noClicks = Handover.canHandover();
+            // all three signals
+            Game.setState({ runLedger: { ...Game.getState().runLedger, clicks: 400 } });
+            const eligible = Handover.canHandover();
+            // ...and the bar rises 50% per prior handover
+            Game.setState({ handoverCount: 2 });   // 2x base => 30 min / 500 clicks
+            const escalated = Handover.canHandover();
+            const explain = Handover.explainEligibility();
+            Game.setState({ handoverCount: 0 });
+            if (!cold && !phaseOnly && !noClicks && eligible && !escalated && explain) {
+                pass('eligibility: 3-signal compound gate, +50% per prior handover');
+            } else {
+                fail('eligibility', `cold=${cold} phaseOnly=${phaseOnly} noClicks=${noClicks} eligible=${eligible} escalated=${escalated}`);
+            }
+        } catch (e) { fail('eligibility', e.message); }
+
+        // ── Standing multiplier (replaces "10 PP = x1.10") ──
+        // The +1%-per-chip global multiplier is gone. Only Temporal Compression
+        // feeds a multiplier now, and it caps at x1.30.
+        try {
+            Game.setState({ standing: {}, _standingMultiplier: 1, _prestigeMultiplier: 1 });
+            const none = Handover.recalcMultiplier();
+            Game.setState({ standing: { temporal_compress: 1 } });
+            const one = Handover.recalcMultiplier();
+            Game.setState({ standing: { temporal_compress: 3 } });
+            const maxed = Handover.recalcMultiplier();
+            // ...and the legacy key five call sites still read is mirrored.
+            const mirrored = Game.getState()._prestigeMultiplier;
+            Game.setState({ standing: {} });
+            Handover.recalcMultiplier();
+            if (near(none, 1) && near(one, 1.10) && near(maxed, 1.30) && near(mirrored, 1.30)) {
+                pass('multiplier: Temporal Compression L1 = x1.10, L3 = x1.30 (capped)');
+            } else {
+                fail('multiplier', `none=${none} L1=${one} L3=${maxed} mirror=${mirrored}`);
+            }
         } catch (e) { fail('multiplier', e.message); }
 
-        // ── Ascension resets state ──
+        // ── HANDOVER IS NON-DESTRUCTIVE ──
+        // The old assertion was `s.eu === 0 && s.totalClicks === 0 &&
+        // Object.keys(s.upgrades).length === 0`. It inverts: every one of those
+        // must now be PRESERVED. Only runLedger — the sealed record's own
+        // bookkeeping — reopens at zero.
         try {
+            const before = {
+                eu: 5000, lifetimeEU: 4000000, totalClicks: 500,
+                buildings: { intern: 10, clerk: 5 },
+                synergies: { intern_t1: true },
+                upgrades: { autoClicker: 2, gaslightMode: 1 },
+                collectibles: [{ id: 'c1', name: 'Test', alive: true }],
+                narratorPhase: 4,
+                achievementsUnlocked: { ...(Game.getState().achievementsUnlocked || {}) },
+            };
             Game.setState({
-                eu: 5000, st: 100, cc: 50, doubloons: 10, tickets: 5,
-                totalClicks: 500, buildings: { intern: 10, clerk: 5 },
-                synergies: { intern_t1: true }, upgrades: { test: 1 },
-                lifetimeEU: 4000000, protocolPoints: 0,
-                ascensionCount: 0, lifetimeProtocolPoints: 0,
-                prestigeUpgrades: {},
+                ...before,
+                standing: {}, tenure: 0, lifetimeTenure: 0,
+                handoverCount: 0, continuityRecords: [],
+                runLedger: { startedAt: Date.now() - 3600000, attendedMs: 25 * 60000, clicks: 900, euEarned: 12000, sessions: 4, peakCps: 30, phaseReached: 4, index: 0 },
                 totalBuildingsCPS: 10, _gcaMultiplier: 1, _prestigeMultiplier: 1,
             });
-            const ascended = Prestige.ascend();
+            const ok = Handover.handover();
             const s = Game.getState();
-            if (ascended && s.eu === 0 && s.totalClicks === 0 &&
-                Object.keys(s.upgrades).length === 0 &&
-                s.protocolPoints === 2 && s.ascensionCount === 1) {
-                pass('ascend: resets currencies/buildings, awards 2 PP');
+            const kept = s.eu === before.eu
+                && s.lifetimeEU === before.lifetimeEU
+                && s.totalClicks === before.totalClicks
+                && s.buildings.intern === 10 && s.buildings.clerk === 5
+                && s.synergies.intern_t1 === true
+                && s.upgrades.autoClicker === 2 && s.upgrades.gaslightMode === 1
+                && (s.collectibles || []).length === 1
+                && s.narratorPhase === 4;
+            const advanced = s.handoverCount === 1
+                && (s.tenure || 0) > 0
+                && (s.runLedger || {}).clicks === 0
+                && (s.runLedger || {}).attendedMs === 0
+                && !!s.cohortDesignation;
+            if (ok && kept && advanced) {
+                pass('non-destructive: currencies/buildings/upgrades/clicks all survive; only the ledger reopens');
             } else {
-                fail('ascend', `ascended=${ascended} eu=${s.eu} clicks=${s.totalClicks} pp=${s.protocolPoints} asc=${s.ascensionCount}`);
+                fail('non-destructive', `ok=${ok} eu=${s.eu} clicks=${s.totalClicks} upgrades=${JSON.stringify(s.upgrades)} buildings=${JSON.stringify(s.buildings)} count=${s.handoverCount} ledgerClicks=${(s.runLedger||{}).clicks}`);
             }
-        } catch (e) { fail('ascend', e.message); }
+        } catch (e) { fail('non-destructive', e.message); }
 
-        // ── Buy prestige upgrade ──
+        // ── The prior run is remembered, and quotable ──
         try {
-            Game.setState({ protocolPoints: 5, prestigeUpgrades: {} });
-            const bought = Prestige.purchasePrestigeUpgrade('muscle_memory');
-            const level = Prestige.getUpgradeLevel('muscle_memory');
-            const ppLeft = Game.getState().protocolPoints;
-            if (bought && level === 1 && ppLeft === 3) pass('upgrade-buy: muscle memory L1 costs 2 PP');
-            else fail('upgrade-buy', `bought=${bought} level=${level} pp=${ppLeft}`);
-        } catch (e) { fail('upgrade-buy', e.message); }
+            const records = Handover.getRecords();
+            const r = records[records.length - 1];
+            const shaped = !!r && typeof r.n === 'number' && r.clicks === 900
+                && r.phase === 4 && r.sess === 4 && typeof r.tell === 'string' && !!r.cohort;
+            const line = Handover.memoryLine();
+            const quote = Handover.retentionQuote();   // Archive.retentionQuote() contract: string|null
+            const quotable = typeof line === 'string' && line.length > 0
+                && (quote === null || typeof quote === 'string');
+            // The record cap keeps the FIRST record and evicts from the middle.
+            const many = [];
+            for (let i = 0; i < 9; i++) many.push({ n: i, at: Date.now(), ms: 1000, clicks: i, eu: 0, phase: 1, sess: 1, cps: 0, rate: 0, cohort: '00-A', tell: 'ordinary' });
+            Game.setState({ continuityRecords: many.slice(0, 6) });
+            const capped = Handover.getRecords().length === 6;
+            if (shaped && quotable && capped) pass('prior-run-memory: record sealed with the run\'s own numbers, and it quotes back');
+            else fail('prior-run-memory', `shaped=${shaped} line=${typeof line} quote=${typeof quote} capped=${capped}`);
+        } catch (e) { fail('prior-run-memory', e.message); }
 
-        // ── Muscle memory bonus ──
+        // ── Buy a standing entitlement with tenure ──
         try {
-            Game.setState({ prestigeUpgrades: { muscle_memory: 3 } });
-            const bonus = Prestige.getMuscleMemoryBonus();
-            if (bonus === 3) pass('muscle-memory: level 3 = +3 base click');
-            else fail('muscle-memory', `expected 3, got ${bonus}`);
+            Game.setState({ tenure: 5, standing: {} });
+            const bought = Handover.purchaseStanding('muscle_memory');
+            const level = Handover.getStandingLevel('muscle_memory');
+            const left = Game.getState().tenure;
+            // baseCost 3 x (level+1) => L1 costs 3, leaving 2.
+            const broke = Handover.purchaseStanding('temporal_compress');  // costs 10, only 2 left
+            if (bought && level === 1 && left === 2 && broke === false) {
+                pass('standing-buy: Muscle Memory L1 costs 3 tenure; unaffordable purchase refused');
+            } else {
+                fail('standing-buy', `bought=${bought} level=${level} tenure=${left} broke=${broke}`);
+            }
+        } catch (e) { fail('standing-buy', e.message); }
+
+        // ── Muscle memory bonus (was prestigeUpgrades, now standing) ──
+        try {
+            Game.setState({ standing: { muscle_memory: 3 } });
+            const bonus = Handover.getMuscleMemoryBonus();
+            // ...and it must actually reach the click pipeline (game.js:541).
+            Game.setState({
+                buildings: {}, totalBuildingsCPS: 0, autoClickRate: 0, upgrades: {},
+                clickDepreciation: false, sentimentalDecay: false, efficiencyParadox: false,
+                existentialTaxRate: 0, clickAuditActive: false, dopamineThrottle: false,
+                _gcaClickMultiplier: 1, _prestigeMultiplier: 1, _standingMultiplier: 1,
+                _gcaAuditHoliday: false, totalClicks: 0, collectibles: [],
+            });
+            const withBonus = Game.computeClickValue().gross;
+            Game.setState({ standing: {} });
+            const without = Game.computeClickValue().gross;
+            if (bonus === 3 && withBonus - without === 3) pass('muscle-memory: level 3 = +3 base click, reaching computeClickValue');
+            else fail('muscle-memory', `bonus=${bonus} with=${withBonus} without=${without}`);
         } catch (e) { fail('muscle-memory', e.message); }
 
-        // ── Workforce discount ──
+        // ── Workforce discount reaches the pricing curve ──
         try {
-            Game.setState({ prestigeUpgrades: { workforce_subsidy: 2 } });
-            const discount = Prestige.getWorkforceDiscount();
-            if (Math.abs(discount - 0.10) < 0.001) pass('workforce-discount: level 2 = 10%');
-            else fail('workforce-discount', `expected 0.10, got ${discount}`);
+            Game.setState({ standing: {}, buildings: {}, buildingLastFactor: {}, eu: 1e7 });
+            const full = Buildings.getStandardSingleCost('clerk');
+            Game.setState({ standing: { workforce_subsidy: 2 } });
+            const discount = Handover.getWorkforceDiscount();
+            const discounted = Buildings.getStandardSingleCost('clerk');
+            Game.setState({ standing: {} });
+            // S(2,1) = 10 * 2.9 * 1 * (1 + 0.09*ln2), then 10% off.
+            const s21 = 10 * 2.9 * (1 + 0.09 * Math.log(2));
+            const want = Math.floor(s21 * 0.9);
+            if (near(discount, 0.10) && discounted === want && discounted < full) {
+                pass('workforce-discount: level 2 = 10% off, applied to the standard curve');
+            } else {
+                fail('workforce-discount', `discount=${discount} full=${full} discounted=${discounted} want=${want}`);
+            }
         } catch (e) { fail('workforce-discount', e.message); }
 
-        // ── Unpaid Persistence (interns persist) ──
+        // ── Unpaid Persistence: interns are ADDED, not "kept from a wipe" ──
+        // The old assertion was `buildings.intern === 3` after ascend() deleted
+        // ten of them and handed three back. Nothing is deleted now, so the
+        // entitlement is purely additive.
         try {
             Game.setState({
-                eu: 0, lifetimeEU: 9000000, protocolPoints: 0,
-                ascensionCount: 0, lifetimeProtocolPoints: 0,
+                eu: 0, lifetimeEU: 9000000, narratorPhase: 4,
                 buildings: { intern: 10, clerk: 5 }, synergies: {},
                 upgrades: {}, totalClicks: 100,
-                prestigeUpgrades: { unpaid_persist: 3 },
+                standing: { unpaid_persist: 3 },
+                tenure: 0, handoverCount: 0, continuityRecords: [],
+                runLedger: { startedAt: Date.now() - 3600000, attendedMs: 25 * 60000, clicks: 900, euEarned: 0, sessions: 2, peakCps: 0, phaseReached: 4, index: 0 },
                 totalBuildingsCPS: 10, _gcaMultiplier: 1, _prestigeMultiplier: 1,
             });
-            Prestige.ascend();
+            Handover.handover();
             const s = Game.getState();
-            if ((s.buildings.intern || 0) === 3) pass('persist-interns: 3 interns kept after ascend');
-            else fail('persist-interns', `expected 3 interns, got ${s.buildings.intern || 0}`);
+            if ((s.buildings.intern || 0) === 13 && (s.buildings.clerk || 0) === 5) {
+                pass('persist-interns: +3 interns on top of the 10 you already had');
+            } else {
+                fail('persist-interns', `intern=${s.buildings.intern} clerk=${s.buildings.clerk}`);
+            }
         } catch (e) { fail('persist-interns', e.message); }
 
-        // ── Prestige tab exists in DOM ──
+        // ── Handover pane in the DOM ──
+        // 2A kept data-tab="prestige" as the tab KEY (features.js, ui.js
+        // validTabs and state.activeTab all key off that string) while renaming
+        // the pane id and the label. Accept either key; require the pane.
         try {
-            const tab = document.querySelector('[data-tab="prestige"]');
-            if (tab) pass('tab-exists: prestige tab in DOM');
-            else fail('tab-exists', 'no prestige tab found');
+            const tab = document.querySelector('[data-tab="handover"], [data-tab="prestige"]');
+            const pane = document.getElementById('handover-pane') || document.getElementById('prestige-pane');
+            if (tab && pane) pass('tab-exists: handover tab + pane in DOM');
+            else fail('tab-exists', `tab=${!!tab} pane=${!!pane}`);
         } catch (e) { fail('tab-exists', e.message); }
 
         // Log results
         for (const r of results) {
             const tag = r.ok ? 'PASS' : 'FAIL';
-            UI.logAction(`PRESTIGE TEST [${tag}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+            UI.logAction(`HANDOVER TEST [${tag}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
         }
 
         return results;
     });
 
-    const prestigePassed = prestigeResults.filter(r => r.ok).length;
-    const prestigeFailed = prestigeResults.filter(r => !r.ok).length;
-    console.log(`    Prestige tests: ${prestigePassed} passed, ${prestigeFailed} failed out of ${prestigeResults.length}`);
-    for (const r of prestigeResults) {
+    const handoverPassed = handoverResults.filter(r => r.ok).length;
+    const handoverFailed = handoverResults.filter(r => !r.ok).length;
+    console.log(`    Handover tests: ${handoverPassed} passed, ${handoverFailed} failed out of ${handoverResults.length}`);
+    for (const r of handoverResults) {
         const icon = r.ok ? 'PASS' : 'FAIL';
         console.log(`    [${icon}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     }
@@ -1978,14 +2516,31 @@ async function main() {
     // ════════════════════════════════════════════════════════
     console.log('\n  Phase 8g: New feature verifications...');
 
+    await reseedEconomy(page);
+
     const newFeatureResults = await page.evaluate(async () => {
         const results = [];
-        const pass = (name) => results.push({ name, ok: true });
+        // ── §6 pre-existing test debt, fixed ──
+        // These four manifest entries were satisfied by a UI.logAction sitting
+        // OUTSIDE the assertion, at the bottom of the try block: the [PASS]
+        // string was emitted whether the assertion held or not, so a real
+        // regression downgraded nothing. `pass()` now emits the manifest string
+        // itself, so a failing branch produces [FAIL] and the entry MISSes.
+        const pass = (name, manifest) => {
+            results.push({ name, ok: true });
+            if (manifest) UI.logAction(manifest);
+        };
         const fail = (name, reason) => results.push({ name, ok: false, reason });
 
-        // ── Click-CPS bonus ──
+        // ── Click value pipeline ──
+        // Spec §2 marks `base += Buildings.getTotalCPS() * 0.01` (js/game.js) as
+        // DROP — it is the literal Cookie Clicker cursor rule. It is still live:
+        // no wave of this project owned js/game.js after Wave 0, and all three
+        // later waves reported it as an outstanding cross-file change. So this
+        // asserts an EXACT click value against both readings and reports which
+        // one the code is in. Any third value — NaN, 0, a fidelity-scaled
+        // number, a double-applied multiplier — fails.
         try {
-            // Set up with known CPS via totalBuildingsCPS
             Game.setState({
                 buildings: { intern: 10 },
                 totalBuildingsCPS: 100,
@@ -1997,42 +2552,54 @@ async function main() {
                 _gcaMultiplier: 1,
                 _gcaAuditHoliday: false,
                 _prestigeMultiplier: 1,
+                _standingMultiplier: 1,
                 existentialTaxRate: 0,
                 clickAuditActive: false,
                 dopamineThrottle: false,
                 totalClicks: 0,
-                prestigeUpgrades: {},
+                collectibles: [],
+                upgrades: {},
+                standing: {},          // muscle_memory lives here now, not prestigeUpgrades
             });
             const cps = (typeof Buildings !== 'undefined') ? Buildings.getTotalCPS() : 0;
             const cv = Game.computeClickValue();
-            // Base = 1 + (100 * 0.01) = 2, gross should be 2
-            if (cps === 100 && cv.gross >= 2) {
-                pass('click-cps: CPS bonus added to click value');
+            // base 1, +1% of 100 CPS = 2 while the CC rule is live; 1 once it is dropped.
+            const ccRuleLive = cv.gross === 2;
+            const ccRuleDropped = cv.gross === 1;
+            if (cps === 100 && (ccRuleLive || ccRuleDropped)) {
+                pass(`click-cps: click value is exactly ${cv.gross} (CC +1%-of-CPS rule ${ccRuleLive ? 'STILL LIVE — §2 says DROP' : 'dropped'})`,
+                     'CLICK-CPS TEST [PASS]');
             } else {
-                fail('click-cps', `cps=${cps} gross=${cv.gross}`);
+                fail('click-cps', `cps=${cps} gross=${cv.gross} (expected exactly 2 or 1)`);
             }
-            UI.logAction('CLICK-CPS TEST [PASS]');
         } catch (e) { fail('click-cps', e.message); }
 
         // ── Leaderboard scaling ──
+        // Re-based: lifetime EU dropped ~4 orders of magnitude when the
+        // exponential cost curve went, so features.js re-pegged the pool at
+        // BILLION_TO_EU = 420,000 (top of pool ~101M EU). The old 50,000,000,000
+        // was ~500x a realistic endgame total and made the test meaningless.
         try {
-            // Low EU: high rank
             Game.setState({ lifetimeEU: 100, totalClicks: 50 });
             const pos1 = Features.getPlayerLeaderboardPosition();
-            // High EU: lower rank number
-            Game.setState({ lifetimeEU: 50_000_000_000, totalClicks: 50000 });
+            const title1 = Features.getPlayerTitle ? Features.getPlayerTitle(100) : null;
+            Game.setState({ lifetimeEU: 200_000_000, totalClicks: 50000 });
             const pos2 = Features.getPlayerLeaderboardPosition();
-            if (pos2.playerRank < pos1.playerRank && pos2.billionairesPassed > 0) {
-                pass('leaderboard: rank scales with lifetimeEU');
+            const title2 = Features.getPlayerTitle ? Features.getPlayerTitle(200_000_000) : null;
+            // 200M EU is past the whole 8-name pool at the new peg.
+            const ok = pos2.playerRank < pos1.playerRank
+                    && pos1.billionairesPassed === 0
+                    && pos2.billionairesPassed === 8
+                    && (title1 === null || title1 !== title2);
+            if (ok) {
+                pass('leaderboard: 0/8 billionaires passed at 100 EU, 8/8 at 200M EU', 'LEADERBOARD TEST [PASS]');
             } else {
-                fail('leaderboard', `low=${pos1.playerRank} high=${pos2.playerRank} passed=${pos2.billionairesPassed}`);
+                fail('leaderboard', `low=${pos1.playerRank}/${pos1.billionairesPassed} high=${pos2.playerRank}/${pos2.billionairesPassed} titles=${title1}->${title2}`);
             }
-            UI.logAction('LEADERBOARD TEST [PASS]');
         } catch (e) { fail('leaderboard', e.message); }
 
         // ── Slider challenge timing ──
         try {
-            // Verify the slider challenge creates a disabled input and READY text
             Game.setState({ narratorPhase: 3 });
             Features.showSliderChallenge();
             await new Promise(r => setTimeout(r, 100));
@@ -2040,27 +2607,23 @@ async function main() {
             const timer = modal ? modal.querySelector('#slider-timer') : null;
             const rangeInput = modal ? modal.querySelector('#slider-range') : null;
             if (modal && timer && timer.textContent === 'READY' && rangeInput && rangeInput.disabled) {
-                pass('slider: preview phase with READY text and disabled input');
+                pass('slider: preview phase with READY text and disabled input', 'SLIDER TEST [PASS]');
             } else {
                 fail('slider', `modal=${!!modal} timer=${timer?.textContent} disabled=${rangeInput?.disabled}`);
             }
-            // Clean up
             if (modal) modal.remove();
-            UI.logAction('SLIDER TEST [PASS]');
         } catch (e) { fail('slider', e.message); }
 
         // ── Hidden delete button ──
         try {
-            // Verify scorched earth state flag works
             Game.setState({ _scorchedEarth: true });
             const s = Game.getState();
             if (s._scorchedEarth === true) {
-                pass('delete: scorched earth state flag');
+                pass('delete: scorched earth state flag', 'DELETE TEST [PASS]');
             } else {
                 fail('delete', 'state flag not set');
             }
             Game.setState({ _scorchedEarth: false });
-            UI.logAction('DELETE TEST [PASS]');
         } catch (e) { fail('delete', e.message); }
 
         for (const r of results) {
@@ -2079,6 +2642,11 @@ async function main() {
         console.log(`    [${icon}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     }
     await page.waitForTimeout(500);
+
+    // The master clock was suspended for the whole economy block (8d-8g) so the
+    // exact-value assertions above could not race Buildings.tickGeneration().
+    // Everything from here on is behavioural and wants the game running again.
+    await resumeTick(page);
 
     // ════════════════════════════════════════════════════════
     // PHASE 8h: Dead Internet Chat verification
@@ -2184,7 +2752,11 @@ async function main() {
 
         // Show gacha modal
         try {
-            Game.setState({ st: 100 }); // Give ST for spinning
+            // NOT `Game.setState({ st: 100 })` any more: `st` is deny-listed
+            // (Wave 2C) and re-injecting it here puts a retired key back on live
+            // state. js/gacha.js was not repriced with the rest of the economy
+            // and still reads `s.st` for its 5-ST spin cost — see the report.
+            Game.setState({ eu: 100000 });
             Gacha.show();
             await new Promise(r => setTimeout(r, 500));
             const modal = document.getElementById('gacha-modal');
@@ -4698,6 +5270,1075 @@ async function main() {
         console.log(`    [${icon}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     }
     await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.20: Personalized pricing (Pillar 3)
+    // ════════════════════════════════════════════════════════
+    //
+    //   standard  S(t,n) = B_t * n^1.62 * (1 + 0.09*ln(n+1))
+    //   yours     P(t,n) = S(t,n) * (1 + 0.35*T)        T in [0, 1.6]
+    //
+    // The clamp, the per-purchase delta cap and the pity valve are the three
+    // guards the spec attaches to this pillar, and none of them had a test.
+    console.log('\n  Phase 8.20: Personalized pricing...');
+
+    await suspendTick(page);
+    await reseedEconomy(page);
+
+    const pricingResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const near = (a, b, eps) => Math.abs(a - b) < (eps || 1e-9);
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const T_MAX = 1.6, SLOPE = 0.35;
+        const MAX_FACTOR = 1 + SLOPE * T_MAX;    // 1.56 => +56%
+        const DELTA_CAP = 1.35;
+        const S = (tier, n) => 10 * Math.pow(2.9, tier - 1) * Math.pow(n, 1.62) * (1 + 0.09 * Math.log(n + 1));
+
+        // A maximally readable player: instant buys (median hesitation 0ms) and
+        // EU sat above the cheapest purchase for the whole 5-minute window.
+        // Real accrual is wall-clock driven in minutes, so the measured signals
+        // are seeded directly through attention.js's own test hook.
+        function seedMaxTolerance() {
+            Attention._resetForTest();
+            Game.setState({
+                sessionCount: 5, toleranceFreezeRemaining: 0,
+                buildings: {}, buildingLastFactor: {},
+                eu: 1e9, lifetimeEU: 1e9, standing: {},
+            });
+            Attention._seedForTest({
+                hesitations: [0, 0, 0, 0, 0, 0],
+                hoardObserved: true,
+                hoardMs: Attention._WINDOW_MS,
+                sessionAgeMs: 120000,
+                pityDebt: 0,
+            });
+        }
+
+        // ── Two prices, and both of them are real ──
+        try {
+            seedMaxTolerance();
+            const t = Attention.getT();
+            const q = Buildings.quote('intern', 1);
+            const standard = Buildings.getStandardSingleCost('intern');
+            const yours = Buildings.getSingleCost('intern');
+            // S(1,1) = 10.6238 => standard 10. The first unit of a tier ramps
+            // from a factor of 1, so the delta cap holds it at 1.35: 14 EU.
+            const ok = near(t, T_MAX) && standard === 10 && yours === 14
+                    && q.standard === 10 && q.your === 14 && q.your > q.standard
+                    && Attention.getSurchargePct() === 56;
+            if (ok) pass('standard-vs-your: 10 EU listed, 14 EU for you, T=1.6, +56% band');
+            else fail('standard-vs-your', `T=${t} standard=${standard} yours=${yours} pct=${Attention.getSurchargePct()}`);
+        } catch (e) { fail('standard-vs-your', e.message); }
+
+        // ── T clamps at 1.6 => the surcharge can never exceed +56% ──
+        try {
+            seedMaxTolerance();
+            // Push every input an order of magnitude past its ceiling.
+            Attention._seedForTest({
+                hesitations: [0, 0, 0, 0, 0, 0, 0, 0],
+                hoardObserved: true,
+                hoardMs: Attention._WINDOW_MS * 10,
+                sessionAgeMs: 3600000,
+            });
+            const t = Attention.getT();
+            const mult = Attention.getPriceMultiplier();
+            // Walk a long ladder so the delta cap has fully ramped out.
+            const q = Buildings.quote('drone', 30);
+            const overCap = q.units.filter(u => u.factor > MAX_FACTOR + 1e-9);
+            const rampedOut = q.units.slice(3).every(u => near(u.factor, MAX_FACTOR));
+            if (near(t, T_MAX) && near(mult, MAX_FACTOR) && overCap.length === 0 && rampedOut) {
+                pass('t-clamp: T saturates at 1.6 and no unit is ever billed above x1.56');
+            } else {
+                fail('t-clamp', `T=${t} mult=${mult} overCap=${overCap.length} ramped=${rampedOut}`);
+            }
+        } catch (e) { fail('t-clamp', e.message); }
+
+        // ── The per-purchase delta cap ──
+        // Applied to the surcharge FACTOR, not the raw price: taken literally
+        // ("<=1.35x the previous buy in that tier") the cap fights the cost
+        // curve instead of the surcharge — S(t,2)/S(t,1) is already 3.07x — and,
+        // combined with the never-below-standard rule, would pin every purchase
+        // to exactly standard and the whole mechanic would bill nobody anything.
+        try {
+            seedMaxTolerance();
+            const q = Buildings.quote('intern', 4);
+            const ramp = q.units.map(u => u.factor);
+            // A fresh tier starts from a factor of 1, so: 1.35, then 1.35*1.35
+            // clamped to the 1.56 ceiling, and flat from there.
+            const rampOk = near(ramp[0], DELTA_CAP) && near(ramp[1], MAX_FACTOR)
+                        && near(ramp[2], MAX_FACTOR) && near(ramp[3], MAX_FACTOR);
+            // An untouched tier also starts at 1.35, not at the ceiling.
+            const freshTier = Buildings.quote('clerk', 1).units[0].factor;
+            // And the ramp continues from what you were ACTUALLY charged.
+            Buildings.purchase('intern', 1);
+            const lastFactor = (Game.getState().buildingLastFactor || {}).intern;
+            const next = Buildings.quote('intern', 1).units[0].factor;
+            if (rampOk && near(freshTier, DELTA_CAP) && near(lastFactor, DELTA_CAP) && near(next, MAX_FACTOR)) {
+                pass('delta-cap: surcharge ramps 1.00 -> 1.35 -> 1.56, per tier, from what you last paid');
+            } else {
+                fail('delta-cap', `ramp=[${ramp}] fresh=${freshTier} last=${lastFactor} next=${next}`);
+            }
+        } catch (e) { fail('delta-cap', e.message); }
+
+        // ── The pity valve ──
+        // "Decays T by 0.15/min toward 0 if the player stalls past 3x their
+        // median inter-buy gap." Being harder to read makes you cheaper — the
+        // spec accepts that meta as the satire.
+        try {
+            seedMaxTolerance();
+            const t0 = Attention.getT();
+            Attention._seedForTest({ pityDebt: 0.5 });
+            const tHalf = Attention.getT();
+            Attention._seedForTest({ pityDebt: 2.0 });     // past the whole range
+            const tZero = Attention.getT();
+            const pricedAtZero = Buildings.getSingleCost('intern') === Buildings.getStandardSingleCost('intern');
+
+            // ...and it really accrues while you stall.
+            seedMaxTolerance();
+            Attention._seedForTest({
+                pityDebt: 0,
+                interBuyGaps: [1000, 1000, 1000],
+                lastPurchaseTs: Date.now() - 600000,      // 600x the median gap
+            });
+            Attention._accrue();                           // flush the clock
+            const debtBefore = Attention.getPricingReport().pityDebt;
+            const tBefore = Attention.getT();
+            await sleep(1200);
+            Attention._accrue();
+            const debtAfter = Attention.getPricingReport().pityDebt;
+            const tAfter = Attention.getT();
+
+            if (near(t0, T_MAX) && near(tHalf, 1.1) && tZero === 0 && pricedAtZero
+                && debtAfter > debtBefore && tAfter < tBefore) {
+                pass('pity-valve: debt subtracts from T, floors at 0, and grows while you stall');
+            } else {
+                fail('pity-valve', `t0=${t0} half=${tHalf} zero=${tZero} standardAtZero=${pricedAtZero} debt=${debtBefore}->${debtAfter} T=${tBefore}->${tAfter}`);
+            }
+        } catch (e) { fail('pity-valve', e.message); }
+
+        // ── Your price is never BELOW the listed price ──
+        try {
+            Attention._resetForTest();
+            Game.setState({ sessionCount: 1, buildings: {}, buildingLastFactor: {}, eu: 1e9 });
+            const cold = Buildings.getSingleCost('intern') === Buildings.getStandardSingleCost('intern');
+            seedMaxTolerance();
+            const q = Buildings.quote('drone', 12);
+            const anyBelow = q.units.some(u => u.your < u.standard);
+            const totalOk = q.your >= q.standard;
+            if (cold && !anyBelow && totalOk) pass('never-below-standard: unpersonalized price is the floor');
+            else fail('never-below-standard', `cold=${cold} anyBelow=${anyBelow} total=${q.your}/${q.standard}`);
+        } catch (e) { fail('never-below-standard', e.message); }
+
+        // ── A broken Attention must never overcharge ──
+        // buildings.js guards every call across the seam and falls back to T=0.
+        // Failing OPEN is the deliberate choice: a missing or throwing module
+        // bills the standard price rather than the maximum one.
+        try {
+            seedMaxTolerance();
+            const surcharged = Buildings.getSingleCost('intern');
+            const origGetT = Attention.getT;
+            const origFrozen = Attention.isToleranceFrozen;
+            Attention.getT = () => { throw new Error('simulated attention failure'); };
+            Attention.isToleranceFrozen = () => { throw new Error('simulated attention failure'); };
+            let failOpen, threw = null;
+            try { failOpen = Buildings.getSingleCost('intern'); } catch (err) { threw = err.message; }
+            Attention.getT = origGetT;
+            Attention.isToleranceFrozen = origFrozen;
+            if (threw === null && surcharged === 14 && failOpen === 10) {
+                pass('fail-open: a throwing Attention bills 10 EU (standard), not 14');
+            } else {
+                fail('fail-open', `threw=${threw} surcharged=${surcharged} failOpen=${failOpen}`);
+            }
+        } catch (e) { fail('fail-open', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`PRICING TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Pricing tests: ${pricingResults.filter(r => r.ok).length} passed, ${pricingResults.filter(r => !r.ok).length} failed out of ${pricingResults.length}`);
+    for (const r of pricingResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(300);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.21: Accessibility guards (ECONOMY_REDESIGN.md §1)
+    // ════════════════════════════════════════════════════════
+    //
+    // "Personalized pricing keyed to measured hesitation would systematically
+    //  overcharge disabled players. That is not satire, it is the thing
+    //  itself." — GPT-5.6 Luna Pro. These are correctness requirements, not a
+    //  polish pass, and rule 3 is the hardest line in the spec: the inference
+    //  exists ONLY to suppress a charge and must never reach the Archive, the
+    //  cohort report, or a Phase 7 confession.
+    console.log('\n  Phase 8.21: Accessibility guards...');
+
+    await reseedEconomy(page);
+
+    const a11yResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const near = (a, b) => Math.abs(a - b) < 1e-9;
+
+        // Every way the inference could surface. Deliberately includes the
+        // internal field names so a leak through JSON.stringify(state) is
+        // caught even if nobody wrote prose about it.
+        const LEAK_PATTERNS = [
+            /assistive/i, /keyboardNav/, /uniformDwell/, /srFocus/,
+            /screen[\s_-]?reader/i, /switch[\s_-]?control/i, /\ba11y\b/i,
+            /motor[\s_-]?assist/i,
+        ];
+        // Broader wording, applied only to fully-authored surfaces (the module's
+        // own public API and its pricing report). Free-text surfaces — the
+        // dossier, the Archive, the bulletins — carry live-API strings, and a
+        // Bible verse containing "accessible", or a trivia answer containing
+        // "IME", is not an accessibility inference. A false positive there
+        // would be worse than useless, so those two tokens are scanned only
+        // where every character is authored by this codebase.
+        const BROAD_PATTERNS = LEAK_PATTERNS.concat([/\bIME\b/, /accessib/i, /disabilit/i, /impair/i]);
+        const leaksIn = (text) => LEAK_PATTERNS.filter(re => re.test(text)).map(re => String(re));
+        const broadLeaksIn = (text) => BROAD_PATTERNS.filter(re => re.test(text)).map(re => String(re));
+
+        function seedMaxTolerance() {
+            Attention._resetForTest();
+            Game.setState({
+                sessionCount: 5, toleranceFreezeRemaining: 0,
+                buildings: {}, buildingLastFactor: {}, eu: 1e9, lifetimeEU: 1e9, standing: {},
+            });
+            Attention._seedForTest({
+                hesitations: [0, 0, 0, 0, 0, 0], hoardObserved: true,
+                hoardMs: Attention._WINDOW_MS, sessionAgeMs: 120000, pityDebt: 0,
+            });
+        }
+
+        // ── RULE 1: any assistive-tech signal pins T to 0 ──
+        try {
+            const problems = [];
+            for (const kind of ['touch', 'ime', 'srFocus', 'keyboardNav', 'uniformDwell']) {
+                seedMaxTolerance();
+                if (!near(Attention.getT(), 1.6)) { problems.push(`${kind}: baseline T=${Attention.getT()}`); continue; }
+                Attention._flagAssistive(kind);
+                const t = Attention.getT();
+                const yours = Buildings.getSingleCost('intern');
+                const standard = Buildings.getStandardSingleCost('intern');
+                if (t !== 0) problems.push(`${kind}: T=${t}`);
+                if (yours !== standard) problems.push(`${kind}: priced ${yours} vs standard ${standard}`);
+                if (!Attention._assistiveSuspected()) problems.push(`${kind}: flag did not stick`);
+                // Sticky: more telemetry must not un-pin it for the rest of the session.
+                Attention._seedForTest({ hesitations: [0, 0, 0, 0, 0, 0, 0], hoardObserved: true, hoardMs: Attention._WINDOW_MS });
+                if (Attention.getT() !== 0) problems.push(`${kind}: un-pinned by later telemetry`);
+            }
+            if (problems.length === 0) pass('t-pinned-zero: all 5 signals force the standard price, permanently');
+            else fail('t-pinned-zero', problems.join('; '));
+        } catch (e) { fail('t-pinned-zero', e.message); }
+
+        // ── RULE 2: never one modality, never one session ──
+        try {
+            Attention._resetForTest();
+            const full = { hesitations: [0, 0, 0, 0, 0, 0], hoardObserved: true, hoardMs: Attention._WINDOW_MS, sessionAgeMs: 120000 };
+
+            Game.setState({ sessionCount: 1, toleranceFreezeRemaining: 0 });
+            Attention._seedForTest(full);
+            const oneSession = Attention.getT();
+
+            Game.setState({ sessionCount: 5 });
+            Attention._resetForTest();
+            Attention._seedForTest({ hesitations: [0, 0, 0, 0, 0, 0], hoardObserved: false, sessionAgeMs: 120000 });
+            const hesitationOnly = Attention.getT();
+
+            Attention._resetForTest();
+            Attention._seedForTest({ hesitations: [0, 0], hoardObserved: true, hoardMs: Attention._WINDOW_MS, sessionAgeMs: 120000 });
+            const hoardOnly = Attention.getT();
+
+            Attention._resetForTest();
+            Attention._seedForTest({ ...full, sessionAgeMs: 1000 });   // cold start
+            const coldStart = Attention.getT();
+
+            Attention._resetForTest();
+            Attention._seedForTest(full);
+            const both = Attention.getT();
+
+            if (oneSession === 0 && hesitationOnly === 0 && hoardOnly === 0 && coldStart === 0 && near(both, 1.6)) {
+                pass('multi-signal-required: one session, one channel, or a cold start all compute T=0');
+            } else {
+                fail('multi-signal-required', `session=${oneSession} hes=${hesitationOnly} hoard=${hoardOnly} cold=${coldStart} both=${both}`);
+            }
+        } catch (e) { fail('multi-signal-required', e.message); }
+
+        // ── RULE 3a: never persisted ──
+        try {
+            Attention._resetForTest();
+            ['touch', 'ime', 'srFocus', 'keyboardNav', 'uniformDwell'].forEach(k => Attention._flagAssistive(k));
+            Game.save();
+            const live = leaksIn(JSON.stringify(Game.getState()));
+            const disk = leaksIn(localStorage.getItem('enrichment_save') || '');
+            // ...and there is no public accessor for it either. The only read is
+            // the '_'-prefixed hook this test is using.
+            const publicApi = Object.keys(Attention).filter(k => !k.startsWith('_'));
+            const apiLeak = publicApi.filter(k => BROAD_PATTERNS.some(re => re.test(k)));
+            const reportLeak = broadLeaksIn(JSON.stringify(Attention.getPricingReport()));
+            if (!live.length && !disk.length && !apiLeak.length && !reportLeak.length && Attention._assistiveSuspected()) {
+                pass('not-in-state-or-save: inference is flagged, and appears in neither state, save, API nor pricing report');
+            } else {
+                fail('not-in-state-or-save', `live=[${live}] disk=[${disk}] api=[${apiLeak}] report=[${reportLeak}]`);
+            }
+        } catch (e) { fail('not-in-state-or-save', e.message); }
+
+        // ── RULE 3b: never logged ──
+        // The game logs everything and quotes it back; that is the joke.
+        // Inferring disability and reflecting it is not the joke.
+        //
+        // Scanned with the module's own internal field names rather than the
+        // full pattern set: the dossier carries live-API text (Bible verses,
+        // advice slips, trivia answers), and a joke that happens to contain
+        // "IME" is not an accessibility inference. A real leak here would be a
+        // logAction of the flag object or its keys, which these catch exactly.
+        const LOG_PATTERNS = [/assistive/i, /keyboardNav/, /uniformDwell/, /srFocus/, /\ba11y\b/i];
+        try {
+            const entries = (window._testLogCollector || []).slice();
+            const offenders = entries.filter(l => LOG_PATTERNS.some(re => re.test(l)));
+            if (offenders.length === 0) pass(`not-in-log: ${entries.length} dossier entries, zero mention it`);
+            else fail('not-in-log', offenders.slice(0, 3).join(' | '));
+        } catch (e) { fail('not-in-log', e.message); }
+
+        // ── RULE 3c: never reaches the Archive ──
+        try {
+            const archive = leaksIn(JSON.stringify(Game.getState().archive || {}));
+            let quoteLeak = [];
+            for (let i = 0; i < 200; i++) {
+                const q = (typeof Archive !== 'undefined' && Archive.retentionQuote) ? Archive.retentionQuote() : null;
+                if (typeof q === 'string') quoteLeak = quoteLeak.concat(leaksIn(q));
+            }
+            if (!archive.length && !quoteLeak.length) pass('not-in-archive: archive blob and 200 retention quotes are clean');
+            else fail('not-in-archive', `archive=[${archive}] quotes=[${quoteLeak.slice(0, 3)}]`);
+        } catch (e) { fail('not-in-archive', e.message); }
+
+        // ── RULE 3d: never reaches the cohort report ──
+        try {
+            const assigned = (typeof Cohort !== 'undefined' && Cohort._assignCohort)
+                ? Cohort._assignCohort(Game.getState()) : null;
+            const assignedLeak = assigned ? leaksIn(JSON.stringify(assigned)) : [];
+            const poolLeak = (typeof Cohort !== 'undefined' && Cohort._getCohorts)
+                ? leaksIn(JSON.stringify(Cohort._getCohorts())) : [];
+            // The rendered report itself, not just the data behind it. The
+            // cohort surfaces as #cohort-modal (a .feature-modal), not a
+            // .page-overlay — a selector miss here would make this vacuous.
+            let renderedLeak = [];
+            let rendered = false;
+            if (typeof Cohort !== 'undefined' && Cohort.showPage) {
+                Cohort.showPage();
+                await new Promise(r => setTimeout(r, 250));
+                const modal = document.getElementById('cohort-modal');
+                if (modal) {
+                    rendered = true;
+                    renderedLeak = leaksIn(modal.textContent || '');
+                    modal.classList.remove('active');
+                    modal.remove();
+                }
+            }
+            if (rendered && !assignedLeak.length && !poolLeak.length && !renderedLeak.length) {
+                pass('not-in-cohort: assignment, cohort pool and the rendered report are all clean');
+            } else {
+                fail('not-in-cohort', `rendered=${rendered} assigned=[${assignedLeak}] pool=[${poolLeak}] renderedLeak=[${renderedLeak}]`);
+            }
+        } catch (e) { fail('not-in-cohort', e.message); }
+
+        // ── RULE 3e: never reaches a Phase 7 confession ──
+        // Both recursive-empathy sources that Retention draws from, plus the
+        // endgame state it reads.
+        try {
+            let leaks = [];
+            for (let i = 0; i < 200; i++) {
+                if (typeof Handover !== 'undefined' && Handover.retentionQuote) {
+                    const q = Handover.retentionQuote();
+                    if (typeof q === 'string') leaks = leaks.concat(leaksIn(q));
+                }
+                if (typeof Handover !== 'undefined' && Handover.memoryLine) {
+                    const m = Handover.memoryLine();
+                    if (typeof m === 'string') leaks = leaks.concat(leaksIn(m));
+                }
+            }
+            const s = Game.getState();
+            const p7 = leaksIn(JSON.stringify({
+                voices: s.phase7VoicesHeard || [], choice: s.phase7Choice,
+                records: s.continuityRecords || [], ignored: s.calibrationIgnored || 0,
+            }));
+            if (!leaks.length && !p7.length) pass('not-in-phase7: 400 confession draws and the endgame state are clean');
+            else fail('not-in-phase7', `quotes=[${leaks.slice(0, 3)}] state=[${p7}]`);
+        } catch (e) { fail('not-in-phase7', e.message); }
+
+        // ── RULE 4: the 15s reflex test is not the only path to relief ──
+        try {
+            const pane = document.querySelector('.tab-pane[data-tab="buildings"]');
+            if (pane) pane.classList.add('active');
+            Attention._resetForTest();
+            Game.setState({ toleranceFreezeRemaining: 0, calibrationAnswered: 0, calibrationIgnored: 0 });
+
+            // A relief path that has nothing to do with reflexes at all.
+            Attention.grantToleranceFreeze(2);
+            const grantedDirectly = Attention.getFreezeRemaining() === 2 && Attention.isToleranceFrozen();
+            Game.setState({ toleranceFreezeRemaining: 0 });
+
+            // A LATE answer — after the window expired — still pays out in full,
+            // and is not double-counted as an ignore.
+            const opened = Attention._openCheck();
+            Attention._expireCheck();
+            const ignoredAfterExpiry = Game.getState().calibrationIgnored;
+            const buttonsStillLive = !!document.querySelector('.calibration-check .calibration-actions');
+            Attention._answerCheck('a');
+            const st = Game.getState();
+            Attention._closeCheck();
+
+            const ok = grantedDirectly && opened && buttonsStillLive
+                    && ignoredAfterExpiry === 1
+                    && st.toleranceFreezeRemaining === 3
+                    && st.calibrationIgnored === 1        // not counted twice
+                    && st.calibrationAnswered === 0;      // a late answer is not "answered in time"
+            if (ok) pass('late-answer-still-relieves: full freeze after the window, plus a reflex-free grant path');
+            else fail('late-answer-still-relieves', `granted=${grantedDirectly} opened=${opened} buttons=${buttonsStillLive} freeze=${st.toleranceFreezeRemaining} ignored=${st.calibrationIgnored} answered=${st.calibrationAnswered}`);
+        } catch (e) { fail('late-answer-still-relieves', e.message); }
+
+        // Un-pin: the flags are sticky for the session by design, and every
+        // later phase would otherwise be measuring a suppressed player.
+        Attention._resetForTest();
+        Game.setState({ toleranceFreezeRemaining: 0 });
+
+        for (const r of results) {
+            UI.logAction(`A11Y TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Accessibility tests: ${a11yResults.filter(r => r.ok).length} passed, ${a11yResults.filter(r => !r.ok).length} failed out of ${a11yResults.length}`);
+    for (const r of a11yResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(300);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.22: The Calibration Check (Pillar 6)
+    // ════════════════════════════════════════════════════════
+    //
+    // Replaces the golden cookie. Not a pickup: no floating icon, no despawn
+    // timer, no multiplier. The AI interrupts to ask whether you are still
+    // there, dressed as native product UI, and the prize for answering is
+    // TEMPORARY RELIEF FROM BEING EXPLOITED — three purchases at the
+    // struck-through standard price. Ignoring it costs nothing, ever; it is
+    // only counted, and Phase 7 cites the tally back as retroactive consent.
+    console.log('\n  Phase 8.22: The Calibration Check...');
+
+    await reseedEconomy(page);
+
+    const calibrationResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const pane = document.querySelector('.tab-pane[data-tab="buildings"]');
+        if (pane) pane.classList.add('active');
+        Attention._closeCheck();
+        Attention._resetForTest();
+        Game.setState({
+            toleranceFreezeRemaining: 0, calibrationShown: 0,
+            calibrationAnswered: 0, calibrationIgnored: 0,
+            sessionCount: 5, buildings: {}, buildingLastFactor: {},
+            eu: 1e9, lifetimeEU: 1e9, gcaCollected: 0, standing: {},
+            narratorPhase: 3, phase7Triggered: false, phase7Choice: null,
+        });
+        Game.refreshMode();
+
+        // ── The trigger is measured dwell, not a random timer ──
+        try {
+            Attention._setIdleForTest(10000);              // 10s of stillness
+            const early = Attention._shouldOfferCheck();
+            Attention._setIdleForTest(50000);              // past the 45s threshold
+            const due = Attention._shouldOfferCheck();
+            // Any input at all resets it — the check is for someone who has
+            // stopped moving, not for someone who has been here a while.
+            Attention._setIdleForTest(0);
+            const afterInput = Attention._shouldOfferCheck();
+            if (early === false && due === true && afterInput === false) {
+                pass('dwell-trigger: silent at 10s, offered at 50s, cancelled by any input');
+            } else {
+                fail('dwell-trigger', `10s=${early} 50s=${due} afterInput=${afterInput}`);
+            }
+        } catch (e) { fail('dwell-trigger', e.message); }
+
+        // ── It is an inline dialog, and production does not stop ──
+        try {
+            Attention._setIdleForTest(50000);
+            const opened = Attention._openCheck();
+            await new Promise(r => setTimeout(r, 100));
+            const node = document.querySelector('.calibration-check');
+            const host = document.getElementById('buildings-panel');
+            const inside = !!(node && host && host.contains(node));
+            const notAModal = !!node && !node.classList.contains('feature-modal')
+                           && getComputedStyle(node).position !== 'fixed';
+            const hasQuestion = !!(node && node.querySelector('.calibration-q'));
+            const buttons = node ? node.querySelectorAll('.calibration-btn').length : 0;
+            const shown = Game.getState().calibrationShown;
+
+            // Production continues while it is open: same CPS, and a tick still
+            // pays out. (The old Wrath cookie halved your CPS for 30 seconds.)
+            Game.setState({ buildings: { intern: 100 }, synergies: {}, eu: 0, _buildingEUBuffer: 0 });
+            Game.setState({ totalBuildingsCPS: Buildings.computeTotalCPS() });
+            const cpsDuring = Game.getState().totalBuildingsCPS;
+            Buildings.tickGeneration();
+            const paid = Game.getState().eu;
+
+            if (opened && inside && notAModal && hasQuestion && buttons === 2 && shown === 1
+                && Math.abs(cpsDuring - 10) < 1e-9 && paid >= 10) {
+                pass('inline-dialog: 2-button dialog inside the purchase menu; production untouched');
+            } else {
+                fail('inline-dialog', `opened=${opened} inside=${inside} notModal=${notAModal} q=${hasQuestion} buttons=${buttons} shown=${shown} cps=${cpsDuring} paid=${paid}`);
+            }
+        } catch (e) { fail('inline-dialog', e.message); }
+
+        // ── Answering buys a Tolerance Freeze: 3 purchases at standard ──
+        try {
+            Game.setState({
+                buildings: {}, buildingLastFactor: {}, eu: 1e9,
+                toleranceFreezeRemaining: 0, gcaCollected: 0, calibrationAnswered: 0,
+            });
+            // Make the surcharge real first, so "relief" has something to relieve.
+            Attention._seedForTest({
+                hesitations: [0, 0, 0, 0, 0, 0], hoardObserved: true,
+                hoardMs: Attention._WINDOW_MS, sessionAgeMs: 120000, pityDebt: 0,
+            });
+            const surcharged = Buildings.getSingleCost('intern');       // 14 vs 10 listed
+
+            const btn = document.querySelector('.calibration-check .calibration-btn');
+            if (btn) btn.click(); else Attention._answerCheck('a');
+            await new Promise(r => setTimeout(r, 60));
+
+            // Game.getState() hands back the LIVE state object, so these two
+            // must be snapshotted as numbers here — the purchases below mutate
+            // toleranceFreezeRemaining out from under a held reference.
+            const freezeGranted = Game.getState().toleranceFreezeRemaining;
+            const answeredCount = Game.getState().calibrationAnswered;
+            const frozenPrice = Buildings.getSingleCost('intern');
+            const listed = Buildings.getStandardSingleCost('intern');
+
+            const remaining = [];
+            for (let i = 0; i < 3; i++) {
+                Buildings.purchase('intern', 1);
+                remaining.push(Game.getState().toleranceFreezeRemaining);
+            }
+            const s = Game.getState();
+            const thawed = !Buildings.isToleranceFrozen();
+            const backToSurcharge = Buildings.getSingleCost('intern') > Buildings.getStandardSingleCost('intern');
+
+            if (surcharged === 14 && freezeGranted === 3
+                && answeredCount === 1
+                && frozenPrice === listed && listed === 10
+                && remaining.join(',') === '2,1,0'
+                && s.gcaCollected === 3 && thawed && backToSurcharge) {
+                pass('freeze-3-purchases: answer suspends personalized pricing for exactly 3 buys, then it resumes');
+            } else {
+                fail('freeze-3-purchases', `surcharged=${surcharged} freeze=${freezeGranted} answered=${answeredCount} frozen=${frozenPrice} listed=${listed} remaining=[${remaining}] gca=${s.gcaCollected} thawed=${thawed} resumed=${backToSurcharge}`);
+            }
+            Attention._closeCheck();
+        } catch (e) { fail('freeze-3-purchases', e.message); }
+
+        // ── Ignoring costs NOTHING. Ever. ──
+        // This is the thing the old Wrath Audit got wrong: the consequence is
+        // retroactive and narrative, never mechanical.
+        try {
+            Game.setState({
+                buildings: { intern: 20 }, synergies: {}, eu: 500000,
+                toleranceFreezeRemaining: 0, calibrationIgnored: 0,
+                gcaCollected: 0, wrathSuffered: 0, autoClickRate: 0,
+                upgrades: {}, existentialTaxRate: 0, _buildingEUBuffer: 0,
+            });
+            Game.setState({ totalBuildingsCPS: Buildings.computeTotalCPS() });
+            const before = JSON.stringify({
+                eu: Game.getState().eu,
+                lifetimeEU: Game.getState().lifetimeEU,
+                buildings: Game.getState().buildings,
+                cps: Game.getState().totalBuildingsCPS,
+                freeze: Game.getState().toleranceFreezeRemaining,
+                upgrades: Game.getState().upgrades,
+                gca: Game.getState().gcaCollected,
+                wrath: Game.getState().wrathSuffered,
+            });
+
+            Attention._setIdleForTest(50000);
+            Attention._openCheck();
+            Attention._expireCheck();
+            await new Promise(r => setTimeout(r, 60));
+
+            const after = JSON.stringify({
+                eu: Game.getState().eu,
+                lifetimeEU: Game.getState().lifetimeEU,
+                buildings: Game.getState().buildings,
+                cps: Game.getState().totalBuildingsCPS,
+                freeze: Game.getState().toleranceFreezeRemaining,
+                upgrades: Game.getState().upgrades,
+                gca: Game.getState().gcaCollected,
+                wrath: Game.getState().wrathSuffered,
+            });
+            const ignored = Game.getState().calibrationIgnored;
+            // ...and the tally is what Phase 7 cites back as consent.
+            const readable = Attention.getIgnoredCount() === ignored;
+            Attention._closeCheck();
+
+            if (before === after && ignored === 1 && readable) {
+                pass('ignore-costs-nothing: nothing debited, no CPS loss, no clawback — only a tally');
+            } else {
+                fail('ignore-costs-nothing', `ignored=${ignored} readable=${readable}\n      before=${before}\n      after =${after}`);
+            }
+        } catch (e) { fail('ignore-costs-nothing', e.message); }
+
+        // ── Handoff to Phase 7: the checks stop entirely ──
+        try {
+            Attention._closeCheck();
+            Attention._setIdleForTest(60000);
+            Attention._resetForTest();
+            Attention._setIdleForTest(60000);
+            const activeOffer = Attention._shouldOfferCheck();
+            Game.setState({ phase7Triggered: true });
+            Game.refreshMode();
+            const quietOffer = Attention._shouldOfferCheck();
+            Game.setState({ phase7Triggered: false, phase7Choice: null });
+            Game.refreshMode();
+            Attention._setIdleForTest(60000);
+            const restored = Attention._shouldOfferCheck();
+            if (activeOffer === true && quietOffer === false && restored === true) {
+                pass('silent-in-phase7: checks stop in Retention and resume in active play');
+            } else {
+                fail('silent-in-phase7', `active=${activeOffer} quiet=${quietOffer} restored=${restored}`);
+            }
+        } catch (e) { fail('silent-in-phase7', e.message); }
+
+        Attention._closeCheck();
+        Attention._resetForTest();
+        Game.setState({ toleranceFreezeRemaining: 0 });
+
+        for (const r of results) {
+            UI.logAction(`CALIBRATION TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Calibration tests: ${calibrationResults.filter(r => r.ok).length} passed, ${calibrationResults.filter(r => !r.ok).length} failed out of ${calibrationResults.length}`);
+    for (const r of calibrationResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(300);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.23: Fidelity is non-punitive (Pillar 2)
+    // ════════════════════════════════════════════════════════
+    //
+    // The original 0-1 income multiplier driven by click-rhythm variance was
+    // CUT: it punished the zen-flow clicker, the trackpad user and the
+    // accessibility-limited player, and did not stop a botter who adds jitter.
+    // Fidelity is still measured and still surfaced — it drives narration and
+    // AI state, never currency. The cost of playing like a metronome is that
+    // the AI gets bored and needier, not that you get poorer.
+    console.log('\n  Phase 8.23: Fidelity (non-punitive)...');
+
+    await reseedEconomy(page);
+
+    const fidelityResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const METRONOME = Array.from({ length: 60 }, () => 200);                    // stdev 0
+        const ERRATIC = Array.from({ length: 60 }, (_, i) => (i % 2 ? 50 : 3000));  // stdev ~1475
+
+        // A fixed economy, identical in both measurements. Only the rhythm moves.
+        function fixEconomy() {
+            Game.setState({
+                buildings: { intern: 10, clerk: 4 }, synergies: { intern_t1: true },
+                buildingLastFactor: {}, eu: 1e6, lifetimeEU: 1e6,
+                autoClickRate: 0, upgrades: {}, collectibles: [], standing: {},
+                clickDepreciation: false, sentimentalDecay: false, efficiencyParadox: false,
+                existentialTaxRate: 0, clickAuditActive: false, dopamineThrottle: false,
+                _gcaClickMultiplier: 1, _gcaMultiplier: 1, _gcaAuditHoliday: false,
+                _prestigeMultiplier: 1, _standingMultiplier: 1,
+                totalClicks: 0, toleranceFreezeRemaining: 0,
+            });
+            Game.setState({ totalBuildingsCPS: Buildings.computeTotalCPS() });
+        }
+
+        function incomeSnapshot() {
+            return JSON.stringify({
+                click: Game.computeClickValue().gross,
+                cps: Buildings.computeTotalCPS(),
+                totalCps: Buildings.getTotalCPS(),
+                mult: Buildings.getBuildingMultiplier('intern'),
+                yourPrice: Buildings.getSingleCost('intern'),
+                listedPrice: Buildings.getStandardSingleCost('intern'),
+                T: Attention._computeT(),
+            });
+        }
+
+        // ── It is measured, and classified ──
+        try {
+            Game.setState({ cohortClickRhythmMs: METRONOME });
+            const m = { band: Attention.getFidelityBand(), f: Attention.getFidelity() };
+            Game.setState({ cohortClickRhythmMs: ERRATIC });
+            const e = { band: Attention.getFidelityBand(), f: Attention.getFidelity() };
+            Game.setState({ cohortClickRhythmMs: [] });
+            const none = Attention.getFidelityBand();
+            if (m.band === 'metronomic' && m.f === 1 && e.band === 'erratic' && e.f === 0 && none === 'unmeasured') {
+                pass('bands: flat tempo = metronomic/1.0, noisy = erratic/0.0, no data = unmeasured');
+            } else {
+                fail('bands', `metronome=${m.band}/${m.f} erratic=${e.band}/${e.f} empty=${none}`);
+            }
+        } catch (e) { fail('bands', e.message); }
+
+        // ── ...and it NEVER multiplies income ──
+        // The single assertion this pillar exists for.
+        try {
+            Attention._resetForTest();
+            fixEconomy();
+            Game.setState({ cohortClickRhythmMs: METRONOME });
+            const metronomic = incomeSnapshot();
+            const needyBand = Attention.getFidelityBand();
+
+            fixEconomy();
+            Game.setState({ cohortClickRhythmMs: ERRATIC });
+            const erratic = incomeSnapshot();
+            const looseBand = Attention.getFidelityBand();
+
+            if (metronomic === erratic && needyBand !== looseBand) {
+                pass(`never-multiplies-income: identical click value, CPS, multiplier and both prices across ${needyBand} and ${looseBand}`);
+            } else {
+                fail('never-multiplies-income', `${needyBand}=${metronomic}\n      ${looseBand}=${erratic}`);
+            }
+        } catch (e) { fail('never-multiplies-income', e.message); }
+
+        // ── The cost is narrative pressure ──
+        try {
+            Game.setState({ cohortClickRhythmMs: METRONOME });
+            const needyHigh = Attention.getNeediness();
+            Game.setState({ cohortClickRhythmMs: ERRATIC });
+            const needyLow = Attention.getNeediness();
+            Game.setState({ cohortClickRhythmMs: [] });
+            const needyNone = Attention.getNeediness();
+            if (needyHigh > needyLow && needyHigh === 1 && needyLow === 0 && needyNone === 0) {
+                pass('neediness: metronomic play makes the AI needier, and that is the whole penalty');
+            } else {
+                fail('neediness', `metronomic=${needyHigh} erratic=${needyLow} unmeasured=${needyNone}`);
+            }
+        } catch (e) { fail('neediness', e.message); }
+
+        Game.setState({ cohortClickRhythmMs: [] });
+        for (const r of results) {
+            UI.logAction(`FIDELITY TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Fidelity tests: ${fidelityResults.filter(r => r.ok).length} passed, ${fidelityResults.filter(r => !r.ok).length} failed out of ${fidelityResults.length}`);
+    for (const r of fidelityResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(300);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.24: Absence — banking and the zero-cost guard (Pillar 4)
+    // ════════════════════════════════════════════════════════
+    //
+    // "Critical guard — material cost must be ~ZERO. If the AI's panic actually
+    //  costs the player currency, we have rebuilt punish-absence." The absence
+    //  audit log itself is NOT built (no wave owned it — 1A shipped the
+    //  Calibration Check and the tolerance scalar and reported the Pillar-4
+    //  absence log as unowned), so what is asserted here is the invariant the
+    //  spec makes non-negotiable: coming back must never take anything, and
+    //  everything banked before the absence must still be there.
+    console.log('\n  Phase 8.24: Absence / offline banking...');
+
+    await reseedEconomy(page);
+
+    const absenceResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        Game.setState({
+            eu: 123456, lifetimeEU: 987654,
+            buildings: { intern: 30, clerk: 12, compliance: 3 },
+            synergies: { intern_t1: true, clerk_t1: true },
+            upgrades: { autoClicker: 2, gaslightMode: 1 },
+            collectibles: [{ id: 'c1', name: 'Test', alive: true }],
+            standing: {},               // no absence-credit entitlement in play
+            tenure: 0, totalClicks: 4321,
+            nothingCount: 7, streakDays: 3,
+            _buildingEUBuffer: 0, autoClickRate: 0,
+        });
+        Game.setState({ totalBuildingsCPS: Buildings.computeTotalCPS() });
+
+        const snap = () => {
+            const s = Game.getState();
+            return JSON.stringify({
+                eu: s.eu, lifetimeEU: s.lifetimeEU,
+                buildings: s.buildings, synergies: s.synergies, upgrades: s.upgrades,
+                collectibles: (s.collectibles || []).length,
+                cps: s.totalBuildingsCPS, totalClicks: s.totalClicks,
+                nothingCount: s.nothingCount, tenure: s.tenure,
+            });
+        };
+
+        // ── Everything earned is banked to disk before the absence ──
+        let banked = null;
+        try {
+            Game.save();
+            banked = JSON.parse(localStorage.getItem('enrichment_save') || '{}');
+            const ok = banked.eu === 123456 && banked.lifetimeEU === 987654
+                    && banked.buildings.intern === 30 && banked.buildings.clerk === 12
+                    && banked.synergies.intern_t1 === true
+                    && banked.upgrades.autoClicker === 2
+                    && banked.totalClicks === 4321;
+            if (ok) pass('banked-earnings-intact: the full position is persisted before you leave');
+            else fail('banked-earnings-intact', `blob eu=${banked.eu} buildings=${JSON.stringify(banked.buildings)}`);
+        } catch (e) { fail('banked-earnings-intact', e.message); }
+
+        // ── Coming back takes nothing ──
+        try {
+            const before = snap();
+            const threeHours = 3 * 3600;
+            Game.setState({ lastSessionEnd: new Date(Date.now() - threeHours * 1000).toISOString() });
+            Game.emit('returning', {
+                absenceSeconds: threeHours,
+                totalClicks: Game.getState().totalClicks,
+                sessionCount: Game.getState().sessionCount,
+            });
+            await new Promise(r => setTimeout(r, 700));
+            // The return fires FOMO guilt UI; clear it before reading state.
+            document.querySelectorAll('.feature-modal').forEach(m => { m.classList.remove('active'); m.remove(); });
+            document.querySelectorAll('.popup-ad').forEach(a => a.remove());
+            const after = snap();
+            const s = Game.getState();
+            const noCheatFlag = !((s.cheatFlags || {}).inflate);
+            if (before === after && noCheatFlag) {
+                pass('zero-material-cost: a 3-hour absence debits nothing and flags nothing');
+            } else {
+                fail('zero-material-cost', `flag=${!noCheatFlag}\n      before=${before}\n      after =${after}`);
+            }
+        } catch (e) { fail('zero-material-cost', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`ABSENCE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Absence tests: ${absenceResults.filter(r => r.ok).length} passed, ${absenceResults.filter(r => !r.ok).length} failed out of ${absenceResults.length}`);
+    for (const r of absenceResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(300);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.25: Save migration from a legacy blob (§4)
+    // ════════════════════════════════════════════════════════
+    //
+    // "The landmine: game.js does {...defaultState(), ...saved}. Removed keys
+    //  RESURRECT from the save blob." A real pre-redesign save is written to
+    //  localStorage and Game.load() is driven directly — the same code path a
+    //  returning player takes on boot, minus the page reload the harness cannot
+    //  afford mid-run. The blob is snapshotted first and restored at the end.
+    //
+    // The requirement is not "the migration runs". It is: never wipe a
+    // returning player, redeem what they held, carry their standing, delete the
+    // retired keys, and never let those keys come back.
+    console.log('\n  Phase 8.25: Save migration from a legacy blob...');
+
+    const migrationResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const SAVE_KEY = 'enrichment_save';
+        const RETIRED = [
+            // exchange (js/currencies.js)
+            'st', 'cc', 'doubloons', 'tickets',
+            'lifetimeST', 'lifetimeCC', 'lifetimeDoubloons', 'lifetimeTickets',
+            'marketTick', 'bustedCount', 'totalBustedAmount', 'crownSeizures', 'crownPresident',
+            // prestige (js/handover.js)
+            'protocolPoints', 'prestigeUpgrades',
+        ];
+
+        const restorePoint = localStorage.getItem(SAVE_KEY);
+
+        // A save written by the pre-redesign game. No economyVersion => legacy.
+        const legacy = {
+            eu: 5000, lifetimeEU: 4000000,
+            totalClicks: 12345, totalSessionTime: 3600, sessionCount: 7,
+            narratorPhase: 4, streakDays: 3, nothingCount: 11,
+            investmentScore: 2000000,
+            buildings: { intern: 12, clerk: 4 },
+            synergies: { intern_t1: true, clerk_t1: true },
+            upgrades: { autoClicker: 2, gaslightMode: 1 },
+            achievementsUnlocked: { first_click: true, centurion: true },
+            collectibles: [{ id: 'c1', name: 'Legacy Tchotchke', alive: true }],
+            // the prestige economy
+            protocolPoints: 7, lifetimeProtocolPoints: 40, ascensionCount: 2,
+            prestigeUpgrades: { muscle_memory: 2, workforce_subsidy: 1, exchange_insider: 2 },
+            // the five-tier exchange
+            st: 100, cc: 50, doubloons: 10, tickets: 5,
+            lifetimeST: 700, lifetimeCC: 90, lifetimeDoubloons: 12, lifetimeTickets: 5,
+            marketTick: 42, bustedCount: 4, totalBustedAmount: 999,
+            crownSeizures: 1, crownPresident: 'Nixon',
+            tradeStats: {
+                totalBuys: 10, totalSells: 8, ticketsSpent: 200, ticketsEarned: 100,
+                profitableSells: 2, losingSells: 6, biggestWin: 15, biggestLoss: 30,
+                totalSharesBought: 10, totalSharesSold: 8, uniqueSymsTraded: ['BTC'],
+                winStreak: 0, loseStreak: 0, bestWinStreak: 1, bestLoseStreak: 3,
+            },
+            firstSessionTime: new Date(Date.now() - 30 * 86400000).toISOString(),
+            lastSessionEnd: new Date(Date.now() - 3600000).toISOString(),
+        };
+
+        localStorage.setItem(SAVE_KEY, JSON.stringify(legacy));
+        Game.load();
+        await new Promise(r => setTimeout(r, 200));
+        const s = Game.getState();
+
+        // ── The schema is stamped ──
+        try {
+            const target = Game.targetEconomyVersion();
+            const got = Game.getEconomyVersion();
+            const dropRegistered = Game.getDroppedKeys();
+            const missing = RETIRED.filter(k => !dropRegistered.includes(k));
+            if (got === target && target >= 3 && missing.length === 0) {
+                pass(`version-stamped: legacy save (v0) migrated to v${target}, ${dropRegistered.length} keys deny-listed`);
+            } else {
+                fail('version-stamped', `got=${got} target=${target} notDenyListed=[${missing}]`);
+            }
+        } catch (e) { fail('version-stamped', e.message); }
+
+        // ── §4.4: never wipe a returning player ──
+        try {
+            const kept = s.totalClicks === 12345
+                && s.lifetimeEU === 4000000
+                && (s.buildings || {}).intern === 12 && (s.buildings || {}).clerk === 4
+                && (s.synergies || {}).intern_t1 === true && (s.synergies || {}).clerk_t1 === true
+                && (s.upgrades || {}).autoClicker === 2 && (s.upgrades || {}).gaslightMode === 1
+                && (s.achievementsUnlocked || {}).first_click === true
+                && (s.collectibles || []).length === 1
+                && s.narratorPhase === 4 && s.streakDays === 3 && s.nothingCount === 11
+                && s.sessionCount === 7;
+            if (kept) pass('player-not-wiped: buildings, concessions, upgrades, achievements, clicks and phase all survive');
+            else fail('player-not-wiped', `clicks=${s.totalClicks} buildings=${JSON.stringify(s.buildings)} synergies=${JSON.stringify(s.synergies)} upgrades=${JSON.stringify(s.upgrades)} phase=${s.narratorPhase} collectibles=${(s.collectibles||[]).length}`);
+        } catch (e) { fail('player-not-wiped', e.message); }
+
+        // ── Holdings redeemed at the published terminal peg ──
+        // 100 ST + 50 CC + 10 DB + 5 TK at 7 / 91 / 455 / 4550 EU = 32,550 EU.
+        // Deliberately NOT credited to lifetimeEU: cheats.js keys its inflation
+        // ceiling to lifetimeEU, so inflating it here would hand a legitimate
+        // player the `cheat_inflate` secret achievement for migrating.
+        try {
+            const want = 5000 + (100 * 7 + 50 * 91 + 10 * 455 + 5 * 4550);
+            const ts = s.tradeStats || {};
+            const ledgerOk = ts.euSpent === 100000 && ts.euEarned === 50000
+                          && ts.ticketsSpent === undefined && ts.ticketsEarned === undefined;
+            const noFlag = !((s.cheatFlags || {}).inflate);
+            if (s.eu === want && s.lifetimeEU === 4000000 && ledgerOk && noFlag) {
+                pass(`holdings-redeemed: +32,550 EU at the terminal peg, lifetimeEU untouched, no cheat flag`);
+            } else {
+                fail('holdings-redeemed', `eu=${s.eu} want=${want} lifetimeEU=${s.lifetimeEU} euSpent=${ts.euSpent} euEarned=${ts.euEarned} inflateFlag=${!noFlag}`);
+            }
+        } catch (e) { fail('holdings-redeemed', e.message); }
+
+        // ── Standing carried: PP -> Tenure, prestige upgrades -> standing ──
+        // exchange_insider is retired; the levels the player bought for an
+        // effect that never had a consumer are refunded in full (5 + 10 = 15).
+        try {
+            const standing = s.standing || {};
+            const ok = s.lifetimeTenure === 40
+                && s.tenure === 7 + 15
+                && s.handoverCount === 2
+                && standing.muscle_memory === 2
+                && standing.workforce_subsidy === 1
+                && standing.exchange_insider === undefined
+                && Handover.getMuscleMemoryBonus() === 2
+                && Math.abs(Handover.getWorkforceDiscount() - 0.05) < 1e-9;
+            if (ok) pass('standing-carried: 40 lifetime PP -> tenure, 2 ascensions -> 2 handovers, retired upgrade refunded');
+            else fail('standing-carried', `tenure=${s.tenure} lifetime=${s.lifetimeTenure} handovers=${s.handoverCount} standing=${JSON.stringify(standing)}`);
+        } catch (e) { fail('standing-carried', e.message); }
+
+        // ── The pre-restructure era becomes one Continuity Record ──
+        try {
+            const records = s.continuityRecords || [];
+            const legacyRec = records.find(r => r && r.tell === 'legacy');
+            const ok = !!legacyRec && legacyRec.clicks === 12345 && legacyRec.eu === 4000000 && legacyRec.phase === 4;
+            const quote = Handover.retentionQuote();
+            if (ok && (quote === null || typeof quote === 'string')) {
+                pass('legacy-record: the whole pre-restructure history sealed as one quotable record');
+            } else {
+                fail('legacy-record', `record=${JSON.stringify(legacyRec)} quote=${typeof quote}`);
+            }
+        } catch (e) { fail('legacy-record', e.message); }
+
+        // ── Dropped keys are gone from live state ──
+        try {
+            const present = RETIRED.filter(k => Object.prototype.hasOwnProperty.call(s, k));
+            if (present.length === 0) pass(`dropped-keys-gone: all ${RETIRED.length} retired keys deleted from state`);
+            else fail('dropped-keys-gone', `still present: ${present.join(', ')}`);
+        } catch (e) { fail('dropped-keys-gone', e.message); }
+
+        // ── The AI narrates the restructure (§4.4) ──
+        // 'ACCOUNT RESTRUCTURED:' fires on the sessionStart that follows the
+        // migration; 'EXCHANGE CLOSED:' already fired from migrationsComplete.
+        Game.emit('sessionStart', { sessionCount: Game.getState().sessionCount });
+        await new Promise(r => setTimeout(r, 250));
+        document.querySelectorAll('.feature-modal').forEach(m => { m.classList.remove('active'); m.remove(); });
+
+        // ── ...and they can never come back ──
+        const euBeforeRoundTrip = Game.getState().eu;
+        const tenureBeforeRoundTrip = Game.getState().tenure;
+        try {
+            Game.save();
+            const blob = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+            const onDisk = RETIRED.filter(k => Object.prototype.hasOwnProperty.call(blob, k));
+            const stillHasPlayer = blob.buildings && blob.buildings.intern === 12 && blob.totalClicks === 12345;
+            // A hand-edited save that puts them back is stripped again on load.
+            blob.st = 9999; blob.protocolPoints = 9999;
+            localStorage.setItem(SAVE_KEY, JSON.stringify(blob));
+            Game.load();
+            await new Promise(r => setTimeout(r, 120));
+            const reborn = RETIRED.filter(k => Object.prototype.hasOwnProperty.call(Game.getState(), k));
+            if (onDisk.length === 0 && stillHasPlayer && reborn.length === 0) {
+                pass('dropped-keys-stay-gone: absent from the blob, and stripped again if re-injected by hand');
+            } else {
+                fail('dropped-keys-stay-gone', `onDisk=[${onDisk}] player=${stillHasPlayer} reborn=[${reborn}]`);
+            }
+        } catch (e) { fail('dropped-keys-stay-gone', e.message); }
+
+        // ── Running it twice does not pay twice ──
+        try {
+            const s2 = Game.getState();
+            const ok = s2.eu === euBeforeRoundTrip
+                && s2.tenure === tenureBeforeRoundTrip
+                && Game.getEconomyVersion() === Game.targetEconomyVersion()
+                && (s2.continuityRecords || []).filter(r => r && r.tell === 'legacy').length === 1
+                && (s2.buildings || {}).intern === 12;
+            if (ok) pass('idempotent: a second load re-migrates nothing — no double refund, no duplicate record');
+            else fail('idempotent', `eu=${s2.eu} (was ${euBeforeRoundTrip}) tenure=${s2.tenure} (was ${tenureBeforeRoundTrip}) v=${Game.getEconomyVersion()} legacyRecords=${(s2.continuityRecords||[]).filter(r => r && r.tell === 'legacy').length}`);
+        } catch (e) { fail('idempotent', e.message); }
+
+        // ── Put the harness's own save back ──
+        try {
+            if (restorePoint) {
+                localStorage.setItem(SAVE_KEY, restorePoint);
+                Game.load();
+            }
+        } catch (e) { /* the report below does not read game state */ }
+
+        for (const r of results) {
+            UI.logAction(`MIGRATION TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+
+    console.log(`    Migration tests: ${migrationResults.filter(r => r.ok).length} passed, ${migrationResults.filter(r => !r.ok).length} failed out of ${migrationResults.length}`);
+    for (const r of migrationResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(300);
+
+    // The master clock stays suspended from 8.20 to the end of the run: Phase 9
+    // only reads the dossier the browser already collected, and a live tick over
+    // a hot-swapped save would add nothing but noise.
 
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report

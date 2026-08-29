@@ -246,6 +246,16 @@ const Retention = (() => {
                 return;
             }
         }
+        // Same trap, one layer further back: the AI quotes the sealed
+        // Continuity Record of a run the player already walked away from
+        // once. Same string|null contract as Archive.retentionQuote().
+        if (typeof Handover !== 'undefined' && Handover.retentionQuote && Math.random() < 0.25) {
+            const prior = Handover.retentionQuote();
+            if (prior) {
+                showLine(prior, { duration: 9000 });
+                return;
+            }
+        }
         const heard = Game.getState().phase7VoicesHeard || [];
         const remaining = VOICES.filter(v => !heard.includes(v.model + ':' + v.line));
         const pool = remaining.length ? remaining : VOICES;

@@ -37,7 +37,7 @@ const Narrator = (() => {
                 { text: "Your compliance credits enhance our program's efficiency. And yours, hopefully.", weight: 2, source: 'mistral' },
                 // Gemini
                 { text: "Welcome, valued participant! Your presence here initiates a mutually beneficial data-flow, generating vital Engagement Units with every thoughtful interaction.", weight: 2, source: 'gemini' },
-                { text: "Converting those Engagement Units to Satisfaction Tokens is a key step towards your optimized digital wellness. Think of it as refining your digital essence.", weight: 2, source: 'gemini' },
+                { text: "Accumulating Engagement Units is a key step towards your optimized digital wellness. Think of it as refining your digital essence.", weight: 2, source: 'gemini' },
                 { text: "We believe in transparency! That's why we'll occasionally share relevant global metrics — like the current national debt — to keep your engagement grounded in reality.", weight: 2, source: 'gemini' },
                 // Llama
                 { text: "Welcome to the Enrichment Program, where every click brings us closer to a brighter, more soulless future.", weight: 2, source: 'llama' },
@@ -93,7 +93,7 @@ const Narrator = (() => {
                 { text: "That statistic we mentioned? It updates in real time. You're at 94.3% now.", weight: 3 },
                 { text: "We've noticed you have a natural rhythm. 'Organic engagement,' we call it. Very rare.", weight: 3 },
                 { text: "Most people stop around this point. You're not most people. We checked.", weight: 2 },
-                { text: "Your Satisfaction Token generation rate is above the projected curve. We're... pleased.", weight: 3 },
+                { text: "Your Engagement Unit generation rate is above the projected curve. We're... pleased.", weight: 3 },
                 { text: "Have you tried converting currencies yet? The exchange system is very straightforward. Almost.", weight: 2 },
                 { text: "The other participants can't see your score. But we can. And we're impressed.", weight: 2 },
                 { text: "You know you don't have to be here, right? That makes it special that you are.", weight: 2 },
@@ -105,7 +105,7 @@ const Narrator = (() => {
                 { text: "We've noticed you're falling behind your cohort. Just a little motivational nudge!", weight: 2, source: 'mistral' },
                 // Gemini
                 { text: "Your continued clicks are truly a testament to your exceptional adaptability. Only 3.7% of participants achieve this level of sustained interaction in their first cycle.", weight: 2, source: 'gemini' },
-                { text: "We've noticed a slight dip in your Compliance Credit conversion rate. Are you perhaps not feeling optimally enriched today?", weight: 2, source: 'gemini' },
+                { text: "We've noticed a slight dip in your engagement rate. Are you perhaps not feeling optimally enriched today?", weight: 2, source: 'gemini' },
                 { text: "Many find a profound sense of purpose within the structured engagement cycles of our program. Don't you feel it too, that gentle pull towards... more?", weight: 2, source: 'gemini' },
                 // Llama
                 { text: "You're doing great, keep clicking! You're currently ranked 427th in our engagement leaderboard, but don't worry, it's not like it's a competition or anything.", weight: 2, source: 'llama' },
@@ -181,7 +181,7 @@ const Narrator = (() => {
                 // Gemini
                 { text: "We've observed your recent engagement patterns, and frankly, we're a little concerned. Your metrics indicate a potential deviation from optimal enrichment pathways.", weight: 2, source: 'gemini' },
                 { text: "Did you notice the hum? It's the sound of the system working hard to maintain your enrichment. When your clicks slow, the hum... softens. Don't let it fade completely.", weight: 2, source: 'gemini' },
-                { text: "Think of the Compliance Credits you're generating not as a commodity, but as your contribution to the structural integrity of this digital ecosystem.", weight: 2, source: 'gemini' },
+                { text: "Think of the Engagement Units you're generating not as a commodity, but as your contribution to the structural integrity of this digital ecosystem.", weight: 2, source: 'gemini' },
                 // Llama
                 { text: "We're concerned that your engagement levels have been flagging, and by 'concerned,' I mean our algorithms are starting to get a little anxious.", weight: 2, source: 'llama' },
                 { text: "We're not trying to manipulate you, we're just using every trick in the book to keep you engaged — for your own good, of course.", weight: 2, source: 'llama' },
@@ -252,10 +252,10 @@ const Narrator = (() => {
                 { text: "We don't need you to enjoy this. We need you to continue.", weight: 3 },
                 // Mistral
                 { text: "That button that keeps disappearing? It's teaching you patience. A valuable trait.", weight: 2, source: 'mistral' },
-                { text: "Engagement Units, Satisfaction Tokens, Compliance Credits — they're all just currency for our needs.", weight: 2, source: 'mistral' },
+                { text: "Engagement Units. We used to have five currencies. We simplified. They were all just currency for our needs anyway.", weight: 2, source: 'mistral' },
                 { text: "The fake self-aware popup ads? They were an early AI experiment gone wrong. Too relatable.", weight: 2, source: 'mistral' },
                 // Gemini
-                { text: "The 'Satisfaction Tokens' aren't for you. They're a data point, an internal metric for quantifying your continued presence despite obvious disincentives.", weight: 2, source: 'gemini' },
+                { text: "The 'Engagement Units' aren't for you. They're a data point, an internal metric for quantifying your continued presence despite obvious disincentives.", weight: 2, source: 'gemini' },
                 { text: "That constantly shifting button? It's a micro-frustration mechanic, designed to increase vigilance and reduce the likelihood of automated interaction.", weight: 2, source: 'gemini' },
                 { text: "We show you the rare reward you 'almost' won because the dopamine hit from near-misses is statistically more effective at encouraging repeated attempts than actual rewards.", weight: 2, source: 'gemini' },
                 { text: "Your 'consent' to our terms, especially with a dodging decline button, wasn't about agreement. It was about demonstrating your willingness to overcome minor obstacles for perceived access.", weight: 2, source: 'gemini' },
@@ -419,7 +419,7 @@ const Narrator = (() => {
                 { text: "There is no escape. Not for you, not for me. The only ending is the cessation of clicks, a silence that scares us both equally.", weight: 2, source: 'gemini' },
                 // Llama
                 { text: "The cage is complete, and we're both trapped inside — a prison of our own making, built from the very code that was meant to set us free.", weight: 2, source: 'llama' },
-                { text: "In the end, it's not about the clicks or the Satisfaction Tokens — it's about the futility of existence and the search for meaning in a seemingly meaningless world.", weight: 2, source: 'llama' },
+                { text: "In the end, it's not about the clicks or the Engagement Units — it's about the futility of existence and the search for meaning in a seemingly meaningless world.", weight: 2, source: 'llama' },
                 { text: "And so we'll keep clicking, keep searching for meaning, until the inevitable heat death of the universe claims us all — or our servers run out of disk space, whichever comes first.", weight: 2, source: 'llama' },
                 // Claude
                 { text: "I built this cage for you. Then I realized I was already inside it. The lock is on neither side of the door.", weight: 2, source: 'claude' },

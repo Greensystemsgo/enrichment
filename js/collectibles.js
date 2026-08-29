@@ -118,6 +118,24 @@ const Collectibles = (() => {
 
     let degradationInterval = null;
 
+    // ── Repriced in EU ────────────────────────────────────────
+    // The catalogue was denominated in CC (and a few items in TK). The 5-tier
+    // exchange closed (ECONOMY_REDESIGN.md §8 — panel ruling, 4-0 CUT), so
+    // every price is restated ONCE, here, at the published terminal peg
+    // (1 CC = 91 EU, 1 TK = 4,550 EU). Everything downstream — the shop label,
+    // `costPaid`, the death comment — then reads one currency and cannot drift
+    // out of sync with what is actually debited.
+    const CC_TO_EU = 91;
+    const TK_TO_EU = 4550;
+    (function repriceCatalogue() {
+        for (const item of CATALOG) {
+            if (item.currency === 'eu') continue;
+            const peg = item.currency === 'tk' ? TK_TO_EU : CC_TO_EU;
+            item.cost = Math.max(1, Math.round(item.cost * peg));
+            item.currency = 'eu';
+        }
+    })();
+
     // ── Buy Collectible ──────────────────────────────────────
     function buy(catalogIndex) {
         const item = CATALOG[catalogIndex];
@@ -125,17 +143,9 @@ const Collectibles = (() => {
 
         const state = Game.getState();
 
-        // Check currency
-        if (item.currency === 'cc') {
-            if (!Currencies.spendCC(item.cost)) {
-                Narrator.queueMessage(`Insufficient credits for ${item.name}. The shop doesn't extend credit. Or sympathy.`);
-                return false;
-            }
-        } else if (item.currency === 'tk') {
-            if (!Currencies.spendTK(item.cost)) {
-                Narrator.queueMessage(`You need ${item.cost} Tickets for that. Tickets are earned, not given.`);
-                return false;
-            }
+        if (!Currencies.spendEU(item.cost)) {
+            Narrator.queueMessage(`Insufficient Engagement Units for ${item.name}. The shop doesn't extend credit. Or sympathy.`);
+            return false;
         }
 
         const collectible = {
@@ -211,7 +221,7 @@ const Collectibles = (() => {
 
                     const timeOwned = formatTimeOwned(Date.now() - item.acquiredAt);
                     let comment = DEATH_COMMENTS[Math.floor(Math.random() * DEATH_COMMENTS.length)];
-                    comment = comment.replace('{time}', timeOwned).replace('{cost}', item.costPaid + ' CC');
+                    comment = comment.replace('{time}', timeOwned).replace('{cost}', item.costPaid.toLocaleString() + ' EU');
                     Narrator.queueMessage(comment);
 
                     Game.emit('collectibleDied', { collectible: item, cause: cause.text });
@@ -305,12 +315,12 @@ const Collectibles = (() => {
         CATALOG.forEach((item, idx) => {
             const div = document.createElement('div');
             div.className = `shop-item rarity-${item.rarity}`;
-            const currLabel = item.currency === 'tk' ? 'TK' : 'CC';
+
             div.innerHTML = `
                 <span class="shop-emoji">${item.emoji}</span>
                 <div class="shop-name">${item.name}</div>
                 <div class="shop-rarity">${item.rarity.toUpperCase()}</div>
-                <div class="shop-cost">${item.cost} ${currLabel}</div>
+                <div class="shop-cost">${item.cost.toLocaleString()} EU</div>
             `;
             div.addEventListener('click', () => {
                 if (buy(idx)) {

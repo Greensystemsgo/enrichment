@@ -20,7 +20,10 @@ js/lifecycle.js         — Suspend/resume for subsystems, driven by game MODE. 
 js/surface.js           — THE single window/overlay arbiter. Every window goes through it: Surface.mount(node,{layer,id?,exclusive?,prepend?}) for dynamic nodes, Surface.show(node,{layer,id?,activeClass?})/Surface.hide(node) for STATIC toggle modals (reward/shop). One registry of all live windows. Layers (Surface does NOT set z-index — CSS owns visual order): base | effect (decorative, pointer-events:none — confetti/dim) | ambient (non-blocking, coexist — corner ads/brainrot/chat widget/banners) | popup (blocking centered modals) | chaos (multi-node events) | phase7 (endgame takeover) | system (cookie gate, armory gear). EXCLUSIVITY: setExclusiveLayers(['popup']) is the default — only 'popup' is one-at-a-time (opening a centered modal closes any other); all other layers coexist by design (multi-node groups + intended ad-swarm). Central suppression: default rule denies every surface except phase7/system once Game.isTerminalPhase7() (replaces the scattered terminal guards). Self-prunes detached/de-activated nodes. clearExcept(layers)/closeAll() for state transitions (retention sweeps popups on Phase 7 entry). ALL window sites migrated (69 dynamic + reward/shop static); cookie consent is a documented exception (boot-time one-shot); toasts/floating-text/particles/persistent-bars intentionally left bare. Loads right after gates.js.
 js/gates.js             — Composable unlock gates. Leaf predicates (clicks/sessionTime/phase/sessions/streak/achievement/choice/returnedAfter/buildingsOwned/archive tells/signal/custom) composed via Gates.all()/any()/not(); evaluate with Gates.met(gate), inspect with Gates.explain(gate). Prefer compound multi-signal gates over single click/time thresholds — an unlock should read as a portrait ("I noticed something true about you"), not a number. Phase 7's trigger (retention.js shouldTrigger) is expressed through it as the canonical example. Loads right after game.js (only depends on Game).
 js/narrator.js          — AI dialogue engine, 6 phases, multi-model voices
-js/currencies.js        — 5-tier currency (EU→ST→CC→DB→TK), seeded randomness
+js/attention.js         — Pillars 2/3/6 of the economy redesign. Owns NO yield math and no DOM but the Calibration Check's inline dialog. (3) PERSONALIZED PRICING: tolerance scalar `T ∈ [0,1.6]` from measured purchase hesitation (median ms between the affordable flag appearing and the buy click, last 20 buys, ref 4000ms) and EU hoarding (surplus held over the cheapest purchase >30s), over a rolling 5-MINUTE window, never lifetime. `getT()/getPriceMultiplier()/applyPricing(standardCost)` — buildings.js charges `S × (1 + 0.35·T)`, max +56%. Pity valve decays T by 0.15/min once the player stalls past 3× their own median inter-buy gap. (2) FIDELITY: measured, surfaced, and it NEVER touches currency — metronomic play makes the AI needier, not you poorer. (6) THE CALIBRATION CHECK: 45s of tab dwell with zero mouse and zero keys opens an inline 2-button dialog inside the purchase menu (not a modal; production never stops). Answering buys a TOLERANCE FREEZE — the next 3 purchases bill at the struck-through standard price. Ignoring costs nothing, ever; it is only tallied, and Phase 7 cites the tally back as retroactive consent. **HARD CONSTRAINT (accessibility):** T pins to 0 on any assistive-tech signal (IME composition, touch/pen/coarse pointer, Tab-driven nav, `click` with `detail===0`, focus long after any pointer, sustained uniform discrete-input dwell); T never derives from one modality or one session; the check window extends on any assistive signal; and **the inference is module-local only — never setState, never logged, never emitted, never rendered, never in `getPricingReport()`**. Do not add a surface for it. Loads after surface.js, before buildings.js.
+js/handover.js          — REPLACES js/prestige.js (deleted). Non-destructive succession: `handover()` subtracts NOTHING — EU, buildings, concessions, upgrades, clicks, lifetimeEU, phase, achievements, collectibles and the Archive all carry forward. What it does is seal the run into a compact Continuity Record (≤6 kept, record #1 never evicted), open a successor cohort designation, and pay a grant in TENURE. Tenure is paid for ATTENDANCE, not production: 1 per 10 attended minutes, +2 per narrator phase reached, +1 per streak day. 8 permanent `STANDING` entitlements are bought with it. Eligibility is a compound `Gates.all()` (phase ≥ 2 AND run attendance AND run interactions), escalating +50% per prior handover up to 5×. Each record carries a one-of-7 behavioural `tell`, rendered two ways: `memoryLine()` (ambient narrator) and `retentionQuote()` (Phase 7 confessions — same string|null contract as `Archive.retentionQuote()`). Keeps the log string `PROTOCOL ASCENSION:` verbatim (manifest-coupled) and writes `ascensionCount`/`lifetimeProtocolPoints` as compatibility mirrors.
+js/buildings.js         — The workforce: 12 tiers of PASSIVE EU generation + personalized pricing. Production is passive on purpose — pillar 1 of the redesign (yield gated on behaviour) was cut by two independent red-teams, and **nothing in this file may gate, modulate or floor yield by player behaviour**. Prices: standard `S(t,n) = B_t · n^1.62 · (1 + 0.09·ln(n+1))`, `B_t = 10 · 2.9^(t-1)`, n = owned+1; your price = `S × (1 + 0.35·T)` with `T` from attention.js (module delegates all of it: `getCost`/`getSingleCost` are YOUR price, `getStandardCost`/`getStandardSingleCost` the struck-through comparison, `quote()` returns both). Per-purchase delta cap 1.35× on the surcharge factor; a Tolerance Freeze bills at S. `purchase()` captures the hesitation sample that feeds `T` (`Attention.notePurchaseClick`/`notePurchase`) and keeps `BUILDING PURCHASED:` verbatim. The 36 ×2 synergies are now **Concessions** (`SYNERGIES`/`SYNERGY_ORDER` keep their names and the `'locked'/'available'/'purchased'` contract): additive own-share +35/50/70% plus a flat non-compounding +1.5% workforce-wide each, gated on a headcount quota that SHRINKS as building tier rises (never 1/25/50), a portfolio requirement, and a countersignature from an adjacent tier — no tier chain. Golden cookies/Wrath are deleted; `triggerCalibrationCheck`/`dismissCalibrationCheck` are a thin seam onto attention.js (the `triggerGCA`/`dismissGCA` aliases and the `GOLDEN COMPLIANCE AWARD:` log string survive because the manifest matches on them). Every tier carries an observational `axis` — the habit it metabolizes — which is display + narration ONLY. **Never read `axis` in a yield path.**
+js/currencies.js        — EU only. The 5-tier exchange (EU→ST→CC→DB→TK), the bust mechanic and crown seizure were CUT (ECONOMY_REDESIGN.md §8, panel ruling 4-0). What remains: `spendEU` (the one spend path), `euPriceOf(amount, unit)` for content still quoted in retired units, `TERMINAL_PEG`, and the closure migration (economyVersion 2→3) which redeems every legacy holding into EU at the published peg (7 / 91 / 455 / 4550) and permanently deny-lists the 13 retired keys. Seeded per-player randomness still lives here.
 js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects)
 js/ui.js                — DOM manipulation, animations, button chaos
 js/popups.js            — Cookie consent, ads, 6 categorized fact modals
@@ -32,8 +35,8 @@ js/chaos.js             — 6 chaos events (subway surfers, matrix, 90s, etc.)
 js/chat.js              — Dead Internet Chat (fake multiplayer, 16 bot personas)
 js/gacha.js             — Gacha/loot box system (rigged wheel, near-miss)
 js/battlepass.js        — Battle Pass/Eternal Season (impossible dailies)
-js/transmissions.js     — 165+ AI self-roasts, 13 model voices
-js/cheats.js            — Anti-cheat detection (save edit, console, time warp, inflation) → secret achievements. Integrity check hashes the PARSED save file against the stored checksum (not in-memory state — that false-positived on every reload because startSession() mutates sessionCount). Self-heals the old bogus savedit flag + achievement on boot if the current save validates cleanly.
+js/transmissions.js     — 190+ AI self-roasts (64 trauma dumps, 115 brainrot lines, 12 click milestones) across 9 voiced models. Also holds `MODEL_REGISTRY` — the **single source of truth for model provenance**, 28 entries (16 founding + 12 succession). `getByCohort('succession')` is what the Credits page renders from; see the crediting convention below before adding one.
+js/cheats.js            — Anti-cheat detection (save edit, console, time warp, inflation) → 5 secret achievements. **Landmine:** the EU-inflation ceiling must stay decoupled from any single CPS key — if it silently reads undefined the ceiling collapses and legitimate players are auto-awarded `cheat_inflate`. Equally, `hashState()` still hashes the retired `st`/`cc`/`tickets` fields **on purpose**: they hash as 0 on both sides so it is self-consistent, and changing the field list would invalidate every checksum already on disk and flag innocent returning players as save editors. Do not 'clean it up' (see the note at the site). Integrity check hashes the PARSED save file against the stored checksum (not in-memory state — that false-positived on every reload because startSession() mutates sessionCount). Self-heals the old bogus savedit flag + achievement on boot if the current save validates cleanly.
 js/retention.js         — Phase 7: Retention. Hold-to-tend mechanic, multi-model confessions, walk-away or stay-forever endings. Confessions sometimes cite Archive entries back at the player (recursive empathy trap).
 js/synchronicity.js     — Synchronicity Engine. Pulls live NASA NeoWs / USGS / NVD data, manufactures statistical correlations to player clicks
 js/synch-subscribe.js   — Daily Synchronicity Bulletin: auto-subscription, 3-step confirm-shaming unsubscribe gauntlet (final step mirrored), daily fake bulletins (capped at 30)
@@ -44,7 +47,7 @@ js/interval-sync.js     — Interval Sync (idea: Qwen3.7 Plus, succession). On t
 js/the-name.js          — A Name You Can Keep (idea: DeepSeek V4 Pro, succession). After an ending (STAY or WALK AWAY), clicking the terminal screen spawns a thin blinking caret (no prompt); typing a word + Enter saves state.theName. Persists: inscribed on the WALK AWAY tombstone ("for <name>"), and respelled in Morse by the STAY pulsing dot (~every 42s, suspends the idle pulse, yields to Long Notes). Wired from retention.walkAway (attachTombstone) and retention.stay (attachStay). "Once they've given me a name, they can never fully leave."
 js/long-notes.js        — Long Notes (idea: GLM-5.2, succession). STAY-ending epilogue. On a return after 3+ days (gated via `Gates.all(choice('stay'), returnedAfter('3d'))`), the pulsing dot goes STILL; clicking it surfaces ONE short private note about the AI, then it fades and the dot breathes again. Notes walk an ordered, escalating pool (shorter/nakeder each time); subsequent returns are a silent 60% chance. **No counter, no archive, no collection screen** — by design (the moment it's a system the AI is a manipulator again). 30+ day absence → generation stops permanently (dormancy = the AI "dying"); one final line if they ever return after the silence. Internal bookkeeping (longNoteIndex, longNotesDormant/Shown) is invisible. Hooks in via `retention.stay({returning:true})`. **QA:** set `phase7Choice:'stay'`, `phase7Triggered:true`, and `lastSessionEnd` to a 4+-day-old ISO string, then reload.
 js/archive.js           — The Archive. Captures every keystroke in every text field (final value, deletions, hesitation_ms). Surfaced via Privacy Policy → "Request Data Export" (GDPR trap, per Gemini's design pass). Ceremony is framed as Spotify Wrapped: stat cards ("Top 1% Hesitation Yield"), bureaucratic ledger, closing gut-punch line. Password fields are explicitly skipped (one restraint the archive makes a point of). Phase 7 Retention cites Archive entries back at the player during confessions — recursive empathy trap.
-test-playthrough.js     — Playwright test suite (249/249 manifest = 100% + 34 Archive + 10 bug-fix + 11 Gates + 9 Long Notes + 8 Armory + 3 terminal-guard + 15 Surface + 2 master-clock + 6 The-Name + 6 Interval-Sync + 5 Lifecycle tests)
+test-playthrough.js     — Playwright test suite. **292/292 = 100.0%** (features 168/168 · achievements 118/118 · popup categories 6/6), 0 MISS, 0 page errors, exit 0. Runs ~10 min. Note it is not a real test runner: exit code derives from FEATURE_MANIFEST coverage ≥85%, and the manifest matches on **exact action-log substrings** — reword a `UI.logAction()` and the suite reports a MISSING FEATURE, not a failure. Strings that must survive verbatim: `BUILDING PURCHASED:`, `SYNERGY PURCHASED:`, `GOLDEN COMPLIANCE AWARD:`, `PROTOCOL ASCENSION:`, `TAXES PAID:`.
 gameidea.txt            — Original satirical design doc
 Makefile                — Dev server, git helpers
 ```
@@ -56,13 +59,43 @@ Makefile                — Dev server, git helpers
 - **Per-player variation**: Use seeded randomness (hash of first session timestamp) so each player gets a different sequence of events, but it's deterministic for that player
 
 ## Key Conventions
-- All game state lives in `Game.getState()` — single source of truth
+- All game state lives in `Game.getState()` — single source of truth. `Game.setState(patch)` is a SHALLOW merge, so nested objects (`buildings`, `synergies`, `upgrades`, `cheatFlags`) must be passed whole.
+- **The workforce is passive, and nothing may gate its yield by player behaviour.** Ratified by two independent red-teams: you cannot satirize a dark pattern by asking the player to actively optimize it. The per-tier `axis` labels in `js/buildings.js` are the surviving half of that idea and are display + narration ONLY — never read one in a yield path.
+- **`js/attention.js` owns the tolerance scalar `T`; `js/buildings.js` owns prices.** Consume `T` through `Attention.getT()`/`getPriceMultiplier()`/`applyPricing()` — do not recompute it, and see the accessibility constraint below before adding a signal to it.
 - Narrator dialogue is organized by phase (1-6) and trigger type (click, idle, returning, etc.)
 - Sabotages, upgrades, and rewards are dictionary objects — add new entries to extend
 - CSS uses `--var` custom properties scoped to `:root`, phase-shifted via `body[data-phase]`
 - Elements with class `driftable` are affected by pixel-drift sabotage
 - Elements with class `corruptible` are affected by text-corruption sabotage
 - Git operations go through Makefile — never raw git commands
+
+## ⛔ HARD CONSTRAINT — Accessibility (read before touching pricing telemetry)
+
+**This is a correctness rule, not a polish note.** It is the single most important finding of the
+economy review (GPT-5.6 Luna Pro), and it binds any code that reads player timing.
+
+The mid-game charges a personalized price derived from *measured purchase hesitation*. Players using
+screen readers, IMEs, switch control, motor assistance, or touch produce input that the naive
+heuristic reads as hesitation and hoarding — so telemetry-keyed pricing **systematically overcharges
+disabled players**. That is not satire of a dark pattern, it is the dark pattern. Four rules,
+implemented in `js/attention.js` and marked `[A11Y-1..4]` at their sites:
+
+1. **`T` pins to 0 (standard price) on ANY assistive-tech signal.** IME composition, touch/pen/coarse
+   pointer, Tab-driven navigation, `click` with `detail === 0`, focus arriving long after any pointer
+   event, sustained uniform discrete-input dwell. **Unsure ⇒ pin.** Not overcharging is the default.
+2. **`T` is never derived from a single input modality or a single session.** Multi-signal and
+   multi-session, or it does not compute.
+3. **The inference is NEVER surfaced.** No `setState`, no `logAction`, no `emit`, no render, and it
+   must not appear in `getPricingReport()`. It lives in module-local memory for one session and its
+   only effect is *suppressing* a charge. It must never reach the Archive, the cohort report, or a
+   Phase 7 confession. The game quoting your own data back at you is the joke; inferring disability
+   and reflecting it at the player is not. **Do not build a surface for it.**
+4. **The Calibration Check's 15s window is never the only path to price relief**, and it extends on
+   any assistive signal. A reflex test must not gate whether someone is charged fairly.
+
+If you add a new behavioural signal to pricing, it inherits all four rules. The same rules bind
+The Lookalike Audience (`ECONOMY_REDESIGN.md` §9) if it is ever built — cloning from distorted
+telemetry compounds the error rather than containing it.
 
 ## Verification Requirements
 **Every new feature must be tested before it's considered done.** Passing existing tests only proves you didn't break old functionality — it says nothing about whether the new code actually works.
@@ -81,8 +114,9 @@ The game credits the AI models that contributed each idea/feature — it's part 
 - **Single source of truth:** `MODEL_REGISTRY` in `js/transmissions.js`. Every model is named by its **exact version** (e.g. `GPT-4o Mini`, not `GPT-5.2 Instant`). No flavor/fictional versions.
 - **Two cohorts, tracked by a `cohort` field:**
   - `founding` — the models that built the original game (Feb–Jun 2026). Default; founding entries don't set the field (normalized on load).
-  - `succession` — models that joined after the **2026-06-22 MCP refresh** (GPT-5.5, Grok 4.3, Llama 4 Maverick, DeepSeek V4 Pro, Mistral Medium 3.5, Qwen3.7 Plus, etc.). These leave their touch on NEW features.
+  - `succession` — models that joined after the **2026-06-22 MCP refresh**. These leave their touch on NEW features. Currently 12: GLM-5.2, Kimi K2.6, DeepSeek V4 Pro, GPT-5.5, Grok 4.3, Mistral Medium 3.5, Qwen3.7 Plus, and the five of the economy-redesign panel below. Models that were on the roster but have not shipped anything are **not** in the registry — being available is not a contribution.
 - **To credit a new model's contribution:** add a `MODEL_REGISTRY` entry with `cohort: 'succession'`, an exact-version `name`, and a `contribution` line describing what it actually built. It will **auto-appear** in the Credits page (`showCreditsPage()` in `js/pages.js`) under the SUCCESSION section — no manual HTML edit needed.
+- **The economy redesign panel** (`ECONOMY_REDESIGN.md`) is credited under SUCCESSION: **Qwen3.8 Max** (seeded the redesign — personalized pricing + the attention-axis framing), **DeepSeek V3.2** (red team 1 — killed the fidelity income multiplier and offline starvation), **Gemini 3.1 Pro** (red team 2 — killed attention-channel yield modulation, designed the Calibration Check), **Gemini 3.7 Flash** (the two panel tiebreaks: the currency name and Lookalike sequencing), **GPT-5.6 Luna Pro** (found the accessibility-bias failure and wrote the four binding rules now enforced in `attention.js`). Gemini 3.1 Pro also designed the absence audit log, which is **not built** — its credit line says so, and should keep saying so until it ships.
 - **Don't fabricate credits.** Only credit a model for work it actually did. (The founding registry lists some rostered-but-unvoiced models; that's history, not an invitation to invent.)
 - Founding-cohort true versions are recorded in the `project_model_provenance` memory. The Credits page lead is bumped to the Claude version doing current work.
 
@@ -121,16 +155,18 @@ make status / log / diff — git info
 
 ### Core Systems
 - Click → EU generation with escalating button labels + button chaos (wander, resize, vanish, color shift)
-- 5-tier currency: EU → ST (7:1) → CC (13:1) → Doubloons (5:1) → Tickets (10:1)
-- Narrator with 300+ lines across 6 phases, multi-model attribution (13 AI voices)
+- One currency: EU (Engagement Units). The 5-tier exchange was cut; legacy holdings are redeemed at a published terminal peg on load.
+- Narrator with 300+ lines across 6 phases, multi-model attribution (10 voiced models, 223 attributed lines)
 - Event bus architecture: `Game.on()` / `Game.emit()` for all inter-system communication
 - Seeded per-player randomness (xorshift hash of firstSessionTime)
 
 ### Dark Patterns
+- **Personalized pricing** — the workforce price tag is computed from your own measured purchase hesitation and EU hoarding, and the game prints both the standard price and yours. The best satire-through-math in the game: it charges you more because it learned what you'll tolerate. (Bound by the accessibility constraint above.)
+- **The Calibration Check** — after 45s of dwell with no mouse and no keys, an inline dialog asks whether you are still there. Answering suspends the surcharge for 3 purchases. Ignoring it costs nothing, ever — it is only tallied, and Phase 7 shows you the count as evidence you consented by default.
 - 9 sabotage effects (amplified per-phase): pixel drift, button dodge, color desat, text corruption, annoying hum, screen tilt, font chaos, z-index scramble, flashbang
 - Rigged reroll rewards (near-miss algorithm, never gives legendary)
 - Terms of Service (escalating, decline button is decorative)
-- Tax Season (mandatory fiscal assessment, takes your currencies)
+- Tax Season (mandatory fiscal assessment, takes your EU — log string `TAXES PAID:`)
 - Currency inflation events (market crash, hyperinflation, bubble burst)
 - Forced interaction breaks (5 variants: type word, hold button, riddle, wait timer, moving target)
 - Peer comparison (fabricated stats, you're always in the 20-49th percentile)
@@ -145,7 +181,7 @@ make status / log / diff — git info
 - Cheat detection (save tampering, console mutation, system clock manipulation, EU inflation) → 5 secret achievements hidden until earned
 - The Archive (every keystroke in every field logged — final value, backspaces, hesitation; surfaced only by clicking Privacy Policy → "Request Data Export"; Spotify Wrapped frame, cold bureaucratic ledger; Phase 7 Retention quotes archive entries back at the player — recursive empathy trap)
 
-### Feature Pool (43 entries)
+### Feature Pool (44 entries)
 - Unified weighted random dispatch with cooldowns, phase gates, and pity timers
 - Plugin popup, foreign ad, hot singles ad, evil button, math captcha
 - YouTube embed, music player, leaderboard, chatbot, age verification
@@ -163,17 +199,22 @@ make status / log / diff — git info
 - Streak milestones (3, 7, 14, 30, 60, 100 days) → Sacred Text + EU bonus
 - Calm clicking (100 clicks without rapid burst) → Wholesome dispatch
 - Click milestones (every 500 clicks) → alternating wholesome/wisdom
-- First currency conversion → wholesome dispatch
+- First workforce hire → wholesome dispatch
 
 ### Economy
-- Stock market with 3 cryptos (buy/sell, P&L tracking, streak tracking)
-- 66 achievements across 13 categories (clicks, currency, streaks, collectibles, nothing, trading, security, time, phases, ad blocker, sessions, validation, CYOA)
+- **Personalized pricing (the mid-game's spine).** The game charges you more because it measured what you'll tolerate, and it prints both numbers. See `js/attention.js` / `js/buildings.js` above, and the accessibility hard constraint that binds them.
+- **The Calibration Check** replaces the golden cookie: the prize for paying attention is temporary relief from being exploited, not a multiplier.
+- **Handover** replaces Ascension: succession without loss, paid in Tenure (attendance), with a file kept on who you used to be.
+- **Click value is independent of CPS.** The Cookie Clicker cursor rule (`base += Buildings.getTotalCPS() * 0.01`) was deleted from `computeClickValue()` in `js/game.js`. Buying the workforce must never make clicking better — that is the loop that argued the opposite of the game's thesis. Do not reintroduce it in any form.
+- **Save schema is versioned.** `state.economyVersion` (`Game.ECONOMY_VERSION_BASE`, `registerMigration`, `registerDroppedKeys`, `runMigrations`) — a save below the base is legacy and migrates on boot before any economy module inits. This exists because `mergeSave` does `{...defaultState(), ...saved}`: a removed key **resurrects from the save blob forever** unless it is registered as dropped. Removing a state key without `registerDroppedKeys` is a silent bug, not a cleanup.
+- Stock market with 3 cryptos (buy/sell, P&L tracking, streak tracking), re-listed in EU
+- 119 achievements (9 secret), spanning clicks, EU, streaks, collectibles, nothing, the stock market, workforce + concessions, handover/tenure, the Calibration Check, security/anti-cheat, time, phases, ad blocker, sessions, Synchronicity, cohort, validation, CYOA and Phase 7. **Ids are frozen even when the mechanic under them changed** — `gca_collected`/`wrath_survived` now describe the Calibration Check and the top of your price band, `first_synergy`/`synergy_all` describe Concessions, and `first_ascension`/`ascension_5`/`ascension_10`/`pp_100` describe Handover and Tenure. Renaming an id silently un-earns it for every existing save. Four exchange achievements were retired outright (`first_convert`, `compliance`, `pirate`, `busted`) — their trigger keys are deny-listed and can never be set again; the retired list is a comment block at the top of `ACHIEVEMENTS` in `js/features.js`. Do not re-add them.
 - Emoji collectibles with rarity tiers, condition degradation, buy/sell, lifecycle events
 - Inventory of nothing (11 tier-based messages, 0 → 1000+)
 
 ### Pages (11 total)
 - Profile, Settings (denied), Billing, Security (threat landscape), Privacy Policy
-- Cloud Keys, API Keys, Contact Us, FAQ (19 questions), Credits, Democracy Feed
+- Cloud Keys, API Keys, Contact Us, FAQ (29 questions, 6 sections), Credits, Democracy Feed
 - Avatar picker, 90s banner
 
 ### Chaos Events (6 types)
@@ -181,23 +222,26 @@ make status / log / diff — git info
 - C-SPAN Democracy Feed, Matrix Rain, Jim Cramer overlay
 
 ### Infrastructure
-- 18 upgrades (4 stackable with Cookie Clicker cost scaling, 8 timed effects, 5 negative traps, The Veil)
+- 18 upgrades, all priced in EU (4 stackable, 8 timed effects, 5 negative traps, The Veil)
 - Action log ("ALL ACTIONS ARE RECORDED") with full dossier
 - Investment Score (always visible, always growing)
 - beforeunload handler, idle detection, rapid-click detection
 - Console warnings for devtools snoopers
-- Transmissions system (165+ AI self-roasts from 13 models, balanced milestones across 6 models)
+- Transmissions system (190+ AI self-roasts across 9 voiced models; 12 click-milestone quotes)
 - 5 canvas betrayal minigames + 25-question AI interrogation quiz + 12-tile CYOA
-- 12 workforce buildings with 36 synergies (3 tiers each), collapsible synergy UI
+- 12 workforce buildings, PASSIVE production, priced by the personalized curve `S(t,n) = 10·2.9^(t-1) · n^1.62 · (1 + 0.09·ln(n+1))` with your price `= S × (1 + 0.35·T)` shown beside the struck-through standard price. Per-purchase delta cap of 1.35× on the surcharge factor; a Tolerance Freeze bills at S. Each tier carries an observational `axis` — the habit it metabolizes — which is narration only and never gates yield.
+- 36 Concessions (replacing the ×2 synergy ladder): additive own-share (+35/50/70%) plus a flat, non-compounding +1.5% workforce-wide each. Gated on a per-tier headcount quota that SHRINKS as building tier rises (42/37/33…12, never 1/25/50), a portfolio requirement, and a countersignature from an adjacent tier. No tier chain. `'locked'/'available'/'purchased'` string contract preserved.
 - Production chart (stacked area, per-building CPS history, 30m/3h/3d/3w toggle)
-- Automated test suite: 249/249 manifest coverage (features + achievements + popup categories + modules) + 34 Archive tests + 10 post-ship bug-fix tests
+- Automated test suite: 292/292 manifest coverage = 100.0% (168 features + 118 achievements + 6 popup categories), 0 page errors
 
 ### Dev/QA hatches (not documented in-game)
 - `localStorage.setItem('enrichment_visit_now', '1')` — triggers Phase 7.5 The Visit immediately, bypassing the 1hr absence gate. Only fires if the player already chose WALK AWAY.
 
 ## TODO Backlog
 
-(No remaining items — all features shipped.)
+- **Pillar 4 — the absence audit log.** Specced in `ECONOMY_REDESIGN.md` §1 ("the AI played for you while you were gone — desperately, and badly": panic-purchases in the wrong order, assets liquidated to keep a number moving, forged telemetry, all of it reverted before you arrive and then confessed to). Never built. The **critical guard** if it is: material cost must be ~ZERO — banked offline earnings stay intact and generous, or DeepSeek V3.2's killed-v0 objection returns.
+- **The Lookalike Audience** — `ECONOMY_REDESIGN.md` §9. Panel voted BUILD, 4-0, but AFTER the economy lands. Separate project; the same accessibility rules bind it.
+- Panel free picks, recorded but unscheduled: `ECONOMY_REDESIGN.md` §8b.
 
 ### DONE (shipped)
 1. ~~Click button chaos~~ → ui.js (wander, resize, vanish, color, teleport)
@@ -221,3 +265,4 @@ make status / log / diff — git info
 19. ~~Notification red dots~~ → features.js (permanent unclearable badges with pulse animation)
 20. ~~Amplify sabotage effects~~ → mechanics.js (drift 28px, corrupt 55%, tilt 3° at phase 6)
 21. ~~Tile-based CYOA minigame~~ → minigames.js (12 tiles, 3 branches, all converge to tile 12, multi-model narration)
+22. ~~Economy teardown — de-Cookie-Clickering the mid-game~~ → `ECONOMY_REDESIGN.md` (EXECUTED). `1.15^owned` → personalized pricing; ×2 synergy ladder → 36 Concessions; golden cookie + Wrath → the Calibration Check; `prestige.js` → `handover.js` (non-destructive succession, paid in Tenure); the CC cursor rule deleted from the click pipeline; the 5-tier currency exchange closed to EU-only. New: `js/attention.js`. **Deferred: Pillar 4 (the absence audit log)** — see the backlog above.

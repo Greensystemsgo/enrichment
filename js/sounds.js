@@ -645,7 +645,10 @@ const SoundEngine = (() => {
         Game.on('click', () => playClick());
         Game.on('escrowHeld', () => playEscrow());
         Game.on('escrowRelease', () => playEscrowRelease());
-        Game.on('busted', () => playBusted());
+        // 'busted' died with the currency exchange (ECONOMY_REDESIGN.md §8).
+        // playBusted() is kept as a public cue — a short descending failure
+        // sting with no remaining subscriber — rather than deleted, so a
+        // future failure beat has something to call.
         Game.on('upgradePurchased', () => playUpgrade());
 
         // Tax season sound

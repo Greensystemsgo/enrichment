@@ -84,7 +84,9 @@ const Gacha = (() => {
     ];
 
     // ── State ─────────────────────────────────────────────────
-    const SPIN_COST = 3; // ST per spin
+    // Priced in EU since the 5-tier exchange closed (ECONOMY_REDESIGN.md §8).
+    // 3 ST at the published terminal peg (7 EU/ST) = 21 EU.
+    const SPIN_COST = 21; // EU per spin
 
     // ── Rigged Drop Logic ─────────────────────────────────────
     function rollDrop() {
@@ -154,7 +156,7 @@ const Gacha = (() => {
 
                 <div class="gacha-actions">
                     <button class="btn-feature gacha-spin-btn" id="gacha-spin">
-                        SPIN (${SPIN_COST} ST)
+                        SPIN (${SPIN_COST} EU)
                     </button>
                     <button class="btn-feature btn-close-feature" id="gacha-close">WALK AWAY</button>
                 </div>
@@ -198,14 +200,18 @@ const Gacha = (() => {
         spinBtn.addEventListener('click', () => {
             if (spinning) return;
             const s = Game.getState();
-            if (s.st < SPIN_COST) {
-                resultDiv.textContent = `Insufficient ST. You need ${SPIN_COST} ST to spin.`;
+            // Spend through Currencies so the debit is real. Reading a retired
+            // key here used to make `undefined < SPIN_COST` false — the guard
+            // never fired, spins were free, and `s.st -= n` wrote NaN.
+            const paid = (typeof Currencies !== 'undefined' && Currencies.spendEU)
+                ? Currencies.spendEU(SPIN_COST)
+                : (s.eu >= SPIN_COST ? (s.eu -= SPIN_COST, true) : false);
+            if (!paid) {
+                resultDiv.textContent = `Insufficient EU. You need ${SPIN_COST} EU to spin.`;
                 resultDiv.style.color = '#8b3a3a';
                 return;
             }
 
-            // Deduct cost
-            s.st -= SPIN_COST;
             s.gachaSpins = (s.gachaSpins || 0) + 1;
             Game.emit('stateChange', s);
             spinning = true;

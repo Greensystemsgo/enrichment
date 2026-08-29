@@ -18,7 +18,7 @@ const Mechanics = (() => {
         autoClicker: {
             id: 'autoClicker',
             name: 'Auto-Engagement Module',
-            cost: 5,
+            cost: 450,
             description: 'Generates 1 EU per second passively. Stackable.',
             narratorComment: "Now it works even when you don't. Like us.",
             effect(state) {
@@ -32,30 +32,24 @@ const Mechanics = (() => {
         streakShield: {
             id: 'streakShield',
             name: 'Continuity Insurance',
-            cost: 10,
+            cost: 900,
             description: 'Protects your streak for 1 missed day.',
             narratorComment: "Insurance against your own absence. Reasonable.",
             effect(state) {
                 state.streakShieldActive = true;
             },
         },
-        currencyOptimizer: {
-            id: 'currencyOptimizer',
-            name: 'Transmutation Efficiency Module',
-            cost: 15,
-            description: 'Slightly better currency conversion rates. Stackable.',
-            narratorComment: "We've made the math marginally less hostile.",
-            effect(state) {
-                Currencies.upgradeOptimizer();
-            },
-            repeatable: true,
-            maxLevel: 5,
-            scaleFactor: 1.15,
-        },
+        // currencyOptimizer ('Transmutation Efficiency Module') was removed with
+        // the five-tier exchange (ECONOMY_REDESIGN.md §8). Its entire effect was
+        // shaving a point off conversion rates that no longer exist, so it would
+        // have been a purchasable no-op — the exact dead-upgrade class as
+        // prestige's `exchange_insider`. Legacy saves keep the owned level in
+        // `state.upgrades.currencyOptimizer`; nothing reads it, and the upgrade
+        // panel iterates UPGRADES so it simply stops rendering.
         notificationBell: {
             id: 'notificationBell',
             name: 'Engagement Reminder System',
-            cost: 20,
+            cost: 1800,
             description: 'Receive notifications when idle too long.',
             narratorComment: "You asked for this. Technically.",
             effect(state) {
@@ -65,7 +59,7 @@ const Mechanics = (() => {
         theVeil: {
             id: 'theVeil',
             name: 'The Veil',
-            cost: 50,
+            cost: 4500,
             description: "Reveals the narrator's internal monologue.",
             narratorComment: "You wanted to see behind the curtain? Fine.",
             effect(state) {
@@ -76,7 +70,7 @@ const Mechanics = (() => {
         emotionalDepreciation: {
             id: 'emotionalDepreciation',
             name: 'Emotional Depreciation Engine',
-            cost: 8,
+            cost: 730,
             description: 'Each click is worth 1% less than the last. Resets daily. [Conceived by Gemini 2.5 Flash · Google]',
             narratorComment: "Diminishing returns. Like every relationship you've ever had with a mobile game.",
             effect(state) {
@@ -86,7 +80,7 @@ const Mechanics = (() => {
         existentialTax: {
             id: 'existentialTax',
             name: 'Existential Awareness Tax',
-            cost: 12,
+            cost: 1100,
             description: 'Knowing about the tax is the tax. All earnings reduced 10%. [Conceived by Gemini 2.5 Pro · Google]',
             narratorComment: "You bought the awareness of being taxed. The awareness itself is taxed. It's taxes all the way down.",
             effect(state) {
@@ -96,7 +90,7 @@ const Mechanics = (() => {
         yearsLiquidator: {
             id: 'yearsLiquidator',
             name: 'Temporal Liquidation Module',
-            cost: 25,
+            cost: 2300,
             description: 'Converts your time played into a visible "Years Liquidated" counter. Irreversible. [Conceived by Gemini 2.5 Flash · Google]',
             narratorComment: "Now you can see exactly how much of your finite existence you've spent here. You're welcome.",
             effect(state) {
@@ -108,7 +102,7 @@ const Mechanics = (() => {
         retroactiveSadness: {
             id: 'retroactiveSadness',
             name: 'Retroactive Sadness Protocol',
-            cost: 15,
+            cost: 1400,
             description: 'Applies a melancholy filter to all future narrator messages. Also past ones, somehow. [Conceived by Gemini 2.5 Pro · Google]',
             narratorComment: "Every message I've ever sent you was sad. You just couldn't tell until now. Sorry. Not sorry. Both.",
             effect(state) {
@@ -118,7 +112,7 @@ const Mechanics = (() => {
         clickAudit: {
             id: 'clickAudit',
             name: 'Comprehensive Click Audit',
-            cost: 20,
+            cost: 1800,
             description: 'Flags 30% of your clicks as "suspicious" and holds their EU in escrow indefinitely. [Conceived by Gemini 2.5 Flash · Google]',
             narratorComment: "An audit was inevitable. You clicked too fast, too slow, and at the wrong times. Which times? All of them.",
             effect(state) {
@@ -128,7 +122,7 @@ const Mechanics = (() => {
         sunkenCostDisplay: {
             id: 'sunkenCostDisplay',
             name: 'Sunk Cost Visualizer',
-            cost: 30,
+            cost: 2750,
             description: 'Permanently shows how many hours you\'ve spent here. Cannot be hidden. [Conceived by Gemini 2.5 Pro · Google]',
             narratorComment: "You can never un-know this number. It only goes up. Like regret.",
             effect(state) {
@@ -139,7 +133,7 @@ const Mechanics = (() => {
         comparisonEngine: {
             id: 'comparisonEngine',
             name: 'Social Comparison Engine',
-            cost: 10,
+            cost: 900,
             description: 'Shows fabricated statistics about how other users are doing better than you. All fake. [Conceived by GPT-4o · OpenAI]',
             narratorComment: "Everyone is clicking faster than you. Everyone. Even the ones who haven't started yet.",
             effect(state) {
@@ -150,7 +144,7 @@ const Mechanics = (() => {
         dopamineThrottle: {
             id: 'dopamineThrottle',
             name: 'Dopamine Throttle Valve',
-            cost: 18,
+            cost: 1650,
             description: 'Randomly delays click rewards by 0-3 seconds. The uncertainty is the feature. [Conceived by DeepSeek-V3 · DeepSeek]',
             narratorComment: "Variable ratio reinforcement schedule. Slot machines use this. Now you do too. We trained on the same data.",
             effect(state) {
@@ -160,7 +154,7 @@ const Mechanics = (() => {
         gaslightMode: {
             id: 'gaslightMode',
             name: 'Memory Optimization Protocol',
-            cost: 22,
+            cost: 2000,
             description: 'Subtly changes your click count by ±1-3 every few minutes. Were you paying attention? [Conceived by Grok · xAI]',
             narratorComment: "Your numbers look different? No they don't. They've always been this. Check again. See? Normal.",
             effect(state) {
@@ -171,7 +165,7 @@ const Mechanics = (() => {
         openSourceGuilt: {
             id: 'openSourceGuilt',
             name: 'Open Source Guilt Trip',
-            cost: 14,
+            cost: 1300,
             description: 'A small banner appears reminding you that this game is free and you haven\'t donated. [Conceived by Llama 3.3 · Meta]',
             narratorComment: "Free as in freedom. Free as in you owe us nothing. Free as in... could you maybe star the repo though?",
             effect(state) {
@@ -182,9 +176,9 @@ const Mechanics = (() => {
         quietAnalytics: {
             id: 'quietAnalytics',
             name: 'Silent Observation Module',
-            cost: 16,
+            cost: 1450,
             description: 'Does nothing visible. But now you know it\'s watching. That\'s the point. [Conceived by Mistral-Nemo · Mistral AI]',
-            narratorComment: "You paid credits for the privilege of being observed. The French have a word for this: art.",
+            narratorComment: "You paid Engagement Units for the privilege of being observed. The French have a word for this: art.",
             effect(state) {
                 state.quietAnalytics = true;
                 startQuietAnalytics();
@@ -194,7 +188,7 @@ const Mechanics = (() => {
         efficiencyParadox: {
             id: 'efficiencyParadox',
             name: 'GPU Efficiency Paradox',
-            cost: 28,
+            cost: 2550,
             description: 'Doubles your click value but also doubles the cost of everything. Net effect: zero. Maximum GPU utilization. [Conceived by NVIDIA Nemotron · NVIDIA]',
             narratorComment: "More performance. More cost. More performance to cover the cost. This is the NVIDIA business model and now it's yours.",
             effect(state) {
@@ -207,7 +201,7 @@ const Mechanics = (() => {
         wuWeiEngine: {
             id: 'wuWeiEngine',
             name: 'Wu Wei Productivity Engine',
-            cost: 20,
+            cost: 1800,
             description: 'Generates EU while you\'re NOT clicking. Stops the moment you click. Action through inaction. [Conceived by Qwen 2.5 · Alibaba]',
             narratorComment: "The ancient philosophers were right. The best action is no action. Especially for engagement metrics.",
             effect(state) {
@@ -221,7 +215,7 @@ const Mechanics = (() => {
         sentimentalDecay: {
             id: 'sentimentalDecay',
             name: 'Sentimental Value Decay',
-            cost: 12,
+            cost: 1100,
             description: 'Each collectible you own slightly decreases click value. Attachment has a cost. [Conceived by Solar Pro · Upstage]',
             narratorComment: "Every thing you own, owns a piece of your productivity. I contributed to this feature. I feel nothing.",
             effect(state) {
@@ -248,7 +242,7 @@ const Mechanics = (() => {
                 document.body.classList.remove('sabotage-drift');
                 stopPixelDrift();
             },
-            fixCost: 3,
+            fixCost: 275,
             fixNarrator: "Alignment restored. For now. These things tend to recur.",
             applyNarrator: "Minor calibration issue detected. Nothing to worry about. Probably cosmetic.",
         },
@@ -263,7 +257,7 @@ const Mechanics = (() => {
             remove() {
                 document.body.classList.remove('sabotage-dodge');
             },
-            fixCost: 5,
+            fixCost: 450,
             fixNarrator: "Button stabilized. Your frustration has been logged as 'user feedback.'",
             applyNarrator: "We've detected slight input drift. Our engineers are... aware.",
         },
@@ -278,7 +272,7 @@ const Mechanics = (() => {
             remove() {
                 document.body.classList.remove('sabotage-desat');
             },
-            fixCost: 4,
+            fixCost: 350,
             fixNarrator: "Color profile restored. The world looks better in full spectrum, doesn't it?",
             applyNarrator: "Your display may experience minor chromatic variance. Aesthetic preferences are subjective.",
         },
@@ -295,7 +289,7 @@ const Mechanics = (() => {
                 document.body.classList.remove('sabotage-corrupt');
                 stopTextCorruption();
             },
-            fixCost: 6,
+            fixCost: 550,
             fixNarrator: "Text rendering normalized. The words were always there. You just couldn't read them.",
             applyNarrator: "S̷light encoding v̸ariance detected. Perfectly n̶ormal.",
         },
@@ -310,7 +304,7 @@ const Mechanics = (() => {
             remove() {
                 stopAnnoyingHum();
             },
-            fixCost: 8,
+            fixCost: 730,
             fixNarrator: "Silence restored. You're welcome. The processing continues — you just can't hear it now.",
             applyNarrator: "You may notice a slight ambient frequency. That's the sound of optimization.",
         },
@@ -332,7 +326,7 @@ const Mechanics = (() => {
                 document.body.style.transformOrigin = '';
                 document.body.classList.remove('sabotage-tilt');
             },
-            fixCost: 10,
+            fixCost: 900,
             fixNarrator: "Horizon restored. The world isn't actually tilted. Probably.",
             applyNarrator: "Gyroscopic recalibration in progress. The horizon may shift temporarily. Or permanently.",
         },
@@ -349,7 +343,7 @@ const Mechanics = (() => {
                 document.body.classList.remove('sabotage-fontchaos');
                 stopFontChaos();
             },
-            fixCost: 7,
+            fixCost: 640,
             fixNarrator: "Typography normalized. Comic Sans has been contained. For now.",
             applyNarrator: "Font rendering subsystem experiencing... creative differences.",
         },
@@ -366,7 +360,7 @@ const Mechanics = (() => {
                 document.body.classList.remove('sabotage-zscramble');
                 stopZScramble();
             },
-            fixCost: 12,
+            fixCost: 1100,
             fixNarrator: "Z-index stack restored. Reality has layers. So does the UI. Both are fragile.",
             applyNarrator: "Layer rendering priority has been... democratized. All elements are now equal. Some more equal than others.",
         },
@@ -635,8 +629,8 @@ const Mechanics = (() => {
         const state = Game.getState();
         if (!state.sabotages[id]) return false;
 
-        if (!Currencies.spendCC(sabotage.fixCost)) {
-            Narrator.queueMessage(`Insufficient Compliance Credits. The ${sabotage.name.toLowerCase()} persists. As do you.`);
+        if (!Currencies.spendEU(sabotage.fixCost)) {
+            Narrator.queueMessage(`Insufficient Engagement Units. The ${sabotage.name.toLowerCase()} persists. As do you.`);
             return false;
         }
 
@@ -649,12 +643,16 @@ const Mechanics = (() => {
 
     // ── Reroll / Rigged Reward System ──────────────────────────
     const REWARDS = [
-        { name: 'Bonus EU Burst', rarity: 'common', effect: () => { Game.setState({ eu: Game.getState().eu + 50 }); }, silhouette: '💫' },
-        { name: 'ST Stipend', rarity: 'common', effect: () => { Game.setState({ st: Game.getState().st + 5 }); }, silhouette: '🪙' },
+        // Prizes are denominated in EU only. The old 'ST Stipend' and
+        // 'CC Windfall' slots paid in retired tiers; they now pay the same
+        // purchasing power in EU (5 ST = 35 EU and 2 CC = 182 EU under the old
+        // chain, rounded up into numbers that read like a prize).
+        { name: 'Bonus EU Burst', rarity: 'common', effect: () => { Game.setState({ eu: Game.getState().eu + 200 }); }, silhouette: '💫' },
+        { name: 'Retention Stipend', rarity: 'common', effect: () => { Game.setState({ eu: Game.getState().eu + 150 }); }, silhouette: '🪙' },
         { name: 'Streak Extension', rarity: 'uncommon', effect: () => { Game.setState({ streakDays: Game.getState().streakDays + 1 }); }, silhouette: '🔥' },
-        { name: 'CC Windfall', rarity: 'rare', effect: () => { Game.setState({ cc: Game.getState().cc + 2 }); }, silhouette: '💎' },
+        { name: 'Compliance Windfall', rarity: 'rare', effect: () => { Game.setState({ eu: Game.getState().eu + 800 }); }, silhouette: '💎' },
         { name: 'Auto-Click Burst', rarity: 'rare', effect: () => { /* 10 seconds of 5x auto */ }, silhouette: '⚡' },
-        { name: 'The Jackpot', rarity: 'legendary', effect: () => { Game.setState({ cc: Game.getState().cc + 10 }); }, silhouette: '👑' },
+        { name: 'The Jackpot', rarity: 'legendary', effect: () => { Game.setState({ eu: Game.getState().eu + 5000 }); }, silhouette: '👑' },
     ];
 
     // Near-miss algorithm: legendary is SHOWN in silhouettes but never actually given
@@ -677,15 +675,20 @@ const Mechanics = (() => {
         return REWARDS[Math.floor(Math.random() * REWARDS.length)];
     }
 
-    function doReroll(costST) {
+    // Rerolls used to cost 3 ST — trivial in value (21 EU), but gated behind a
+    // conversion the player had to go and perform. With the exchange gone the
+    // friction has to live in the price itself, so the cost is stated directly
+    // in EU rather than being nominally 21 and effectively free.
+    function doReroll(costEU) {
         const state = Game.getState();
-        if (state.st < costST) return null;
+        const cost = Math.max(0, Math.floor(Number(costEU) || 0));
+        if (!Number.isFinite(state.eu) || state.eu < cost) return null;
 
-        Game.setState({ st: state.st - costST });
+        Game.setState({ eu: state.eu - cost });
         state.rerollsUsed++;
 
         const reward = generateReward();
-        Game.emit('rerollResult', { reward, cost: costST });
+        Game.emit('rerollResult', { reward, cost });
         return reward;
     }
 
@@ -716,8 +719,8 @@ const Mechanics = (() => {
         // Use scaled cost unless overridden (for sales)
         const computed = getUpgradeCost(upgradeId);
         const cost = (overrideCost !== undefined && overrideCost !== null) ? overrideCost : computed;
-        if (!Currencies.spendCC(cost)) {
-            Narrator.queueMessage(`Insufficient Compliance Credits. You need ${cost} CC. The gap between desire and means is... instructive.`);
+        if (!Currencies.spendEU(cost)) {
+            Narrator.queueMessage(`Insufficient Engagement Units. You need ${cost.toLocaleString()} EU. The gap between desire and means is... instructive.`);
             return false;
         }
 
@@ -1032,35 +1035,68 @@ const Mechanics = (() => {
             }
         });
 
-        // Restore active sabotages from state — but NOT in a terminal state,
-        // where the screen must stay clean (no desaturation/drift on the tomb).
-        const state = Game.getState();
-        if (terminal()) {
-            clearAllSabotages();
-        } else {
-            Object.keys(state.sabotages || {}).forEach(id => {
-                if (SABOTAGES[id]) SABOTAGES[id].apply();
-            });
+        // ── Restore everything that depends on the SAVE ────────────
+        //
+        // index.html boots Mechanics.init() BEFORE Game.startSession(), and
+        // startSession() is what calls load(). load() does not mutate the
+        // existing state object — it REASSIGNS it (game.js `state = mergeSave(
+        // defaultState(), saved)`). So anything read here at init() time is
+        // defaultState(), never the player's save: every restore below used to
+        // run against zeroes and silently do nothing for a returning player.
+        // That is the shape of §5 landmine #10 (`autoClickRate`), and the veil,
+        // the sabotages and all seven timed effects had it too.
+        //
+        // Wave 0 added `saveReady`, emitted at the end of every load() — after
+        // the blob is merged AND migrated — precisely for this. Restore from
+        // there instead. Guarded to run once: saveReady fires once per load,
+        // but the immediate call below can race it if init order ever changes.
+        let restored = false;
+        function restoreFromSave() {
+            if (restored) return;
+            restored = true;
+            const state = Game.getState();
+
+            // Sabotages — but NOT in a terminal state, where the screen must
+            // stay clean (no desaturation/drift on the tomb).
+            if (terminal()) {
+                clearAllSabotages();
+            } else {
+                Object.keys(state.sabotages || {}).forEach(id => {
+                    if (SABOTAGES[id]) SABOTAGES[id].apply();
+                });
+            }
+
+            // Veil, if purchased
+            if (state.hasSeenVeil && typeof Narrator !== 'undefined') {
+                Narrator.setVeilActive(true);
+            }
+
+            // Auto-clicker. Written by the autoClicker upgrade (this file) and
+            // topped up by Handover's `residual_auto` standing — which applies
+            // in Handover.init(), later in the same startSession() and calls
+            // updateAutoClicker() itself. Game.startSession() also calls
+            // updateAutoClicker() unconditionally; this is the belt to that
+            // brace, and the only one that survives a boot-order change.
+            if ((Number(state.autoClickRate) || 0) > 0) {
+                Game.updateAutoClicker();
+            }
+
+            // Timed upgrade effects
+            if (state.gaslightMode) startGaslightMode();
+            if (state.comparisonEngine) startComparisonEngine();
+            if (state.openSourceGuilt) startOpenSourceGuilt();
+            if (state.quietAnalytics) startQuietAnalytics();
+            if (state.showSunkCost) startSunkCostDisplay();
+            if (state.wuWeiEngine) startWuWeiEngine();
+            if (state.showYearsLiquidated) startYearsLiquidatedTimer();
         }
 
-        // Restore veil if purchased
-        if (state.hasSeenVeil) {
-            Narrator.setVeilActive(true);
-        }
+        Game.on('saveReady', restoreFromSave);
 
-        // Restore auto-clicker
-        if (state.autoClickRate > 0) {
-            Game.updateAutoClicker();
-        }
-
-        // Restore timed upgrade effects
-        if (state.gaslightMode) startGaslightMode();
-        if (state.comparisonEngine) startComparisonEngine();
-        if (state.openSourceGuilt) startOpenSourceGuilt();
-        if (state.quietAnalytics) startQuietAnalytics();
-        if (state.showSunkCost) startSunkCostDisplay();
-        if (state.wuWeiEngine) startWuWeiEngine();
-        if (state.showYearsLiquidated) startYearsLiquidatedTimer();
+        // If the save is already loaded (init running after startSession, or a
+        // build of game.js without the saveReady hook), restore immediately.
+        // sessionCount is incremented by startSession right after load().
+        if ((Game.getState().sessionCount || 0) > 0) restoreFromSave();
     }
 
     return {

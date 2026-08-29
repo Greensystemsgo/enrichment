@@ -45,15 +45,12 @@ const Game = (() => {
             totalClicks: 0,
             sessionClicks: 0,
 
-            // Currencies
+            // Currency. Singular, since the 5-tier exchange closed
+            // (ECONOMY_REDESIGN.md §8 — panel ruling, 4-0 CUT).
             eu: 0,          // Engagement Units
-            st: 0,          // Satisfaction Tokens
-            cc: 0,          // Compliance Credits
 
             // Lifetime totals (never decrease)
             lifetimeEU: 0,
-            lifetimeST: 0,
-            lifetimeCC: 0,
 
             // Streak
             streakDays: 0,
@@ -98,23 +95,10 @@ const Game = (() => {
             transmissionsShown: 0,
             lastTransmissionClick: 0,
 
-            // Market / conversion
-            marketTick: 0,
-            bustedCount: 0,
-            totalBustedAmount: 0,
-
             // Collectibles
             collectibles: [],
             totalCollectiblesBought: 0,
             totalCollectiblesDead: 0,
-
-            // Pirate currency
-            doubloons: 0,
-            lifetimeDoubloons: 0,
-            tickets: 0,
-            lifetimeTickets: 0,
-            crownSeizures: 0,
-            crownPresident: null,
 
             // Features (misc dark patterns)
             lastDailyBonus: null,
@@ -161,8 +145,17 @@ const Game = (() => {
             buildings: {},
             synergies: {},
             totalBuildingsCPS: 0,
+            buildingLastFactor: {},
             gcaCollected: 0,
             wrathSuffered: 0,
+
+            // Attention / Calibration Check (js/attention.js). The tolerance
+            // scalar T itself is never persisted, and neither is the
+            // accessibility inference — see the [A11Y-3] rule in attention.js.
+            toleranceFreezeRemaining: 0,
+            calibrationShown: 0,
+            calibrationAnswered: 0,
+            calibrationIgnored: 0,
 
             // Transient building state (stripped on save via _ prefix)
             _buildingEUBuffer: 0,
@@ -174,11 +167,22 @@ const Game = (() => {
             soundVolume: 0.5,
             soundMuted: false,
 
-            // Prestige / Ascension
-            protocolPoints: 0,
+            // Handover / Succession (js/handover.js). `ascensionCount` and
+            // `lifetimeProtocolPoints` survive only as compatibility mirrors
+            // that handover.js writes; `protocolPoints`/`prestigeUpgrades` are
+            // deny-listed and must NOT be declared here — a default resurrects
+            // the key in memory and a migration reading it silently sees 0.
+            tenure: 0,
+            lifetimeTenure: 0,
+            tenureAccrualMs: 0,
+            standing: {},
+            handoverCount: 0,
+            cohortDesignation: null,
+            continuityRecords: [],
+            runLedger: null,
             lifetimeProtocolPoints: 0,
             ascensionCount: 0,
-            prestigeUpgrades: {},
+            _standingMultiplier: 1,
             _prestigeMultiplier: 1,
 
             // Dead Internet Chat
@@ -256,6 +260,18 @@ const Game = (() => {
 
             // Version for migration
             saveVersion: 2,
+
+            // Economy schema version. Bumped by the migration harness below
+            // (see "Save Versioning & Migration"). Absent or < 1 in a save
+            // blob means the save predates the economy redesign — a LEGACY
+            // save whose `buildings`/`synergies`/`protocolPoints` are in the
+            // old Cookie-Clicker-shaped form.
+            economyVersion: 0,
+
+            // Anti-cheat: monotonic high-water mark of the EU inflation
+            // ceiling (cheats.js). Persisted so a legitimate reset (handover /
+            // ascension) can't collapse the ceiling and false-flag a player.
+            inflationCeiling: 0,
         };
     }
 
@@ -281,16 +297,156 @@ const Game = (() => {
 
     // ── Save / Load ────────────────────────────────────────────
     const SAVE_KEY = 'enrichment_save';
+    const CORRUPT_KEY = 'enrichment_save_corrupt';  // quarantine for unreadable blobs
+
+    // ═══════════════════════════════════════════════════════════
+    // SAVE VERSIONING & MIGRATION HARNESS
+    // ═══════════════════════════════════════════════════════════
+    //
+    // THE LANDMINE THIS DEFUSES: load() merges the saved blob over
+    // defaultState(), and save() persists EVERY non-underscore key with no
+    // whitelist. So a key removed from defaultState() RESURRECTS from the save
+    // blob forever, and new code that reuses a key name silently inherits
+    // legacy-shaped data. Nothing throws; it just quietly goes wrong.
+    //
+    // The harness has three parts:
+    //   1. `state.economyVersion` — integer schema version. Absent or < 1 in a
+    //      save blob means a legacy (pre-redesign) save.
+    //   2. Migration steps — registered by the module that owns the shape
+    //      change via Game.registerMigration(fromVersion, fn, name). Steps run
+    //      once, in version order, on boot inside load(), BEFORE any economy
+    //      module reads the loaded state. Running them again is a no-op
+    //      (idempotent) because the version stamp advances.
+    //   3. A dropped-key deny-list — Game.registerDroppedKeys([...]) — applied
+    //      on EVERY load AND on every save, not just once. That is what makes
+    //      deletion permanent: a key on the list cannot come back from an old
+    //      blob, a hand-edited save, or a restored backup.
+    //
+    // Registration must happen before the first load(). Module top-level (all
+    // js/*.js load before DOMContentLoaded) or a module's init() both qualify,
+    // since Game.startSession() — which calls load() — runs after every init().
+    const ECONOMY_VERSION_BASE = 1;   // floor: a save with >= this is post-redesign
+    const migrationSteps = [];        // { from, to, name, fn }
+    const droppedKeys = new Set();    // keys that must never resurrect
+
+    // Register a migration from `fromVersion` to `fromVersion + 1`.
+    // `fn(state, fromVersion)` mutates the passed state object in place.
+    // Returns true if it was registered (duplicate registrations are ignored,
+    // so a module re-init can't double-apply).
+    function registerMigration(fromVersion, fn, name) {
+        const from = Math.floor(Number(fromVersion));
+        if (!Number.isFinite(from) || from < 0) return false;
+        if (typeof fn !== 'function') return false;
+        const label = name || `v${from}->v${from + 1}`;
+        if (migrationSteps.some(s => s.from === from && s.name === label)) return false;
+        migrationSteps.push({ from, to: from + 1, name: label, fn });
+        migrationSteps.sort((a, b) => a.from - b.from);
+        return true;
+    }
+
+    // Mark keys as permanently dropped. They are stripped from the loaded
+    // state and never persisted again.
+    function registerDroppedKeys(keys) {
+        const list = Array.isArray(keys) ? keys : [keys];
+        let added = 0;
+        for (const k of list) {
+            if (typeof k === 'string' && k && !droppedKeys.has(k)) {
+                droppedKeys.add(k);
+                added++;
+            }
+        }
+        return added;
+    }
+
+    function getDroppedKeys() {
+        return Array.from(droppedKeys);
+    }
+
+    // The version every save is migrated up to: the base, or one past the
+    // highest registered step. Derived (not a constant) so a later wave can
+    // add a migration from its own file without editing game.js.
+    function targetEconomyVersion() {
+        let target = ECONOMY_VERSION_BASE;
+        for (const s of migrationSteps) if (s.to > target) target = s.to;
+        return target;
+    }
+
+    function getEconomyVersion() {
+        const v = Math.floor(Number(state.economyVersion));
+        return Number.isFinite(v) && v > 0 ? v : 0;
+    }
+
+    // Strip every deny-listed key from an object. Returns the removed names.
+    function pruneDroppedKeys(target) {
+        const obj = target || state;
+        const removed = [];
+        for (const k of droppedKeys) {
+            if (Object.prototype.hasOwnProperty.call(obj, k)) {
+                delete obj[k];
+                removed.push(k);
+            }
+        }
+        return removed;
+    }
+
+    // Run every pending migration step against the live state, then stamp the
+    // version. Safe to call more than once — the version gate makes repeat
+    // calls a no-op. A throwing step is caught and reported; it never aborts
+    // the boot and never wipes the player.
+    function runMigrations() {
+        const target = targetEconomyVersion();
+        const from = getEconomyVersion();
+        let v = from;
+        const applied = [];
+        const failed = [];
+        let guard = 0;
+        while (v < target && guard++ < 512) {
+            const steps = migrationSteps.filter(s => s.from === v);
+            for (const step of steps) {
+                try {
+                    step.fn(state, v);
+                    applied.push(step.name);
+                } catch (e) {
+                    failed.push({ name: step.name, error: e });
+                    emit('migrationError', { name: step.name, from: v, error: e });
+                }
+            }
+            v++;
+            state.economyVersion = v;   // stamp per step so a mid-run crash resumes correctly
+        }
+        state.economyVersion = target;
+        const dropped = pruneDroppedKeys(state);
+        const result = {
+            from,
+            to: target,
+            applied,
+            failed,
+            dropped,
+            // A legacy save is a REAL save that predates the redesign — a
+            // brand-new player is version 0 too, but there is nothing to
+            // restructure and nothing to narrate.
+            legacy: from < ECONOMY_VERSION_BASE && loadedFromSave,
+        };
+        if (from !== target || applied.length || dropped.length) {
+            emit('migrationsComplete', result);
+        }
+        return result;
+    }
+
+    let loadedFromSave = false;   // did this boot restore an actual save blob?
 
     function save() {
         state.totalSessionTime += (Date.now() - sessionStartTime) / 1000;
         sessionStartTime = Date.now();
         state.lastSessionEnd = new Date().toISOString();
         try {
-            // Strip transient keys (prefixed with _) before persisting
+            // Strip transient keys (prefixed with _) and permanently dropped
+            // keys before persisting. The dropped-key filter is the second
+            // half of the anti-resurrection guarantee: even if something put a
+            // legacy key back on the live state, it never reaches disk.
             const persistable = {};
             for (const key of Object.keys(state)) {
-                if (!key.startsWith('_')) {
+                if (!key.startsWith('_') && !droppedKeys.has(key)) {
                     persistable[key] = state[key];
                 }
             }
@@ -301,23 +457,79 @@ const Game = (() => {
         }
     }
 
+    // Merge a saved blob over the defaults with per-key shape guards. A
+    // partial or corrupt save must degrade to defaults for the bad keys only —
+    // never throw, never take the whole player down with it.
+    function mergeSave(defaults, saved) {
+        const out = { ...defaults };
+        for (const key of Object.keys(saved)) {
+            if (key.startsWith('_')) continue;        // transient; never restored from disk
+            if (droppedKeys.has(key)) continue;       // permanently dropped; must not resurrect
+            const v = saved[key];
+            const d = defaults[key];
+            if (Array.isArray(d)) {
+                if (!Array.isArray(v)) continue;      // corrupt shape → keep default
+            } else if (d && typeof d === 'object') {
+                if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+            } else if (typeof d === 'number') {
+                const n = Number(v);
+                if (!Number.isFinite(n)) continue;    // NaN/null/garbage → keep default
+                out[key] = n;
+                continue;
+            }
+            out[key] = v;
+        }
+        return out;
+    }
+
     function load() {
+        loadedFromSave = false;
         try {
             const raw = localStorage.getItem(SAVE_KEY);
             if (raw) {
-                const saved = JSON.parse(raw);
-                state = { ...defaultState(), ...saved };
-                return true;
+                let saved = null;
+                try {
+                    saved = JSON.parse(raw);
+                } catch (e) {
+                    emit('loadError', e);
+                }
+                if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+                    state = mergeSave(defaultState(), saved);
+                    loadedFromSave = true;
+                } else {
+                    // Unreadable blob. Quarantine it rather than letting the
+                    // next save() overwrite the only copy the player has.
+                    state = defaultState();
+                    try { localStorage.setItem(CORRUPT_KEY, raw); } catch (e2) {}
+                    emit('loadError', new Error('save blob unreadable — quarantined'));
+                }
             }
         } catch (e) {
             emit('loadError', e);
         }
-        return false;
+        // Migrations run here — after the blob is merged, before any economy
+        // module reads the loaded state (Buildings/Prestige only register
+        // listeners at init(); startSession() is what calls load()).
+        let migration = null;
+        try {
+            migration = runMigrations();
+        } catch (e) {
+            emit('migrationError', { name: 'runMigrations', error: e });
+        }
+        // Single reliable "the save is loaded AND migrated" hook. Economy
+        // modules whose init() runs BEFORE startSession() (index.html boot
+        // order) must recompute their derived state from here, not from
+        // init(), or they will be deriving it from defaultState().
+        emit('saveReady', { hadSave: loadedFromSave, migration });
+        return loadedFromSave;
     }
 
     function wipe() {
         localStorage.removeItem(SAVE_KEY);
         state = defaultState();
+        loadedFromSave = false;
+        // A wiped player starts on the CURRENT schema, not as a legacy save.
+        try { runMigrations(); } catch (e) { emit('migrationError', { name: 'wipe', error: e }); }
         emit('stateChange', state);
         emit('gameReset');
     }
@@ -328,9 +540,9 @@ const Game = (() => {
     function computeClickValue() {
         let base = 1;
 
-        // Prestige: Muscle Memory — +1 base click per level
-        if (typeof Prestige !== 'undefined') {
-            base += Prestige.getMuscleMemoryBonus();
+        // Handover: Muscle Memory — +1 base click per level
+        if (typeof Handover !== 'undefined' && Handover.getMuscleMemoryBonus) {
+            base += Number(Handover.getMuscleMemoryBonus()) || 0;
         }
 
         // Efficiency Paradox: 2x click value per level
@@ -344,10 +556,11 @@ const Game = (() => {
             base *= penalty;
         }
 
-        // Cookie Clicker rule: +1% of total CPS per click
-        if (typeof Buildings !== 'undefined') {
-            base += Buildings.getTotalCPS() * 0.01;
-        }
+        // REMOVED — ECONOMY_REDESIGN.md §2: `base += Buildings.getTotalCPS() * 0.01`
+        // was the literal Cookie Clicker cursor rule, and it was also where the
+        // GCA/standing multipliers got double-applied to a CPS-derived term.
+        // Clicking is now worth what clicking is worth. The workforce pays
+        // separately and passively, and the two no longer feed each other.
 
         // Click Depreciation: 0.99^N within a 100-click window, resets every 100
         let depreciationN = 0;
@@ -657,8 +870,8 @@ const Game = (() => {
         if (!terminal) checkStreak();
         updateAutoClicker();
 
-        // Initialize prestige system
-        if (typeof Prestige !== 'undefined') Prestige.init();
+        // Initialize the succession system (js/handover.js)
+        if (typeof Handover !== 'undefined') Handover.init();
 
         // Start the master clock. Idempotent; in terminal mode the registered
         // core-tick lifecycle (index.html) suspends it right after.
@@ -707,10 +920,6 @@ const Game = (() => {
             hidden: (typeof document !== 'undefined' && document.hidden),
             totalClicks: state.totalClicks,
             eu: state.eu,
-            st: state.st,
-            cc: state.cc,
-            doubloons: state.doubloons || 0,
-            tickets: state.tickets || 0,
             investmentScore: state.investmentScore,
             phase: state.narratorPhase,
         });
@@ -787,6 +996,16 @@ const Game = (() => {
         save,
         load,
         wipe,
+        // Save versioning / migration harness
+        registerMigration,
+        registerDroppedKeys,
+        getDroppedKeys,
+        runMigrations,
+        getEconomyVersion,
+        targetEconomyVersion,
+        ECONOMY_VERSION_BASE,
+        _mergeSave: mergeSave,
+        _pruneDroppedKeys: pruneDroppedKeys,
         startSession,
         startTick,
         stopTick,

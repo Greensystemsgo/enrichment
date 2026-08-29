@@ -20,8 +20,6 @@ const UI = (() => {
             clickButton: document.getElementById('click-button'),
             clickCount: document.getElementById('click-count'),
             euDisplay: document.getElementById('eu-display'),
-            stDisplay: document.getElementById('st-display'),
-            ccDisplay: document.getElementById('cc-display'),
             streakCount: document.getElementById('streak-count'),
             investmentValue: document.getElementById('investment-value'),
             tickerStreak: document.getElementById('ticker-streak'),
@@ -38,15 +36,9 @@ const UI = (() => {
             menuButton: document.getElementById('menu-button'),
             currencyTicker: document.getElementById('currency-ticker'),
             tickerEU: document.querySelector('#ticker-eu .ticker-val'),
-            tickerST: document.querySelector('#ticker-st .ticker-val'),
-            tickerCC: document.querySelector('#ticker-cc .ticker-val'),
-            tickerDB: document.querySelector('#ticker-db .ticker-val'),
-            tickerTK: document.querySelector('#ticker-tk .ticker-val'),
             tickerYRS: document.querySelector('#ticker-yrs .ticker-val'),
             tickerEPS: document.getElementById('eps-value'),
             tabBar: document.getElementById('tab-bar'),
-            dbDisplay: document.getElementById('db-display'),
-            tkDisplay: document.getElementById('tk-display'),
             collectiblesPanel: document.getElementById('collectibles-panel'),
             collectiblesGrid: document.getElementById('collectibles-grid'),
             shopButton: document.getElementById('shop-button'),
@@ -129,7 +121,6 @@ const UI = (() => {
     function getLogCategory(text) {
         if (text.startsWith('CLICK')) return 'click';
         if (text.startsWith('NARRATOR')) return 'narrator';
-        if (text.startsWith('CONVERSION')) return 'conversion';
         if (text.startsWith('REWARD') || text.startsWith('REROLL')) return 'reward';
         if (text.startsWith('SABOTAGE')) return 'sabotage';
         if (text.startsWith('SESSION') || text.startsWith('Subject')) return 'session';
@@ -199,16 +190,10 @@ const UI = (() => {
         const fmt = Game.formatNumber;
         if (els.clickCount) els.clickCount.textContent = fmt(state.totalClicks);
         if (els.euDisplay) els.euDisplay.textContent = fmt(state.eu);
-        if (els.stDisplay) els.stDisplay.textContent = fmt(state.st);
-        if (els.ccDisplay) els.ccDisplay.textContent = fmt(state.cc);
         if (els.investmentValue) els.investmentValue.textContent = fmt(state.investmentScore);
 
         // Currency ticker bar
         if (els.tickerEU) els.tickerEU.textContent = fmt(state.eu);
-        if (els.tickerST) els.tickerST.textContent = fmt(state.st);
-        if (els.tickerCC) els.tickerCC.textContent = fmt(state.cc);
-        if (els.tickerDB) els.tickerDB.textContent = fmt(state.doubloons || 0);
-        if (els.tickerTK) els.tickerTK.textContent = fmt(state.tickets || 0);
         if (els.tickerYRS) els.tickerYRS.textContent = fmt(state.yearsLiquidated || 0);
 
         // EU/s display
@@ -226,11 +211,6 @@ const UI = (() => {
         if (els.clickButton) {
             els.clickButton.textContent = Mechanics.getButtonLabel();
         }
-
-        // Pirate currencies
-        if (els.dbDisplay) els.dbDisplay.textContent = fmt(state.doubloons || 0);
-        if (els.tkDisplay) els.tkDisplay.textContent = fmt(state.tickets || 0);
-
     }
 
     // ── Click Effects ──────────────────────────────────────────
@@ -335,11 +315,13 @@ const UI = (() => {
         }
     }
 
+    const REROLL_COST = 250;   // EU. Priced in mechanics.doReroll's comment.
+
     function handleReroll() {
-        const cost = 3; // ST cost for reroll
+        const cost = REROLL_COST;
         const result = Mechanics.doReroll(cost);
         if (!result) {
-            Narrator.queueMessage("Insufficient Satisfaction Tokens for reroll. The irony is not lost on us.");
+            Narrator.queueMessage("Insufficient Engagement Units for reroll. The irony is not lost on us.");
             return;
         }
 
@@ -352,7 +334,7 @@ const UI = (() => {
 
         spawnParticles(els.rewardSilhouette, 20);
 
-        logAction(`REROLL: Cost ${cost} ST. New silhouette: ${currentSilhouette.rarity}`);
+        logAction(`REROLL: Cost ${cost} EU. New silhouette: ${currentSilhouette.rarity}`);
 
         setTimeout(revealReward, 2000);
     }
@@ -372,7 +354,10 @@ const UI = (() => {
     function computeSales() {
         // Pick 1-2 upgrades for sale, deterministic per day + market tick bucket
         const dayHash = new Date().toISOString().split('T')[0].split('').reduce((a, c) => a + c.charCodeAt(0), 0);
-        const tickBucket = Math.floor((Game.getState().marketTick || 0) / 60); // changes ~every minute
+        // Rotates roughly every minute. This used to ride `state.marketTick`,
+        // which the retired exchange incremented on every tick — with that gone
+        // the seed would have frozen and the "sale" would never have moved again.
+        const tickBucket = Math.floor(Date.now() / 60000);
         const seed = dayHash + tickBucket;
 
         activeSales = {};
@@ -411,9 +396,9 @@ const UI = (() => {
             } else if (isOnSale) {
                 const pct = activeSales[upgrade.id];
                 saleCost = Math.max(1, Math.floor(computedCost * (1 - pct / 100)));
-                costHTML = `<s class="sale-original">${computedCost} CC</s> <span class="sale-price">${saleCost} CC</span> <span class="sale-badge">SALE</span>`;
+                costHTML = `<s class="sale-original">${computedCost.toLocaleString()} EU</s> <span class="sale-price">${saleCost.toLocaleString()} EU</span> <span class="sale-badge">SALE</span>`;
             } else {
-                costHTML = computedCost + ' CC';
+                costHTML = computedCost.toLocaleString() + ' EU';
             }
 
             // Level badge for repeatables
@@ -467,7 +452,7 @@ const UI = (() => {
             div.innerHTML = `
                 <div class="sabotage-name">⚠ ${sab.name}</div>
                 <div class="sabotage-desc">${sab.description}</div>
-                <button class="sabotage-fix" data-id="${id}">Repair (${sab.fixCost} CC)</button>
+                <button class="sabotage-fix" data-id="${id}">Repair (${sab.fixCost.toLocaleString()} EU)</button>
             `;
 
             div.querySelector('.sabotage-fix').addEventListener('click', () => {
@@ -492,6 +477,105 @@ const UI = (() => {
         return Game.formatNumber(n);
     }
 
+    function esc(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // ── Personalized pricing (ECONOMY_REDESIGN.md pillar 3) ───────────────
+    //
+    // Two numbers per tier now, and the difference between them is the whole
+    // point: `standard` is the listed rate off the S(t,n) curve; `your` is
+    // that rate multiplied by a surcharge the game worked out from watching
+    // how long you hesitate and how long you sit on EU you could have spent.
+    // The UI's job is to make that gap IMPOSSIBLE to miss — struck-through
+    // list price beside the real one, with the markup named as a percentage.
+    // A dark pattern the player can read is the satire; one they can't is
+    // just a dark pattern.
+    //
+    // buildings.js owns the math (Buildings.quote). This wrapper only makes
+    // the render loop safe: if quote() is missing or throws, fall back to the
+    // legacy single-number path and show no surcharge, because inventing a
+    // markup we can't substantiate would be worse than showing none.
+    function priceQuote(id, count) {
+        try {
+            if (typeof Buildings.quote === 'function') {
+                const q = Buildings.quote(id, count);
+                if (q && isFinite(q.your)) return q;
+            }
+        } catch (e) { /* fall through */ }
+        const c = Buildings.getCost(id, count);
+        return { standard: c, your: c, surcharge: 1, factor: 1, frozen: false, units: [] };
+    }
+
+    function freezeRemaining() {
+        try {
+            if (typeof Attention !== 'undefined' && Attention.getFreezeRemaining) {
+                return Attention.getFreezeRemaining() || 0;
+            }
+        } catch (e) { /* ignore */ }
+        return 0;
+    }
+
+    // The buy button's price block. Three shapes:
+    //   frozen        — billed at the listed rate; say so, count the relief down
+    //   surcharged    — <s>list</s> + your price + the markup, named
+    //   no surcharge  — one number, no theatre (early game, or T pinned to 0)
+    function renderPriceBlock(q) {
+        const fmt = Game.formatNumber;
+        const pct = Math.round((q.surcharge - 1) * 100);
+
+        if (q.frozen) {
+            const left = freezeRemaining();
+            return `
+                <span class="building-price frozen">
+                    <span class="building-buy-amount">${fmt(q.your)} EU</span>
+                </span>
+                <span class="building-price-note freeze">LISTED RATE${left ? ' · ' + left + ' left' : ''}</span>
+            `;
+        }
+        if (pct >= 1 && q.standard > 0 && q.your > q.standard) {
+            return `
+                <span class="building-price surcharged">
+                    <s class="building-price-standard" title="Standard listed price">${fmt(q.standard)}</s>
+                    <span class="building-buy-amount">${fmt(q.your)} EU</span>
+                </span>
+                <span class="building-price-note surcharge" title="Your price is the listed price plus a surcharge calculated from your own measured behaviour.">YOUR RATE +${pct}%</span>
+            `;
+        }
+        return `
+            <span class="building-price">
+                <span class="building-buy-amount">${fmt(q.your)} EU</span>
+            </span>
+        `;
+    }
+
+    // Panel-level strip. Names the mechanic once, at the top, so the
+    // per-card "+34%" is not the player's only chance to notice it.
+    function renderPricingBanner(list) {
+        const sig = pricingBannerSig();
+        if (!sig) return;                 // nothing to declare yet
+        const div = document.createElement('div');
+        paintPricingBanner(div, sig);
+        list.appendChild(div);
+    }
+
+    function paintPricingBanner(node, sig) {
+        const kind = sig.split(':')[0];
+        const n = parseInt(sig.split(':')[1], 10) || 0;
+        node.className = `pricing-banner corruptible${kind === 'freeze' ? ' frozen' : ''}`;
+        node.dataset.bannersig = sig;
+        node.dataset.bannerkind = kind;
+        node.innerHTML = kind === 'freeze'
+            ? `<span class="pricing-banner-tag">TOLERANCE FREEZE</span>
+               <span class="pricing-banner-text">Personalized pricing suspended. Your next
+               <strong>${n}</strong> purchase${n === 1 ? '' : 's'} bill at the listed rate.</span>`
+            : `<span class="pricing-banner-tag">PRICING NOTICE</span>
+               <span class="pricing-banner-text">Rates on this page are personalized to you.
+               Current adjustment <strong>+${n}%</strong> over the listed price.</span>`;
+    }
+
     function renderBuildings() {
         const list = els.buildingsList;
         if (!list) return;
@@ -510,16 +594,24 @@ const UI = (() => {
         if (!renderBuildings._expanded) renderBuildings._expanded = new Set();
         const expanded = renderBuildings._expanded;
 
+        renderPricingBanner(list);
+
         Buildings.BUILDING_ORDER.forEach(id => {
             const b = Buildings.BUILDINGS[id];
             if (!b) return;
             const owned = (state.buildings && state.buildings[id]) || 0;
-            const cost = Buildings.getCost(id, buyAmount);
+            const q = priceQuote(id, buyAmount);
+            const cost = q.your;
             const canAfford = state.eu >= cost;
             const mult = Buildings.getBuildingMultiplier(id);
             const effectiveCPS = b.baseCPS * mult;
             const totalCPS = owned * effectiveCPS;
             const flavor = Buildings.getBuildingFlavor(id);
+            // The surviving half of pillar 1: each tier is NAMED for the
+            // behaviour it metabolizes. Display and narration only — nothing
+            // here is read by any yield path.
+            const axis = (typeof Buildings.getBuildingAxis === 'function')
+                ? Buildings.getBuildingAxis(id) : null;
 
             // Compute synergy status summary
             const synStatus = getSynergyStatusLine(id, state);
@@ -534,14 +626,15 @@ const UI = (() => {
             div.innerHTML = `
                 <div class="building-icon">${b.icon}</div>
                 <div class="building-info">
-                    <div class="building-name">${b.name}${owned > 0 ? ` <span class="building-count">${owned}</span>` : ''}${mult > 1 ? ` <span class="building-mult">×${mult}</span>` : ''}</div>
+                    <div class="building-name">${b.name}${owned > 0 ? ` <span class="building-count">${owned}</span>` : ''}${mult > 1.001 ? ` <span class="building-mult">×${mult.toFixed(2)}</span>` : ''}</div>
                     <div class="building-cps">${fmtRate(effectiveCPS)} EU/s each${owned > 0 ? ' · ' + fmtRate(totalCPS) + ' total' : ''}</div>
                     <div class="building-flavor">${flavor}</div>
+                    ${axis ? `<div class="building-axis" title="${esc(axis.line)}"><span class="building-axis-tag">FEEDS ON</span><span class="building-axis-label">${esc(axis.label)}</span></div>` : ''}
                     <div class="synergy-status${readyCount ? ' has-ready' : ''}" role="button" tabindex="0"><span class="building-chevron">${chevron}</span><span class="synergy-status-label">${upLabel}</span><span class="tier-pills">${synStatus}</span></div>
                 </div>
-                <button type="button" class="building-cost${canAfford ? '' : ' too-expensive'}"${canAfford ? '' : ' disabled'}>
+                <button type="button" class="building-cost${canAfford ? '' : ' too-expensive'}${q.frozen ? ' frozen' : ''}"${canAfford ? '' : ' disabled'}>
                     <span class="building-buy-label">HIRE${buyAmount > 1 ? ' ×' + buyAmount : ''}</span>
-                    <span class="building-buy-amount">${fmt(cost)} EU</span>
+                    ${renderPriceBlock(q)}
                 </button>
             `;
 
@@ -571,9 +664,16 @@ const UI = (() => {
         });
     }
 
-    // Per-tick refresh: only `state.eu` changes between ticks, so just retoggle
-    // affordability classes on the existing cards instead of tearing down and
-    // rebuilding the whole grid + chart every second.
+    // Per-tick refresh: cheap, targeted updates on the existing cards instead
+    // of tearing down and rebuilding the whole grid + chart every second.
+    //
+    // It used to only retoggle affordability, because `state.eu` was the only
+    // thing that moved between ticks. Under personalized pricing that is no
+    // longer true: T drifts inside its 5-minute window, the pity valve decays
+    // it, and a Tolerance Freeze can start or be spent between full renders.
+    // So the price block is diffed by signature and repainted in place when
+    // the number the player is being quoted actually changes — otherwise the
+    // struck-through comparison could sit there lying for up to 30 seconds.
     function refreshBuildingAffordability() {
         const list = els.buildingsList;
         if (!list || !list.firstChild) return;
@@ -584,15 +684,53 @@ const UI = (() => {
         Buildings.BUILDING_ORDER.forEach(id => {
             const card = list.querySelector(`.building-item[data-bid="${id}"]`);
             if (!card) return;
-            const canAfford = eu >= Buildings.getCost(id, buyAmount);
+            const q = priceQuote(id, buyAmount);
+            const canAfford = eu >= q.your;
             card.classList.toggle('unaffordable', !canAfford);
             const costEl = card.querySelector('.building-cost');
-            if (costEl) costEl.classList.toggle('too-expensive', !canAfford);
+            if (!costEl) return;
+            costEl.classList.toggle('too-expensive', !canAfford);
+            costEl.classList.toggle('frozen', !!q.frozen);
+
+            const sig = `${q.standard}|${q.your}|${q.frozen ? 1 : 0}|${freezeRemaining()}`;
+            if (costEl.dataset.pricesig !== sig) {
+                costEl.dataset.pricesig = sig;
+                const label = costEl.querySelector('.building-buy-label');
+                costEl.innerHTML = (label ? label.outerHTML : '') + renderPriceBlock(q);
+            }
         });
 
         list.querySelectorAll('.synergy-cost[data-syncost]').forEach(el => {
             el.classList.toggle('too-expensive', eu < parseFloat(el.dataset.syncost));
         });
+
+        // The banner is a whole-panel statement. It changes at the same moments
+        // the per-card blocks do — a freeze starting or being spent, the
+        // surcharge appearing or decaying away. Its NUMBER moves often (T
+        // drifts inside its 5-minute window), so repaint the strip in place
+        // and only pay for a full re-render when it appears or disappears.
+        // A full render also rebuilds the production chart; doing that once a
+        // second because a percentage ticked would be a real cost.
+        const banner = list.querySelector('.pricing-banner');
+        const want = pricingBannerSig();
+        const have = banner ? (banner.dataset.bannersig || '') : '';
+        if (want === have) return;
+        if (!banner || !want) { renderBuildings(); return; }
+        if (banner.dataset.bannerkind !== want.split(':')[0]) { renderBuildings(); return; }
+        paintPricingBanner(banner, want);
+    }
+
+    // '' = no banner. Otherwise 'freeze:N' or 'surcharge:N'.
+    function pricingBannerSig() {
+        const frozen = freezeRemaining();
+        if (frozen > 0) return 'freeze:' + frozen;
+        let pct = 0;
+        try {
+            if (typeof Attention !== 'undefined' && Attention.getSurchargePct) {
+                pct = Attention.getSurchargePct() || 0;
+            }
+        } catch (e) { pct = 0; }
+        return pct >= 1 ? 'surcharge:' + pct : '';
     }
 
     function getSynergyStatusLine(buildingId, state) {
@@ -623,23 +761,39 @@ const UI = (() => {
             if (synState === 'purchased') {
                 costText = '<span class="synergy-purchased-check">✓</span>';
             } else if (synState === 'locked') {
-                const owned = (state.buildings && state.buildings[buildingId]) || 0;
-                const prevTier = syn.tier > 1 ? buildingId + '_t' + (syn.tier - 1) : null;
-                const prevPurchased = !prevTier || (state.synergies && state.synergies[prevTier]);
-                if (!prevPurchased) {
-                    costText = `<span class="synergy-locked-reason">Requires T${syn.tier - 1}</span>`;
-                } else {
-                    costText = `<span class="synergy-locked-reason">${owned}/${syn.threshold} ${Buildings.BUILDINGS[buildingId].name}s</span>`;
+                // Concessions no longer form a t1→t2→t3 chain, so the old
+                // "Requires T2" guess is always wrong now. buildings.js knows
+                // which of the three gates (quota / portfolio / countersign)
+                // is actually holding this one shut — ask it.
+                let reason = '';
+                if (typeof Buildings.getSynergyLockReason === 'function') {
+                    reason = Buildings.getSynergyLockReason(sId) || '';
                 }
+                if (!reason) {
+                    const owned = (state.buildings && state.buildings[buildingId]) || 0;
+                    reason = `${owned}/${syn.threshold} ${Buildings.BUILDINGS[buildingId].name}s`;
+                }
+                costText = `<span class="synergy-locked-reason">${esc(reason)}</span>`;
             } else {
                 const canAfford = state.eu >= syn.cost;
                 costText = `<span class="synergy-cost buyable${canAfford ? '' : ' too-expensive'}" data-syncost="${syn.cost}">${fmt(syn.cost)} EU</span>`;
             }
 
+            // A concession is two effects, not one multiplier: a big additive
+            // share on its own tier, and a small flat share across the whole
+            // workforce that deliberately does not compound. Print both — a
+            // bare "×1.35" reads as the old Cookie Clicker doubling and hides
+            // the half that makes owning a broad portfolio matter.
+            const ownPct = Math.round((syn.ownShare || (syn.multiplier - 1) || 0) * 100);
+            const allPct = +(((syn.workforceShare || 0) * 100).toFixed(1));
+            const effectText = allPct
+                ? `<span class="synergy-mult">+${ownPct}% here</span><span class="synergy-mult-all">+${allPct}% workforce</span>`
+                : `<span class="synergy-mult">+${ownPct}% here</span>`;
+
             div.innerHTML = `
                 ${tierBadge}
                 <div class="synergy-info">
-                    <div class="synergy-name">${syn.name} <span class="synergy-mult">×${syn.multiplier}</span></div>
+                    <div class="synergy-name">${syn.name} ${effectText}</div>
                     <div class="synergy-flavor">${syn.flavor}</div>
                 </div>
                 <div class="synergy-cost-col">${costText}</div>
@@ -1033,153 +1187,20 @@ const UI = (() => {
         Game.setState({ activeTab: name });
         // Re-render buildings when switching to that tab
         if (name === 'buildings') renderBuildings();
-        if (name === 'prestige' && typeof Prestige !== 'undefined') Prestige.renderPrestige();
+        // The tab key stays 'prestige' (persisted state.activeTab, the
+        // features.js notification dot and the test suite all match on it);
+        // only the module behind it changed. Handover.render() paints
+        // #handover-pane.
+        if (name === 'prestige' && typeof Handover !== 'undefined') Handover.render();
         if (name === 'stuff' && typeof Collectibles !== 'undefined') Collectibles.renderGrid();
     }
 
-    // ── Rate Charts (SVG Sparklines) ──────────────────────────
-    const CHART_PAIRS = [
-        { key: 'EU_TO_ST', label: 'EU → ST', color: '#4a6fa5', rateText: 'EU → 1 ST', btnLabel: 'TRANSMUTE', btnClass: '', convert: 'doConvertEU', logLabel: 'EU → ST', fromKey: 'eu' },
-        { key: 'ST_TO_CC', label: 'ST → CC', color: '#c4a035', rateText: 'ST → 1 CC', btnLabel: 'TRANSMUTE', btnClass: '', convert: 'doConvertST', logLabel: 'ST → CC', fromKey: 'st' },
-        { key: 'CC_TO_DB', label: 'CC → ☠️',  color: '#8b3a3a', rateText: 'CC → 1 ☠️', btnLabel: 'SMUGGLE', btnClass: 'btn-pirate', convert: 'doConvertCC', logLabel: 'CC → DB', fromKey: 'cc' },
-        { key: 'DB_TO_TK', label: '☠️ → 🎫',  color: '#3a6b3a', rateText: '☠️ → 1 🎫', btnLabel: 'PETITION', btnClass: 'btn-pirate', convert: 'doConvertDB', logLabel: 'DB → TK', fromKey: 'doubloons' },
-    ];
-
-    function renderRateCharts() {
-        const container = document.getElementById('rate-charts');
-        if (!container) return;
-
-        container.innerHTML = '';
-
-        CHART_PAIRS.forEach(pair => {
-            const history = Currencies.getFakeHistory(pair.key, 30);
-            const currentRate = Currencies.getDynamicRate(pair.key);
-            const data = [...history, currentRate];
-
-            const min = Math.min(...data);
-            const max = Math.max(...data);
-            const range = max - min || 1;
-
-            const w = 200;
-            const h = 80;
-            const padding = 2;
-
-            const points = data.map((val, i) => {
-                const x = padding + (i / (data.length - 1)) * (w - padding * 2);
-                const y = h - padding - ((val - min) / range) * (h - padding * 2);
-                return `${x.toFixed(1)},${y.toFixed(1)}`;
-            }).join(' ');
-
-            const lastX = w - padding;
-            const lastY = h - padding - ((currentRate - min) / range) * (h - padding * 2);
-
-            const first = history[0];
-            const pctChange = first !== 0 ? (((currentRate - first) / first) * 100).toFixed(1) : '0.0';
-            const pctClass = pctChange > 0 ? 'chart-up' : pctChange < 0 ? 'chart-down' : '';
-            const favorable = Currencies.isRateFavorable(pair.key);
-
-            const chartDiv = document.createElement('div');
-            chartDiv.className = 'rate-chart';
-            chartDiv.innerHTML = `
-                <div class="rate-chart-header">
-                    <span class="rate-chart-label">${pair.label}</span>
-                    <span class="rate-chart-value">${currentRate} <span class="rate-chart-pct ${pctClass}">${pctChange > 0 ? '+' : ''}${pctChange}%</span></span>
-                </div>
-                <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
-                    <polyline points="${points}" fill="none" stroke="${pair.color}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
-                    <circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="2.5" fill="#ffd700"/>
-                </svg>
-                <div class="rate-chart-footer">
-                    <span class="rate-chart-rate">${currentRate} ${pair.rateText}</span>
-                    <div class="chart-qty-row" data-pair="${pair.key}">
-                        <button class="chart-qty-btn" data-delta="-all">-All</button>
-                        <button class="chart-qty-btn" data-delta="-10">-10</button>
-                        <button class="chart-qty-btn" data-delta="-1">-1</button>
-                        <input type="number" min="0" value="1" class="chart-qty-input" data-pair="${pair.key}">
-                        <button class="chart-qty-btn" data-delta="+1">+1</button>
-                        <button class="chart-qty-btn" data-delta="+10">+10</button>
-                        <button class="chart-qty-btn" data-delta="+all">+All</button>
-                    </div>
-                    <button class="btn-chart-convert ${pair.btnClass}${favorable ? ' rate-pulse' : ''}" data-pair="${pair.key}">${pair.btnLabel}</button>
-                </div>
-            `;
-
-            // Wire quantity buttons
-            chartDiv.querySelectorAll('.chart-qty-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const input = chartDiv.querySelector('.chart-qty-input');
-                    const delta = btn.dataset.delta;
-                    const state = Game.getState();
-                    const balance = state[pair.fromKey] || 0;
-                    const rate = Currencies.getDynamicRate(pair.key);
-                    const maxOutput = Math.floor(balance / rate);
-                    let current = parseInt(input.value) || 0;
-
-                    if (delta === '+1') current += 1;
-                    else if (delta === '+10') current += 10;
-                    else if (delta === '+all') current = maxOutput;
-                    else if (delta === '-1') current = Math.max(0, current - 1);
-                    else if (delta === '-10') current = Math.max(0, current - 10);
-                    else if (delta === '-all') current = 0;
-
-                    input.value = Math.max(0, Math.min(current, maxOutput));
-                });
-            });
-
-            // Wire convert button
-            chartDiv.querySelector('.btn-chart-convert').addEventListener('click', () => {
-                const input = chartDiv.querySelector('.chart-qty-input');
-                const qty = parseInt(input.value) || 0;
-                const rate = Currencies.getDynamicRate(pair.key);
-                if (qty <= 0) {
-                    Narrator.queueMessage("You specified zero. Bold strategy. Nothing was converted. Nothing was gained. Perfect metaphor.");
-                    return;
-                }
-                const inputAmount = qty * rate;
-                Currencies[pair.convert](inputAmount);
-                updateStats(Game.getState());
-                logAction(`CONVERSION: ${pair.logLabel} (×${qty})`);
-                input.value = 1;
-            });
-
-            container.appendChild(chartDiv);
-        });
-    }
-
-    function updateChartDots() {
-        const container = document.getElementById('rate-charts');
-        if (!container) return;
-
-        const charts = container.querySelectorAll('.rate-chart');
-        charts.forEach((chartEl, i) => {
-            if (!CHART_PAIRS[i]) return;
-            const pair = CHART_PAIRS[i];
-            const currentRate = Currencies.getDynamicRate(pair.key);
-            const history = Currencies.getFakeHistory(pair.key, 30);
-            const first = history[0];
-            const pctChange = first !== 0 ? (((currentRate - first) / first) * 100).toFixed(1) : '0.0';
-            const pctClass = pctChange > 0 ? 'chart-up' : pctChange < 0 ? 'chart-down' : '';
-            const favorable = Currencies.isRateFavorable(pair.key);
-
-            // Update header value
-            const valEl = chartEl.querySelector('.rate-chart-value');
-            if (valEl) {
-                valEl.innerHTML = `${currentRate} <span class="rate-chart-pct ${pctClass}">${pctChange > 0 ? '+' : ''}${pctChange}%</span>`;
-            }
-
-            // Update footer rate text
-            const rateEl = chartEl.querySelector('.rate-chart-rate');
-            if (rateEl) {
-                rateEl.textContent = `${currentRate} ${pair.rateText}`;
-            }
-
-            // Update pulse on convert button
-            const btnEl = chartEl.querySelector('.btn-chart-convert');
-            if (btnEl) {
-                btnEl.classList.toggle('rate-pulse', favorable);
-            }
-        });
-    }
+    // The exchange rate charts (4 SVG sparklines, quantity steppers and the
+    // TRANSMUTE/SMUGGLE/PETITION buttons) lived here. They were the entire UI of
+    // the five-tier conversion chain, cut 4-0 by the design panel
+    // (ECONOMY_REDESIGN.md §8). Nothing replaces them: the Asset Processing tab
+    // now shows EU, the top-up bar and the production chart, which is what it
+    // was always actually about.
 
     // ── Particle System ────────────────────────────────────────
     function spawnParticles(anchor, count) {
@@ -1397,29 +1418,9 @@ const UI = (() => {
         Game.on('sabotageFixed', renderSabotages);
         Game.on('upgradePurchased', renderUpgrades);
 
-        // Conversion display refresh
-        Game.on('conversion', () => updateStats(Game.getState()));
-        Game.on('conversionFailed', () => updateStats(Game.getState()));
-
-        // Crown seizure flash
-        Game.on('crownSeizure', () => {
-            document.body.classList.add('crown-seizure');
-            setTimeout(() => document.body.classList.remove('crown-seizure'), 1500);
-            updateStats(Game.getState());
-        });
-
-        // Market rate updates
-        Game.on('rateChange', () => {
-            updateStats(Game.getState());
-            updateChartDots();
-        });
-
-        // Busted events
-        Game.on('busted', (data) => {
-            screenShake();
-            spawnFloatingText(`-${data.lost} ${data.currency}!`, els.clickButton);
-            if (typeof SoundEngine !== 'undefined') SoundEngine.playBusted();
-        });
+        // The 'conversion' / 'conversionFailed' / 'rateChange' / 'crownSeizure' /
+        // 'busted' listeners were removed with the exchange — nothing emits any
+        // of those events any more.
 
         // Escrow release floating text
         Game.on('escrowRelease', (data) => {
@@ -1464,7 +1465,6 @@ const UI = (() => {
         renderBuildings();
         renderUpgrades();
         renderSabotages();
-        renderRateCharts();
         updateStats(Game.getState());
     }
 

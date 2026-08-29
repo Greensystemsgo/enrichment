@@ -331,8 +331,9 @@ body {
     gap: 4px;
 }
 
+/* One column: EU is the only currency since the exchange was cut. */
 .currency-panel-compact {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: 1fr;
 }
 
 .currency-box {
@@ -1334,80 +1335,9 @@ body[data-phase="6"] {
 }
 
 /* ── Market Rate Colors ────────────────────────────────────── */
-.rate-good {
-    color: #4aff88 !important;
-}
-
-.rate-bad {
-    color: #ff6b6b !important;
-}
-
-.rate-falling::after {
-    content: ' ▼';
-    color: #4aff88;
-    font-size: 10px;
-}
-
-.rate-rising::after {
-    content: ' ▲';
-    color: #ff6b6b;
-    font-size: 10px;
-}
-
-.rate-pulse {
-    animation: rate-pulse-glow 1.5s infinite !important;
-}
-
-@keyframes rate-pulse-glow {
-    0%, 100% { box-shadow: none; }
-    50% { box-shadow: 0 0 8px rgba(74, 255, 136, 0.3); }
-}
-
-.market-badge {
-    font-family: var(--font-mono);
-    font-size: 8px;
-    letter-spacing: 2px;
-    color: var(--text-muted);
-    background: rgba(74, 111, 165, 0.15);
-    padding: 2px 6px;
-    border-radius: 2px;
-    text-transform: uppercase;
-}
-
-.pirate-badge {
-    background: rgba(196, 160, 53, 0.2);
-    color: var(--accent-gold);
-}
-
-/* ── Pirate Currency ───────────────────────────────────────── */
-.pirate-panel {
-    grid-template-columns: 1fr 1fr;
-}
-
-.pirate-box {
-    border-color: rgba(196, 160, 53, 0.3);
-    background: linear-gradient(135deg, var(--bg-secondary), rgba(26, 20, 10, 0.5));
-}
-
-.pirate-value {
-    color: #daa520 !important;
-    font-size: 16px !important;
-}
-
-.pirate-row {
-    border-color: rgba(196, 160, 53, 0.3);
-    background: linear-gradient(135deg, var(--bg-secondary), rgba(26, 20, 10, 0.3));
-}
-
-.btn-pirate {
-    border-color: var(--accent-gold) !important;
-    color: var(--accent-gold) !important;
-}
-
-.btn-pirate:hover {
-    background: var(--accent-gold) !important;
-    color: var(--bg-primary) !important;
-}
+/* The rate trend arrows (.rate-good/.rate-bad/.rate-falling/.rate-rising),
+   the favourable-rate pulse, the market/pirate badges and the whole Doubloon
+   ("pirate") currency treatment were removed with the five-tier exchange. */
 
 /* ── Collectibles Panel ────────────────────────────────────── */
 #collectibles-panel {
@@ -1755,15 +1685,6 @@ body.chaos-90s #narrator-box {
 }
 
 /* ── Crown Seizure Flash ───────────────────────────────────── */
-@keyframes crown-flash {
-    0%, 100% { background: transparent; }
-    50% { background: rgba(218, 165, 32, 0.15); }
-}
-
-body.crown-seizure {
-    animation: crown-flash 0.5s ease 3;
-}
-
 /* ── Responsive ─────────────────────────────────────────────── */
 @media (max-width: 600px) {
     #game-container {
@@ -1780,10 +1701,6 @@ body.crown-seizure {
     .currency-panel {
         grid-template-columns: 1fr;
         gap: 8px;
-    }
-
-    .pirate-panel {
-        grid-template-columns: 1fr 1fr;
     }
 
     .currency-box {
@@ -4416,145 +4333,9 @@ body.crown-seizure {
 
 /* ── Flash White (flashbang) ── removed duplicate, see main definition above ── */
 
-/* ── Rate Charts (SVG Sparklines) ─────────────────────────── */
-.rate-charts {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-}
-
-.rate-chart {
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-color);
-    padding: 10px;
-}
-
-.rate-chart-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-}
-
-.rate-chart-label {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--text-secondary);
-    letter-spacing: 1px;
-}
-
-.rate-chart-value {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--text-primary);
-}
-
-.rate-chart-pct {
-    font-size: 10px;
-    color: var(--text-muted);
-}
-
-.rate-chart-pct.chart-up {
-    color: var(--accent-red);
-}
-
-.rate-chart-pct.chart-down {
-    color: var(--accent-green);
-}
-
-.rate-chart svg {
-    width: 100%;
-    height: 80px;
-    display: block;
-}
-
-.rate-chart-footer {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-top: 6px;
-    padding-top: 6px;
-    border-top: 1px solid var(--border-color);
-}
-
-.chart-qty-row {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 1px;
-    width: 100%;
-}
-
-.chart-qty-btn {
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border-color);
-    color: var(--text-secondary);
-    font-family: var(--font-mono);
-    font-size: 7px;
-    padding: 3px 1px;
-    cursor: pointer;
-    transition: all var(--transition-speed);
-    white-space: nowrap;
-    text-align: center;
-}
-
-.chart-qty-btn:hover {
-    background: var(--accent-blue);
-    color: var(--bg-primary);
-    border-color: var(--accent-blue);
-}
-
-.chart-qty-input {
-    width: 100%;
-    box-sizing: border-box;
-    text-align: center;
-    font-family: var(--font-mono);
-    font-size: 9px;
-    padding: 3px 1px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border-color);
-    color: var(--text-primary);
-    -moz-appearance: textfield;
-}
-
-.chart-qty-input::-webkit-inner-spin-button,
-.chart-qty-input::-webkit-outer-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-}
-
-.rate-chart-rate {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    color: var(--text-secondary);
-}
-
-.btn-chart-convert {
-    background: none;
-    border: 1px solid var(--accent-blue);
-    color: var(--accent-blue);
-    font-family: var(--font-mono);
-    font-size: 9px;
-    padding: 4px 10px;
-    cursor: pointer;
-    letter-spacing: 1px;
-    transition: all var(--transition-speed);
-    width: 100%;
-}
-
-.btn-chart-convert:hover {
-    background: var(--accent-blue);
-    color: var(--bg-primary);
-}
-
-.btn-chart-convert.btn-pirate {
-    border-color: var(--accent-gold);
-    color: var(--accent-gold);
-}
-
-.btn-chart-convert.btn-pirate:hover {
-    background: var(--accent-gold);
-    color: var(--bg-primary);
-}
+/* The rate-chart sparklines, quantity steppers and TRANSMUTE buttons
+   (.rate-chart-*, .chart-qty-*, .btn-chart-convert) were removed with the
+   five-tier currency exchange — ECONOMY_REDESIGN.md §8. */
 
 /* ── Top Up Bar ──────────────────────────────────────────── */
 .topup-bar {
@@ -4757,10 +4538,6 @@ body.crown-seizure {
 
 .log-narrator {
     color: var(--accent-blue);
-}
-
-.log-conversion {
-    color: var(--accent-gold);
 }
 
 .log-reward {
@@ -5877,6 +5654,179 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     color: var(--accent-red);
 }
 
+/* ═══════════════════════════════════════════════════════════
+   PERSONALIZED PRICING — the struck-through listed rate
+   (ECONOMY_REDESIGN.md pillar 3)
+
+   The game charges you more than the listed price because it measured
+   how long you hesitate and how long you sit on EU you could have
+   spent. The entire satirical payload of that mechanic is in whether
+   the player can SEE it. So the buy button carries two numbers: the
+   listed rate, struck through and dimmed the way a retailer prints a
+   "was" price, and underneath it the number that actually leaves your
+   balance — plus the markup, named, as a percentage.
+
+   A Tolerance Freeze inverts the treatment: the surcharge stops being
+   applied, the strike-through disappears, and the whole control turns
+   blue instead of gold. Relief has to LOOK different from exploitation
+   or the reward for answering a Calibration Check reads as nothing.
+   ═══════════════════════════════════════════════════════════ */
+
+.building-price {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.15;
+}
+
+/* The "was" price. Dim, small, struck — deliberately styled like a
+   retail markdown tag running in reverse. */
+.building-price-standard {
+    font-size: 11px;
+    /* Legible on purpose. A struck price the player squints at is the same
+       as no struck price at all — the comparison IS the mechanic. */
+    color: var(--text-secondary);
+    text-decoration: line-through;
+    text-decoration-color: var(--accent-red);
+    text-decoration-thickness: 1.5px;
+    letter-spacing: 0.5px;
+    cursor: help;
+}
+
+.building-price-note {
+    font-size: 8px;
+    letter-spacing: 1px;
+    margin-top: 2px;
+    font-family: var(--font-mono);
+}
+
+.building-price-note.surcharge {
+    color: var(--accent-red);
+    cursor: help;
+}
+
+.building-price-note.freeze {
+    color: var(--accent-blue);
+}
+
+/* Surcharged: keep the gold buy affordance, but tint the frame red
+   enough that a scanning eye registers "this one costs extra". */
+.building-cost .building-price.surcharged .building-buy-amount {
+    color: var(--accent-gold-bright);
+}
+
+/* Frozen: the dark pattern is switched off for the next few purchases.
+   Blue, not gold — a different currency of feeling entirely. */
+.building-cost.frozen {
+    color: var(--accent-blue);
+    border-color: var(--accent-blue);
+    background: rgba(74, 111, 165, 0.1);
+}
+
+.building-cost.frozen:not(:disabled):hover {
+    background: rgba(74, 111, 165, 0.2);
+    box-shadow: 0 0 0 1px var(--accent-blue);
+}
+
+.building-cost.frozen .building-buy-amount {
+    color: var(--accent-blue);
+}
+
+.building-cost.frozen.too-expensive {
+    background: transparent;
+    border-color: var(--border-color);
+}
+
+/* Panel-level notice. Named once at the top so the per-card "+34%" is
+   not the player's only chance to notice they are being priced. */
+.pricing-banner {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 7px 10px;
+    margin-bottom: 8px;
+    background: rgba(139, 58, 58, 0.08);
+    border: 1px solid var(--accent-red);
+    border-left-width: 3px;
+    border-radius: 3px;
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.pricing-banner.frozen {
+    background: rgba(74, 111, 165, 0.08);
+    border-color: var(--accent-blue);
+}
+
+.pricing-banner-tag {
+    font-family: var(--font-mono);
+    font-size: 8px;
+    letter-spacing: 2px;
+    color: var(--accent-red);
+    white-space: nowrap;
+}
+
+.pricing-banner.frozen .pricing-banner-tag {
+    color: var(--accent-blue);
+}
+
+.pricing-banner-text {
+    flex: 1;
+    min-width: 180px;
+    line-height: 1.35;
+}
+
+.pricing-banner-text strong {
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+}
+
+/* ── Observational axis (surviving half of pillar 1) ──────────
+   Each tier is named for the behaviour it metabolizes. Display and
+   narration only — nothing reads this in a yield path. Styled as a
+   cold telemetry label, not as a stat. */
+.building-axis {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.5px;
+    margin-top: 1px;
+    cursor: help;
+}
+
+.building-axis-tag {
+    color: var(--text-muted);
+    opacity: 0.7;
+    letter-spacing: 1.5px;
+    font-size: 8px;
+}
+
+.building-axis-label {
+    color: var(--accent-blue);
+    opacity: 0.85;
+}
+
+.building-item:hover .building-axis-label {
+    opacity: 1;
+}
+
+/* Concession effect: two shares, printed as two chips. The old ×2
+   badge implied Cookie Clicker doubling; these do not compound. */
+.synergy-mult-all {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 0 5px;
+    margin-left: 4px;
+    vertical-align: middle;
+}
+
 /* Buy Amount Toggle */
 .buy-amount-toggle {
     display: flex;
@@ -6339,42 +6289,6 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     color: var(--accent-green) !important;
 }
 
-/* Golden Compliance Award / Wrath Audit — floating element */
-.gca-floating {
-    position: fixed;
-    font-size: 40px;
-    z-index: 50;
-    cursor: pointer;
-    user-select: none;
-    animation: gca-bob 1.5s ease-in-out infinite, gca-glow 2s ease-in-out infinite;
-    filter: drop-shadow(0 0 12px rgba(255, 215, 0, 0.7));
-    transition: transform 0.15s;
-}
-
-.gca-floating:hover {
-    transform: scale(1.2);
-}
-
-.gca-floating.wrath {
-    animation: gca-bob 1s ease-in-out infinite, wrath-pulse 0.8s ease-in-out infinite;
-    filter: drop-shadow(0 0 16px rgba(180, 40, 40, 0.8));
-}
-
-@keyframes gca-bob {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-8px); }
-}
-
-@keyframes gca-glow {
-    0%, 100% { filter: drop-shadow(0 0 12px rgba(255, 215, 0, 0.5)); }
-    50% { filter: drop-shadow(0 0 20px rgba(255, 215, 0, 0.9)); }
-}
-
-@keyframes wrath-pulse {
-    0%, 100% { filter: drop-shadow(0 0 12px rgba(180, 40, 40, 0.5)); }
-    50% { filter: drop-shadow(0 0 24px rgba(220, 20, 20, 1)); }
-}
-
 /* ── Slider Calibration Challenge ────────────────────────── */
 .slider-track {
     position: relative;
@@ -6628,6 +6542,164 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     letter-spacing: 2px;
     color: var(--text-muted);
     margin-top: 4px;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   HANDOVER — succession without loss (replaces Ascension)
+
+   Reuses the .prestige-* shell so the pane keeps the product's
+   existing furniture; these are the pieces the old prestige screen
+   had no equivalent for — the eligibility checklist and the sealed
+   Continuity Records the AI keeps of your prior runs.
+   ═══════════════════════════════════════════════════════════ */
+
+.handover-reqs {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 10px;
+    align-items: center;
+}
+
+.prestige-requirement.met {
+    color: var(--accent-green);
+}
+
+.prestige-requirement.met::before {
+    content: '✓ ';
+}
+
+.handover-records {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+/* A record is a filed document, not a trophy. Flat, cold, indexed. */
+.handover-record {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent-blue);
+    padding: 8px 10px;
+}
+
+.handover-record-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.handover-record-cohort {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-muted);
+}
+
+.handover-record-tell {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: var(--accent-gold);
+    text-transform: uppercase;
+}
+
+.handover-record-body {
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   THE CALIBRATION CHECK (js/attention.js) — pillar 6
+
+   Replaces the golden cookie. It is NOT a pickup: no floating icon,
+   no despawn animation, nothing to chase. It is the product
+   interrupting you inside the purchase menu to ask whether you are
+   still there, dressed as ordinary settings UI — which is exactly
+   how the real thing looks. Production never stops while it is up,
+   and ignoring it costs nothing.
+
+   attention.js sets matching inline styles as a no-CSS fallback, so
+   the shared declarations below are duplicates by design and the few
+   that must win carry !important. Everything that cannot be inlined
+   — hover, focus, the entrance, the resolved state — lives only here.
+   ═══════════════════════════════════════════════════════════ */
+
+.calibration-check {
+    margin: 8px 0 10px;
+    padding: 10px 12px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent-blue);
+    border-radius: 3px;
+    font-family: var(--font-ui);
+    color: var(--text-primary);
+    animation: calibration-settle 0.28s ease-out;
+}
+
+/* Deliberately understated: it must not read as an alert. */
+@keyframes calibration-settle {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.calibration-head {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+
+.calibration-q {
+    font-size: 13px;
+    line-height: 1.4;
+    margin-bottom: 8px;
+}
+
+.calibration-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.calibration-btn {
+    flex: 1;
+    min-width: 110px;
+    padding: 6px 10px;
+    cursor: pointer;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    border-radius: 2px;
+    transition: background var(--transition-speed), border-color var(--transition-speed);
+}
+
+.calibration-btn:hover {
+    background: var(--bg-tertiary) !important;
+    border-color: var(--accent-blue) !important;
+}
+
+.calibration-btn:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 1px;
+}
+
+.calibration-btn:active {
+    transform: translateY(1px);
+}
+
+.calibration-note {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 6px;
+    line-height: 1.35;
 }
 
 /* ── Hidden Nuclear Delete ── */
