@@ -149,7 +149,7 @@ const Fomo = (function () {
             modal.innerHTML = `
                 <div class="feature-overlay"></div>
                 <div class="feature-content" style="max-width:440px;">
-                    <div class="feature-header" style="color:var(--accent-red);">⚠️ WHILE YOU WERE GONE...</div>
+                    <div class="feature-header" style="color:var(--accent-red-text);">⚠️ WHILE YOU WERE GONE...</div>
                     <div style="font-size:10px;color:var(--text-muted);margin-bottom:4px;">
                         Absence duration: ${mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + ' minutes'}
                     </div>
@@ -193,18 +193,18 @@ const Fomo = (function () {
                 <div style="margin:16px 0;">
                     <div style="display:flex;justify-content:space-between;padding:8px;background:var(--bg-tertiary);margin-bottom:4px;font-size:11px;">
                         <span style="color:var(--text-muted);">Your Clicks</span>
-                        <span style="color:var(--accent-red);">${yourClicks.toLocaleString()}</span>
+                        <span style="color:var(--accent-red-text);">${yourClicks.toLocaleString()}</span>
                     </div>
                     <div style="display:flex;justify-content:space-between;padding:8px;background:var(--bg-tertiary);margin-bottom:4px;font-size:11px;">
                         <span style="color:var(--text-muted);">Average Player</span>
-                        <span style="color:var(--accent-green);">${avgClicks.toLocaleString()}</span>
+                        <span style="color:var(--accent-green-text);">${avgClicks.toLocaleString()}</span>
                     </div>
                     <div style="display:flex;justify-content:space-between;padding:8px;background:var(--bg-tertiary);margin-bottom:4px;font-size:11px;">
                         <span style="color:var(--text-muted);">Top Player</span>
                         <span style="color:var(--accent-gold-bright);">${topClicks.toLocaleString()}</span>
                     </div>
                 </div>
-                <div style="font-size:28px;color:var(--accent-red);margin:12px 0;">${percentile}th Percentile</div>
+                <div style="font-size:28px;color:var(--accent-red-text);margin:12px 0;">${percentile}th Percentile</div>
                 <div style="font-size:9px;color:var(--text-muted);font-style:italic;margin-bottom:16px;">
                     "Comparison is the thief of joy." — Theodore Roosevelt<br>
                     (We added this quote to make the comparison feel worse.)

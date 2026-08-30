@@ -136,7 +136,7 @@ const Subscription = (function () {
                     ${perks.map(p => `<div style="color:var(--text-secondary);">✓ ${p}</div>`).join('')}
                 </div>
                 <div style="font-size:9px;color:var(--text-muted);margin:8px 0;">
-                    After trial ends, Protocol Plus charges <span style="color:var(--accent-red)">50 EU/minute</span> automatically.
+                    After trial ends, Protocol Plus charges <span style="color:var(--accent-red-text)">50 EU/minute</span> automatically.
                     <br>Cancel anytime.* <span style="font-size:7px;">(*Cancellation requires completing a 47-step verification process.)</span>
                 </div>
                 <div id="sub-trial-timer" style="font-size:12px;font-family:var(--font-mono);color:var(--accent-gold-bright);text-align:center;margin:8px 0;">Trial: 60s remaining</div>
@@ -225,7 +225,7 @@ const Subscription = (function () {
         modal.innerHTML = `
             <div class="feature-overlay"></div>
             <div class="feature-content" style="max-width:380px;">
-                <div class="feature-header" style="color:var(--accent-red);">HUMAN VERIFICATION REQUIRED</div>
+                <div class="feature-header" style="color:var(--accent-red-text);">HUMAN VERIFICATION REQUIRED</div>
                 <div class="feature-subtitle">Select all squares containing: <strong>${selected.labels[0]}</strong></div>
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:12px 0;">
                     ${Array.from({length: 9}, (_, i) => {

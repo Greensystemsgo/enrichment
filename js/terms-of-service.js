@@ -238,10 +238,10 @@ const TermsOfService = (() => {
                 </div>
                 ${attribution}
                 <div style="display:flex;gap:12px;justify-content:center;">
-                    <button class="btn-feature" id="tos-accept" style="border-color:var(--accent-green);color:var(--accent-green);">I ACCEPT</button>
-                    <button class="btn-feature" id="tos-decline" style="border-color:var(--accent-red);color:var(--accent-red);">I DECLINE</button>
+                    <button class="btn-feature" id="tos-accept" style="border-color:var(--accent-green);color:var(--accent-green-text);">I ACCEPT</button>
+                    <button class="btn-feature" id="tos-decline" style="border-color:var(--accent-red);color:var(--accent-red-text);">I DECLINE</button>
                 </div>
-                <div id="tos-warning" style="font-size:9px;color:var(--accent-red);margin-top:8px;text-align:center;display:none;"></div>
+                <div id="tos-warning" style="font-size:9px;color:var(--accent-red-text);margin-top:8px;text-align:center;display:none;"></div>
             </div>
         `;
         const mounted = (typeof Surface !== 'undefined' && Surface.mount)

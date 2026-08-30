@@ -13,13 +13,16 @@
     --bg-secondary: #12121a;
     --bg-tertiary: #1a1a28;
     --text-primary: #c8c8d4;
-    --text-secondary: #7a7a8e;
-    --text-muted: #4a4a5e;
+    --text-secondary: #9c9cb0;
+    --text-muted: #848498;
     --accent-blue: #4a6fa5;
+    --accent-blue-text: #7d9bc6;
     --accent-gold: #c4a035;
     --accent-gold-bright: #ffd700;
     --accent-red: #8b3a3a;
+    --accent-red-text: #d07575;
     --accent-green: #3a6b3a;
+    --accent-green-text: #6cae6c;
     --border-color: #2a2a3a;
     --narrator-bg: #0e0e18;
     --narrator-border: #2a3a5a;
@@ -134,17 +137,17 @@ body {
 }
 
 .ticker-sep {
-    color: var(--border-color);
+    color: var(--text-muted);
     font-size: 8px;
-    opacity: 0.5;
+    opacity: 0.7;
 }
 
 .ticker-yrs .ticker-val {
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 .ticker-streak .ticker-val {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
 }
 
 .ticker-invest .ticker-val {
@@ -182,7 +185,7 @@ body {
 }
 
 .tab-button.active {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     border-bottom-color: var(--accent-blue);
 }
 
@@ -251,13 +254,13 @@ body {
 #narrator-text.typing::after {
     content: '█';
     animation: blink 0.7s infinite;
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
 }
 
 #veil-text {
     font-family: var(--font-mono);
     font-size: 11px;
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     opacity: 0.6;
     margin-top: 12px;
     padding-top: 8px;
@@ -385,7 +388,7 @@ body {
 .btn-convert {
     background: none;
     border: 1px solid var(--accent-blue);
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     font-family: var(--font-mono);
     font-size: 11px;
     padding: 6px 14px;
@@ -395,7 +398,7 @@ body {
 }
 
 .btn-convert:hover {
-    background: var(--accent-blue);
+    background: var(--accent-blue-text);
     color: var(--bg-primary);
 }
 
@@ -476,7 +479,7 @@ body {
 .sabotage-name {
     font-family: var(--font-mono);
     font-size: 12px;
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     margin-bottom: 4px;
 }
 
@@ -489,7 +492,7 @@ body {
 .sabotage-fix {
     background: none;
     border: 1px solid var(--accent-red);
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     font-family: var(--font-mono);
     font-size: 11px;
     padding: 5px 12px;
@@ -498,7 +501,7 @@ body {
 }
 
 .sabotage-fix:hover {
-    background: var(--accent-red);
+    background: var(--accent-red-text);
     color: var(--bg-primary);
 }
 
@@ -558,7 +561,7 @@ body {
 }
 
 #reward-result[data-rarity="common"] { color: var(--text-secondary); }
-#reward-result[data-rarity="uncommon"] { color: var(--accent-blue); }
+#reward-result[data-rarity="uncommon"] { color: var(--accent-blue-text); }
 #reward-result[data-rarity="rare"] { color: var(--accent-gold); }
 #reward-result[data-rarity="legendary"] { color: var(--accent-gold-bright); text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); }
 
@@ -572,7 +575,7 @@ body {
 .btn-reward {
     background: none;
     border: 1px solid var(--accent-blue);
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     font-family: var(--font-mono);
     font-size: 12px;
     padding: 10px 20px;
@@ -582,7 +585,7 @@ body {
 }
 
 .btn-reward:hover {
-    background: var(--accent-blue);
+    background: var(--accent-blue-text);
     color: var(--bg-primary);
 }
 
@@ -618,7 +621,7 @@ body {
 .settings-notice {
     font-family: var(--font-mono);
     font-size: 10px;
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     margin-bottom: 20px;
     letter-spacing: 1px;
 }
@@ -709,7 +712,7 @@ body {
     padding: 12px;
     background: none;
     border: 1px solid var(--accent-blue);
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     font-family: var(--font-mono);
     font-size: 12px;
     letter-spacing: 2px;
@@ -718,7 +721,7 @@ body {
 }
 
 .btn-close:hover {
-    background: var(--accent-blue);
+    background: var(--accent-blue-text);
     color: var(--bg-primary);
 }
 
@@ -740,7 +743,7 @@ body {
     font-family: var(--font-mono);
     font-size: 8px;
     letter-spacing: 3px;
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 #action-log-text {
@@ -905,6 +908,7 @@ body[data-phase="6"] {
     --narrator-border: #3a3a3a;
     --narrator-bg: #0a0a0a;
     --accent-blue: #5a5a6a;
+    --accent-blue-text: #9a9aa8;
     --text-primary: #9a9aa0;
 }
 
@@ -993,13 +997,13 @@ body[data-phase="6"] {
 
 .cookie-accept {
     border-color: var(--accent-blue);
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     direction: rtl;
     unicode-bidi: bidi-override;
 }
 
 .cookie-accept:hover {
-    background: var(--accent-blue);
+    background: var(--accent-blue-text);
     color: var(--bg-primary);
 }
 
@@ -1012,7 +1016,7 @@ body[data-phase="6"] {
 
 .cookie-decline:hover {
     border-color: var(--accent-red);
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 .cookie-chase-count {
@@ -1191,7 +1195,7 @@ body[data-phase="6"] {
     font-family: var(--font-mono);
     font-size: 9px;
     letter-spacing: 3px;
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     margin-bottom: 16px;
     text-transform: uppercase;
 }
@@ -1233,7 +1237,7 @@ body[data-phase="6"] {
 .fact-prompt {
     font-family: var(--font-mono);
     font-size: 10px;
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     letter-spacing: 2px;
     margin-bottom: 16px;
     animation: blink 2s infinite;
@@ -1242,7 +1246,7 @@ body[data-phase="6"] {
 .fact-acknowledge {
     background: none;
     border: 1px solid var(--accent-red);
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     font-family: var(--font-mono);
     font-size: 12px;
     padding: 12px 28px;
@@ -1252,7 +1256,7 @@ body[data-phase="6"] {
 }
 
 .fact-acknowledge:hover {
-    background: var(--accent-red);
+    background: var(--accent-red-text);
     color: var(--bg-primary);
 }
 
@@ -1269,10 +1273,10 @@ body[data-phase="6"] {
 
 /* ── Category: Depressing (default — red, already styled above) ── */
 .fact-cat-depressing .fact-content { border-color: var(--accent-red); box-shadow: 0 0 60px rgba(139, 58, 58, 0.15); }
-.fact-cat-depressing .fact-badge { color: var(--accent-red); }
-.fact-cat-depressing .fact-prompt { color: var(--accent-red); }
-.fact-cat-depressing .fact-acknowledge { border-color: var(--accent-red); color: var(--accent-red); }
-.fact-cat-depressing .fact-acknowledge:hover { background: var(--accent-red); color: var(--bg-primary); }
+.fact-cat-depressing .fact-badge { color: var(--accent-red-text); }
+.fact-cat-depressing .fact-prompt { color: var(--accent-red-text); }
+.fact-cat-depressing .fact-acknowledge { border-color: var(--accent-red); color: var(--accent-red-text); }
+.fact-cat-depressing .fact-acknowledge:hover { background: var(--accent-red-text); color: var(--bg-primary); }
 
 /* ── Category: Wholesome (green — warm, unauthorized positivity) ── */
 .fact-cat-wholesome .fact-content { border-color: #4a8b4a; box-shadow: 0 0 60px rgba(74, 139, 74, 0.2); }
@@ -1535,7 +1539,7 @@ body[data-phase="6"] {
 }
 
 .shop-item.rarity-common .shop-rarity { color: var(--text-muted); }
-.shop-item.rarity-uncommon .shop-rarity { color: var(--accent-blue); }
+.shop-item.rarity-uncommon .shop-rarity { color: var(--accent-blue-text); }
 .shop-item.rarity-rare .shop-rarity { color: var(--accent-gold); }
 .shop-item.rarity-legendary .shop-rarity { color: var(--accent-gold-bright); }
 .shop-item.rarity-mythical .shop-rarity { color: #ff4af0; }
@@ -1571,7 +1575,7 @@ body[data-phase="6"] {
     font-family: var(--font-mono);
     font-size: 12px;
     letter-spacing: 4px;
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     margin-bottom: 16px;
     text-transform: uppercase;
     animation: blink 2s infinite;
@@ -1599,7 +1603,7 @@ body[data-phase="6"] {
     z-index: 99999;
     background: none;
     border: 1px solid var(--accent-blue);
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     font-family: var(--font-mono);
     font-size: 12px;
     padding: 10px 24px;
@@ -1610,7 +1614,7 @@ body[data-phase="6"] {
 }
 
 .chaos-close:hover {
-    background: var(--accent-blue);
+    background: var(--accent-blue-text);
     color: var(--bg-primary);
 }
 
@@ -1970,7 +1974,7 @@ body.chaos-90s #narrator-box {
 .btn-feature {
     background: none;
     border: 1px solid var(--accent-blue);
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     font-family: var(--font-mono);
     font-size: 12px;
     padding: 10px 20px;
@@ -1981,7 +1985,7 @@ body.chaos-90s #narrator-box {
 }
 
 .btn-feature:hover {
-    background: var(--accent-blue);
+    background: var(--accent-blue-text);
     color: var(--bg-primary);
 }
 
@@ -2033,7 +2037,7 @@ body.chaos-90s #narrator-box {
 }
 
 .import-result .processing {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     animation: blink 1s infinite;
 }
 
@@ -2062,7 +2066,7 @@ body.chaos-90s #narrator-box {
 }
 
 .import-condition strong {
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 .import-note {
@@ -2080,7 +2084,7 @@ body.chaos-90s #narrator-box {
     border-radius: 50%;
     border: 1px solid var(--accent-red);
     background: linear-gradient(135deg, var(--bg-secondary), rgba(139, 58, 58, 0.2));
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     font-family: var(--font-mono);
     font-size: 8px;
     letter-spacing: 1px;
@@ -2284,7 +2288,18 @@ body.chaos-90s #narrator-box {
     pointer-events: all;
 }
 
+/* The two ad cards are the one LIGHT surface in the work, and their markup
+   reaches for the global text tokens — which are tuned for a near-black page,
+   so on cream they read at 2.5:1. Re-point them once here rather than at each
+   of the dozen inline styles in js/ads.js. */
 .foreign-ad-content {
+    --text-primary: #1f1f28;
+    --text-secondary: #4a4a5a;
+    --text-muted: #5c5c6c;
+    --accent-red: #a02828;
+    --accent-red-text: #a02828;
+    --accent-blue-text: #2c4c7a;
+    color: var(--text-primary);
     background: linear-gradient(135deg, #fff8e1, #fff3cd);
     border: 2px solid #ff6b00;
     padding: 16px 20px;
@@ -2308,7 +2323,7 @@ body.chaos-90s #narrator-box {
 
 .foreign-ad-badge {
     font-size: 8px;
-    color: #999;
+    color: #6a6a6a;
     margin-bottom: 6px;
     letter-spacing: 1px;
 }
@@ -2330,7 +2345,7 @@ body.chaos-90s #narrator-box {
 .foreign-ad-cta {
     background: #ff6b00;
     border: none;
-    color: #fff;
+    color: #2b1200;
     font-size: 14px;
     font-weight: 700;
     padding: 8px 20px;
@@ -2386,11 +2401,11 @@ body.chaos-90s #narrator-box {
 }
 
 .daily-reward.bonus-st {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
 }
 
 .daily-reward.bonus-special {
-    color: var(--accent-green);
+    color: var(--accent-green-text);
     font-size: 12px;
 }
 
@@ -2557,11 +2572,11 @@ body.chaos-90s #narrator-box {
 .minigame-close {
     margin-top: 8px;
     border-color: var(--accent-red) !important;
-    color: var(--accent-red) !important;
+    color: var(--accent-red-text) !important;
 }
 
 .minigame-close:hover {
-    background: var(--accent-red) !important;
+    background: var(--accent-red-text) !important;
     color: var(--bg-primary) !important;
 }
 
@@ -2680,12 +2695,12 @@ body.chaos-90s #narrator-box {
 /* ── Interrogate Button ───────────────────────────────────── */
 .btn-interrogate {
     border-color: var(--accent-blue) !important;
-    color: var(--accent-blue) !important;
+    color: var(--accent-blue-text) !important;
     position: relative;
 }
 
 .btn-interrogate:hover {
-    background: var(--accent-blue) !important;
+    background: var(--accent-blue-text) !important;
     color: var(--bg-primary) !important;
 }
 
@@ -2836,7 +2851,7 @@ body.chaos-90s #narrator-box {
 .audit-popup-header {
     font-family: var(--font-mono);
     font-size: 12px;
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     padding: 10px 14px;
     border-bottom: 1px solid var(--border-color);
     letter-spacing: 1px;
@@ -3147,7 +3162,7 @@ body.chaos-90s #narrator-box {
 }
 
 .dropdown-danger {
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 .dropdown-danger:hover {
@@ -3193,7 +3208,7 @@ body.chaos-90s #narrator-box {
 .page-back {
     font-family: var(--font-mono);
     font-size: 12px;
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     background: none;
     border: none;
     cursor: pointer;
@@ -3262,7 +3277,7 @@ body.chaos-90s #narrator-box {
     padding: 8px 16px;
     font-family: var(--font-mono);
     font-size: 12px;
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     border: 1px solid var(--accent-blue);
     background: none;
     cursor: pointer;
@@ -3468,7 +3483,7 @@ body.chaos-90s #narrator-box {
     font-family: var(--font-mono);
     font-size: 11px;
     padding: 8px 16px;
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     border: 1px solid var(--accent-blue);
     background: none;
     cursor: pointer;
@@ -3486,7 +3501,7 @@ body.chaos-90s #narrator-box {
 }
 
 .btn-danger {
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     border-color: var(--accent-red);
 }
 
@@ -3515,7 +3530,7 @@ body.chaos-90s #narrator-box {
     min-height: 1.4em;
 }
 
-.password-status.error { color: var(--accent-red); }
+.password-status.error { color: var(--accent-red-text); }
 .password-status.pending { color: var(--accent-gold); }
 
 /* ── Billing Credits ────────────────────────────────────────── */
@@ -3550,7 +3565,7 @@ body.chaos-90s #narrator-box {
 }
 
 .billing-credit-total strong {
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 .billing-usage-opt {
@@ -3690,7 +3705,7 @@ body.chaos-90s #narrator-box {
 }
 
 .writing-indicator {
-    color: var(--accent-green);
+    color: var(--accent-green-text);
     animation: blink-cursor 0.8s infinite;
 }
 
@@ -3740,7 +3755,7 @@ body.chaos-90s #narrator-box {
 .privacy-error-title {
     font-family: var(--font-mono);
     font-size: 16px;
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     letter-spacing: 2px;
     margin-bottom: 12px;
 }
@@ -3775,7 +3790,7 @@ body.chaos-90s #narrator-box {
 }
 
 .privacy-cursor {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     animation: blink-cursor 0.6s infinite;
     font-weight: bold;
 }
@@ -3786,7 +3801,7 @@ body.chaos-90s #narrator-box {
     padding: 12px;
     background: rgba(139, 58, 58, 0.15);
     border: 1px solid var(--accent-red);
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     font-family: var(--font-mono);
     font-size: 11px;
     text-align: center;
@@ -3870,13 +3885,13 @@ body.chaos-90s #narrator-box {
     font-size: 10px;
     padding: 2px 6px;
     background: var(--bg-tertiary);
-    color: var(--accent-green);
+    color: var(--accent-green-text);
     border: 1px solid var(--border-color);
     white-space: nowrap;
 }
 
 .endpoint-url {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     flex-shrink: 0;
 }
 
@@ -3917,7 +3932,7 @@ body.chaos-90s #narrator-box {
 }
 
 .api-swagger-link {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     text-decoration: none;
 }
 
@@ -4091,7 +4106,7 @@ body.chaos-90s #narrator-box {
 }
 
 .footer-link:hover {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
 }
 
 .footer-divider {
@@ -4175,7 +4190,7 @@ body.chaos-90s #narrator-box {
 }
 
 .lb-verified {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     font-size: 10px;
 }
 
@@ -4220,7 +4235,7 @@ body.chaos-90s #narrator-box {
 }
 
 .lb-you-tag {
-    background: var(--accent-blue);
+    background: var(--accent-blue-text);
     color: var(--bg-primary);
     font-size: 8px;
     padding: 1px 4px;
@@ -4371,7 +4386,7 @@ body.chaos-90s #narrator-box {
 }
 
 .mortality-row.mortality-liquidated .mortality-val {
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 .mortality-divider {
@@ -4401,13 +4416,13 @@ body.chaos-90s #narrator-box {
 
 .btn-liquidate {
     border-color: var(--accent-red);
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 .btn-liquidate:hover {
     background: rgba(255, 74, 106, 0.15);
     border-color: var(--accent-red);
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 .btn-liquidate.btn-disabled {
@@ -4424,7 +4439,7 @@ body.chaos-90s #narrator-box {
 }
 
 .sale-price {
-    color: var(--accent-green);
+    color: var(--accent-green-text);
     font-weight: 700;
 }
 
@@ -4458,7 +4473,7 @@ body.chaos-90s #narrator-box {
 }
 
 .log-narrator {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
 }
 
 .log-reward {
@@ -4466,7 +4481,7 @@ body.chaos-90s #narrator-box {
 }
 
 .log-session {
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 .log-sabotage {
@@ -4631,7 +4646,7 @@ body.chaos-90s #narrator-box {
 .achievement-toast-desc {
     font-family: 'Trebuchet MS', Arial, sans-serif;
     font-size: 10px;
-    color: #a0a080;
+    color: #d8d8b8;
     line-height: 1.3;
 }
 
@@ -4745,7 +4760,7 @@ body.chaos-90s #narrator-box {
 .severity-critical .security-severity { color: #ff4444; background: rgba(255, 68, 68, 0.1); }
 .severity-high .security-severity { color: #ff8844; background: rgba(255, 136, 68, 0.1); }
 .severity-medium .security-severity { color: var(--accent-gold); background: rgba(196, 160, 53, 0.1); }
-.severity-low .security-severity { color: var(--accent-blue); background: rgba(74, 111, 165, 0.1); }
+.severity-low .security-severity { color: var(--accent-blue-text); background: rgba(74, 111, 165, 0.1); }
 .severity-info .security-severity { color: var(--text-muted); background: rgba(74, 74, 94, 0.1); }
 
 .security-detail {
@@ -4789,7 +4804,7 @@ body.chaos-90s #narrator-box {
 .security-disclaimer {
     font-family: var(--font-mono);
     font-size: 9px;
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     letter-spacing: 1px;
     text-align: center;
     padding: 8px;
@@ -5345,7 +5360,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 
 @keyframes gaslightPulse {
     0%, 100% { opacity: 1; }
-    50% { opacity: 0.6; color: var(--accent-red); }
+    50% { opacity: 0.6; color: var(--accent-red-text); }
 }
 
 /* ── Comparison Toast ──────────────────────────────────────── */
@@ -5412,7 +5427,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 
 .guilt-dismiss:hover {
     border-color: var(--accent-red);
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 /* ── Analytics Eye ─────────────────────────────────────────── */
@@ -5441,7 +5456,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     padding: 6px 16px;
     background: var(--bg-primary);
     border-top: 1px solid var(--accent-red);
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     font-family: var(--font-mono);
     font-size: 11px;
     text-align: center;
@@ -5496,7 +5511,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 
 .building-count {
     display: inline-block;
-    background: var(--accent-blue);
+    background: var(--accent-blue-text);
     color: var(--bg-primary);
     font-size: 11px;
     font-weight: 700;
@@ -5572,7 +5587,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .building-cost.too-expensive .building-buy-amount {
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -5622,12 +5637,12 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .building-price-note.surcharge {
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     cursor: help;
 }
 
 .building-price-note.freeze {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
 }
 
 /* Surcharged: keep the gold buy affordance, but tint the frame red
@@ -5639,7 +5654,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 /* Frozen: the dark pattern is switched off for the next few purchases.
    Blue, not gold — a different currency of feeling entirely. */
 .building-cost.frozen {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     border-color: var(--accent-blue);
     background: rgba(74, 111, 165, 0.1);
 }
@@ -5650,7 +5665,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .building-cost.frozen .building-buy-amount {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
 }
 
 .building-cost.frozen.too-expensive {
@@ -5684,12 +5699,12 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     font-family: var(--font-mono);
     font-size: 8px;
     letter-spacing: 2px;
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     white-space: nowrap;
 }
 
 .pricing-banner.frozen .pricing-banner-tag {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
 }
 
 .pricing-banner-text {
@@ -5726,7 +5741,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .building-axis-label {
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     opacity: 0.85;
 }
 
@@ -5754,7 +5769,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     display: inline-block;
     font-family: var(--font-mono);
     font-size: 9px;
-    color: var(--accent-red, #c0392b);
+    color: var(--accent-red-text, #d07575);
     border: 1px solid var(--accent-red, #c0392b);
     border-radius: 8px;
     padding: 0 5px;
@@ -5788,9 +5803,9 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .buy-amt-btn.active {
-    background: var(--accent-blue);
+    background: var(--accent-blue-text);
     color: var(--bg-primary);
-    border-color: var(--accent-blue);
+    border-color: var(--accent-blue-text);
 }
 
 /* ── Building Multiplier Badge ── */
@@ -5870,7 +5885,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .range-btn.active {
-    background: var(--accent-blue);
+    background: var(--accent-blue-text);
     color: var(--bg-primary);
     font-weight: 700;
 }
@@ -6045,7 +6060,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 .building-chevron {
     display: inline-block;
     font-size: 9px;
-    color: var(--accent-blue);
+    color: var(--accent-blue-text);
     margin-right: 5px;
     transition: transform 0.2s;
 }
@@ -6066,7 +6081,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .tier-pill.done {
-    color: var(--accent-green);
+    color: var(--accent-green-text);
 }
 
 .tier-pill.ready {
@@ -6133,7 +6148,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .synergy-tier-badge.tier-1 {
-    background: var(--accent-blue);
+    background: var(--accent-blue-text);
 }
 
 .synergy-tier-badge.tier-2 {
@@ -6141,7 +6156,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .synergy-tier-badge.tier-3 {
-    background: var(--accent-red);
+    background: var(--accent-red-text);
 }
 
 .synergy-info {
@@ -6199,19 +6214,19 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .synergy-cost.too-expensive {
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 .synergy-cost.buyable.too-expensive {
     border-color: var(--border-color);
     border-style: dashed;
     background: transparent;
-    color: var(--accent-red);
+    color: var(--accent-red-text);
 }
 
 .synergy-purchased-check {
     font-size: 14px;
-    color: var(--accent-green);
+    color: var(--accent-green-text);
 }
 
 .synergy-locked-reason {
@@ -6222,7 +6237,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 
 /* EU/s Ticker */
 .ticker-eps .ticker-val {
-    color: var(--accent-green) !important;
+    color: var(--accent-green-text) !important;
 }
 
 /* ── Slider Calibration Challenge ────────────────────────── */
@@ -6259,7 +6274,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 .slider-timer {
     font-family: var(--font-mono);
     font-size: 20px;
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     text-align: center;
     letter-spacing: 2px;
 }
@@ -6280,13 +6295,13 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .slider-result.success {
-    color: var(--accent-green);
+    color: var(--accent-green-text);
     background: rgba(58, 107, 58, 0.2);
     border: 1px solid var(--accent-green);
 }
 
 .slider-result.failure {
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     background: rgba(139, 58, 58, 0.2);
     border: 1px solid var(--accent-red);
 }
@@ -6444,7 +6459,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 .prestige-upgrade-effect {
     font-family: var(--font-mono);
     font-size: 10px;
-    color: var(--accent-green);
+    color: var(--accent-green-text);
     margin-bottom: 8px;
 }
 
@@ -6498,7 +6513,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .prestige-requirement.met {
-    color: var(--accent-green);
+    color: var(--accent-green-text);
 }
 
 .prestige-requirement.met::before {
@@ -6751,7 +6766,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .gacha-taunt {
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     font-size: 11px;
     font-style: italic;
     margin-top: 4px;
@@ -6825,7 +6840,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 }
 
 .bp-timer-val {
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     font-weight: bold;
 }
 
@@ -6944,7 +6959,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 .bp-dailies-header {
     font-size: 10px;
     font-family: var(--font-mono);
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     letter-spacing: 1px;
     margin-bottom: 4px;
 }
@@ -6971,7 +6986,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
 .bp-daily-progress {
     font-size: 8px;
     font-family: var(--font-mono);
-    color: var(--accent-red);
+    color: var(--accent-red-text);
     margin-top: 2px;
 }
 
@@ -7079,7 +7094,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     position: absolute;
     bottom: 2px;
     right: 4px;
-    color: var(--accent-green);
+    color: var(--accent-green-text);
 }
 
 .cyoa-tile-locked {
@@ -7098,7 +7113,7 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     border-color: var(--accent-green);
     background: rgba(58, 107, 58, 0.1);
     opacity: 0.7;
-    color: var(--accent-green);
+    color: var(--accent-green-text);
 }
 
 .cyoa-narrative {
@@ -7931,7 +7946,7 @@ body.phase7-dead {
     margin-bottom: 6px;
     letter-spacing: 0.5px;
 }
-.archive-entry-src { color: var(--accent-blue); }
+.archive-entry-src { color: var(--accent-blue-text); }
 .archive-entry-ts { color: var(--text-muted); }
 .archive-entry-body { font-size: 12px; line-height: 1.5; margin-bottom: 6px; }
 .archive-entry-final { color: var(--text-primary); }

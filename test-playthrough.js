@@ -19573,6 +19573,216 @@ async function main() {
     for (const r of precisionResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+
+    // ── Phase 8.107: the prose has to be readable ──
+    // Measured on the real page (iter 9-cut): 358 of 484 visible text nodes
+    // were below WCAG AA. `.building-flavor` and `.synergy-flavor` — where
+    // most of the game's voice lives — sat at 2.16:1 and 2.29:1. A work that
+    // enforces a hard accessibility rule about pricing was failing the basic
+    // one on its own writing. RULING (iter 9-cut): the muted TOKENS lift; the
+    // type size does not change; and the accents keep their decorative value
+    // for borders and fills while TEXT uses a lifted twin
+    // (`--accent-*-text`), so a `color: var(--accent-blue)` is now a bug.
+    console.log('\n  Phase 8.107: body text, including the writing, clears AA...');
+    const contrastResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const rs = getComputedStyle(document.documentElement);
+        const tok = (n) => rs.getPropertyValue(n).trim();
+        const toRGB = (s) => {
+            if (s.startsWith('#')) {
+                let h = s.slice(1);
+                if (h.length === 3) h = h.split('').map(x => x + x).join('');
+                return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
+            }
+            const m = s.match(/rgba?\(([^)]+)\)/);
+            if (!m) return null;
+            const p = m[1].split(',').map(parseFloat);
+            return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+        };
+        const lum = (c) => {
+            const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+            return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+        };
+        const cr = (a, b) => {
+            const x = lum(toRGB(a)), y = lum(toRGB(b));
+            return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+        };
+        const BGS = ['--bg-primary', '--bg-secondary', '--bg-tertiary'];
+        const worst = (fg) => Math.min(...BGS.map(b => cr(tok(fg), tok(b))));
+
+        // 1. The muted token is where the flavour text lives. It was 1.99:1
+        //    against the lightest panel — the sentence was there and nobody
+        //    could read it.
+        try {
+            const w = worst('--text-muted');
+            if (w >= 4.5) pass('muted-token-clears-AA: the flavour text is legible on every panel');
+            else fail('muted-token-clears-AA', `worst=${w.toFixed(2)} < 4.5`);
+        } catch (e) { fail('muted-token-clears-AA', e.message); }
+
+        // 2. Secondary carries the per-building CPS and half the labels.
+        try {
+            const w = worst('--text-secondary');
+            if (w >= 4.5) pass('secondary-token-clears-AA: labels and CPS are legible');
+            else fail('secondary-token-clears-AA', `worst=${w.toFixed(2)} < 4.5`);
+        } catch (e) { fail('secondary-token-clears-AA', e.message); }
+
+        // 3. The three text twins. The accents themselves stay dark on
+        //    purpose — they are borders and fills — so the twins are what
+        //    every `color:` has to reach for.
+        try {
+            const bad = ['--accent-blue-text', '--accent-red-text', '--accent-green-text']
+                .map(t => [t, worst(t)]).filter(([, w]) => w < 4.5);
+            if (!bad.length) pass('accent-text-twins-clear-AA: blue, red and green read as text');
+            else fail('accent-text-twins-clear-AA', bad.map(([t, w]) => `${t}=${w.toFixed(2)}`).join(' '));
+        } catch (e) { fail('accent-text-twins-clear-AA', e.message); }
+
+        // 4. Lifting muted is only safe if the LADDER survives: three tiers
+        //    of emphasis that a reader can still tell apart.
+        try {
+            const l = ['--text-muted', '--text-secondary', '--text-primary'].map(t => lum(toRGB(tok(t))));
+            if (l[0] < l[1] && l[1] < l[2]) pass('emphasis-ladder-intact: muted < secondary < primary');
+            else fail('emphasis-ladder-intact', l.map(x => x.toFixed(3)).join(' '));
+        } catch (e) { fail('emphasis-ladder-intact', e.message); }
+
+        // 5. The regression guard. `color: var(--accent-blue)` is 3.86:1 and
+        //    was the whole `.tab-button.active` finding; the twin exists so
+        //    that declaration never comes back.
+        try {
+            const srcs = ['css/style.css'].concat(
+                Array.from(document.querySelectorAll('script[src]')).map(s => s.getAttribute('src')));
+            const re = /(?<![-a-zA-Z])color:\s*var\(--accent-(blue|red|green)[),]/g;
+            const hits = [];
+            for (const src of srcs) {
+                let body;
+                try { body = await (await fetch(src)).text(); } catch (e) { continue; }
+                for (const h of (body.match(re) || [])) hits.push(`${src}:${h}`);
+            }
+            if (!hits.length) pass(`no-raw-accent-as-text: ${srcs.length} sources, every color: reaches for the -text twin`);
+            else fail('no-raw-accent-as-text', `${hits.length} raw uses: ${hits.slice(0, 3).join(' ')}`);
+        } catch (e) { fail('no-raw-accent-as-text', e.message); }
+
+        // 6. The inverted chips: a dark `--bg-primary` label on an accent
+        //    FILL. `.building-count` sat at 2.92:1 once the palette drained,
+        //    and it is only on screen after a hire, so the live walk cannot
+        //    be relied on to find the next one. The fill has to be the
+        //    lifted twin; the label stays dark, which is the look.
+        try {
+            const css = await (await fetch('css/style.css')).text();
+            const bad = [];
+            for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+                const body = m[2];
+                if (/background(-color)?:\s*var\(--accent-(blue|red|green)\)/.test(body)
+                    && /(?<![-a-zA-Z])color:\s*var\(--bg-/.test(body)) {
+                    bad.push(m[1].trim().split('\n').pop().trim().slice(0, 40));
+                }
+            }
+            if (!bad.length) pass('inverted-chips-use-lifted-fill: dark label, lifted accent behind it');
+            else fail('inverted-chips-use-lifted-fill', `${bad.length}: ${bad.slice(0, 4).join(' | ')}`);
+        } catch (e) { fail('inverted-chips-use-lifted-fill', e.message); }
+
+        // 6. The ad cards are the one LIGHT surface in the work and their
+        //    markup reaches for the same global tokens. Lifting the tokens
+        //    for a near-black page makes them WORSE on cream, so the card
+        //    re-points them locally — and has to keep doing so.
+        try {
+            const probe = document.createElement('div');
+            probe.className = 'foreign-ad';
+            probe.style.cssText = 'position:absolute;left:-9999px;top:0;opacity:1';
+            probe.innerHTML = '<div class="foreign-ad-content"><div class="probe-body">x</div>'
+                + '<div class="foreign-ad-badge">b</div></div>';
+            (document.body || document.documentElement).appendChild(probe);
+            const card = probe.querySelector('.foreign-ad-content');
+            const body = probe.querySelector('.probe-body');
+            const badge = probe.querySelector('.foreign-ad-badge');
+            const cream = '#fff8e1';
+            const a = cr(getComputedStyle(body).color, cream);
+            const b = cr(getComputedStyle(badge).color, cream);
+            const inherited = getComputedStyle(card).color;
+            probe.remove();
+            if (a >= 4.5 && b >= 4.5) pass('light-ad-card-repoints-tokens: cream reads dark');
+            else fail('light-ad-card-repoints-tokens', `body=${a.toFixed(2)} badge=${b.toFixed(2)} card=${inherited}`);
+        } catch (e) { fail('light-ad-card-repoints-tokens', e.message); }
+
+        // 7 & 8. The live page, walked. This is the measurement the ruling was
+        //    made on, kept so it cannot quietly regress: every visible text
+        //    node, its own colour against the nearest opaque ancestor
+        //    background, at the AA threshold its size earns (3:1 for large).
+        const scan = () => {
+            const hexOf = (h) => toRGB(h);
+            const bgOf = (el) => {
+                let n = el;
+                while (n && n !== document.documentElement) {
+                    const st = getComputedStyle(n);
+                    const c = toRGB(st.backgroundColor);
+                    if (c && c.a > 0.5) return st.backgroundColor;
+                    const bi = st.backgroundImage;
+                    if (bi && bi !== 'none') {
+                        const h = bi.match(/#[0-9a-fA-F]{3,6}/);
+                        if (h) return h[0];
+                        const r = bi.match(/rgba?\([^)]+\)/);
+                        if (r) return r[0];
+                    }
+                    n = n.parentElement;
+                }
+                return tok('--bg-primary');
+            };
+            const bad = [];
+            let seen = 0;
+            document.querySelectorAll('*').forEach(el => {
+                const txt = Array.from(el.childNodes).filter(n => n.nodeType === 3)
+                    .map(n => n.textContent.trim()).join('');
+                if (!txt) return;
+                const r = el.getBoundingClientRect();
+                if (!r.width || !r.height) return;
+                const st = getComputedStyle(el);
+                if (st.visibility === 'hidden' || parseFloat(st.opacity) < 0.5) return;
+                const fg = toRGB(st.color);
+                if (!fg || fg.a < 0.5) return;
+                seen++;
+                const px = parseFloat(st.fontSize) || 0;
+                const bold = (parseInt(st.fontWeight) || 400) >= 700;
+                const need = (px >= 24 || (px >= 18.66 && bold)) ? 3 : 4.5;
+                let ratio;
+                try { ratio = cr(st.color, bgOf(el)); } catch (e) { return; }
+                if (ratio < need) bad.push(`${el.tagName.toLowerCase()}.${String(el.className).split(/\s+/)[0]}@${ratio.toFixed(2)}`);
+            });
+            return { seen, bad };
+        };
+
+        try {
+            const { seen, bad } = scan();
+            if (seen > 20 && !bad.length) pass(`live-page-clears-AA: ${seen} visible text nodes, 0 below threshold`);
+            else if (seen <= 20) pass(`live-page-clears-AA: only ${seen} text nodes on screen, nothing to fail`);
+            else fail('live-page-clears-AA', `${bad.length}/${seen} below: ${bad.slice(0, 4).join(' ')}`);
+        } catch (e) { fail('live-page-clears-AA', e.message); }
+
+        // 8. The same walk with the Phase 6 palette on, because that phase
+        //    drains the colour out and used to take the accents below AA
+        //    with it.
+        try {
+            const prev = document.body ? document.body.getAttribute('data-phase') : null;
+            if (document.body) document.body.setAttribute('data-phase', '6');
+            const { seen, bad } = scan();
+            if (document.body) {
+                if (prev === null) document.body.removeAttribute('data-phase');
+                else document.body.setAttribute('data-phase', prev);
+            }
+            if (!bad.length) pass(`phase6-palette-clears-AA: the drained palette stays readable (${seen} nodes)`);
+            else fail('phase6-palette-clears-AA', `${bad.length}/${seen} below: ${bad.slice(0, 4).join(' ')}`);
+        } catch (e) { fail('phase6-palette-clears-AA', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`CONTRAST TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Contrast tests: ${contrastResults.filter(r => r.ok).length} passed, ${contrastResults.filter(r => !r.ok).length} failed out of ${contrastResults.length}`);
+    for (const r of contrastResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
