@@ -754,17 +754,24 @@ const UI = (() => {
 
     function paintPricingBanner(node, sig) {
         const kind = sig.split(':')[0];
-        const n = parseInt(sig.split(':')[1], 10) || 0;
+        const val = sig.split(':')[1] || '';
         node.className = `pricing-banner corruptible${kind === 'freeze' ? ' frozen' : ''}`;
         node.dataset.bannersig = sig;
         node.dataset.bannerkind = kind;
-        node.innerHTML = kind === 'freeze'
-            ? `<span class="pricing-banner-tag">TOLERANCE FREEZE</span>
+        if (kind === 'freeze') {
+            const n = parseInt(val, 10) || 0;
+            node.innerHTML = `<span class="pricing-banner-tag">TOLERANCE FREEZE</span>
                <span class="pricing-banner-text">Personalized pricing suspended. Your next
-               <strong>${n}</strong> purchase${n === 1 ? '' : 's'} bill at the listed rate.</span>`
-            : `<span class="pricing-banner-tag">PRICING NOTICE</span>
+               <strong>${n}</strong> purchase${n === 1 ? '' : 's'} bill at the listed rate.</span>`;
+            return;
+        }
+        const parts = val.split('-');
+        const lo = parseInt(parts[0], 10) || 0;
+        const hi = parseInt(parts[1], 10) || lo;
+        const range = lo === hi ? `+${hi}%` : `+${lo}% to +${hi}%`;
+        node.innerHTML = `<span class="pricing-banner-tag">PRICING NOTICE</span>
                <span class="pricing-banner-text">Rates on this page are personalized to you.
-               Current adjustment <strong>+${n}%</strong> over the listed price.</span>`;
+               Current adjustment <strong>${range}</strong> over the listed price.</span>`;
     }
 
     function renderBuildings() {
@@ -871,11 +878,15 @@ const UI = (() => {
         const pane = els.buildingsPane;
         if (!pane || !pane.classList.contains('active')) return;
         const eu = Game.getState().eu;
+        // The banner below is computed from these same quotes — one set of
+        // numbers per tick, so the strip and the cards cannot drift apart.
+        const quotes = {};
 
         Buildings.BUILDING_ORDER.forEach(id => {
             const card = list.querySelector(`.building-item[data-bid="${id}"]`);
             if (!card) return;
             const q = priceQuote(id, buyAmount);
+            quotes[id] = q;
             const canAfford = eu >= q.your;
             card.classList.toggle('unaffordable', !canAfford);
             const costEl = card.querySelector('.building-cost');
@@ -909,7 +920,7 @@ const UI = (() => {
         // A full render also rebuilds the production chart; doing that once a
         // second because a percentage ticked would be a real cost.
         const banner = list.querySelector('.pricing-banner');
-        const want = pricingBannerSig();
+        const want = pricingBannerSig(quotes);
         const have = banner ? (banner.dataset.bannersig || '') : '';
         if (want === have) return;
         if (!banner || !want) { renderBuildings(); return; }
@@ -917,17 +928,41 @@ const UI = (() => {
         paintPricingBanner(banner, want);
     }
 
-    // '' = no banner. Otherwise 'freeze:N' or 'surcharge:N'.
-    function pricingBannerSig() {
+    // '' = no banner. Otherwise 'freeze:N' or 'surcharge:LO-HI'.
+    //
+    // RULING (iter 89): THE BANNER QUOTES WHAT THE CARDS QUOTE. It used to
+    // read `Attention.getSurchargePct()` — the raw ceiling T is climbing
+    // toward — but nobody is ever billed that number. buildings.js caps the
+    // surcharge factor at DELTA_CAP (1.35x) of the last unit charged in that
+    // tier, so at full tolerance the strip announced +56% eight lines above
+    // twelve cards all reading +35%. Two authoritative numbers disagreeing is
+    // fatal to the one mechanic whose entire point is that the player can read
+    // what is being done to them, and the honest one is the one that leaves
+    // the balance. Every tier ramps its own cap independently, so when they
+    // genuinely differ the strip states a RANGE rather than picking a winner —
+    // and the pct is rounded exactly the way renderPriceBlock rounds it, so
+    // the strip's ends are strings a player can find on a card. The band is
+    // often wider than the factor alone would suggest, because prices are
+    // floored to whole EU: a fresh intern is 10 EU listed and 16 EU charged,
+    // which is +60%, not the +56% the factor says. That is real money and the
+    // strip is right to report it.
+    //
+    // `quotes` is the map refreshBuildingAffordability already took this tick;
+    // absent one, quote afresh (renderBuildings paints the banner above the
+    // cards, so it has none to hand over).
+    function pricingBannerSig(quotes) {
         const frozen = freezeRemaining();
         if (frozen > 0) return 'freeze:' + frozen;
-        let pct = 0;
-        try {
-            if (typeof Attention !== 'undefined' && Attention.getSurchargePct) {
-                pct = Attention.getSurchargePct() || 0;
-            }
-        } catch (e) { pct = 0; }
-        return pct >= 1 ? 'surcharge:' + pct : '';
+        let lo = Infinity, hi = 0;
+        Buildings.BUILDING_ORDER.forEach(id => {
+            const q = (quotes && quotes[id]) || priceQuote(id, buyAmount);
+            if (!q || q.frozen || !(q.standard > 0) || !(q.your > q.standard)) return;
+            const pct = Math.round((q.surcharge - 1) * 100);
+            if (pct < 1) return;
+            if (pct < lo) lo = pct;
+            if (pct > hi) hi = pct;
+        });
+        return hi >= 1 ? 'surcharge:' + lo + '-' + hi : '';
     }
 
     function getSynergyStatusLine(buildingId, state) {
@@ -1755,6 +1790,9 @@ const UI = (() => {
     Object.defineProperty(api, '_forceButtonTeleport', { value: forceButtonTeleport });
     Object.defineProperty(api, '_armRestore', { value: armRestore });
     Object.defineProperty(api, '_armChaos', { value: armChaos });
+    // The strip's own view of the number, so a test can read it without
+    // parsing prose out of the banner.
+    Object.defineProperty(api, '_pricingBannerSig', { value: pricingBannerSig });
     // The node the chaos actually paints: js/the-visit.js rebuilds the
     // scaffold with a NEW #click-button, so getElementById and the node
     // cached at init() are not always the same element.

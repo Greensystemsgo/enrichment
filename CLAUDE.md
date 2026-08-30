@@ -223,7 +223,31 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects). The O
                           deliberately still bare:** the comparison toast is a toast by the
                           house rule, and `#analytics-eye` / `#sunk-cost-bar` are persistent
                           bars. Verified by Phase 8.71 (7 assertions).
-js/ui.js                — DOM manipulation, animations, button chaos. **The DOM cache is
+js/ui.js                — DOM manipulation, animations, button chaos. **The pricing banner
+                          quotes what the CARDS quote since iter 89.** `pricingBannerSig()` read
+                          `Attention.getSurchargePct()` — the raw ceiling `T` is climbing toward
+                          — while every card eight lines below it read `q.surcharge`, which
+                          buildings.js delta-caps at `DELTA_CAP` (1.35x) of the last unit charged
+                          in that tier and then floors to whole EU. At full tolerance the strip
+                          announced **+56%** above twelve cards all reading **+35%**: two
+                          authoritative numbers disagreeing, in the one mechanic whose entire
+                          point is that the player can read what is being done to them. **RULING
+                          (iter 89): the honest number is the one that leaves the balance.** The
+                          sig is computed from the same `priceQuote(id, buyAmount)` calls the
+                          cards render from — `refreshBuildingAffordability` hands its per-tick
+                          map straight to `pricingBannerSig(quotes)`, so the strip and the cards
+                          cannot drift apart within a tick — with the pct rounded exactly the way
+                          `renderPriceBlock` rounds it, so the strip's ends are strings a player
+                          can find on a card. Every tier ramps its own cap independently, so the
+                          sig is `surcharge:LO-HI` and the strip states a **band** (`+35% to
+                          +56%`) rather than picking a winner; it collapses to one number when
+                          the tiers agree. The band is often wider than the factor alone implies
+                          because prices floor to whole EU — a fresh intern is 10 EU listed and
+                          16 EU charged, i.e. **+60%**, not +56% — and that is real money, so the
+                          strip is right to report it. **`Attention.getSurchargePct()`,
+                          `getPricingReport()`, the freeze banner and `renderPriceBlock` are
+                          untouched.** Hook `_pricingBannerSig` is NON-ENUMERABLE; verified by
+                          Phase 8.105 (8 assertions). **The DOM cache is
                           refreshed on The Visit's rebuild since iter 85.** `cacheDom()` ran
                           exactly once, at `init()`, and `walkAway()` then does
                           `document.body.innerHTML = ''` (js/retention.js:368) — so by the time

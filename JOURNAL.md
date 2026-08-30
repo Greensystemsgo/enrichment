@@ -3268,3 +3268,32 @@ cannot wait out a 15s window, let alone 60s of abandonment. (3) Assertion 4 stub
 getter — do not switch it to a writable value, `document.hidden` has no setter. (4) The block
 does no `await` between assertions on purpose: the real 250ms interval is live the whole time and
 any yield would let it move the numbers the assertions read.
+
+## 89 — 2026-08-30 — cut — The pricing banner and the cards quote different surcharges
+**Did:** RULED (recorded in CLAUDE.md under js/ui.js): the honest number is the one that leaves
+the balance, so the strip quotes what the CARDS quote. `pricingBannerSig()` read
+`Attention.getSurchargePct()` — the raw ceiling T climbs toward — while the cards read
+`q.surcharge`, delta-capped per tier at 1.35x the last unit charged and floored to whole EU, so
+at full tolerance the banner said +56% eight lines above twelve cards all saying +35%. The sig is
+now computed from the same `priceQuote(id, buyAmount)` calls the cards render from;
+`refreshBuildingAffordability` collects its per-tick quotes into a map and hands it to
+`pricingBannerSig(quotes)`, so within a tick the two cannot drift. Each tier ramps its own cap
+independently, so the sig became `surcharge:LO-HI` and the strip states a BAND rather than
+picking a winner, collapsing to one number when the tiers agree. `Attention.getSurchargePct()`,
+`getPricingReport()`, `renderPriceBlock` and the freeze banner are untouched.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 292s. OVERALL **289/289 (100.0%)** — unchanged
+from the iter-88 receipt, so the manifest ceiling did not move. New Phase 8.105 block: **8/8
+PASS**. Label `PRICING BANNER TEST` + all 8 assertion names checked against all 176 `pattern:`
+values (**0 collisions**). `grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84.
+**Result:** DONE
+**Next:** (1) The floor-to-whole-EU step widens the band beyond what the factor alone predicts: a
+fresh intern is 10 EU listed / 16 EU charged = **+60%**, not the +56% `getSurchargePct()` reports.
+That is real money and the strip reports it; the assertion that the band collapses had to be run
+deep into the curve (60 of every tier) where flooring stops mattering. (2) Two of my own
+assertions were wrong before the code was — the collapse test first assumed all-tiers-at-ceiling
+gives one number (it gives 56–60 on a fresh ladder), then tripped on `!/ to /` matching the
+banner's own prose, "Rates on this page are personalized **to** you". Read the `<strong>`, not the
+sentence. (3) Not fixed, still open at the top of NOW and directly adjacent: `formatNumber`
+renders one decimal above 1000, so under ~8% surcharge the struck-through standard and the charged
+price render as the SAME STRING. That is the other half of "the comparison the mechanic exists to
+show" and it wants its own commit.

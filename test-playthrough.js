@@ -19266,6 +19266,204 @@ async function main() {
     for (const r of calibSeenResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.105: the strip and the cards quote the same number ──
+    // The pricing banner used to read `Attention.getSurchargePct()`, the raw
+    // ceiling T is climbing toward, while every card eight lines below it
+    // read `q.surcharge` — delta-capped per tier and floored to whole EU.
+    // Two authoritative numbers disagreeing, in the one mechanic whose whole
+    // point is that the player can read what is being done to them. RULING
+    // (iter 89): the banner quotes what the cards quote, as a range when the
+    // tiers genuinely differ.
+    console.log('\n  Phase 8.105: the pricing banner quotes what the cards quote...');
+    const bannerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const pane = document.querySelector('.tab-pane[data-tab="buildings"]');
+        const paneWasActive = pane ? pane.classList.contains('active') : false;
+        const s0 = Game.getState();
+        const saved = {
+            eu: s0.eu, lifetimeEU: s0.lifetimeEU, buildings: s0.buildings,
+            lastFactor: s0.buildingLastFactor, freeze: s0.toleranceFreezeRemaining,
+            sessions: s0.sessionCount, standing: s0.standing,
+        };
+
+        // The card notes read "YOUR RATE +NN%"; the strip reads "+NN%" or
+        // "+LO% to +HI%". Both come out of the same quote, so the set of
+        // percentages on the cards must bracket the strip exactly.
+        const cardPcts = () => Array.from(
+            document.querySelectorAll('#buildings-list .building-price-note.surcharge')
+        ).map(el => parseInt((el.textContent.match(/\+(\d+)%/) || [])[1], 10)).filter(n => isFinite(n));
+        const bannerPcts = () => {
+            const b = document.querySelector('#buildings-list .pricing-banner');
+            if (!b) return null;
+            const m = b.textContent.match(/\+(\d+)%/g);
+            if (!m) return [];
+            return m.map(x => parseInt(x.slice(1), 10));
+        };
+        const seedMax = (lastFactor) => {
+            Attention._resetForTest();
+            Game.setState({
+                sessionCount: 5, toleranceFreezeRemaining: 0,
+                buildings: {}, buildingLastFactor: lastFactor || {},
+                eu: 1e9, lifetimeEU: 1e9, standing: {},
+            });
+            Attention._seedForTest({
+                hesitations: [0, 0, 0, 0, 0, 0],
+                hoardObserved: true,
+                hoardMs: Attention._WINDOW_MS,
+                sessionAgeMs: 120000,
+                pityDebt: 0,
+            });
+            UI.renderBuildings();
+        };
+
+        try {
+            if (pane) pane.classList.add('active');
+
+            // 1 — a fresh ladder: every tier is delta-capped, and the strip
+            //     says exactly what the cards say.
+            try {
+                seedMax({});
+                const cards = cardPcts();
+                const banner = bannerPcts();
+                const ok = cards.length >= 10 && banner && banner.length >= 1
+                        && banner[0] === Math.min(...cards)
+                        && banner[banner.length - 1] === Math.max(...cards);
+                if (ok) pass('banner-brackets-cards: the strip states the low and high the cards actually show');
+                else fail('banner-brackets-cards', `banner=${JSON.stringify(banner)} cards=${JSON.stringify(cards)}`);
+            } catch (e) { fail('banner-brackets-cards', e.message); }
+
+            // 2 — THE REGRESSION. T is pinned at its ceiling, so the raw
+            //     report says +56%; no card on a fresh ladder is billed that,
+            //     and the strip must not claim it either.
+            try {
+                seedMax({});
+                const raw = Attention.getSurchargePct();
+                const banner = bannerPcts();
+                const cards = cardPcts();
+                const ok = raw === 56 && Math.max(...cards) < 56
+                        && banner.every(p => cards.indexOf(p) !== -1);
+                if (ok) pass('banner-is-not-the-raw-ceiling: +56% is not quoted while every card is capped below it');
+                else fail('banner-is-not-the-raw-ceiling', `raw=${raw} banner=${JSON.stringify(banner)} cardMax=${Math.max(...cards)}`);
+            } catch (e) { fail('banner-is-not-the-raw-ceiling', e.message); }
+
+            // 3 — one tier already ramped to the ceiling, the rest fresh: the
+            //     tiers genuinely disagree, so the strip states a range.
+            try {
+                seedMax({ intern: 1.56 });
+                const banner = bannerPcts();
+                const cards = cardPcts();
+                const ok = banner.length === 2 && banner[0] < banner[1]
+                        && banner[0] === Math.min(...cards) && banner[1] === Math.max(...cards);
+                if (ok) pass('banner-states-a-range: tiers on different cap ramps are reported as a band, not a winner');
+                else fail('banner-states-a-range', `banner=${JSON.stringify(banner)} cards=${JSON.stringify(cards)}`);
+            } catch (e) { fail('banner-states-a-range', e.message); }
+
+            // 4 — the signature carries both ends, so the in-place repaint
+            //     fires when either end moves.
+            try {
+                seedMax({ intern: 1.56 });
+                const sig = UI._pricingBannerSig();
+                const banner = bannerPcts();
+                const ok = /^surcharge:\d+-\d+$/.test(sig)
+                        && sig === 'surcharge:' + banner[0] + '-' + banner[1];
+                if (ok) pass('banner-sig-carries-both-ends: surcharge:LO-HI, so either end moving repaints');
+                else fail('banner-sig-carries-both-ends', `sig=${sig} banner=${JSON.stringify(banner)}`);
+            } catch (e) { fail('banner-sig-carries-both-ends', e.message); }
+
+            // 5 — every tier at the ceiling AND deep enough into its curve
+            //     that whole-EU flooring stops widening the band: one number,
+            //     no range, no "to". (A fresh intern at 10 EU listed / 16 EU
+            //     charged reads +60%, not +56% — the flooring is real money
+            //     and the strip is right to report it, which is exactly why
+            //     the collapse has to be tested where the cards agree.)
+            try {
+                const all = {}, owned = {};
+                Buildings.BUILDING_ORDER.forEach(id => { all[id] = 1.56; owned[id] = 60; });
+                seedMax(all);
+                Game.setState({ buildings: owned });
+                UI.renderBuildings();
+                const banner = bannerPcts();
+                const cards = cardPcts();
+                // The prose says "personalized to you", so the range test has
+                // to read the <strong> the number lives in, not the sentence.
+                const rate = document.querySelector('#buildings-list .pricing-banner strong');
+                const ok = banner.length === 1 && banner[0] === Math.max(...cards)
+                        && Math.min(...cards) === Math.max(...cards)
+                        && rate && rate.textContent.trim() === '+56%';
+                if (ok) pass('banner-collapses-when-tiers-agree: one number when there is only one number');
+                else fail('banner-collapses-when-tiers-agree', `banner=${JSON.stringify(banner)} cards=${JSON.stringify(cards)} rate=${rate ? rate.textContent.trim() : 'none'}`);
+            } catch (e) { fail('banner-collapses-when-tiers-agree', e.message); }
+
+            // 6 — a Tolerance Freeze is a different statement and is untouched
+            //     by the ruling: no percentage at all, and the sig stays 'freeze:N'.
+            try {
+                seedMax({});
+                Game.setState({ toleranceFreezeRemaining: 3 });
+                UI.renderBuildings();
+                const sig = UI._pricingBannerSig();
+                const b = document.querySelector('#buildings-list .pricing-banner');
+                const ok = sig === 'freeze:3' && b && /TOLERANCE FREEZE/.test(b.textContent)
+                        && bannerPcts().length === 0 && cardPcts().length === 0;
+                if (ok) pass('freeze-banner-quotes-no-percentage: a suspended surcharge states relief, not a rate');
+                else fail('freeze-banner-quotes-no-percentage', `sig=${sig} text=${b ? b.textContent.trim().slice(0, 60) : 'none'}`);
+            } catch (e) { fail('freeze-banner-quotes-no-percentage', e.message); }
+
+            // 7 — nothing measured, nothing charged, nothing announced.
+            try {
+                Attention._resetForTest();
+                Game.setState({
+                    toleranceFreezeRemaining: 0, buildings: {}, buildingLastFactor: {},
+                    eu: 1e9, lifetimeEU: 1e9, standing: {},
+                });
+                UI.renderBuildings();
+                const sig = UI._pricingBannerSig();
+                const ok = sig === '' && !document.querySelector('#buildings-list .pricing-banner')
+                        && cardPcts().length === 0;
+                if (ok) pass('no-surcharge-no-banner: an unpersonalized page makes no pricing claim');
+                else fail('no-surcharge-no-banner', `sig=${sig} banner=${!!document.querySelector('#buildings-list .pricing-banner')} cards=${cardPcts().length}`);
+            } catch (e) { fail('no-surcharge-no-banner', e.message); }
+
+            // 8 — the strip survives the per-tick repaint path too: the
+            //     affordability pass hands its own quotes to the sig, and
+            //     they must be the same numbers the cards were rendered from.
+            try {
+                seedMax({ intern: 1.56 });
+                const before = document.querySelector('#buildings-list .pricing-banner').dataset.bannersig;
+                UI._refreshBuildingAffordability();
+                const after = document.querySelector('#buildings-list .pricing-banner').dataset.bannersig;
+                const banner = bannerPcts();
+                const cards = cardPcts();
+                const ok = before === after && banner[0] === Math.min(...cards)
+                        && banner[banner.length - 1] === Math.max(...cards);
+                if (ok) pass('tick-repaint-agrees: the per-tick pass quotes the same band it rendered');
+                else fail('tick-repaint-agrees', `before=${before} after=${after} banner=${JSON.stringify(banner)}`);
+            } catch (e) { fail('tick-repaint-agrees', e.message); }
+        } finally {
+            Attention._resetForTest();
+            Game.setState({
+                eu: saved.eu, lifetimeEU: saved.lifetimeEU,
+                buildings: saved.buildings || {},
+                buildingLastFactor: saved.lastFactor || {},
+                toleranceFreezeRemaining: saved.freeze || 0,
+                sessionCount: saved.sessions, standing: saved.standing || {},
+            });
+            if (pane && !paneWasActive) pane.classList.remove('active');
+            if (pane && paneWasActive) pane.classList.add('active');
+            try { UI.renderBuildings(); } catch (e) { /* pane may be inactive */ }
+        }
+
+        for (const r of results) {
+            UI.logAction(`PRICING BANNER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Pricing banner tests: ${bannerResults.filter(r => r.ok).length} passed, ${bannerResults.filter(r => !r.ok).length} failed out of ${bannerResults.length}`);
+    for (const r of bannerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

@@ -11,14 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The pricing banner and the cards quote different surcharges.**
-      `js/ui.js:723-733` reads the raw uncapped `Attention.getSurchargePct()`;
-      the cards read `q.surcharge`, which is delta-capped at 1.35x per building
-      (`js/buildings.js:800-807`). At full tolerance the banner says +56% while
-      every card says +35%. Two authoritative numbers eight lines apart,
-      disagreeing, in the one feature whose whole point is that the player can
-      read what is being done to them. Make one of them the truth.
-
 - [ ] **`formatNumber` collapses the comparison the mechanic exists to show.**
       `js/game.js:976-994` + `js/ui.js:526-556`. Above 1000 it renders one
       decimal, so for any surcharge under ~8% the struck-through standard and
@@ -321,6 +313,13 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 89) **The pricing banner and the cards quote different surcharges.**
+      RULED: the honest number is the one that leaves the balance. The strip is
+      computed from the same `priceQuote` calls the cards render from and states
+      a band (`surcharge:LO-HI`) when tiers are on different cap ramps. Phase
+      8.105, 8/8. Note found on the way: whole-EU flooring widens the real band
+      past the factor (fresh intern = +60%, not +56%).
 
 - [x] **The Calibration Check tallied people for ignoring something they were
       never shown.** (iter 5) RULED and recorded in CLAUDE.md: the 15s window
