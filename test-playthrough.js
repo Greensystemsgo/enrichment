@@ -18673,6 +18673,258 @@ async function main() {
     for (const r of milestoneResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.101: the cache survives The Visit's rebuild ──
+    // UI.cacheDom() ran once, at init(), and WALK AWAY then did
+    // `document.body.innerHTML = ''` — so by the time js/the-visit.js rebuilds
+    // a page, every els.* handle points at a node that was destroyed. The
+    // stats repaint, the button label and the chaos styles all landed on a
+    // detached orphan. RULING (iter 85): the Visit ANNOUNCES (`domRebuilt`)
+    // and ui.js re-caches; a refresh never demotes a live handle to null.
+    console.log('\n  Phase 8.101: the DOM cache survives The Visit\'s rebuild...');
+    const recacheResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+        };
+        // The live page already owns these ids; the scaffold mounts a SECOND
+        // copy, and getElementById would keep answering with the first in
+        // document order. Orphan the originals for the duration.
+        const originals = ['click-button', 'narrator-box', 'narrator-text']
+            .map(id => document.getElementById(id))
+            .filter(Boolean);
+        originals.forEach(el => { el.dataset.savedId = el.id; el.removeAttribute('id'); });
+
+        let scaffold = null;
+        try {
+            // 1 — the rebuild re-points the click button
+            try {
+                scaffold = TheVisit._mountScaffold();
+                const live = document.getElementById('click-button');
+                if (scaffold && live && UI._clickButton() === live)
+                    pass('the rebuilt click button is the one UI paints');
+                else fail('the rebuilt click button is the one UI paints',
+                    `scaffold=${!!scaffold} live=${!!live} same=${UI._clickButton() === live}`);
+            } catch (e) { fail('the rebuilt click button is the one UI paints', e.message); }
+
+            // 2 — the narrator nodes come along
+            try {
+                const n = UI._narratorNodes();
+                if (n.text === document.getElementById('narrator-text') && n.text)
+                    pass('the rebuilt narrator text is the one UI types into');
+                else fail('the rebuilt narrator text is the one UI types into', 'stale handle');
+            } catch (e) { fail('the rebuilt narrator text is the one UI types into', e.message); }
+
+            // 3 — a refresh never nulls a handle the scaffold does not provide
+            try {
+                if (UI._rewardNode()) pass('a refresh does not demote a live handle to null');
+                else fail('a refresh does not demote a live handle to null', 'rewardModal is null');
+            } catch (e) { fail('a refresh does not demote a live handle to null', e.message); }
+
+            // 4 — the SECOND rebuild is caught too. Retention's
+            // transformClickButton() clones the button to bind hold-to-tend,
+            // so one announcement would not be enough.
+            try {
+                const before = UI._clickButton();
+                const clone = before.cloneNode(true);
+                before.parentNode.replaceChild(clone, before);
+                Game.emit('domRebuilt');
+                if (UI._clickButton() === clone && clone !== before)
+                    pass('a cloned button re-caches on the second announcement');
+                else fail('a cloned button re-caches on the second announcement',
+                    `same=${UI._clickButton() === clone}`);
+            } catch (e) { fail('a cloned button re-caches on the second announcement', e.message); }
+
+            // 5 — quiet: the label belongs to Retention, not to updateStats
+            try {
+                Game.setState({ phase7Triggered: true, phase7Choice: null });
+                if (Game.refreshMode) Game.refreshMode();
+                const btn = UI._clickButton();
+                btn.textContent = 'Hold';
+                UI.updateStats(Game.getState());
+                if (btn.textContent === 'Hold') pass('updateStats leaves the tend label alone while quiet');
+                else fail('updateStats leaves the tend label alone while quiet', `label=${btn.textContent}`);
+            } catch (e) { fail('updateStats leaves the tend label alone while quiet', e.message); }
+
+            // 6 — active: the escalation still happens
+            try {
+                Game.setState({ phase7Triggered: false, phase7Choice: null });
+                if (Game.refreshMode) Game.refreshMode();
+                const btn = UI._clickButton();
+                btn.textContent = 'Hold';
+                UI.updateStats(Game.getState());
+                if (btn.textContent !== 'Hold' && btn.textContent.length)
+                    pass('updateStats still escalates the label while active');
+                else fail('updateStats still escalates the label while active', `label=${btn.textContent}`);
+            } catch (e) { fail('updateStats still escalates the label while active', e.message); }
+        } finally {
+            try { if (scaffold) Surface.unmount(scaffold); } catch (e) {}
+            try { document.getElementById('the-visit-scaffold')?.remove(); } catch (e) {}
+            originals.forEach(el => { el.id = el.dataset.savedId; delete el.dataset.savedId; });
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+            Game.emit('domRebuilt'); // put the real page back in the cache
+        }
+
+        // 7 — the cache is back on the real page after the cleanup
+        try {
+            if (UI._clickButton() === document.getElementById('click-button'))
+                results.push({ name: 'the cache is restored to the real page', ok: true });
+            else results.push({ name: 'the cache is restored to the real page', ok: false, reason: 'stale' });
+        } catch (e) { results.push({ name: 'the cache is restored to the real page', ok: false, reason: e.message }); }
+
+        for (const r of results) {
+            UI.logAction(`VISIT RECACHE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Visit re-cache tests: ${recacheResults.filter(r => r.ok).length} passed, ${recacheResults.filter(r => !r.ok).length} failed out of ${recacheResults.length}`);
+    for (const r of recacheResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+
+    // ── Phase 8.102: the music gift is earned, once, and never interrupts ──
+    // `Media.showMusicPlayer()` had no feature-pool entry and no in-game
+    // caller — the suite was the only thing that had ever opened it. RULING
+    // (iter 3, cut): it does NOT become a pool entry. It is a one-per-save
+    // gift on a compound `Gates` portrait, and it DEFERS rather than spends
+    // itself when it cannot land well.
+    console.log('\n  Phase 8.102: the music gift is earned, once, and never interrupts...');
+    const musicGiftResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const liveModal = () => document.querySelector('.music-modal');
+
+        const s0 = Game.getState();
+        const saved = {
+            phase: s0.narratorPhase, sessions: s0.sessionCount,
+            calm: s0.calmClickStreak, given: s0.musicGiftGiven,
+            choice: s0.phase7Choice, triggered: s0.phase7Triggered,
+        };
+        let decoy = null;
+
+        try {
+            // 1 — the ruling: no feature-pool entry ever dispatches it
+            try {
+                const pool = Features.getPoolState().pool;
+                const offenders = pool
+                    .filter(f => /showMusicPlayer/.test(String(f.fn)))
+                    .map(f => f.id);
+                if (pool.length && offenders.length === 0)
+                    pass('the gift is not a feature-pool dispatch');
+                else fail('the gift is not a feature-pool dispatch', `pool=${pool.length} offenders=${offenders}`);
+            } catch (e) { fail('the gift is not a feature-pool dispatch', e.message); }
+
+            // 2 — the hooks are the house shape
+            try {
+                const keys = Object.keys(Features);
+                if (!keys.includes('_offerMusicGift') && !keys.includes('_musicGiftGate')
+                    && typeof Features._offerMusicGift === 'function')
+                    pass('the gift hooks are non-enumerable');
+                else fail('the gift hooks are non-enumerable', `enumerable=${keys.filter(k => /musicGift/i.test(k))}`);
+            } catch (e) { fail('the gift hooks are non-enumerable', e.message); }
+
+            // 3 — below the bar it does not fire and does not spend itself
+            try {
+                Game.setState({ musicGiftGiven: false, narratorPhase: 1, sessionCount: 1, calmClickStreak: 0 });
+                const r = Features._offerMusicGift();
+                if (r === false && !liveModal() && !Game.getState().musicGiftGiven)
+                    pass('below the bar the gift does not arrive');
+                else fail('below the bar the gift does not arrive', `r=${r} modal=${!!liveModal()}`);
+            } catch (e) { fail('below the bar the gift does not arrive', e.message); }
+
+            // 4 — the gate is COMPOUND: no single leaf carries it
+            try {
+                const solo = [
+                    { narratorPhase: 6, sessionCount: 1, calmClickStreak: 0 },
+                    { narratorPhase: 1, sessionCount: 9, calmClickStreak: 0 },
+                    { narratorPhase: 1, sessionCount: 1, calmClickStreak: 400 },
+                ];
+                let anyMet = false;
+                for (const p of solo) { Game.setState(p); if (Gates.met(Features._musicGiftGate())) anyMet = true; }
+                if (!anyMet) pass('no single signal opens the gate');
+                else fail('no single signal opens the gate', 'one leaf carried it');
+            } catch (e) { fail('no single signal opens the gate', e.message); }
+
+            // Gate met from here on.
+            Game.setState({ narratorPhase: 3, sessionCount: 2, calmClickStreak: 100, musicGiftGiven: false });
+
+            // 5 — quiet mode DEFERS, it does not spend the gift
+            try {
+                Game.setState({ phase7Triggered: true, phase7Choice: 'walk_away' });
+                if (Game.refreshMode) Game.refreshMode();
+                const r = Features._offerMusicGift();
+                const spent = Game.getState().musicGiftGiven;
+                Game.setState({ phase7Triggered: !!saved.triggered, phase7Choice: saved.choice || null });
+                if (Game.refreshMode) Game.refreshMode();
+                if (r === false && !liveModal() && !spent) pass('quiet mode defers the gift without spending it');
+                else fail('quiet mode defers the gift without spending it', `r=${r} spent=${spent}`);
+            } catch (e) { fail('quiet mode defers the gift without spending it', e.message); }
+
+            // 6 — a busy popup layer DEFERS: the gift never evicts a modal
+            //     the player opened (the synchronicity ruling, iter 59)
+            try {
+                decoy = document.createElement('div');
+                decoy.id = 'music-gift-decoy';
+                decoy.className = 'active';
+                Surface.mount(decoy, { layer: 'popup', id: 'music-gift-decoy' });
+                const r = Features._offerMusicGift();
+                const spent = Game.getState().musicGiftGiven;
+                if (r === false && !liveModal() && !spent && decoy.isConnected)
+                    pass('a busy popup layer defers the gift and keeps the reader');
+                else fail('a busy popup layer defers the gift and keeps the reader',
+                    `r=${r} spent=${spent} decoyGone=${!decoy.isConnected}`);
+            } catch (e) { fail('a busy popup layer defers the gift and keeps the reader', e.message); }
+            try { if (decoy) { Surface.unmount(decoy); decoy.remove(); decoy = null; } } catch (e) {}
+
+            // 7 — on an empty screen it arrives, and is recorded
+            try {
+                const r = Features._offerMusicGift();
+                if (r === true && liveModal() && Game.getState().musicGiftGiven === true)
+                    pass('an earned, uninterrupted gift arrives');
+                else fail('an earned, uninterrupted gift arrives',
+                    `r=${r} modal=${!!liveModal()} given=${Game.getState().musicGiftGiven}`);
+            } catch (e) { fail('an earned, uninterrupted gift arrives', e.message); }
+
+            // 8 — once per save
+            try {
+                const before = document.querySelectorAll('.music-modal').length;
+                const r = Features._offerMusicGift();
+                if (r === false && document.querySelectorAll('.music-modal').length === before)
+                    pass('the gift is given exactly once');
+                else fail('the gift is given exactly once', `r=${r}`);
+            } catch (e) { fail('the gift is given exactly once', e.message); }
+        } finally {
+            try { if (decoy) { Surface.unmount(decoy); decoy.remove(); } } catch (e) {}
+            try { if (Media._stopMusic) Media._stopMusic(); } catch (e) {}
+            try { const m = liveModal(); if (m) { Surface.unmount(m); m.remove(); } } catch (e) {}
+            // narratorPhase / sessionCount / calmClickStreak go back; the
+            // GIVEN flag deliberately stays true, so the rest of the run
+            // cannot have a modal land on it from a stray click.
+            Game.setState({
+                narratorPhase: saved.phase, sessionCount: saved.sessions,
+                calmClickStreak: saved.calm, musicGiftGiven: true,
+                phase7Triggered: !!saved.triggered, phase7Choice: saved.choice || null,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`MUSIC GIFT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Music gift tests: ${musicGiftResults.filter(r => r.ok).length} passed, ${musicGiftResults.filter(r => !r.ok).length} failed out of ${musicGiftResults.length}`);
+    for (const r of musicGiftResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

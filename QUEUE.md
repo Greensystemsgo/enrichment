@@ -11,34 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
-      cached.** Promoted from BACKLOG (iter 82 refill; found iter 81).
-      `js/the-visit.js:186` rebuilds `#the-visit-scaffold` with its own
-      `<button id="click-button">` and nothing re-caches, so after The Visit
-      every `els.*` handle in js/ui.js points at a detached orphan — the stats
-      repaint, the button label escalation and the chaos styles all land on a
-      node that is not in the page. **Make the call and record it** in
-      CLAUDE.md: either re-cache on the Visit's handoff (`UI.cacheDom()` is
-      already idempotent) or have the Visit reuse the original nodes. The
-      Visit's `timers.sequence`/`timers.drift` split and `LINES` are fenced —
-      whichever way it goes, do not merge the two timer scopes. Verify by
-      asserting `document.getElementById('click-button') === UI._clickButton()`
-      after a scaffold rebuild.
-
-- [ ] **The music player has no way in.** Promoted from BACKLOG (iter 83
-      refill; NOW was down to 3; found iter 26). `Media.showMusicPlayer()` has
-      no feature-pool entry and no in-game caller — the only caller anywhere is
-      `Features.showMusicPlayer()` in `test-playthrough.js`, i.e. the suite is
-      the only thing that has ever opened it. Three real public-domain
-      recordings, labelled in their own fine print as "perhaps the most genuine
-      thing in this entire program", and a player cannot receive them.
-      **Make the call and record it** in CLAUDE.md: either give it a
-      feature-pool entry (and say what gates it — the one honest gift should
-      not be a 1-in-43 coin flip) or CUT the widget outright and retire the
-      `MUSIC PLAYER:` manifest row with it. Whichever way: `Media`'s Surface /
-      `onClose` contract, the `musicAudio` one-track-at-a-time rule and the
-      `media` Lifecycle subsystem are fenced.
-
 - [ ] **Three popup mounts still interrupt whatever the player is reading.**
       Promoted from BACKLOG (iter 84 refill; NOW was down to 3; found iter 59).
       The `popup` layer is EXCLUSIVE, so anything mounting there off a TIMER
@@ -209,7 +181,40 @@ The panel's rulings stand on their own authority. A human is not gating these.
 
 ## BACKLOG — new work, after the cutting
 
+- [ ] **The `currencyConverted` reward listener is wired to a dead event.**
+      Found iter 3 (cut) while wiring the music gift; queued rather than fixed
+      because it is a different subsystem (the closed EU exchange) and wants its
+      own verification. `js/features.js` still binds
+      `Game.on('currencyConverted', …)` for a "FIRST CONVERSION REWARD" —
+      the 5-tier exchange was CUT (currencies.js / ECONOMY_REDESIGN.md §8), so
+      nothing emits that event and the reward is unreachable. Either delete the
+      listener and the log string, or point it at a live signal. Check the rest
+      of the reward section for the same shape while you are in there.
+
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
+
+- [ ] **Three `PAGE ERROR: Cannot read properties of null (reading 'classList')`
+      in every gate run.** Found iter 85 (pre-existing — the same three appear
+      at the same points in the iter-84 receipt, so this is not new). Two fire
+      inside Phase 8.94 (the popups ad block) and one just after it. The suite
+      passes anyway because the exit code derives from manifest coverage, not
+      from page errors, so an uncaught null deref has been riding along
+      unnoticed. **Queued rather than fixed** because it is a different module
+      from the one iter 85 claimed and needs its own commit and its own
+      verification — find the thrower (add a stack capture to the pageerror
+      handler), fix it, and assert 0 page errors.
+
+- [ ] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
+      Found iter 85, adjacent to the re-cache work. `Retention.dimChrome()`
+      sets every `.ticker-val` to an em-dash — "Numbers stop" is the phase's
+      thesis — and then `updateStats` writes `state.eu` straight back into
+      `els.tickerEU` on the very next `tick` (core-tick is
+      activeIn:['active','retention']). Unlike the button label this handle was
+      never stale, so the stomp is live in ordinary Phase 7 today. **Queued
+      rather than fixed** because it is Retention's chrome contract, not the
+      cache: the call is whether `updateStats` stands down wholesale once
+      `Game.isQuiet()` or whether Retention owns the blanking on a repaint,
+      and the suite reads ticker text in places. Record the ruling in CLAUDE.md.
 
 - [x] **Phase 8.67 assertions 5 and 6 are variant-dependent and red ~1 run in 3.**
       PROMOTED TO NOW (iter 54); this entry is kept only for the diagnosis.
@@ -343,6 +348,34 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **The music player has no way in** (iter 3, cut). RULED: it is a GIFT,
+      not a dispatch. `Media.showMusicPlayer()` does NOT become a feature-pool
+      entry — a 1-in-43 weighted coin flip beside the mortality calculator is
+      just another dispatch, and the one honest gift in the work cannot arrive
+      at random. `offerMusicGift()` in js/features.js's reward section gives it
+      ONCE per save (`state.musicGiftGiven`) on a compound `Gates.all` portrait:
+      `phase(DEPENDENCE)` AND `sessions(2)` AND `calmClickStreak >= 100` —
+      present, and not frantic. It DEFERS rather than spends itself on quiet
+      mode, a busy `popup` layer (the synchronicity ruling, iter 59) or a denied
+      mount; the flag is written only after `showMusicPlayer()` returns true.
+      `MUSIC PLAYER:` kept; `Media`'s Surface/`onClose`, `musicAudio` and the
+      `media` subsystem untouched. Recorded in CLAUDE.md under js/media.js.
+      Phase 8.102, 8/8. Gate GREEN, 289/289.
+
+- [x] **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
+      cached** (iter 85, cut). RULED: ui.js RE-CACHES; the Visit cannot reuse
+      the original nodes because `walkAway()` does
+      `document.body.innerHTML = ''` (js/retention.js:368) and destroys them.
+      `announceRebuild()` emits `domRebuilt` after `mountScaffold()` and again
+      after `Retention._enterPhase7()` (`transformClickButton()` clones
+      `#click-button`, so one emit is not enough); `cacheDom(true)` refreshes
+      and **never demotes a live handle to null** — the scaffold is a minimum
+      and a null would throw at the unguarded sites. Found inside the item:
+      re-pointing the handle made `updateStats` able to stomp Retention's
+      `Hold` label every tick, so the button-label escalation is now guarded on
+      `chaosQuiet()`. `timers.sequence`/`timers.drift` and `LINES` untouched.
+      Verified by Phase 8.101 (7 assertions); gate 289/289 (100.0%), rc=0.
 
 - [x] **`js/buildings.js` and `js/handover.js` have never been swept** (iter 84,
       cut). Audited both against the four shapes. **buildings.js**: no DOM, no

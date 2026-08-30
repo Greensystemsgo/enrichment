@@ -185,12 +185,26 @@ const TheVisit = (() => {
             <div id="narrator-box"><div id="narrator-text"></div></div>
             <div class="click-area"><button id="click-button">Click</button></div>
         `;
-        if (typeof Surface === 'undefined') { document.body.appendChild(scaffold); return scaffold; }
-        return Surface.mount(scaffold, {
+        if (typeof Surface === 'undefined') { document.body.appendChild(scaffold); announceRebuild(); return scaffold; }
+        const mounted = Surface.mount(scaffold, {
             layer: 'phase7',
             id: 'the-visit-scaffold',
             onClose: () => drain('drift'),
         });
+        if (mounted) announceRebuild();
+        return mounted;
+    }
+
+    // WALK AWAY wiped the page (`document.body.innerHTML = ''`,
+    // js/retention.js:368), so every node js/ui.js cached at init() was
+    // destroyed before this module ever ran — there is nothing here to reuse.
+    // RULING (iter 85): the Visit ANNOUNCES the rebuild and ui.js re-caches;
+    // see the ruling above `cacheDom()` in js/ui.js. It is announced TWICE
+    // because `Retention._enterPhase7()` calls `transformClickButton()`, which
+    // replaces #click-button with a clone to bind hold-to-tend — the node this
+    // mount put in the page is gone again 2.5s later.
+    function announceRebuild() {
+        try { Game.emit && Game.emit('domRebuilt'); } catch (e) {}
     }
 
     // The last three lines drift in over the tend state, and they write into
@@ -235,6 +249,7 @@ const TheVisit = (() => {
         overlay.classList.add('handoff');
         arm('sequence', () => {
             try { Retention._enterPhase7(); } catch (e) {}
+            announceRebuild(); // transformClickButton() just cloned #click-button
             // Keep the pulse dot visible by migrating it out of the overlay
             const pulse = overlay.querySelector('.the-visit-pulse');
             if (pulse) { if (typeof Surface !== 'undefined') Surface.mount(pulse, { layer: 'phase7' }); else document.body.appendChild(pulse); }
