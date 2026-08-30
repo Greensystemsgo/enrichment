@@ -1680,3 +1680,44 @@ overlays by class first, and that bypass is exactly why `closeLive()` reads the 
 (3) The `trade refreshes the renamed id` assertion passed again — four greens after
 three reds; the BACKLOG item stands as intermittent.
 **Result:** DONE
+
+## 42 — 2026-08-29 — cut — Audit js/archive.js: the export ceremony is off the Surface contract
+**Did:** Refilled NOW from 3 to 4 (audit `js/popups.js` — the six fact modals:
+guarded mount ignored, and the national-debt `setInterval` is cleared only by the
+acknowledge handler), then took the claimed item. All three marks fixed in the
+house shape: (1) `showArchive()` ignored the mount result and had already bumped
+`stats.exportsRequested`, logged `ARCHIVE EXPORT REQUESTED:`, emitted
+`archiveExported` and then queued a narrator line thanking the player for
+exercising their rights — all five now sit BELOW the mount and it returns `false`
+before any of them, `true` on a live open; (2) the reopen path (`existing.remove()`
+by global id) and EXPORT COMPLETE (a bare `overlay.remove()` inside a 400ms
+`setTimeout`) both orphaned the Surface registration for `prune()` — every exit is
+`Surface.unmount` after the fade, through a `closeLive()` that reads the DOM;
+(3) the fade timer was owned by nobody — one module-level record cancelled through
+Surface's `onClose`, doubling as the one-dismissal latch (three clicks used to log
+`ARCHIVE:` three times and stack three teardowns; now one).
+**RULING recorded in QUEUE.md and CLAUDE.md:** no Lifecycle subsystem. The ceremony
+owns no other timer, and the CAPTURE side (focus/input/blur listeners + the 5s
+detached sweep) is mode-independent by design — the Archive must keep recording in
+retention and terminal, which is what Phase 7's confessions quote.
+**Verified:** `ENRICHMENT_TEST_PORT=8122 .coldframe/verify` — GREEN in 249s.
+Invariants "All promises intact."; new Phase 8.62 block **7 passed / 0 failed**; the
+existing Archive Live ceremony block still green (overlay, 6 stat cards, ledger,
+gut punch, `exported` flag, `exportsRequested++`); playthrough OVERALL 288/288
+(100.0%), `grep -c '[FAIL]'` = **0** over the whole gate-41 log, exit 0. Manifest
+ceiling unchanged at 288 — new log label `CEREMONY CONTRACT TEST`, all 7 assertion
+names checked programmatically against all 175 manifest `pattern:` values (0
+collisions).
+**Result:** DONE
+**Next:** (1) **The queue entry was wrong about the manifest**: `ARCHIVE EXPORT
+REQUESTED:` and `ARCHIVE:` are NOT manifest rows — `grep ARCHIVE test-playthrough.js`
+returned nothing before this iteration. Moved verbatim regardless, and the
+correction is recorded in the DONE entry. Future refills should verify a
+"manifest row" claim with a grep rather than inheriting it.
+(2) `Archive._fadePending()` / `_closeLive` follow the house convention
+(`Cohort._rerunPending`, `Leaderboard._fadePending`, `MiniGames._loopRunning`); the
+remaining audits (browser-audit, chaos, popups) all have unowned fades and can reuse
+the pair verbatim. The Archive block has no exact-`Object.keys` assertion, so adding
+the two hooks broke nothing — unlike leaderboard (see iter 40).
+(3) The `trade refreshes the renamed id` assertion passed again — five greens after
+three reds; the BACKLOG item stands as intermittent.

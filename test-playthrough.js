@@ -12216,6 +12216,186 @@ async function main() {
     for (const r of mgContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.62: the export ceremony is on the Surface contract ──
+    // showArchive() logged `ARCHIVE EXPORT REQUESTED:`, bumped the export tally,
+    // emitted `archiveExported` and queued a narrator line thanking the player
+    // for exercising their rights EIGHTY lines above the mount — so a mount
+    // denied by the terminal suppressor announced a GDPR export that produced no
+    // overlay. Its reopen path `.remove()`d the old node by global id and CLOSE
+    // tore the node out with a bare overlay.remove() inside a 400ms setTimeout,
+    // both orphaning the Surface registration for prune(); the fade was owned by
+    // nobody, so an evicted ceremony's teardown outlived it.
+    console.log('\n  Phase 8.62: archive ceremony surface contract...');
+    const archContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        let emits = 0;
+        const countEmit = () => { emits++; };
+        Game.on('archiveExported', countEmit);
+        Surface.setExclusiveLayers([]);
+
+        const sweep = () => {
+            Archive._closeLive();
+            const n = document.getElementById('archive-overlay');
+            if (n) { try { Surface.unmount(n); } catch (e) {} if (n.isConnected) n.remove(); }
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live ceremony mounts, registers, reports true, speaks and counts.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const wasCount = ((Game.getState().archive || {}).stats || {}).exportsRequested || 0;
+                const ret = Archive.showArchive();
+                const node = document.getElementById('archive-overlay');
+                const said = logged.some(l => l.includes('EXPORT REQUESTED:'));
+                const nowCount = ((Game.getState().archive || {}).stats || {}).exportsRequested || 0;
+                if (ret === true && node && registered(node) && said && nowCount === wasCount + 1) {
+                    pass('a live ceremony mounts, registers and counts the request');
+                } else {
+                    fail('a live ceremony mounts, registers and counts the request',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said} count=${wasCount}->${nowCount}`);
+                }
+                sweep();
+            } catch (e) { fail('a live ceremony mounts, registers and counts the request', e.message); }
+
+            // 2. A reopen deregisters the outgoing node instead of orphaning it.
+            try {
+                sweep();
+                Archive.showArchive();
+                const first = document.getElementById('archive-overlay');
+                Archive.showArchive();
+                const second = document.getElementById('archive-overlay');
+                if (first !== second && !registered(first) && !first.isConnected && registered(second)) {
+                    pass('a reopen deregisters the outgoing ceremony');
+                } else {
+                    fail('a reopen deregisters the outgoing ceremony',
+                        `same=${first === second} oldReg=${registered(first)} oldConn=${first.isConnected} newReg=${registered(second)}`);
+                }
+                sweep();
+            } catch (e) { fail('a reopen deregisters the outgoing ceremony', e.message); }
+
+            // 3. EXPORT COMPLETE leaves through Surface, not a bare .remove().
+            try {
+                sweep();
+                Archive.showArchive();
+                const node = document.getElementById('archive-overlay');
+                node.querySelector('#archive-export-btn').click();
+                await sleep(520);
+                if (!registered(node) && !node.isConnected) {
+                    pass('dismissing the export deregisters the window');
+                } else {
+                    fail('dismissing the export deregisters the window',
+                        `registered=${registered(node)} connected=${node.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('dismissing the export deregisters the window', e.message); }
+
+            // 4. The pending fade dies with its window.
+            try {
+                sweep();
+                Archive.showArchive();
+                const node = document.getElementById('archive-overlay');
+                node.querySelector('#archive-export-btn').click();
+                if (!Archive._fadePending()) throw new Error('no fade was pending to cancel');
+                Surface.unmount(node);
+                const still = Archive._fadePending();
+                await sleep(520);
+                if (!still && !node.isConnected) pass('an evicted ceremony cancels its pending fade');
+                else fail('an evicted ceremony cancels its pending fade', `pending=${still} conn=${node.isConnected}`);
+                sweep();
+            } catch (e) { fail('an evicted ceremony cancels its pending fade', e.message); }
+
+            // 5. Three dismiss clicks stack one fade, not three.
+            try {
+                sweep();
+                Archive.showArchive();
+                const node = document.getElementById('archive-overlay');
+                const btn = node.querySelector('#archive-export-btn');
+                logged = [];
+                btn.click();
+                const first = Archive._fadePending();
+                btn.click();
+                btn.click();
+                const dismissals = logged.filter(l => l.includes('Subject dismissed the export')).length;
+                await sleep(520);
+                const gone = !node.isConnected && !registered(node) && !Archive._fadePending();
+                if (first === true && gone && dismissals === 1) pass('three dismiss clicks stack one fade');
+                else fail('three dismiss clicks stack one fade',
+                    `pending=${first} conn=${node.isConnected} reg=${registered(node)} logs=${dismissals}`);
+                sweep();
+            } catch (e) { fail('three dismiss clicks stack one fade', e.message); }
+
+            // 6. Nothing is exported onto the tombstone: no node, no log, no line.
+            try {
+                goTerminal();
+                sweep();
+                logged = [];
+                const ret = Archive.showArchive();
+                const node = document.getElementById('archive-overlay');
+                const said = logged.some(l => l.includes('EXPORT REQUESTED:'));
+                if (ret === false && !node && !said) {
+                    pass('a denied ceremony says nothing at all');
+                } else {
+                    fail('a denied ceremony says nothing at all', `ret=${ret} node=${!!node} logged=${said}`);
+                }
+            } catch (e) { fail('a denied ceremony says nothing at all', e.message); }
+
+            // 7. A denied ceremony neither counts the request nor emits.
+            try {
+                sweep();
+                const wasCount = ((Game.getState().archive || {}).stats || {}).exportsRequested || 0;
+                emits = 0;
+                const ret = Archive.showArchive();
+                const nowCount = ((Game.getState().archive || {}).stats || {}).exportsRequested || 0;
+                if (ret === false && nowCount === wasCount && emits === 0) {
+                    pass('a denied ceremony does not count the request');
+                } else {
+                    fail('a denied ceremony does not count the request',
+                        `ret=${ret} count=${wasCount}->${nowCount} emits=${emits}`);
+                }
+            } catch (e) { fail('a denied ceremony does not count the request', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            if (Game.off) Game.off('archiveExported', countEmit);
+            Surface.setExclusiveLayers(savedExclusive);
+            goActive();
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`CEREMONY CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Archive ceremony contract tests: ${archContractResults.filter(r => r.ok).length} passed, ${archContractResults.filter(r => !r.ok).length} failed out of ${archContractResults.length}`);
+    for (const r of archContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

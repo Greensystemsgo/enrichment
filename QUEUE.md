@@ -11,22 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] (iter 42) **Audit `js/archive.js` — the export ceremony is off the Surface contract.**
-      Refill (iter 40 — NOW was down to 3), from REVIEW.md §6 housekeeping and
-      the shape gacha/battlepass/cohort/leaderboard share. 535 ln; the capture
-      side has been audited, the CEREMONY never has. (a) `:374` is the
-      `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that carries
-      on regardless — and `ARCHIVE EXPORT REQUESTED:` is logged at `:292`, more
-      than eighty lines ABOVE the mount, so a denied mount in terminal announces
-      the GDPR export onto the tombstone and then queues a narrator line at
-      `:389` thanking the player for exercising their rights; (b) `:382` tears
-      the overlay out with a bare `overlay.remove()` inside a 400ms
-      `setTimeout`, orphaning the Surface registration for `prune()`, and the
-      fade timer is owned by nobody; (c) `:299`'s reopen path reaches for the
-      old node by global id and `.remove()`s it rather than deregistering it.
-      Fix in the established shape and add a Phase 8.x block.
-      `ARCHIVE EXPORT REQUESTED:` and `ARCHIVE:` are manifest rows — verbatim.
-
 - [ ] **Audit `js/browser-audit.js` — the pentest report is off the Surface
       contract.** Refill (iter 39 — NOW was down to 3), from REVIEW.md §6
       housekeeping and the shape gacha/battlepass/cohort share. 313 ln, audited
@@ -155,6 +139,21 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Audit `js/archive.js` — the export ceremony is off the Surface contract.**
+      DONE iter 42. All three marks fixed in the established shape: the ceremony
+      returns `false` and says nothing at all on a denied mount (no listener, no
+      export tally, no `ARCHIVE EXPORT REQUESTED:`, no `archiveExported` emit,
+      no narrator line — all five ran above the mount); every exit is
+      `Surface.unmount` after an owned 400ms fade, cancelled through `onClose`,
+      which doubles as the one-dismissal latch; the reopen path leaves through
+      `closeLive()`. **RULING: no Lifecycle subsystem** — the ceremony owns no
+      other timer, and the capture side (focus/input/blur + the 5s sweep) must
+      keep recording in retention and terminal, so gating the module would be
+      wrong. **Correction to this entry:** `ARCHIVE EXPORT REQUESTED:` and
+      `ARCHIVE:` are NOT manifest rows — the suite matches neither (grep for
+      `ARCHIVE` over test-playthrough.js returns nothing outside the new block).
+      Moved verbatim anyway. Phase 8.62, 7/7.
 
 - [x] **The three minigame overlays are on the Surface contract** (iter 41,
       cut). All three marks in `js/minigames.js` fixed: `launchRandom`/
