@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`js/features.js` pays the streak reward by direct live-object mutation.**
+- [~] **`js/features.js` pays the streak reward by direct live-object mutation.** (iter 61)
       Refill (iter 58 — NOW was down to 3). Same house-rule class as the
       `js/mechanics.js` item above but a different module, so it needs its own
       commit and its own gate run. `init()`'s `streakMilestone` handler does
@@ -56,6 +56,22 @@ The panel's rulings stand on their own authority. A human is not gating these.
       fire time, and check the shop actually repaints. Do not touch the death
       causes, the comment pools or the `collectibleBought`/`collectibleDied`
       event names.
+
+- [ ] **`js/mechanics.js` `purchaseUpgrade` applies all 18 upgrade effects by
+      direct live-object mutation.** Refill (iter 61 — NOW was down to 3), from
+      JOURNAL iter 60 follow-up (1). Fourth module-path of the same house-rule
+      class, and it needs its own commit and its own gate run. `purchaseUpgrade`
+      does `const state = Game.getState(); upgrade.effect(state); Game.save();`
+      — every one of the 18 `effect(state)` bodies writes onto the object
+      `getState()` hands back, so nothing emits `stateChange` and the HUD, the
+      upgrade shop and the owned list show the old numbers until the next master
+      tick. It is a PLAYER-ACTION path, not a timer, so the stale paint is
+      visible the moment you click BUY. **The fix is ONE `setState` at the end of
+      `purchaseUpgrade` over a patch the effects fill — not eighteen rewrites**;
+      the iter-56 ruling fenced the effect FLAGS off and that stands (do not
+      touch `EFFECT_CHAINS`, `clearEffectTimer` or the flag names). The spend
+      side must stay on the one spend path. Verify the shop repaints on the
+      click, not on the tick.
 
 ## BACKLOG — new work, after the cutting
 
