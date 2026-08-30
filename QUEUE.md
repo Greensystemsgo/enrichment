@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/archive.js` — the export ceremony is off the Surface contract.**
+- [~] (iter 42) **Audit `js/archive.js` — the export ceremony is off the Surface contract.**
       Refill (iter 40 — NOW was down to 3), from REVIEW.md §6 housekeeping and
       the shape gacha/battlepass/cohort/leaderboard share. 535 ln; the capture
       side has been audited, the CEREMONY never has. (a) `:374` is the
@@ -58,6 +58,26 @@ The panel's rulings stand on their own authority. A human is not gating these.
       keeps counting down and logs `CHAOS EVENT ENDED:` against a detached node.
       Fix in the established shape and add a Phase 8.x block. `CHAOS EVENT:` and
       `CHAOS EVENT ENDED:` are manifest rows — verbatim.
+
+- [ ] **Audit `js/popups.js` — the six fact modals are off the Surface contract.**
+      Refill (iter 42 — NOW was down to 3), from REVIEW.md §6 housekeeping and
+      the shape gacha/battlepass/cohort/leaderboard/minigames share. 1,070 ln;
+      the popup AD path was already put on the contract (`:275` reads the mount
+      result and bails), but `renderCategoryModal` never was. (a) `:954` is the
+      `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that carries
+      on regardless — so a denied mount in terminal still starts the debt ticker,
+      wires the acknowledge listener, logs `<CATEGORY> FACT:` at `:975` and can
+      go on to log `FACT ACKNOWLEDGED (#n):` and pay an EU bonus against the
+      tombstone; (b) `:931`'s reopen path (`factModalEl.remove()`) and `:989`'s
+      bare `thisModal.remove()` inside a 300ms `setTimeout` both orphan the
+      Surface registration for `prune()`, and the fade timer is owned by nobody;
+      (c) **the national-debt `setInterval` at `:942` is cleared ONLY by the
+      acknowledge handler** — a modal evicted off the exclusive `popup` layer
+      keeps incrementing the debt five times a second into a detached node for
+      the rest of the page's life; (d) the wholesome bonus at `:1005` is
+      `state.eu += bonus` on the live object, not `Game.setState`. Fix in the
+      established shape and add a Phase 8.x block. The six `… FACT:` labels and
+      `FACT ACKNOWLEDGED` are manifest rows — verbatim.
 
 ## BACKLOG — new work, after the cutting
 
