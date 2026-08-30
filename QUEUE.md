@@ -55,6 +55,24 @@ The panel's rulings stand on their own authority. A human is not gating these.
       check**; both are catching a real eviction, and the gate is exit 0 either
       way because the exit code derives from manifest coverage.
 
+- [ ] **`js/mechanics.js` pays and bills by direct live-object mutation.** Refill
+      (iter 57 — NOW was down to 3), from JOURNAL iter 56 follow-up (2), which
+      recorded it deliberately unfixed so a lifecycle change would not become an
+      economy change. The wu wei tick writes `state.eu` / `state.lifetimeEU` and
+      the Temporal Liquidation tick writes `state.yearsLiquidated` straight onto
+      the object `Game.getState()` hands back, then leans on the serializer to
+      persist it — the house rule everywhere else in the work is `Game.setState`,
+      **read at fire time**, precisely because a value captured before a timer
+      fires rolls back whatever the passive workforce earned in between (the
+      taxes.js / Protocol Plus / slider-challenge shape). Both chains now run
+      under the `mechanics-effects` subsystem, so the windows are bounded, but a
+      snapshot payout is still a snapshot payout. Route both through
+      `Game.setState`, re-reading the live balance in the tick, and check the HUD
+      actually moves (a direct write leaves the display stale until the next
+      tick, which is how the traps.js ration bug read). **Do not touch the effect
+      flags, the chain table or `clearEffectTimer`** — that ground was settled in
+      iter 56.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
