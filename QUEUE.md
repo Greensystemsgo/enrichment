@@ -82,6 +82,31 @@ The panel's rulings stand on their own authority. A human is not gating these.
       REWARD:`, `CLICK MILESTONE:`, `CALM CLICKING REWARD:` and
       `NOTIFICATION DOTS:` are manifest-adjacent and move verbatim.
 
+- [ ] **The Visit's eighteen-second sequence has no owner, and its last three
+      lines stomp the confessions.** Refill (iter 71 — NOW was down to 3).
+      `js/the-visit.js` holds 11 timers, **zero** Lifecycle subsystems and
+      **zero** mode guards — it was written as a one-shot cinematic and never
+      swept. `replay()` (`js/the-visit.js:87`) arms a 3s tombstone fade, three
+      line timeouts at 5.8s/8.8s/11.8s, a pulse at 14.8s and
+      `enterTendState` at 18.8s, none of them held in a handle, so nothing can
+      stand the sequence down once it starts. Worse, `enterTendState`
+      (`js/the-visit.js:162`) arms three more at 4s/10s/16s that write
+      `narrator.textContent = line` **into `#narrator-text`** — the same node
+      `js/retention.js:148` writes its confessions into — so the Visit's closing
+      lines overwrite a live confession sixteen seconds after the handoff, and
+      the node they captured (`document.getElementById` at handoff time) may be
+      gone. The Surface seam is the carry-on-regardless shape: `replay()` logs
+      `PHASE 7.5: The Visit` **above** the mount and discards what
+      `Surface.mount` returns, and the handoff exits with a bare
+      `overlay.remove()` that orphans the registration for `prune()`. Give the
+      module ONE record that owns every pending timer, cancelled through
+      Surface's `onClose`, each body re-checking `isConnected` (or the live
+      `#narrator-text`) at fire time, and make the exit `Surface.unmount`.
+      **Do not touch `LINES`, `sealChoices()`, `watchForChoices()` or the
+      `theVisitCompleted`/`phase7Choice` writes** — Phase 8.2 of the suite
+      asserts the line content and the sealed-door contract, and REVIEW.md §4
+      binds the door.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
