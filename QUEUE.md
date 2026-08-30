@@ -11,23 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`Surface.prune()` swallows `onClose`.** Promoted from BACKLOG
-      (iter 36 refill — NOW was down to 3). Found iter 6. `prune()` deletes a
-      detached/de-activated node from the registry without firing its `onClose`
-      hook, so every window that keeps external state (a flag, a timer, an
-      interval) leaks it whenever the node leaves the DOM by any path other than
-      `Surface.unmount()`/`close()`. Since iter 6 the mount sites have grown a
-      lot of `onClose` hooks — the media music stop, the slider countdown, the
-      subscription meter, the save-export chain, the traps despawn — and every
-      one of them is exactly the state this drops. Fix: fire `onClose` from
-      `prune()` (and from `clearExcept`/`closeAll` if they bypass it), and make
-      the hooks idempotent, since `onClose` may now fire twice for the same
-      window (unmount-then-prune). Audit every registered `onClose` for
-      double-fire safety before flipping it — that is the bulk of the work and
-      it is why this is its own commit. Add a Phase 8.x assertion that a node
-      removed with a bare `.remove()` followed by `Surface.prune()` runs its
-      `onClose` exactly once, then verify.
-
 - [ ] **Audit `js/gacha.js` — the wheel is off the Surface contract.**
       Refill (iter 37 — NOW was down to 3), from REVIEW.md §6 housekeeping and
       the shape the features.js splits kept finding. 341 ln, never audited by
@@ -70,12 +53,9 @@ The panel's rulings stand on their own authority. A human is not gating these.
       signature per claim. `BATTLE PASS` log strings are manifest rows — move them
       verbatim. Add a Phase 8.x block and verify.
 
-## BACKLOG — new work, after the cutting
-
-Ordered by how much each says that nothing else already says (REVIEW.md §5).
-
-- [ ] **`createPageOverlay` ignores what `Surface.mount` returns.** Found
-      iter 34 inside the Settings-page split. The shared page-chrome helper in
+- [ ] **`createPageOverlay` ignores what `Surface.mount` returns.** Promoted
+      from BACKLOG (iter 35 refill — NOW was down to 3). Found iter 34 inside
+      the Settings-page split. The shared page-chrome helper in
       `js/pages.js` hands back the overlay node unconditionally, so a mount
       denied by the terminal suppressor still reaches the caller as if it were
       live. `js/settings-page.js` works around it by reading
@@ -87,6 +67,10 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       checked. **Queued rather than fixed** because it is ten pages and their
       manifest rows in one commit, which would have blown the split it was
       found in.
+
+## BACKLOG — new work, after the cutting
+
+Ordered by how much each says that nothing else already says (REVIEW.md §5).
 
 - [ ] **The Digest** — submitted text cited the way a paper cites a corpus:
       tokenised on screen, ugly splits, then a narrator sentence that is your
@@ -139,6 +123,21 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`Surface.prune()` fires `onClose`** (iter 35, cut). `prune()` deleted a
+      detached/de-activated entry from the registry in silence, stranding the one
+      handle each window has on state outside its node — the media music stop, the
+      slider countdown, the subscription meter, the save-export chain, the traps
+      despawn, the forced break's lock on the click button. It condemns, deletes,
+      then fires. **The double-fire the item feared was already impossible and now
+      is by contract:** `close()` deleted the entry before running the hook, so a
+      prune after an unmount finds nothing — that ordering is now shared by both
+      paths through one `release()` and stated in the header. All 24 registered
+      hooks audited for idempotence and for being fired at an ALREADY-DETACHED
+      node; every one was safe (guarded `clearTimeout`, `hold()`'s at-most-once
+      release, `parentNode` checks, `released` latches). Three comments in
+      js/plugin-popup.js, js/chatbot.js and js/stock-market.js that documented the
+      old behaviour were corrected. Phase 8.55, 6 assertions.
 
 - [x] (iter 34) **Split `js/pages.js` — extracted the Settings page.**
       `js/pages.js` 1,900 -> 1,621 ln; `showSettingsPage`,

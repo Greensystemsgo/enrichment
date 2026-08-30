@@ -16,7 +16,11 @@
 //   • id replacement (re-opening 'fomo' closes the old 'fomo')
 //   • clearExcept() / closeAll() for clean state transitions
 //   • self-pruning: nodes removed via plain .remove() are reaped from
-//     the registry automatically
+//     the registry automatically — and reaping RUNS THEIR onClose, so a
+//     window torn down behind Surface's back still gets to clear the
+//     timers, intervals, listeners and locks it owns outside its node.
+//     Every onClose fires at most once: the entry is deleted before the
+//     hook runs, on every path.
 //
 // Two ways in:
 //   • mount(node, opts)  — for DYNAMIC nodes you just created. Appends
@@ -72,10 +76,29 @@ const Surface = (() => {
         return false;
     }
 
+    // Fire a window's onClose exactly once. The registry entry is deleted
+    // BEFORE the hook runs, everywhere, so a hook that unmounts its own node
+    // cannot recurse and no later prune() can fire it a second time.
+    function release(node, meta) {
+        if (!meta || typeof meta.onClose !== 'function') return;
+        try { meta.onClose(node); } catch (e) {}
+    }
+
+    // A window's onClose is its ONLY handle on state that lives outside its
+    // node — a timer, an interval, a rAF, a document listener, a lock. Dropping
+    // a dead entry silently used to strand every one of those whenever the node
+    // left the DOM by a path that bypassed Surface (a bare `.remove()`, an
+    // innerHTML wipe, a page teardown). So prune() closes; it does not just
+    // forget. Condemn first, delete all, THEN fire: a hook may mount or close
+    // other windows, and it must not meet an entry this sweep already took.
     function prune() {
-        for (const [node, meta] of [...registry]) {
-            if (isDead(node, meta)) registry.delete(node);
+        let dead = null;
+        for (const [node, meta] of registry) {
+            if (isDead(node, meta)) (dead || (dead = [])).push([node, meta]);
         }
+        if (!dead) return;
+        for (const [node] of dead) registry.delete(node);
+        for (const [node, meta] of dead) release(node, meta);
     }
 
     function byId(id) {
@@ -93,9 +116,7 @@ const Surface = (() => {
         if (!node) return;
         const meta = registry.get(node);
         registry.delete(node);
-        if (meta && typeof meta.onClose === 'function') {
-            try { meta.onClose(node); } catch (e) {}
-        }
+        release(node, meta);
         if (meta && meta.mode === 'toggle') {
             node.classList.remove(meta.activeClass);
         } else if (node.parentNode) {

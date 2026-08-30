@@ -10926,6 +10926,202 @@ async function main() {
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════
+    // PHASE 8.55: prune() closes, it does not just forget
+    // ════════════════════════════════════════════════════════
+    // A window's onClose is its only handle on state that lives outside its
+    // node — a timer, an interval, a document listener, the forced break's
+    // lock on the click button. prune() used to delete a dead entry from the
+    // registry in silence, so every one of those leaked whenever the node left
+    // the DOM by a path that bypassed Surface. It fires the hook now, exactly
+    // once, on every path.
+    console.log('\n  Phase 8.55: Surface reap contract...');
+    const reapResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        // Probe windows go on 'ambient', which coexists by design — mounting
+        // one must not evict another, or the counts measure exclusivity.
+        const probe = (calls, tag) => {
+            const node = document.createElement('div');
+            node.setAttribute('data-reap-probe', tag);
+            node.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;';
+            const mounted = Surface.mount(node, {
+                layer: 'ambient',
+                onClose: () => { calls.n++; },
+            });
+            return mounted ? node : null;
+        };
+
+        // The suppressor denies every probe on a tombstone, and the feature
+        // dispatcher fires centred modals throughout a long assertion — which
+        // would evict the forced break off the exclusive popup layer and leave
+        // assertion 6 measuring the wrong teardown. Both are restored below.
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        Surface.setExclusiveLayers([]);
+        Game.setState({ phase7Choice: null, phase7Triggered: false });
+        if (Game.refreshMode) Game.refreshMode();
+
+        try {
+            // 1. Bare .remove() then prune() runs onClose exactly once — and a
+            //    second sweep does not run it again.
+            try {
+                const calls = { n: 0 };
+                const node = probe(calls, 'bare');
+                if (!node) throw new Error('probe mount denied');
+                node.remove();
+                const during = calls.n;
+                Surface._prune();
+                const after = calls.n;
+                Surface._prune();
+                const twice = calls.n;
+                if (during === 0 && after === 1 && twice === 1) {
+                    pass('a node torn out behind Surface is closed once by the reap');
+                } else {
+                    fail('a node torn out behind Surface is closed once by the reap',
+                        `beforeReap=${during} afterReap=${after} afterSecondReap=${twice}`);
+                }
+            } catch (e) { fail('a node torn out behind Surface is closed once by the reap', e.message); }
+
+            // 2. unmount() then prune() must not fire the hook twice — the
+            //    registry entry is deleted before the hook runs, everywhere.
+            try {
+                const calls = { n: 0 };
+                const node = probe(calls, 'unmount');
+                if (!node) throw new Error('probe mount denied');
+                Surface.unmount(node);
+                const afterUnmount = calls.n;
+                Surface._prune();
+                const afterReap = calls.n;
+                if (afterUnmount === 1 && afterReap === 1) {
+                    pass('unmounting and then reaping does not close a window twice');
+                } else {
+                    fail('unmounting and then reaping does not close a window twice',
+                        `afterUnmount=${afterUnmount} afterReap=${afterReap}`);
+                }
+            } catch (e) { fail('unmounting and then reaping does not close a window twice', e.message); }
+
+            // 3. The reap is not only reachable through _prune(): every counting
+            //    and arbitration entry point sweeps, and each must close.
+            try {
+                const calls = { n: 0 };
+                const node = probe(calls, 'count');
+                if (!node) throw new Error('probe mount denied');
+                node.remove();
+                Surface.count();
+                if (calls.n === 1) {
+                    pass('a reap reached through count() still closes the window');
+                } else {
+                    fail('a reap reached through count() still closes the window', `calls=${calls.n}`);
+                }
+            } catch (e) { fail('a reap reached through count() still closes the window', e.message); }
+
+            // 4. A hook that throws must not strand the rest of the sweep.
+            try {
+                const calls = { n: 0 };
+                const bad = document.createElement('div');
+                bad.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;';
+                const badMounted = Surface.mount(bad, {
+                    layer: 'ambient',
+                    onClose: () => { throw new Error('probe hook failure'); },
+                });
+                const good = probe(calls, 'after-throw');
+                if (!badMounted || !good) throw new Error('probe mount denied');
+                bad.remove();
+                good.remove();
+                Surface._prune();
+                const registryClean = !Surface._registry.has(bad) && !Surface._registry.has(good);
+                if (calls.n === 1 && registryClean) {
+                    pass('a hook that throws does not strand the rest of the sweep');
+                } else {
+                    fail('a hook that throws does not strand the rest of the sweep',
+                        `calls=${calls.n} registryClean=${registryClean}`);
+                }
+            } catch (e) { fail('a hook that throws does not strand the rest of the sweep', e.message); }
+
+            // 5. A hook that mounts another window mid-sweep is safe: the entry
+            //    it was condemned from is already gone, so the nested register()
+            //    -> prune() cannot meet it, and the new window survives.
+            try {
+                const reentrant = document.createElement('div');
+                reentrant.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;';
+                let spawned = null;
+                const mounted = Surface.mount(reentrant, {
+                    layer: 'ambient',
+                    onClose: () => {
+                        spawned = document.createElement('div');
+                        spawned.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;';
+                        Surface.mount(spawned, { layer: 'ambient' });
+                    },
+                });
+                if (!mounted) throw new Error('probe mount denied');
+                reentrant.remove();
+                Surface._prune();
+                const ok = !!spawned && Surface._registry.has(spawned) && !Surface._registry.has(reentrant);
+                if (spawned) Surface.unmount(spawned);
+                if (ok) {
+                    pass('a hook may open a window while the reap is running');
+                } else {
+                    fail('a hook may open a window while the reap is running', `spawned=${!!spawned}`);
+                }
+            } catch (e) { fail('a hook may open a window while the reap is running', e.message); }
+
+            // 6. The real thing the leak cost: the forced break's lock on the
+            //    click button. Its watchdog only looks every 500ms, so a release
+            //    inside 100ms of the reap can only have come from the hook.
+            try {
+                const btn = document.getElementById('click-button');
+                const origText = btn.textContent;
+                ForcedBreak.show();
+                await sleep(80);
+                const modal = document.getElementById('forced-break-modal');
+                if (!modal) throw new Error('no break modal');
+                const lockedText = btn.textContent;
+                const lockedEvents = btn.style.pointerEvents;
+                modal.remove();
+                Surface._prune();
+                await sleep(60);
+                const freed = btn.style.pointerEvents === '' && btn.textContent !== '🔒 LOCKED';
+                if (lockedText === '🔒 LOCKED' && lockedEvents === 'none' && freed) {
+                    pass('reaping a forced break gives the click button back');
+                } else {
+                    fail('reaping a forced break gives the click button back',
+                        `lockedText=${lockedText} lockedEvents=${lockedEvents} freed=${freed}`);
+                }
+                if (btn.textContent === '🔒 LOCKED') {
+                    btn.textContent = origText;
+                    btn.style.pointerEvents = '';
+                    btn.style.opacity = '';
+                }
+            } catch (e) { fail('reaping a forced break gives the click button back', e.message); }
+
+        } finally {
+            Surface.setExclusiveLayers(savedExclusive);
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            for (const el of document.querySelectorAll('[data-reap-probe]')) {
+                try { Surface.unmount(el); } catch (e) {}
+                if (el.isConnected) el.remove();
+            }
+            const leftover = document.getElementById('forced-break-modal');
+            if (leftover) { try { Surface.unmount(leftover); } catch (e) {} if (leftover.isConnected) leftover.remove(); }
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`WINDOW REAP TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Surface reap tests: ${reapResults.filter(r => r.ok).length} passed, ${reapResults.filter(r => !r.ok).length} failed out of ${reapResults.length}`);
+    for (const r of reapResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
     console.log('\n  Phase 9: Reading Dossier...');

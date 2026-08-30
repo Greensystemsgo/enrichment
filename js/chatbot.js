@@ -99,10 +99,9 @@ const Chatbot = (() => {
 
     // The widget is its own "am I open?" record. It used to be a module-local
     // boolean checked BEFORE the DOM, which latched true forever if anything
-    // removed the node without running the close handler — Surface.prune() drops
-    // a detached node from the registry without firing onClose, and that was one
-    // stray teardown away from making customer service permanently unreachable.
-    // Ask the document instead; it cannot go stale.
+    // removed the node without running the close handler — and nothing here
+    // registers one, so no Surface teardown would ever have cleared it. Ask the
+    // document instead; it cannot go stale.
     function liveWidget() {
         const el = document.getElementById('chatbot-widget');
         return el && el.isConnected ? el : null;

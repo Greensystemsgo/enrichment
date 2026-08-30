@@ -41,10 +41,11 @@ const StockMarket = (() => {
     let priceUpdateInterval = null;
 
     // `stockMarketOpen` is a cache of "my overlay is on screen", and a cache can
-    // go stale: Surface.prune() drops a detached node from its registry WITHOUT
-    // firing onClose, so anything that tears the overlay out of the DOM behind
-    // Surface's back used to latch the flag true and kill the desk for the rest
-    // of the session. Release reads the DOM, which cannot lie.
+    // go stale: anything that tore the overlay out of the DOM behind Surface's
+    // back used to latch the flag true and kill the desk for the rest of the
+    // session, because prune() reaped the entry without firing onClose. It fires
+    // it now — but the DOM read below is still the thing that cannot lie, since
+    // the reap only happens the next time something sweeps.
     function releaseDesk() {
         stockMarketOpen = false;
         if (priceUpdateInterval) {

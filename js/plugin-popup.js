@@ -54,8 +54,9 @@ const PluginPopup = (() => {
     }
 
     // Shared teardown: fade, then deregister through Surface. Bare
-    // `node.remove()` leaves the registration behind for prune() to sweep,
-    // and prune() does not fire onClose.
+    // `node.remove()` leaves the registration behind for prune() to sweep;
+    // prune() does fire onClose now, but it fires it whenever something else
+    // happens to sweep, not when this window actually left.
     function dismiss(node) {
         if (!node) return;
         node.classList.remove('active');

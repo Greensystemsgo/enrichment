@@ -1400,3 +1400,42 @@ the suppressor and Surface deregistration assertions are unaffected by that.
 unconditionally, so the other **ten** pages paint into a detached node on a
 denied mount. Settings works around it locally with `isConnected`; the real fix
 is a `null` return plus ten audited bail-outs, which is its own commit.
+
+## 35 — 2026-08-29 — cut — `Surface.prune()` swallows `onClose`
+**Did:** Refilled NOW from 3 to 4 (promoted `createPageOverlay` ignores what
+`Surface.mount` returns), then took the claimed item. `prune()` now closes
+instead of forgetting: it condemns the dead entries, deletes them all, then
+fires their hooks — so a window torn out behind Surface's back (a bare
+`.remove()`, an innerHTML wipe, a page teardown) still clears the timer,
+interval, listener or lock it owns outside its node. Sweep order matters: a hook
+may mount or close other windows and must not meet an entry this sweep already
+took. **The double-fire the item was worried about was already impossible** —
+`close()` deleted the registry entry BEFORE running the hook, so an
+unmount-then-prune finds nothing; that ordering is now shared by both paths
+through one `release()` and written into the header as the contract. Audited all
+24 registered `onClose` hooks for two things — idempotence, and being fired at an
+ALREADY-DETACHED node — and every one was safe as written (guarded
+`clearTimeout`, `hold()`'s at-most-once release, `parentNode` checks,
+`released`/`fade` latches), so no call site needed changing. Three comments that
+documented the old behaviour (js/plugin-popup.js, js/chatbot.js,
+js/stock-market.js) were corrected; the two DOM-reads-not-flags rulings they
+justify still stand, because the reap only happens the next time something
+sweeps.
+**Verified:** `ENRICHMENT_TEST_PORT=8115 .coldframe/verify` — GREEN in 238s.
+Invariants "All promises intact."; new Phase 8.55 block **6 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0 over the whole run,
+exit 0. Manifest ceiling unchanged at 288 — new log label `WINDOW REAP TEST`, all
+6 assertion names checked programmatically against all 175 manifest `pattern:`
+values (0 collisions).
+**Result:** DONE
+**Next:** (1) **A hook fired by the reap sees a detached node** — that is the new
+rule for every future `onClose`. `if (node.isConnected) dismiss()` inside a hook
+is correct (it means "I already left"); DOM work that assumes connection is not.
+(2) `prune()` is called from `register()`, `count()`, `countLayer()` and
+`clearExcept()`, so hooks can now fire during any mount. Keep them to cleanup —
+a hook that narrates or logs would speak at an arbitrary moment. 8.55 asserts
+the reap is reachable through `count()` for exactly that reason.
+(3) `Surface.prune()` and `Surface._registry` are the two probes the suite uses
+to prove a teardown; assertion 6 uses the forced break because its 500ms watchdog
+is slower than the assertion, so a release inside 100ms can only have come from
+the hook. That trick generalises to any module with a watchdog.
