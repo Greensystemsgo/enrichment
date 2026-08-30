@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`js/pages.js` has fourteen timers, none of them owned by the page they
+- [~] (iter 77) **`js/pages.js` has fourteen timers, none of them owned by the page they
       paint into.** Refill (iter 74 — NOW was down to 3). Iter 38/58 swept the
       MOUNT seam and the logout crawl, but only the logout page ever got an
       `overlay._cleanup` record; the other chains are bare `setTimeout`s that
@@ -97,6 +97,34 @@ The panel's rulings stand on their own authority. A human is not gating these.
       table, any achievement `id`, the `ACHIEVEMENT UNLOCKED:` log string, the
       `achievementUnlocked` event payload or the single post-scan `setState`** —
       the manifest, every existing save and iter 3's re-entrancy fix bind them.
+
+- [ ] **The plugin popup installs nothing and owns nothing.** Refill (iter 77 —
+      NOW was down to 3). Iter 33 gave `js/plugin-popup.js` a `plugin-popup`
+      Lifecycle subsystem, but it owns exactly three handles — `revenueTimer`,
+      `nagTimer` and `rearmTimer` — and the file has **fourteen** timers. Six
+      are bare. (a) `showPluginPopup`'s INSTALL chain (`:556`/`:560`/`:563`) is
+      1500ms/3000ms of `btn.textContent` writes into a captured button, and the
+      3000ms body **queues a narrator line** and arms a further 2000ms
+      `dismiss(popup)`; the popup is `ambient`, so nothing sweeps it and nothing
+      cancels the chain — a popup dismissed by hand mid-install keeps writing
+      into a detached node and narrates the aftermath of an install the player
+      already walked away from, onto a tombstone if the mode flipped inside those
+      three seconds. `ambient` windows coexist by design, so this must be a
+      PER-NODE record (the browser-audit/transmissions shape), not a
+      module-level one. (b) the shared `dismiss()` fade (`:63`) is a handle-less
+      300ms `setTimeout`, so it is also the missing one-dismissal-per-popup latch:
+      three clicks stack three fades and three `Surface.unmount` calls.
+      (c) `armAdBlockShame`'s 60000ms `showAdBlockModal()` (`:419`) and 8000ms
+      narrator line (`:422`), the ad-block modal's own 60000ms `recheckAdBlocker()`
+      + narrator line (`:501`), and `detectAdBlocker`'s 15000ms thank-you (`:444`)
+      are all handle-less — a minute is long enough for WALK AWAY to land twice,
+      and every one of those bodies speaks. Put the four long chains under the
+      EXISTING `plugin-popup` subsystem's suspend, give the popup a per-node
+      record drained by Surface's `onClose`, re-check `isConnected` at fire time
+      and re-read the terminal guard before anything speaks. **Do not touch
+      `PLUGIN_POPUPS`/`getOSPlugins`, the `PLUGIN POPUP:`/`AD BLOCKER DETECTED:`/
+      `AD BLOCK NAG #`/`AD BLOCK:` log strings, the one-pending-`rearmTimer`
+      rule or the `_adBlocked` deny-list** — the manifest and iter 33 bind all four.
 
 ## BACKLOG — new work, after the cutting
 
