@@ -11,21 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] **`js/features.js` pays the streak reward by direct live-object mutation.** (iter 61)
-      Refill (iter 58 — NOW was down to 3). Same house-rule class as the
-      `js/mechanics.js` item above but a different module, so it needs its own
-      commit and its own gate run. `init()`'s `streakMilestone` handler does
-      `const s = Game.getState(); s.eu += bonus; s.lifetimeEU += bonus;` — no
-      `Game.setState`, no `stateChange`, so the HUD shows the old balance until
-      the next tick (the traps.js ration bug, verbatim) and the payout is a
-      snapshot write onto the object `getState()` hands back. Three more direct
-      writes in the same file: `notificationDotsActive` (line ~126) and the two
-      `calmClickStreak` writes (~1076, ~1082), which also keep a module-local
-      `calmStreak` counter beside the state key so the two can disagree after a
-      save restore. Route every one through `Game.setState`, **read at fire
-      time**, and check the HUD actually moves. Do not touch the reward content
-      or the `STREAK REWARD` / `CALM CLICKING REWARD` log strings.
-
 - [ ] **Sweep the suite for the stale-paint assertion shape.** Refill (iter 59 —
       NOW was down to 3), from JOURNAL iter 58 follow-up (1). Iter 58 proved the
       Phase 8.52 intermittent was never a product bug: the master tick is 1000ms,
@@ -195,6 +180,16 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`js/features.js` pays the streak reward by direct live-object mutation**
+      (iter 61, cut). The `streakContinue` handler's `s.eu += bonus` /
+      `s.lifetimeEU += bonus`, the `notificationDotsActive` write and both
+      `calmClickStreak` writes now go through `Game.setState`, read at fire
+      time. The module-local `calmStreak` mirror is DELETED — `state.calmClickStreak`
+      is the only counter, so a save restore can no longer disagree with the
+      reward. Reward content and the `STREAK REWARD` / `CALM CLICKING REWARD`
+      log strings untouched. New Phase 8.78 block, 7 assertions, all green;
+      manifest ceiling unchanged at 288.
 
 - [x] (iter 60) **`js/mechanics.js` pays and bills by direct live-object mutation.** Refill
       (iter 57 — NOW was down to 3), from JOURNAL iter 56 follow-up (2), which

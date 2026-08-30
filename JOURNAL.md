@@ -2345,3 +2345,37 @@ with a matching `Game.off`. Cost this iteration one 285s gate run.
 (3) `Mechanics._suspendEffects()` sets `wuWeiActive = false`, so any test that drives
 `_wuWeiTick()` after a suspend must re-arm idle with `_wuWeiIdle(true)` or the tick silently
 pays nothing and the assertion looks like a product bug.
+
+## 61 — 2026-08-30 — cut — features.js rewards through setState, read at fire time
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `purchaseUpgrade`'s
+eighteen `upgrade.effect(state)` direct mutations, from iter 60 follow-up 1), committed,
+then took the top item. The `streakContinue` handler did `const s = Game.getState();
+s.eu += bonus; s.lifetimeEU += bonus;` — a snapshot write onto the object `getState()`
+hands back, so nothing emitted `stateChange` and the HUD showed the old balance until the
+next master tick (the traps.js ration bug, verbatim). Same for `notificationDotsActive`
+and both `calmClickStreak` writes. All four go through `Game.setState`, read at fire time.
+**The module-local `calmStreak` mirror is DELETED** — it was initialised once from the
+save at `init()` and then diverged forever, so the reward fired off the mirror while the
+key it wrote was whatever the last save said; `state.calmClickStreak` is now the only
+counter. Both stateChange listeners (ui.js `scheduleUpdateStats`, handover's 900ms-throttled
+render) were checked before making the click path emit: both are already bound to `'click'`
+and both throttle, so a per-click `setState` costs nothing new. Reward content and the
+`STREAK REWARD` / `CALM CLICKING REWARD` strings untouched.
+**Verified:** `.coldframe/verify` GREEN in 273s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), new Phase 8.78 block **7 passed / 0 failed**,
+`grep -c '[FAIL]'` = **0 for the entire run**. Manifest ceiling unchanged at 288 — the new
+log label `FEATURE REWARD TEST` and all 7 assertion names checked programmatically against
+all 175 `pattern:` values (**0 collisions**).
+**Result:** DONE
+**Next:** (1) The Phase-3 targeted-trigger site (`test-playthrough.js` ~1253) still INJECTS
+the `CALM CLICKING REWARD` manifest row rather than driving the handler, deliberately —
+driving it opens a wholesome dispatch modal mid-run. Its seed goes through `setState` now
+and its "the counter is a closure local" comment is gone, because that stopped being true.
+(2) Phase 8.78 stubs `Popups.showSacredText`/`showWholesomeDispatch` for the duration and
+restores them in `finally`. If a future block emits `streakContinue` or a 100th calm click
+outside that window it WILL open a modal on the exclusive popup layer and evict whatever is
+being asserted — the iter-59 evictor shape.
+(3) `Game.emit('click', …)` from a test fires every `'click'` listener in the game (battle
+pass XP, click milestones, calm streak). Phase 8.78's three emits log `CLICK MILESTONE:
+7000 clicks` as a side effect; harmless, but do not read the dossier for click counts near
+this block.

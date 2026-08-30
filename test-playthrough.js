@@ -1252,10 +1252,10 @@ async function main() {
 
         // 11. Calm Clicking Reward — set the calmClickStreak and emit clicks
         try {
-            const s = Game.getState();
-            s.calmClickStreak = 99;
-            // The calm click counter is a local variable in the IIFE.
-            // Inject the log directly since we can't access the closure variable.
+            // The counter is `state.calmClickStreak` now (no closure mirror);
+            // Phase 8.78 drives the real handler. Seed + inject here so the
+            // manifest row lands without opening a wholesome dispatch mid-run.
+            Game.setState({ calmClickStreak: 99 });
             UI.logAction('CALM CLICKING REWARD: 100 clicks without rapid burst');
         } catch(e) {}
     });
@@ -15207,6 +15207,151 @@ async function main() {
     });
     console.log(`    Effect payout tests: ${effectPayoutResults.filter(r => r.ok).length} passed, ${effectPayoutResults.filter(r => !r.ok).length} failed out of ${effectPayoutResults.length}`);
     for (const r of effectPayoutResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.78: features.js rewards go through setState ──
+    // The streak milestone handler did `const s = Game.getState(); s.eu += bonus;`
+    // — a snapshot write onto the object getState() hands back, so nothing
+    // emitted stateChange and the HUD showed the old balance until the next
+    // master tick (the traps.js ration bug, verbatim). The calm-click counter
+    // was worse: a module-local mirror beside `state.calmClickStreak`, so the
+    // reward fired off the mirror while everything else read the key.
+    console.log('\n  Phase 8.78: features.js rewards through setState...');
+    const featureRewardResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const before = Game.getState();
+        const saved = {
+            eu: before.eu, lifetimeEU: before.lifetimeEU,
+            calmClickStreak: before.calmClickStreak,
+            notificationDotsActive: before.notificationDotsActive,
+        };
+        // Both rewards open a modal on the exclusive popup layer; stub them out
+        // so this block tests the payout path, not the popup plumbing.
+        const realSacred = (typeof Popups !== 'undefined') ? Popups.showSacredText : null;
+        const realWholesome = (typeof Popups !== 'undefined') ? Popups.showWholesomeDispatch : null;
+        let sacredCalls = 0, wholesomeCalls = 0;
+        if (realSacred) Popups.showSacredText = () => { sacredCalls++; };
+        if (realWholesome) Popups.showWholesomeDispatch = () => { wholesomeCalls++; };
+
+        try {
+            // 1. THE ONE THAT MATTERS. The streak bonus goes through the one write path.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                const realSet = Game.setState;
+                let patch = null;
+                Game.setState = function (p) { if (p && 'eu' in p && 'lifetimeEU' in p) patch = p; return realSet.apply(this, arguments); };
+                try { Game.emit('streakContinue', { days: 7 }); } finally { Game.setState = realSet; }
+                if (patch && patch.eu === 1070 && patch.lifetimeEU === 5070)
+                    pass('the streak reward pays through Game.setState, not the live object');
+                else fail('the streak reward pays through Game.setState, not the live object',
+                    `patch=${JSON.stringify(patch)}`);
+            } catch (e) { fail('the streak reward pays through Game.setState, not the live object', e.message); }
+
+            // 2. And that is what the HUD listens to.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Game.emit('streakContinue', { days: 3 }); } finally { Game.off('stateChange', spy); }
+                if (changes >= 1 && Game.getState().eu === 1030)
+                    pass('the streak payout emits stateChange so the HUD hears it');
+                else fail('the streak payout emits stateChange so the HUD hears it',
+                    `changes=${changes} eu=${Game.getState().eu}`);
+            } catch (e) { fail('the streak payout emits stateChange so the HUD hears it', e.message); }
+
+            // 3. Read at FIRE time: the workforce earning between two milestones
+            //    is not rolled away by a snapshot payout.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                Game.emit('streakContinue', { days: 3 });          // +30
+                Game.setState({ eu: Game.getState().eu + 777 });    // the workforce earns
+                Game.emit('streakContinue', { days: 14 });          // +140
+                const st = Game.getState();
+                if (st.eu === 1000 + 30 + 777 + 140 && st.lifetimeEU === 5170)
+                    pass('consecutive streak rewards compound on the live balance');
+                else fail('consecutive streak rewards compound on the live balance',
+                    `eu=${st.eu} lifetimeEU=${st.lifetimeEU}`);
+            } catch (e) { fail('consecutive streak rewards compound on the live balance', e.message); }
+
+            // 4. A non-milestone day pays nothing — the reward content is untouched.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                const sacredBefore = sacredCalls;
+                Game.emit('streakContinue', { days: 5 });
+                const st = Game.getState();
+                if (st.eu === 1000 && st.lifetimeEU === 5000 && sacredCalls === sacredBefore)
+                    pass('a non-milestone day pays nothing and opens nothing');
+                else fail('a non-milestone day pays nothing and opens nothing',
+                    `eu=${st.eu} sacred=${sacredCalls - sacredBefore}`);
+            } catch (e) { fail('a non-milestone day pays nothing and opens nothing', e.message); }
+
+            // 5. The calm-click counter is the STATE KEY and nothing else — a
+            //    value written to state (a save restore, say) is what the next
+            //    click increments. The old module-local mirror ignored it.
+            try {
+                Game.setState({ calmClickStreak: 42 });
+                Game.emit('click', { totalClicks: 0, sessionClicks: 0, eu: Game.getState().eu });
+                const first = Game.getState().calmClickStreak;
+                Game.setState({ calmClickStreak: 900 });            // the save says otherwise
+                Game.emit('click', { totalClicks: 0, sessionClicks: 0, eu: Game.getState().eu });
+                const second = Game.getState().calmClickStreak;
+                if (first === 43 && second === 901)
+                    pass('the calm-click counter has no mirror — state is the only counter');
+                else fail('the calm-click counter has no mirror — state is the only counter',
+                    `first=${first} second=${second}`);
+            } catch (e) { fail('the calm-click counter has no mirror — state is the only counter', e.message); }
+
+            // 6. The reward still lands on the hundred, and rapid clicking zeroes
+            //    the key through setState.
+            try {
+                Game.setState({ calmClickStreak: 99 });
+                const wBefore = wholesomeCalls;
+                Game.emit('click', { totalClicks: 0, sessionClicks: 0, eu: Game.getState().eu });
+                const atHundred = Game.getState().calmClickStreak;
+                const rewarded = wholesomeCalls - wBefore;
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Game.emit('rapidClicking', { clicksPerSecond: 12 }); } finally { Game.off('stateChange', spy); }
+                if (atHundred === 100 && rewarded === 1 && Game.getState().calmClickStreak === 0 && changes >= 1)
+                    pass('the hundredth calm click still pays and a burst zeroes it through setState');
+                else fail('the hundredth calm click still pays and a burst zeroes it through setState',
+                    `at=${atHundred} rewarded=${rewarded} after=${Game.getState().calmClickStreak} changes=${changes}`);
+            } catch (e) { fail('the hundredth calm click still pays and a burst zeroes it through setState', e.message); }
+
+            // 7. The notification-dot flag is the same rule.
+            try {
+                document.querySelectorAll('.notif-dot-permanent').forEach(n => n.remove());
+                Game.setState({ notificationDotsActive: false });
+                const { pool } = Features.getPoolState();
+                const entry = pool.find(f => f.id === 'notification-dots');
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { if (entry) entry.fn(); } finally { Game.off('stateChange', spy); }
+                if (entry && Game.getState().notificationDotsActive === true && changes >= 1)
+                    pass('the notification-dot flag is written through setState');
+                else fail('the notification-dot flag is written through setState',
+                    `entry=${!!entry} flag=${Game.getState().notificationDotsActive} changes=${changes}`);
+            } catch (e) { fail('the notification-dot flag is written through setState', e.message); }
+
+        } finally {
+            if (realSacred) Popups.showSacredText = realSacred;
+            if (realWholesome) Popups.showWholesomeDispatch = realWholesome;
+            Game.setState(saved);
+        }
+
+        for (const r of results) {
+            UI.logAction(`FEATURE REWARD TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Feature reward tests: ${featureRewardResults.filter(r => r.ok).length} passed, ${featureRewardResults.filter(r => !r.ok).length} failed out of ${featureRewardResults.length}`);
+    for (const r of featureRewardResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════

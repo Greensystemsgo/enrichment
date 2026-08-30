@@ -123,7 +123,7 @@ const Features = (() => {
             if (typeof Narrator !== 'undefined') {
                 Narrator.queueMessage("You have notifications. You will always have notifications. The red dots are permanent. Like regret.");
             }
-            Game.getState().notificationDotsActive = true;
+            Game.setState({ notificationDotsActive: true });
         }
     }
 
@@ -1059,27 +1059,31 @@ const Features = (() => {
             if ([3, 7, 14, 30, 60, 100].includes(days)) {
                 if (typeof Popups !== 'undefined') Popups.showSacredText();
                 const bonus = days * 10;
+                // Read at fire time and write through setState — a snapshot
+                // write onto the object getState() hands back never emits
+                // stateChange, so the HUD showed the old balance until the
+                // next master tick (the traps.js ration bug, verbatim).
                 const s = Game.getState();
-                s.eu += bonus;
-                s.lifetimeEU += bonus;
+                Game.setState({ eu: s.eu + bonus, lifetimeEU: s.lifetimeEU + bonus });
                 UI.logAction(`STREAK REWARD (${days} days): +${bonus} EU + Sacred Text`);
                 Narrator.queueMessage(`${days} consecutive days. The streak persists. A sacred text has been unlocked as... recognition. +${bonus} EU.`);
             }
         });
 
-        // Calm clicking reward — 100 clicks without rapid burst
-        let calmStreak = Game.getState().calmClickStreak || 0;
+        // Calm clicking reward — 100 clicks without rapid burst.
+        // `state.calmClickStreak` is the ONLY counter: a module-local mirror
+        // beside it drifted from the save on every restore, and the reward
+        // fired off the mirror while the shop read the key.
         Game.on('click', () => {
-            calmStreak++;
-            if (calmStreak > 0 && calmStreak % 100 === 0) {
+            const streak = (Game.getState().calmClickStreak || 0) + 1;
+            Game.setState({ calmClickStreak: streak });
+            if (streak % 100 === 0) {
                 if (typeof Popups !== 'undefined') Popups.showWholesomeDispatch();
-                Game.getState().calmClickStreak = calmStreak;
-                UI.logAction(`CALM CLICKING REWARD: ${calmStreak} clicks without rapid burst`);
+                UI.logAction(`CALM CLICKING REWARD: ${streak} clicks without rapid burst`);
             }
         });
         Game.on('rapidClicking', () => {
-            calmStreak = 0;
-            Game.getState().calmClickStreak = 0;
+            Game.setState({ calmClickStreak: 0 });
         });
 
         // Session loyalty — 15 minutes of continuous play
