@@ -11,47 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Cut the virtual currency exchange — the last storefront of a closed
-      market.** `js/features.js` 560–696 (~137 ln): `exchangeDigits`,
-      `showExchangeModal`, `showSocialPrompt`. Not a split — a DELETION. The
-      panel closed the 5-tier exchange 4-0 (`ECONOMY_REDESIGN.md` §8) and this
-      modal is the shopfront nobody locked: its own UI still quotes a currency
-      that does not exist ("1 CC = 0.000… BTC" on all three rows), the fake desk
-      it duplicates survives as the Enrichment Exchange (`js/stock-market.js`),
-      and the joke it tells — asking for the last two digits of your Social
-      Security number to "personalize" meaningless rates — is told better and
-      more honestly by personalized pricing. No panel ruling exists on it;
-      REVIEW.md §2 (decoration) is the ground, and the iteration that does it
-      RECORDS the ruling in REVIEW.md §2 so the next one inherits a decision.
-      **Nothing seals it** — grepped across `js/`, `index.html`, `css/`,
-      `test-playthrough.js` and `test-invariants.js`: the only callers are the
-      `#topup-exchange` button (`index.html:116`, wired in features.js `init()`
-      `:2005`) and `Features.showExchangeModal` (`:2030`); the suite's Phase 8
-      exchange-closure block asserts what is GONE, never this. `EXCHANGE:` is
-      NOT a manifest row (only `EXCHANGE CLOSED:` is), so no coverage is lost —
-      **but `js/ui.js:129` `text.startsWith('EXCHANGE')` must STAY**, it is what
-      colours `EXCHANGE CLOSED:`.
-      **The real find, and it is part of this item:** the modal writes
-      `state.virtualPortfolio` as `{btc,eth,doge}` floats, and that key is
-      OWNED by `js/stock-market.js` with a different shape (`{SYM:{shares,…}}` —
-      `:206/247/272/318/333`), read by `js/currencies.js:151`. Two meanings, one
-      key — the `yearsSold`/`yearsLiquidated` collision shape from iter 17. One
-      convert click corrupts a real portfolio: `pf.btc` is a number where
-      stock-market expects an object, so its holdings render and its P&L math
-      go through `undefined`. Deleting the modal is the fix; **check
-      `js/currencies.js` 145–165 tolerates a legacy `{btc,eth,doge}` blob on
-      disk** (players have one) and make it so if it does not.
-      Also going: the `#topup-exchange` button and its tooltip
-      (`index.html:116`), the `exchangeDigits` default (`js/game.js:105`) —
-      **via `registerDroppedKeys`, or it resurrects from every save forever** —
-      the `'social-input'` Archive tag (`js/archive.js:33`), and the
-      `.exchange-*` / `#exchange-portfolio` rules (`css/style.css` 2419–2478).
-      **`.portfolio-header` STAYS** (`js/stock-market.js:344` renders it; note
-      css/style.css defines it TWICE, 2473 and 3092 — delete only the copy
-      inside the exchange block). `virtualPortfolio` STAYS in game.js. Verify
-      the button is gone, the desk still opens and trades, and a save carrying
-      a legacy `{btc,eth,doge}` blob still loads.
-
 - [ ] **Split `js/features.js` — extract the slider calibration challenge.**
       REVIEW.md §6. Fallout lockpicking turned sideways: a target zone that
       shrinks with narrator phase (24 - 3·phase, floored at 8%), a 1s preview,
@@ -182,6 +141,16 @@ The panel's rulings stand on their own authority. A human is not gating these.
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
 
+- [ ] **The desk still speaks Tickets.** Found in iter 29 while cutting the
+      exchange storefront. `js/stock-market.js` renders `🎫` beside every value
+      in `renderPortfolio()` (`:355–365`) and the EU balance carries the id
+      `#stock-balance-tk` — both name Tickets, the currency retired with the
+      five-tier exchange (`ECONOMY_REDESIGN.md` §8). The label beside it already
+      says EU, so the desk contradicts itself on screen. **Queued rather than
+      fixed** because it is a different subsystem from the storefront that was
+      deleted, and the id is read by the desk's own refresh path — a rename
+      wants its own commit and its own gate run.
+
 - [ ] **The Digest** — submitted text cited the way a paper cites a corpus:
       tokenised on screen, ugly splits, then a narrator sentence that is your
       words reordered, footnoted `[you, 14:02]`. The Archive proves it kept
@@ -255,6 +224,8 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 29) **Cut the virtual currency exchange** — the shopfront of a market the panel closed 4-0. Gone: `showExchangeModal`/`showSocialPrompt`/`exchangeDigits` (js/features.js, 1,764 → 1,649 ln), the `#topup-exchange` button, the `exchangeDigits` default (**deny-listed**, or it resurrects from every blob), the `'social-input'` Archive tag, the `.exchange-*` CSS and the dead `.exchange-row`. Kept deliberately: `virtualPortfolio` (the desk owns it), `.portfolio-header`, `js/ui.js`'s `EXCHANGE` prefix (it colours `EXCHANGE CLOSED:`). The state-key collision is the real fix — CONVERT wrote `{btc,eth,doge}` floats into the key js/stock-market.js reads as `{SYM:{shares,…}}`. `js/currencies.js` already tolerated the legacy blob (`typeof h !== 'object'` → continue); asserted rather than changed. Ruling recorded in REVIEW.md §2. Phase 8.46: 11/11. Gate GREEN, OVERALL 288/288.
 
 - [x] (iter 27) **Split `js/features.js` — extract the save export / import gauntlet** → `js/save-export.js` (256 ln); features.js 1,915 → 1,764. No alias owed; all four callers (two Settings handlers, two `js/pages.js`) reach the module. Shape six fixed 7-for-7; the three-timer import punchline now has an owner (Surface `onClose` + a `save-export` Lifecycle subsystem + an `isConnected` check) and runs one at a time. Phase 8.44: 9/9. Gate GREEN, OVERALL 288/288.
 

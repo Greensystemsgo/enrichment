@@ -102,7 +102,6 @@ const Game = (() => {
 
             // Features (misc dark patterns)
             lastDailyBonus: null,
-            exchangeDigits: null,
             virtualPortfolio: null,
             _evilButtonClicks: 0,
             yearsLiquidated: 0,      // playtime in years (mechanics.js Temporal Liquidation Module)

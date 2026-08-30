@@ -9215,6 +9215,180 @@ async function main() {
     // a hot-swapped save would add nothing but noise.
 
     // ════════════════════════════════════════════════════════
+    // PHASE 8.46: the Virtual Currency Exchange is CUT (REVIEW.md §2)
+    // ════════════════════════════════════════════════════════
+    // The storefront of a market the panel closed 4-0 quoted "1 CC = …" on all
+    // three rows, asked for the last two digits of a Social Security number to
+    // personalize rates that were meaningless, and wrote `state.virtualPortfolio`
+    // as `{btc,eth,doge}` FLOATS into the key js/stock-market.js owns with a
+    // different shape. What this asserts: the entry points are gone, the desk it
+    // duplicated still opens and still trades, `exchangeDigits` can never come
+    // back from a save, and a player who converted before the cut still loads.
+    console.log('\n  Phase 8.46: Storefront cut...');
+    const storefrontResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const SAVE_KEY = 'enrichment_save';
+        const restorePoint = localStorage.getItem(SAVE_KEY);
+        const savedPortfolio = Game.getState().virtualPortfolio;
+
+        try {
+            // ── The entry points are gone ──
+            try {
+                if (typeof Features.showExchangeModal === 'undefined'
+                    && typeof window.showExchangeModal === 'undefined') {
+                    pass('the modal has no API left — Features.showExchangeModal is gone');
+                } else fail('api removed', 'showExchangeModal still reachable');
+            } catch (e) { fail('api removed', e.message); }
+
+            try {
+                const gone = !document.getElementById('topup-exchange');
+                const kept = ['topup-trade', 'topup-appraise', 'topup-interrogate']
+                    .filter(id => !!document.getElementById(id));
+                if (gone && kept.length === 3) {
+                    pass('the EXCHANGE button is off the topup bar and the other three survive');
+                } else fail('button removed', `gone=${gone} kept=${kept.join(',')}`);
+            } catch (e) { fail('button removed', e.message); }
+
+            // ── The source carries none of it ──
+            try {
+                const src = await (await fetch('js/features.js')).text();
+                // Match the DECLARATION and the markup, never the words: the
+                // comment banner recording the cut names "1 CC =" and the
+                // Social Security gag on purpose, and that history should stay
+                // readable (JOURNAL 28).
+                const ghosts = ['function showExchangeModal', 'function showSocialPrompt',
+                                'id="social-input"', 'class="exchange-rate-row"', 'btn-exchange']
+                    .filter(g => src.includes(g));
+                if (ghosts.length === 0) pass('js/features.js declares no exchange modal and renders no rate rows');
+                else fail('source clean', `still present: ${ghosts.join(', ')}`);
+            } catch (e) { fail('source clean', e.message); }
+
+            try {
+                const css = await (await fetch('css/style.css')).text();
+                const deadRules = ['.exchange-content', '.btn-exchange', '#exchange-portfolio', '.exchange-row']
+                    .filter(r => css.includes(r));
+                const keptRules = ['.portfolio-header', '.log-exchange'].filter(r => css.includes(r));
+                if (deadRules.length === 0 && keptRules.length === 2) {
+                    pass('the exchange rules are gone and .portfolio-header / .log-exchange stayed');
+                } else fail('css pruned', `dead=${deadRules.join(',')} kept=${keptRules.join(',')}`);
+            } catch (e) { fail('css pruned', e.message); }
+
+            // ── EXCHANGE CLOSED: still colours: js/ui.js keeps the prefix ──
+            try {
+                UI.logAction('EXCHANGE CLOSED: colour probe');
+                await sleep(60);
+                const entries = Array.from(document.querySelectorAll('.log-entry'));
+                const probe = entries.find(e => e.textContent.includes('colour probe'));
+                if (probe && probe.className.includes('log-exchange')) {
+                    pass('the closure notice still colours — the EXCHANGE prefix in js/ui.js survived the cut');
+                } else fail('closure colour', probe ? probe.className : 'entry not rendered');
+            } catch (e) { fail('closure colour', e.message); }
+
+            // ── The desk it duplicated still opens and still trades ──
+            try {
+                document.getElementById('topup-trade').click();
+                await sleep(400);
+                const overlay = document.querySelector('.page-overlay');
+                const portfolioEl = document.getElementById('stock-portfolio');
+                if (overlay && portfolioEl) pass('the TRADE button still opens the Enrichment Exchange');
+                else fail('desk opens', `overlay=${!!overlay} portfolio=${!!portfolioEl}`);
+            } catch (e) { fail('desk opens', e.message); }
+
+            // ── A player who converted before the cut: legacy floats on disk ──
+            try {
+                Game.setState({ virtualPortfolio: { btc: 0.0000003, eth: 0.0004, doge: 12.5 } });
+                const el = document.getElementById('stock-portfolio');
+                if (el) {
+                    // Re-render the desk over the legacy blob.
+                    document.querySelectorAll('.page-overlay').forEach(n => {
+                        try { Surface.unmount(n); } catch (e) {}
+                        if (n.parentNode) n.remove();
+                    });
+                    document.getElementById('topup-trade').click();
+                    await sleep(400);
+                }
+                const html = (document.getElementById('stock-portfolio') || {}).innerHTML || '';
+                if (html && !html.includes('NaN') && !html.includes('undefined')) {
+                    pass('a legacy {btc,eth,doge} blob renders no NaN and no undefined at the desk');
+                } else fail('legacy renders', html ? html.slice(0, 120) : 'no portfolio element');
+            } catch (e) { fail('legacy renders', e.message); }
+
+            try {
+                const before = JSON.parse(JSON.stringify(Game.getState().virtualPortfolio));
+                Game.setState({ eu: 500000 });
+                const s = Game.getState();
+                const pf = s.virtualPortfolio;
+                pf.DOGE = { shares: 3, avgCost: 100, totalSpent: 300 };
+                Game.setState({ virtualPortfolio: pf });
+                document.querySelectorAll('.page-overlay').forEach(n => {
+                    try { Surface.unmount(n); } catch (e) {}
+                    if (n.parentNode) n.remove();
+                });
+                document.getElementById('topup-trade').click();
+                await sleep(400);
+                const html = (document.getElementById('stock-portfolio') || {}).innerHTML || '';
+                const after = Game.getState().virtualPortfolio;
+                const untouched = after.btc === before.btc && after.doge === before.doge;
+                if (html.includes('DOGE') && html.includes('3 shares') && !html.includes('NaN') && untouched) {
+                    pass('a real holding renders alongside the legacy floats and neither shape corrupts the other');
+                } else fail('mixed portfolio', `untouched=${untouched} html=${html.slice(0, 140)}`);
+            } catch (e) { fail('mixed portfolio', e.message); }
+
+            try {
+                const legacyState = { virtualPortfolio: { btc: 0.5, eth: 0, doge: 12.5 }, tradeStats: null };
+                Currencies._migrateExchangeClosure(legacyState);
+                const pf = legacyState.virtualPortfolio;
+                if (pf.btc === 0.5 && pf.doge === 12.5) {
+                    pass('the closure migration skips the legacy floats instead of rescaling them into nonsense');
+                } else fail('migration tolerates', JSON.stringify(pf));
+            } catch (e) { fail('migration tolerates', e.message); }
+
+            // ── exchangeDigits can never come back ──
+            try {
+                if (Game.getDroppedKeys().includes('exchangeDigits')) {
+                    pass('exchangeDigits is on the dropped-key deny-list');
+                } else fail('deny-listed', 'not registered');
+            } catch (e) { fail('deny-listed', e.message); }
+
+            try {
+                const blob = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+                blob.exchangeDigits = '42';
+                blob.economyVersion = blob.economyVersion || 3;
+                localStorage.setItem(SAVE_KEY, JSON.stringify(blob));
+                Game.load();
+                await sleep(150);
+                const inState = Game.getState().exchangeDigits;
+                Game.save();
+                const written = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+                if (inState === undefined && written.exchangeDigits === undefined) {
+                    pass('a save carrying the digits loads without them and never writes them again');
+                } else fail('digits stay dead', `state=${inState} disk=${written.exchangeDigits}`);
+            } catch (e) { fail('digits stay dead', e.message); }
+        } finally {
+            document.querySelectorAll('.page-overlay').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.parentNode) n.remove();
+            });
+            if (restorePoint !== null) localStorage.setItem(SAVE_KEY, restorePoint);
+            Game.load();
+            await sleep(150);
+            Game.setState({ virtualPortfolio: savedPortfolio || null });
+        }
+
+        for (const r of results) {
+            UI.logAction(`STOREFRONT CUT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Storefront cut tests: ${storefrontResults.filter(r => r.ok).length} passed, ${storefrontResults.filter(r => !r.ok).length} failed out of ${storefrontResults.length}`);
+    for (const r of storefrontResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
     console.log('\n  Phase 9: Reading Dossier...');

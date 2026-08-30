@@ -985,3 +985,47 @@ header still *names* `cachedGeoData` in prose explaining that it is gone;
 matching `let cachedGeoData` keeps the history readable and the check honest.
 (3) Next queued item is the virtual currency exchange DELETION — not a split,
 and it carries a real state-key collision (`virtualPortfolio`, two shapes).
+
+## 29 — 2026-08-29 — cut — Cut the virtual currency exchange
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 8fe0902 — extracting the
+evil button, the math captcha and the daily bonus, whose evil button is off
+Surface entirely and keeps billing 5% of the balance on the tombstone). Then
+DELETED the Virtual Currency Exchange: `showExchangeModal`, `showSocialPrompt`
+and the module-local `exchangeDigits` out of `js/features.js` (1,764 -> 1,649
+ln), the `#topup-exchange` button out of `index.html` (`addExchangeButton` is
+now `bindTopupBar`, binding the three that remain), the `exchangeDigits` default
+out of `js/game.js` **plus a `registerDroppedKeys(['exchangeDigits'])` at the
+top of features.js** — deleting a write does not stop mergeSave resurrecting the
+key — the `'social-input'` tag out of `js/archive.js`, and the `.exchange-*` /
+`#exchange-portfolio` block plus the orphaned `.exchange-row` out of
+`css/style.css`. Kept on purpose: `virtualPortfolio` (the desk owns it),
+`.portfolio-header` (the 3029 copy), `js/ui.js`'s `EXCHANGE` prefix, which is
+what colours `EXCHANGE CLOSED:`. **The state-key collision is the real fix** —
+CONVERT wrote `{btc,eth,doge}` floats into the key `js/stock-market.js` reads as
+`{SYM:{shares,avgCost,totalSpent}}`. `js/currencies.js`'s rescale already
+tolerated the legacy blob (`typeof h !== 'object'` -> continue) and so does the
+desk's holdings filter (`v.shares > 0` is false for a number), so nothing needed
+changing there — it is now asserted instead of assumed. Ruling recorded in
+REVIEW.md §2 with the three arguments (duplicate desk, the joke told better by
+personalized pricing, active data corruption).
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 201s.
+Sealed invariants: "All promises intact."; new Phase 8.46 block **11 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `STOREFRONT CUT TEST`
+(deliberately not `EXCHANGE …`, which would have swallowed the `EXCHANGE CLOSED:`
+manifest row as a substring), all 33 assertion names checked programmatically
+against all 175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **JOURNAL 28's note (2) cost me a gate run anyway** — my
+`source clean` assertion matched the WORDS `'1 CC ='` and `'social-input'`, and
+the moved-to comment banner recording the cut quotes both on purpose, so it went
+red on my own tombstone comment. It matches declarations and markup now
+(`function showExchangeModal`, `class="exchange-rate-row"`, `id="social-input"`).
+Any source-text check in this repo must assume the banner explaining a deletion
+will name the thing deleted. (2) A FAIL inside a Phase 8.x block does NOT turn
+the gate red — exit code derives from manifest coverage only, so
+`grep -c '[FAIL]'` on the log is a required second read, not a nicety.
+(3) Two cheap deletions found while grepping and NOT taken (filed to BACKLOG):
+`.exchange-row` was already dead before this item, and `#stock-balance-tk` /
+the `🎫` glyphs in `renderPortfolio` still name Tickets, a currency retired with
+the same market.

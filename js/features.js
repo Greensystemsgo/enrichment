@@ -56,6 +56,15 @@
 
 const Features = (() => {
 
+    // `exchangeDigits` held the two digits the deleted Virtual Currency
+    // Exchange asked for (REVIEW.md §2). It is out of defaultState(), and
+    // mergeSave's `{...defaultState(), ...saved}` would resurrect it from
+    // every old blob forever, so the deletion is only permanent once the key
+    // is denied. Registered at module top level, before the first load().
+    if (typeof Game !== 'undefined' && Game.registerDroppedKeys) {
+        Game.registerDroppedKeys(['exchangeDigits']);
+    }
+
     // ── MOCK EXPORT / IMPORT — moved to js/save-export.js (REVIEW.md §6) ──
     // The hex-encoded screeds, the fake .enrichment file and the import
     // gauntlet that is pending an impossible precondition live in
@@ -357,140 +366,27 @@ const Features = (() => {
 
 
     // ═══════════════════════════════════════════════════════════
-    // CURRENCY EXCHANGE — Virtual money + "Social Security"
+    // VIRTUAL CURRENCY EXCHANGE — CUT (REVIEW.md §2)
     // ═══════════════════════════════════════════════════════════
-
-    let exchangeDigits = null;
-
-    function showExchangeModal() {
-        const state = Game.getState();
-
-        if (!exchangeDigits && !state.exchangeDigits) {
-            // First time — ask for "last two of social"
-            showSocialPrompt();
-            return;
-        }
-
-        exchangeDigits = exchangeDigits || state.exchangeDigits;
-
-        // Generate exchange rates based on the digits
-        const seed = parseInt(exchangeDigits, 10);
-        const btcRate = (0.0000001 * seed * (1 + Math.sin(Date.now() / 10000))).toFixed(10);
-        const ethRate = (0.000001 * seed * (1 + Math.cos(Date.now() / 8000))).toFixed(8);
-        const dogeRate = (0.001 * seed * (1 + Math.sin(Date.now() / 5000))).toFixed(6);
-
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal exchange-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content exchange-content">
-                <div class="feature-header">💱 VIRTUAL CURRENCY EXCHANGE</div>
-                <div class="feature-subtitle">Powered by your digits: **${exchangeDigits}</div>
-                <div class="exchange-rates">
-                    <div class="exchange-rate-row">
-                        <span>1 CC = ${btcRate} BTC (virtual)</span>
-                        <button class="btn-exchange" data-type="btc">CONVERT</button>
-                    </div>
-                    <div class="exchange-rate-row">
-                        <span>1 CC = ${ethRate} ETH (virtual)</span>
-                        <button class="btn-exchange" data-type="eth">CONVERT</button>
-                    </div>
-                    <div class="exchange-rate-row">
-                        <span>1 CC = ${dogeRate} DOGE (virtual)</span>
-                        <button class="btn-exchange" data-type="doge">CONVERT</button>
-                    </div>
-                </div>
-                <div class="exchange-disclaimer">All conversions are virtual. No actual cryptocurrency is involved. Hope you picked BTC.</div>
-                <div class="exchange-portfolio" id="exchange-portfolio"></div>
-                <button class="btn-feature btn-close-feature" id="exchange-close">CLOSE EXCHANGE</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        // Show portfolio
-        const portfolio = state.virtualPortfolio || { btc: 0, eth: 0, doge: 0 };
-        const portfolioEl = modal.querySelector('#exchange-portfolio');
-        portfolioEl.innerHTML = `
-            <div class="portfolio-header">YOUR VIRTUAL PORTFOLIO</div>
-            <div>${portfolio.btc.toFixed(10)} BTC · ${portfolio.eth.toFixed(8)} ETH · ${portfolio.doge.toFixed(6)} DOGE</div>
-            <div style="font-size:9px;color:var(--text-muted);margin-top:4px;">Total real-world value: $0.00</div>
-        `;
-
-        // Conversion buttons
-        modal.querySelectorAll('.btn-exchange').forEach(btn => {
-            btn.addEventListener('click', () => {
-                // Was 1 CC; billed in EU at the terminal peg now that CC is gone.
-                if (!Currencies.spendEU(100)) {
-                    Narrator.queueMessage("Insufficient EU for conversion. Your virtual portfolio remains... as virtual as ever.");
-                    return;
-                }
-                const type = btn.dataset.type;
-                if (!state.virtualPortfolio) state.virtualPortfolio = { btc: 0, eth: 0, doge: 0 };
-                const rates = { btc: parseFloat(btcRate), eth: parseFloat(ethRate), doge: parseFloat(dogeRate) };
-                state.virtualPortfolio[type] += rates[type];
-                btn.textContent = '✓';
-                setTimeout(() => btn.textContent = 'CONVERT', 1000);
-
-                // Update portfolio display
-                portfolioEl.innerHTML = `
-                    <div class="portfolio-header">YOUR VIRTUAL PORTFOLIO</div>
-                    <div>${state.virtualPortfolio.btc.toFixed(10)} BTC · ${state.virtualPortfolio.eth.toFixed(8)} ETH · ${state.virtualPortfolio.doge.toFixed(6)} DOGE</div>
-                    <div style="font-size:9px;color:var(--text-muted);margin-top:4px;">Total real-world value: $0.00</div>
-                `;
-
-                UI.logAction(`EXCHANGE: 100 EU → ${rates[type]} ${type.toUpperCase()} (virtual)`);
-                Game.emit('stateChange', state);
-            });
-        });
-
-        modal.querySelector('#exchange-close').addEventListener('click', () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-        });
-    }
-
-    function showSocialPrompt() {
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content">
-                <div class="feature-header">🔐 IDENTITY VERIFICATION</div>
-                <div class="feature-subtitle">To personalize your exchange rates, please enter the last two digits of your Social Security Number.</div>
-                <div class="social-note" style="color:var(--accent-red);font-size:10px;margin:8px 0;">(Make something up. Seriously. Do not enter real information.)</div>
-                <input type="text" class="captcha-input" id="social-input" maxlength="2" placeholder="XX" style="text-align:center;font-size:24px;width:80px;">
-                <button class="btn-feature" id="social-submit">PERSONALIZE EXCHANGE</button>
-                <button class="btn-feature btn-close-feature" id="social-close">NEVER MIND</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        modal.querySelector('#social-submit').addEventListener('click', () => {
-            const val = modal.querySelector('#social-input').value.trim();
-            if (val.length !== 2 || isNaN(val)) {
-                Narrator.queueMessage("Two digits. That's all we asked for. Two. Digits.");
-                return;
-            }
-            exchangeDigits = val;
-            Game.getState().exchangeDigits = val;
-            Game.save();
-            modal.classList.remove('active');
-            setTimeout(() => {
-                modal.remove();
-                Narrator.queueMessage(`Digits recorded: **${val}. Your personalized exchange rates are now active. These rates are unique to you. They are also meaningless.`);
-                showExchangeModal();
-            }, 300);
-        });
-
-        modal.querySelector('#social-close').addEventListener('click', () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-        });
-    }
+    //
+    // The shopfront of a market the panel closed 4-0 (ECONOMY_REDESIGN.md §8).
+    // It quoted "1 CC = …" on all three rows — a currency that has not existed
+    // since the closure migration — and the joke it told (the last two digits
+    // of your Social Security number, to "personalize" rates that are
+    // meaningless) is told better and more honestly by personalized pricing,
+    // which charges you a real number for a real reason. The fake desk it
+    // duplicated survives as the Enrichment Exchange (js/stock-market.js).
+    //
+    // It also WROTE `state.virtualPortfolio` as `{btc,eth,doge}` floats into a
+    // key the desk owns with a different shape (`{SYM:{shares,avgCost,
+    // totalSpent}}`), so one CONVERT click put a number where an object was
+    // expected. Deleting the modal is the fix; the legacy blob on disk stays
+    // harmless (js/currencies.js's rescale skips non-object holdings and the
+    // desk's holdings filter drops entries with no `shares`).
+    //
+    // `exchangeDigits` is deny-listed at the top of this file — deleting a
+    // write does not stop mergeSave resurrecting the key from every old blob.
+    // `virtualPortfolio` STAYS in defaultState(): the desk uses it.
 
 
     // ═══════════════════════════════════════════════════════════
@@ -1680,7 +1576,7 @@ const Features = (() => {
         // Add export/import to settings
         Game.on('sessionStart', () => {
             addExportImportButtons();
-            addExchangeButton();
+            bindTopupBar();
         });
     }
 
@@ -1708,14 +1604,13 @@ const Features = (() => {
         }, 500);
     }
 
-    function addExchangeButton() {
-        // Bind to static topup-bar buttons instead of creating rows
-        const exchangeBtn = document.getElementById('topup-exchange');
+    function bindTopupBar() {
+        // Bind to static topup-bar buttons instead of creating rows. The
+        // EXCHANGE button is gone with the modal behind it (REVIEW.md §2).
         const tradeBtn = document.getElementById('topup-trade');
         const appraiseBtn = document.getElementById('topup-appraise');
         const interrogateBtn = document.getElementById('topup-interrogate');
 
-        if (exchangeBtn) exchangeBtn.addEventListener('click', showExchangeModal);
         if (tradeBtn) tradeBtn.addEventListener('click', showStockMarket);
         if (appraiseBtn) appraiseBtn.addEventListener('click', () => Mortality.show());
         if (interrogateBtn) interrogateBtn.addEventListener('click', () => {
@@ -1738,7 +1633,6 @@ const Features = (() => {
         showMathCaptcha,
         // Aliases: the sealed suite calls both of these by name (js/media.js).
         showMusicPlayer: (...a) => Media.showMusicPlayer(...a),
-        showExchangeModal,
         show90sBanner: (...a) => Media.show90sBanner(...a),
         screaminSunGag,
         showAuditReport,

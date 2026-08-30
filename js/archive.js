@@ -30,7 +30,6 @@ const Archive = (() => {
     // Element IDs we know about → cold, bureaucratic source tag
     const SOURCE_MAP = {
         'captcha-answer':       'captcha.math.answer',
-        'social-input':         'captcha.social.answer',
         'break-input':          'forced_break.type_word',
         'break-riddle-input':   'forced_break.riddle',
         'turing-input':         'turing_sincerity.essay',

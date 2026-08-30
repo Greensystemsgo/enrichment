@@ -39,7 +39,12 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           the FOMO / sunk-cost absence tax to js/fomo.js, the two banner
                           ads to js/ads.js, Protocol Plus + the CAPTCHA labor mines to
                           js/subscription.js, the three media widgets to js/media.js, the save export /
-                          import gauntlet to js/save-export.js.
+                          import gauntlet to js/save-export.js. The Virtual Currency
+                          Exchange (the `#topup-exchange` shopfront that still quoted
+                          "1 CC =" after the market closed, and wrote `virtualPortfolio`
+                          in a shape js/stock-market.js does not use) was CUT outright —
+                          REVIEW.md §2; `exchangeDigits` is deny-listed, `virtualPortfolio`
+                          stays because the desk owns it.
 js/save-export.js       — The data-portability joke: the fake `.enrichment` file (an
                           `ENRCH…DEADBEEFCAFE` header and one of four existential screeds
                           hex-encoded so it looks like save data) and the import gauntlet,
