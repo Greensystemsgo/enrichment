@@ -14439,6 +14439,185 @@ async function main() {
     for (const r of correlationContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.74: the agreement is on the Surface contract ──
+    // The mount return was DISCARDED, so a terminal Phase 7 suppression still
+    // wired #tos-accept / #tos-decline on a node that never surfaced, and
+    // ACCEPT then billed `tosAcceptances` (read from OUTSIDE — achievements.js
+    // and armory.js), narrated and logged `TOS ACCEPTED:` onto the tombstone.
+    // The `popup` layer is EXCLUSIVE, so the 300ms fade and the 500ms
+    // `tos-shake` are one module-level pair drained by `onClose`.
+    console.log('\n  Phase 8.74: terms of service surface contract...');
+    const agreementContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const nodes = () => [...document.querySelectorAll('#tos-modal')];
+        const before = Game.getState();
+        const saved = {
+            phase7Choice: before.phase7Choice,
+            phase7Triggered: before.phase7Triggered,
+            tosAcceptances: before.tosAcceptances,
+        };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = async () => { nodes().forEach(n => { Surface.unmount(n); n.remove(); }); Surface._prune(); await sleep(20); };
+        const setMode = (choice, triggered) => {
+            Game.setState({ phase7Choice: choice, phase7Triggered: triggered });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goActive = () => setMode(null, false);
+        const goTerminal = () => setMode('walk_away', true);
+
+        try {
+            // 1. A live agreement mounts through Surface and arms nothing.
+            try {
+                goActive(); await sweep();
+                const ret = TermsOfService.show();
+                const all = nodes();
+                if (ret === true && all.length === 1 && registered(all[0]) && TermsOfService._timersPending() === 0) {
+                    pass('a live agreement mounts through Surface and arms no timer');
+                } else {
+                    fail('a live agreement mounts through Surface and arms no timer',
+                        `ret=${ret} count=${all.length} reg=${all[0] ? registered(all[0]) : 'n/a'} timers=${TermsOfService._timersPending()}`);
+                }
+                await sweep();
+            } catch (e) { fail('a live agreement mounts through Surface and arms no timer', e.message); }
+
+            // 2. THE ONE THAT MATTERS: terminal signs nothing and says nothing.
+            try {
+                goActive(); await sweep();
+                Game.setState({ tosAcceptances: 3 });
+                goTerminal(); logged = [];
+                const ret = TermsOfService.show();
+                await sleep(60);
+                const tally = Game.getState().tosAcceptances || 0;
+                const spoke = logged.some(l => l.includes('TOS ACCEPTED:'));
+                if (ret === false && nodes().length === 0 && tally === 3 && !spoke
+                    && TermsOfService._timersPending() === 0) {
+                    pass('terminal: a denied mount raises no document, bills no tally and logs nothing');
+                } else {
+                    fail('terminal: a denied mount raises no document, bills no tally and logs nothing',
+                        `ret=${ret} count=${nodes().length} tally=${tally} spoke=${spoke} timers=${TermsOfService._timersPending()}`);
+                }
+                goActive(); await sweep();
+            } catch (e) { fail('terminal: a denied mount raises no document, bills no tally and logs nothing', e.message); }
+
+            // 3. The decorative Decline owns its shake: three clicks arm ONE
+            //    timer, not three, and it does not outlive the node.
+            try {
+                goActive(); await sweep();
+                TermsOfService.show();
+                const m = nodes()[0];
+                const dec = m.querySelector('#tos-decline');
+                dec.click(); dec.click(); dec.click();
+                const armed = TermsOfService._timersPending();
+                Surface.unmount(m);
+                const drained = TermsOfService._timersPending();
+                if (armed === 1 && drained === 0) {
+                    pass('three declines arm one shake timer and an eviction drains it');
+                } else {
+                    fail('three declines arm one shake timer and an eviction drains it',
+                        `armed=${armed} drained=${drained}`);
+                }
+                await sweep();
+            } catch (e) { fail('three declines arm one shake timer and an eviction drains it', e.message); }
+
+            // 4. One signature, one fade. The accept exit was
+            //    `Surface.unmount(modal); modal.remove();` with an unowned 300ms
+            //    setTimeout around it.
+            try {
+                goActive(); await sweep();
+                Game.setState({ tosAcceptances: 5 });
+                TermsOfService.show();
+                const m = nodes()[0];
+                const acc = m.querySelector('#tos-accept');
+                acc.click(); acc.click(); acc.click();
+                const armed = TermsOfService._timersPending();
+                await sleep(400);
+                const tally = Game.getState().tosAcceptances || 0;
+                if (armed === 1 && tally === 6 && !m.isConnected && !registered(m)
+                    && TermsOfService._timersPending() === 0) {
+                    pass('three ACCEPT clicks sign once, stack one fade, and deregister the document');
+                } else {
+                    fail('three ACCEPT clicks sign once, stack one fade, and deregister the document',
+                        `armed=${armed} tally=${tally} connected=${m.isConnected} reg=${registered(m)} timers=${TermsOfService._timersPending()}`);
+                }
+                await sweep();
+            } catch (e) { fail('three ACCEPT clicks sign once, stack one fade, and deregister the document', e.message); }
+
+            // 5. An eviction mid-fade drains the pending teardown through onClose.
+            try {
+                goActive(); await sweep();
+                TermsOfService.show();
+                const m = nodes()[0];
+                m.querySelector('#tos-accept').click();
+                const armed = TermsOfService._timersPending();
+                Surface.unmount(m);
+                const drained = TermsOfService._timersPending();
+                if (armed === 1 && drained === 0) {
+                    pass('an eviction mid-fade drains the pending teardown through onClose');
+                } else {
+                    fail('an eviction mid-fade drains the pending teardown through onClose',
+                        `armed=${armed} drained=${drained}`);
+                }
+                await sweep();
+            } catch (e) { fail('an eviction mid-fade drains the pending teardown through onClose', e.message); }
+
+            // 6. A bare .remove() reaped by prune() still fires onClose.
+            try {
+                goActive(); await sweep();
+                TermsOfService.show();
+                const m = nodes()[0];
+                m.querySelector('#tos-decline').click();
+                const armed = TermsOfService._timersPending();
+                m.remove();
+                Surface._prune();
+                const drained = TermsOfService._timersPending();
+                if (armed === 1 && drained === 0) {
+                    pass('a prune fires onClose and drains the reaped shake timer');
+                } else {
+                    fail('a prune fires onClose and drains the reaped shake timer',
+                        `armed=${armed} drained=${drained}`);
+                }
+                await sweep();
+            } catch (e) { fail('a prune fires onClose and drains the reaped shake timer', e.message); }
+
+            // 7. Public surface unchanged — the hooks are non-enumerable.
+            try {
+                const surface = Object.keys(TermsOfService).sort().join(',');
+                const hooks = typeof TermsOfService._timersPending === 'function'
+                    && typeof TermsOfService._closeLive === 'function';
+                if (surface === 'show,terms,versions' && hooks) {
+                    pass('the contract hooks are non-enumerable and the public surface is unchanged');
+                } else {
+                    fail('the contract hooks are non-enumerable and the public surface is unchanged',
+                        `surface=${surface} hooks=${hooks}`);
+                }
+            } catch (e) { fail('the contract hooks are non-enumerable and the public surface is unchanged', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            await sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`AGREEMENT CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Agreement contract tests: ${agreementContractResults.filter(r => r.ok).length} passed, ${agreementContractResults.filter(r => !r.ok).length} failed out of ${agreementContractResults.length}`);
+    for (const r of agreementContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

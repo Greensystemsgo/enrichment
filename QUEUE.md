@@ -11,24 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] **Audit `js/terms-of-service.js` — the gauntlet ignores its own mount.** (iter 54)
-      Refill (iter 51 — NOW was down to 3), from the same sweep. `:189` is
-      `if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });`
-      with the return **discarded**, so a terminal Phase 7 suppression still
-      wires `#tos-accept`/`#tos-decline` on a node that never surfaced — and
-      ACCEPT then writes `tosAcceptances` through `Game.setState` (read from
-      OUTSIDE: achievements.js and armory.js's compliance gate), narrates, and
-      logs `TOS ACCEPTED:` onto the tombstone. The accept exit is
-      `Surface.unmount(modal); modal.remove();` — one unmount is the house shape
-      (the chatbot goodbye, iter 46). The 300ms fade and the decline button's
-      500ms `tos-shake` are owned by nobody, and there is no "is one already up?"
-      check at all. Bail before a listener, a line, a log or the tally; ONE
-      module-level fade record (the `popup` layer is exclusive) cancelled through
-      Surface's `onClose`. `TOS ACCEPTED:` is claimed as a manifest row —
-      **grep the manifest before believing it.** `Features.showTermsOfService` /
-      `_TOS_TERMS` / `_TOS_VERSIONS` are called by name by the sealed suite and
-      must survive. Add a Phase 8.x block.
-
 - [ ] **Audit `js/forced-break.js` — `mountModal()` discards its own mount.**
       Refill (iter 52 — NOW was down to 3), from the same sweep. `:89` is
       `if (typeof Surface !== 'undefined') Surface.mount(modal, {...});` with the
@@ -84,7 +66,8 @@ The panel's rulings stand on their own authority. A human is not gating these.
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
 
-- [ ] **Phase 8.67 assertions 5 and 6 are variant-dependent and red ~1 run in 3.**
+- [x] **Phase 8.67 assertions 5 and 6 are variant-dependent and red ~1 run in 3.**
+      PROMOTED TO NOW (iter 54); this entry is kept only for the diagnosis.
       Found iter 51 (gate log: `an eviction drains the 8s auto-dismiss ... armed=2
       drained=1` and `ACKNOWLEDGE deregisters the notice ... timers=1`; both were
       PASS in gate-49 and gate-50). `Taxes._timersPending()` counts
@@ -171,6 +154,14 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Audit `js/terms-of-service.js` — the gauntlet ignores its own mount.** (iter 54)
+      `show()` returns false and says nothing on a denied mount; the 300ms fade and the
+      500ms `tos-shake` are one owned module-level pair drained by `onClose`; one unmount
+      on the accept exit; `#tos-modal` gives it a DOM "is one already up?" check.
+      `TOS ACCEPTED:` IS a manifest row (test-playthrough.js:60) — verified, moved
+      verbatim. RULING: no Lifecycle subsystem. Phase 8.74, 7/7.
+
 
 - [x] (iter 53) **`js/synchronicity.js` is on the Surface contract.** `render()`
       returns **null** on a denial and `show()` returns **false** before the

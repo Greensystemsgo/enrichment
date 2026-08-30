@@ -2105,3 +2105,42 @@ block that exercises `show()` needs the same stub.
 `js/retention.js` / `js/the-visit.js`, which are EXEMPT by construction — do not queue them.
 (4) Phase 8.67's variant-dependent FAIL (BACKLOG, ~1 in 3) did not fire this run, nor did the
 `trade refreshes the renamed id` race. Both still open.
+
+## 54 — 2026-08-30 — cut — Audit js/terms-of-service.js: the gauntlet ignores its own mount
+**Did:** NOW held 2 unblocked items, so refilled to 4 first (`js/mechanics.js` — six
+`effectTimers` chains with no Lifecycle owner, from iter 51 note 3; and the Phase 8.67
+bubble-variant accounting, promoted out of BACKLOG), committed, then took the top item.
+`showTermsOfService()` returns true/false and bails on a denied mount before the two
+listeners, the `tosAcceptances` write (read from OUTSIDE — achievements.js, armory.js), the
+narrator line and the `TOS ACCEPTED:` log. The `popup` layer is exclusive, so the 300ms accept
+fade and the Decline button's 500ms `tos-shake` are ONE module-level pair cancelled through
+Surface's `onClose` and re-checked against `isConnected` at fire time; the fade record doubles
+as the one-teardown-per-document latch, and three declines now arm one shake timer instead of
+three. The accept exit was `Surface.unmount(modal); modal.remove();` — the chatbot-goodbye
+double exit (iter 46); ONE unmount now, bare `.remove()` kept only as the never-registered
+fallback. New id `#tos-modal` gives it the DOM "is one already up?" check it never had. Two
+hooks added NON-ENUMERABLE (the suite asserts `Object.keys(TermsOfService)` is exactly
+`show,terms,versions`). **RULING: no Lifecycle subsystem** — the leaderboard / stock-market /
+democracy-promo / mortality / synchronicity precedent, recorded in the file header, QUEUE.md
+and CLAUDE.md.
+**Verified:** `.coldframe/verify` run TWICE. Run 1 (port 8134) GREEN in 323s RC=0; run 2 (port
+8135) GREEN in 271s RC=0. Both: invariants "All promises intact.", playthrough OVERALL 288/288
+(100.0%), new Phase 8.74 block **7 passed / 0 failed**, pre-existing Phase 8.31 TOS block still
+7/7. Manifest ceiling unchanged at 288 — new log label `AGREEMENT CONTRACT TEST`, all 7
+assertion names plus the label checked programmatically against all 175 `pattern:` values
+(**0 collisions**). `grep -c '[FAIL]'` = 1 in each run, but **different assertions** (see Next).
+**Result:** DONE
+**Next:** (1) The queue's manifest claim was RIGHT — `TOS ACCEPTED:` is a real row
+(`pattern:` at test-playthrough.js:60).
+(2) **Run 1's FAIL was `[FAIL] sweep closes the TOS through its own button - matched=null
+modal=false` (Phase 8.53), and it is INTERMITTENT, not this change.** It was 4/4 in gate-50/51/52
+and 4/4 again in run 2; an isolated 6× repro of the exact steps (fresh page, active mode, wipe,
+`show()`, 300ms) returned `ret=true nodes=1` six times out of six. It is the Phase 8.27 shape —
+something else evicts the modal off the exclusive `popup` layer inside the 300ms window. Not
+filed as new work; it is the same intermittent class already in BACKLOG.
+(3) Run 2's FAIL was the known bubble-variant one (`armed=2 drained=1`), which is now the
+**second item in NOW** — so the next iteration that reaches it has a live reproduction.
+(4) **The carry-on-mount sweep has ONE item left**: `js/forced-break.js`, now top of NOW.
+After that, `grep -n "Surface.mount(" js/ | grep -v "const mounted"` leaves only the
+`phase7`-layer mounts in `js/retention.js` / `js/the-visit.js`, EXEMPT by construction — do not
+queue them.

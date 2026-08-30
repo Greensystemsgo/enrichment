@@ -627,6 +627,25 @@ js/terms-of-service.js  — The Terms of Service gauntlet: the 39-clause house p
                           state, is written through `Game.setState`, and is RE-READ at click time — never
                           incremented from the snapshot taken when the modal opened. One signature per
                           document (a `signed` guard); Accept deregisters through `Surface.unmount`.
+                          On the Surface contract since iter 54: the mount return was
+                          DISCARDED, so a terminal Phase 7 suppression still wired
+                          `#tos-accept`/`#tos-decline` on a node that never surfaced — and ACCEPT
+                          then billed `tosAcceptances`, narrated and logged `TOS ACCEPTED:` onto
+                          the tombstone. `show()` returns **false** before a listener, a line, a
+                          log or the tally. The `popup` layer is exclusive, so the 300ms accept
+                          fade and the Decline button's 500ms `tos-shake` are ONE module-level
+                          pair, cancelled through Surface's `onClose` and re-checked against
+                          `isConnected` at fire time; the fade record doubles as the
+                          one-teardown-per-document latch. The accept exit was
+                          `Surface.unmount(modal); modal.remove();` — the chatbot-goodbye double
+                          exit (iter 46); there is ONE unmount now and the bare `.remove()`
+                          survives only as the never-registered fallback. `#tos-modal` is a new
+                          id: "is one already up?" reads the DOM, and there was no such check at
+                          all. **RULING (iter 54): no Lifecycle subsystem** (the leaderboard /
+                          stock-market / democracy-promo / mortality / synchronicity precedent).
+                          The test hooks (`_timersPending`/`_closeLive`) are NON-ENUMERABLE — the
+                          suite asserts `Object.keys(TermsOfService) === 'show,terms,versions'`.
+                          Verified by Phase 8.74 (7 assertions).
                           Loads after stock-market.js, before features.js.
 js/browser-audit.js     — The browser security audit: twelve genuine readings through standard APIs (permissions,
                           WebGL/screen/CPU fingerprint, battery, DNT), reported with the severity theatre of a paid
