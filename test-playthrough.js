@@ -10020,6 +10020,209 @@ async function main() {
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════
+    // PHASE 8.50: js/existential.js — the existential DECORATIONS
+    // ════════════════════════════════════════════════════════
+    // Extracted from js/features.js (REVIEW.md §6), pass 3 of 3. What this
+    // asserts: the pool entries kept their ids and reach the module,
+    // features.js carries none of the implementation, the guilt meter's 5s
+    // ticker has an OWNER (it was cleared by nothing, ever, and kept accruing
+    // on the tombstone), heat death is ONE node so the dim and the word bail
+    // together, the sunk-cost strip is not raised at all once the game is
+    // quiet, and a suppressed surface means no node, no line and no log.
+    console.log('\n  Phase 8.50: Existential decoration module...');
+    const decorModResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const logText = () => {
+            const el = document.getElementById('action-log-text');
+            return el ? el.textContent : '';
+        };
+        const countLog = (needle) => logText().split(needle).length - 1;
+        const setActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const wipe = () => {
+            Existential._releaseAll();
+            ['guilt-meter', 'heat-death-overlay'].forEach(id => {
+                const n = document.getElementById(id);
+                if (n) { try { Surface.unmount(n); } catch (e) {} n.remove(); }
+            });
+            document.querySelectorAll('.sunk-cost-toast').forEach(n => n.remove());
+        };
+
+        setActive();
+        wipe();
+
+        try {
+            // ── The module exists; the pool entries kept their ids ──
+            try {
+                const mod = typeof Existential !== 'undefined'
+                    && typeof Existential.heatDeathParadox === 'function'
+                    && typeof Existential.extinctionAwarenessPing === 'function'
+                    && typeof Existential.sunkCostReinforcement === 'function';
+                const pool = (Features.getPoolState() || {}).pool || [];
+                const ids = ['heat-death-paradox', 'extinction-awareness-ping', 'sunk-cost-reinforcement'];
+                const entries = ids.every(id => pool.some(f => f.id === id));
+                if (mod && entries) pass('Existential exposes the three decorations and the pool kept their ids');
+                else fail('decoration module surface', `mod=${mod} entries=${entries}`);
+            } catch (e) { fail('decoration module surface', e.message); }
+
+            // ── The pool entries delegate; features.js kept no body ──
+            try {
+                const pool = (Features.getPoolState() || {}).pool || [];
+                const bodies = ['heat-death-paradox', 'extinction-awareness-ping', 'sunk-cost-reinforcement']
+                    .map(id => (pool.find(f => f.id === id) || {}).fn)
+                    .map(fn => (fn ? fn.toString() : ''));
+                const delegated = bodies.every(b => /Existential\./.test(b) && b.length < 120);
+                if (delegated) pass('the three pool entries are one-line delegates to the module');
+                else fail('pool entries delegate', bodies.map(b => b.length).join());
+            } catch (e) { fail('pool entries delegate', e.message); }
+
+            // ── The guilt meter's ticker has an owner ──
+            // The bug: created inside `if (!getElementById('guilt-meter'))`
+            // and cleared by NOTHING. One record, and it dies with its node.
+            try {
+                wipe();
+                const before = Existential._liveCount();
+                const opened = Existential.extinctionAwarenessPing();
+                const held = Existential._liveCount();
+                const meter = document.getElementById('guilt-meter');
+                const mounted = !!(meter && Surface._registry.has(meter) && Surface._registry.get(meter).layer === 'ambient');
+                Existential._releaseAll();
+                await sleep(400);
+                const gone = !document.getElementById('guilt-meter');
+                const drained = Existential._liveCount();
+                if (opened === true && held === before + 1 && mounted && gone && drained === 0) {
+                    pass('the guilt ticker is one registry record, is mounted through Surface, and dies with its node');
+                } else {
+                    fail('guilt ticker is owned', `opened=${opened} before=${before} held=${held} mounted=${mounted} gone=${gone} drained=${drained}`);
+                }
+            } catch (e) { fail('guilt ticker is owned', e.message); }
+
+            // ── One meter, not one per ping ──
+            try {
+                wipe();
+                Existential.extinctionAwarenessPing();
+                const held1 = Existential._liveCount();
+                Existential.extinctionAwarenessPing();
+                const held2 = Existential._liveCount();
+                const meters = document.querySelectorAll('#guilt-meter').length;
+                if (meters === 1 && held2 === held1) pass('a second ping reuses the meter instead of stacking a second ticker');
+                else fail('one meter per page', `meters=${meters} held1=${held1} held2=${held2}`);
+            } catch (e) { fail('one meter per page', e.message); }
+            finally { wipe(); }
+
+            // ── Heat death is ONE node ──
+            // The bug: the overlay went through Surface and the TEMPORARY
+            // label went straight to document.body, so a suppressed mount
+            // dropped the dim and kept the word.
+            try {
+                wipe();
+                const opened = Existential.heatDeathParadox();
+                const overlay = document.getElementById('heat-death-overlay');
+                const labelInside = !!(overlay && /TEMPORARY/.test(overlay.textContent));
+                const strays = Array.from(document.body.children)
+                    .filter(n => n !== overlay && n.textContent === 'TEMPORARY').length;
+                Existential._releaseAll();
+                await sleep(400);
+                const gone = !document.getElementById('heat-death-overlay');
+                const straysAfter = Array.from(document.querySelectorAll('div'))
+                    .filter(n => n.textContent === 'TEMPORARY').length;
+                if (opened === true && labelInside && strays === 0 && gone && straysAfter === 0) {
+                    pass('heat death is one node — the word lives inside the dim and leaves with it');
+                } else {
+                    fail('heat death is one node', `opened=${opened} labelInside=${labelInside} strays=${strays} gone=${gone} straysAfter=${straysAfter}`);
+                }
+            } catch (e) { fail('heat death is one node', e.message); }
+            finally { wipe(); }
+
+            // ── A second dispatch does not stack a second dim ──
+            try {
+                wipe();
+                Existential.heatDeathParadox();
+                Existential.heatDeathParadox();
+                await sleep(400);
+                const overlays = document.querySelectorAll('#heat-death-overlay').length;
+                if (overlays === 1) pass('a second heat death replaces the dim instead of stacking one');
+                else fail('one dim at a time', `overlays=${overlays}`);
+            } catch (e) { fail('one dim at a time', e.message); }
+            finally { wipe(); }
+
+            // ── The sunk-cost strip is a toast, and it is owned ──
+            try {
+                wipe();
+                const opened = Existential.sunkCostReinforcement();
+                const strip = document.querySelector('.sunk-cost-toast');
+                const held = Existential._liveCount();
+                Existential._releaseAll();
+                await sleep(400);
+                const gone = !document.querySelector('.sunk-cost-toast');
+                if (opened === true && !!strip && held >= 1 && gone) {
+                    pass('the sunk-cost strip stays off Surface but its two timers are registry records');
+                } else {
+                    fail('sunk-cost strip is owned', `opened=${opened} strip=${!!strip} held=${held} gone=${gone}`);
+                }
+            } catch (e) { fail('sunk-cost strip is owned', e.message); }
+            finally { wipe(); }
+
+            // ── Nothing in flight survives releaseAll ──
+            try {
+                wipe();
+                Existential.heatDeathParadox();
+                Existential.extinctionAwarenessPing();
+                Existential.sunkCostReinforcement();
+                const held = Existential._liveCount();
+                Existential._releaseAll();
+                const after = Existential._liveCount();
+                if (held >= 3 && after === 0) pass('every decoration in flight is one registry record and suspend clears them all');
+                else fail('decoration registry drains', `held=${held} after=${after}`);
+            } catch (e) { fail('decoration registry drains', e.message); }
+            finally { wipe(); }
+
+            // ── A suppressed surface says nothing and leaves nothing ──
+            try {
+                wipe();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const needles = ['HEAT DEATH PARADOX:', 'EXTINCTION AWARENESS PING:', 'SUNK COST REINFORCEMENT:'];
+                const before = needles.map(countLog);
+                const opened = [
+                    Existential.heatDeathParadox(),
+                    Existential.extinctionAwarenessPing(),
+                    Existential.sunkCostReinforcement(),
+                ];
+                await sleep(60);
+                const nodes = ['guilt-meter', 'heat-death-overlay'].filter(id => !!document.getElementById(id)).length
+                    + document.querySelectorAll('.sunk-cost-toast').length;
+                const grew = needles.some((n, i) => countLog(n) > before[i]);
+                const refused = opened.every(o => o === false);
+                if (refused && nodes === 0 && !grew) {
+                    pass('on the tombstone: no dim, no meter, no strip and no line on the log');
+                } else {
+                    fail('terminal silence for the decorations', `opened=${opened.join()} nodes=${nodes} grew=${grew}`);
+                }
+            } catch (e) { fail('terminal silence for the decorations', e.message); }
+            finally { setActive(); wipe(); }
+
+        } finally {
+            setActive();
+            wipe();
+        }
+
+        for (const r of results) {
+            UI.logAction(`DECORATION MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Decoration module tests: ${decorModResults.filter(r => r.ok).length} passed, ${decorModResults.filter(r => !r.ok).length} failed out of ${decorModResults.length}`);
+    for (const r of decorModResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
     console.log('\n  Phase 9: Reading Dossier...');

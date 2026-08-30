@@ -76,7 +76,29 @@ js/save-export.js       — The data-portability joke: the fake `.enrichment` fi
                           bare `modal.remove()`, orphaning the Surface registration; every exit
                           is `Surface.unmount` after the fade, with the fade timer cancelled
                           through `onClose`. Loads after media.js, before features.js.
-js/existential.js       — The existential features, passes 1–2 of 3. Pass 2 added the three
+js/existential.js       — The existential features, all 3 passes complete. Pass 3 took the
+                          three DECORATIONS — `heatDeathParadox()`, `extinctionAwarenessPing()`
+                          and `sunkCostReinforcement()` — and with them the file's one real
+                          leak: **the guilt meter's 5s `setInterval` was cleared by NOTHING,
+                          ever**. It was created inside an
+                          `if (!document.getElementById('guilt-meter'))` guard, had no owner, no
+                          close path and no Lifecycle, and because the meter was appended
+                          straight to `document.body` the terminal suppressor never saw it — the
+                          guilt kept visibly accruing in the corner of the tombstone. `#guilt-meter`
+                          is an `ambient` window now (it coexists by design) and the ticker is a
+                          registry record scoped to its own node, re-checking `isConnected` at fire
+                          time. **Heat death was TWO nodes** — the overlay through Surface, the
+                          `TEMPORARY` label straight to `document.body` — so a suppressed mount
+                          dropped the dim and kept the word; one node, one mount, they bail
+                          together, and a second dispatch replaces the dim instead of stacking one.
+                          **RULING (iter 31, upheld): the sunk-cost strip is a TOAST** by the house
+                          rule (`position:fixed`, non-interactive, self-fading) and stays OFF
+                          Surface — but it is not raised at all once `Game.isQuiet()` (the
+                          news-ticker shape), and its 10s→2s timers are registry records. The
+                          unrelated `#sunk-cost-bar` (ui.js's persistent bar) was not touched.
+                          `HEAT DEATH PARADOX:` and `SUNK COST REINFORCEMENT:` are manifest rows and
+                          moved verbatim; **`EXTINCTION AWARENESS PING:` is NOT matched by the
+                          suite** — it moved verbatim anyway. Pass 2 added the three
                           GLOBAL MUTATORS — `dopamineRecalibration()` (the click surge and the
                           YOU ARE VALUED banner), `semanticShift()` (every tab button, heading
                           and label in the document turned to runes for 45s) and

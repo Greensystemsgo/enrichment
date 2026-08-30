@@ -11,37 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] (iter 34) **Split `js/features.js` — extract the existential DECORATIONS (3/3).**
-      REVIEW.md §6; part 3 of the split, and the one real leak. Move into
-      `js/existential.js`: `heat-death-paradox` (`js/features.js` ~790–816) →
-      `Existential.heatDeathParadox()`, `extinction-awareness-ping` (~817–845) →
-      `extinctionAwarenessPing()`, `sunk-cost-reinforcement` (~975–994) →
-      `sunkCostReinforcement()`. Pool entries and ids stay. `HEAT DEATH
-      PARADOX:` and `SUNK COST REINFORCEMENT:` are manifest rows and move
-      verbatim; **`EXTINCTION AWARENESS PING:` is NOT** (grep confirms zero
-      matches in test-playthrough.js), so it is the only one of the nine free to
-      be reworded — do not, but do not expect the manifest to catch it either.
-      CSS/ids to keep: `#guilt-meter` / `#guilt-value`.
-      **Bugs inside this item:** (a) **the guilt meter leaks a `setInterval`
-      that is never cleared by anything, ever** — it is created inside the
-      `if (!document.getElementById('guilt-meter'))` guard and runs every 5s for
-      the rest of the page's life, writing into a node that Phase 7 has no way
-      to take down (the meter goes on `document.body`, off Surface, so the
-      terminal suppressor never sees it and the guilt keeps accruing on the
-      tombstone); the interval gets an owner, dies with its node, and stops on
-      Lifecycle `suspend`; (b) heat-death mounts its overlay through Surface but
-      appends its `TEMPORARY` label straight to `document.body`, so half the
-      effect survives a suppressed mount — one node, one mount, bail together;
-      (c) both teardowns are bare `.remove()` inside nested `setTimeout`s
-      (15s→2s, 10s→2s) with no owner — `Surface.unmount`, cancelled through
-      `onClose` and from `suspend`. **RULING (iter 31):** the sunk-cost strip is
-      a TOAST by the house rule (`position:fixed`, non-interactive, self-fading,
-      like every toast in the work) and stays OFF Surface — but it must not be
-      raised at all once `Game.isQuiet()`, the news-ticker shape. Note the
-      unrelated `#sunk-cost-bar` in css/style.css:5436 and read at
-      test-playthrough.js:1631 is a DIFFERENT element (ui.js's persistent bar) —
-      do not touch it. Verify.
-
 - [ ] **Split `js/features.js` — extract the three attention traps (evil button,
       math captcha, daily bonus).** REVIEW.md §6. `js/features.js` 113–330
       (~215 ln) behind three comment banners: `spawnEvilButton`/
@@ -186,6 +155,25 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 34) **Split `js/features.js` — extract the existential DECORATIONS (3/3).**
+      `heat-death-paradox` / `extinction-awareness-ping` / `sunk-cost-reinforcement`
+      are `Existential.heatDeathParadox()` / `extinctionAwarenessPing()` /
+      `sunkCostReinforcement()`; pool entries and ids stayed, no alias owed.
+      features.js 1,365 → 1,324 ln, existential.js 547 → 724 ln. All three
+      queue-named bugs fixed: (a) the guilt meter's 5s `setInterval` — cleared
+      by nothing, ever, on a node the suppressor could not see — is a registry
+      record on an `ambient` window, scoped to its own node and re-checking
+      `isConnected` at fire time; (b) heat death is ONE node, so the dim and
+      the `TEMPORARY` label bail together on a suppressed mount, and a second
+      dispatch replaces rather than stacks; (c) both teardowns are
+      `Surface.unmount` through `raise`, cancelled by `onClose` and by the
+      `existential` Lifecycle `suspend`. The iter-31 sunk-cost ruling is
+      upheld and now written into the module header and CLAUDE.md: it stays a
+      toast, off Surface, and is not raised at all once `Game.isQuiet()`.
+      **Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` GREEN in
+      250s — invariants "All promises intact.", new Phase 8.50 block 9/9,
+      playthrough OVERALL 288/288 (100.0%), 0 `[FAIL]`, exit 0.
 
 - [x] (iter 29) **Split `js/features.js` — extract the existential GLOBAL MUTATORS (2/3).** The three bodies that changed something global and put it back on a timer nobody owned, moved into `js/existential.js` (features.js 1,418 → 1,365 ln; existential.js 352 → 547 ln). Pool entries and ids stayed. **The surge was writing a dead key** — `clickMultiplier` is read by nothing (`computeClickValue()` reads `_gcaClickMultiplier`), was in no `defaultState()`, and the direct write put it into the save blob where `mergeSave` resurrects it forever: it writes the live channel through `setState` now and the old key is deny-listed. All three restorations are registry records (idempotent, released by the `existential` Lifecycle subsystem); a second dispatch stands the live effect down before capturing a baseline; the banner and `#ghost-cursor` are on the `effect` layer so the terminal suppressor sees them, and the semantic shift (no node) reads `Game.isQuiet()` itself. `raise`'s dismiss took an `immediate` flag so a replaced node leaves instead of fading beside its replacement. Phase 8.49: 10/10. Adjacent: Phase 8.36's "arms once" wrapped the GLOBAL `window.setInterval` and counted every other subsystem's timer — went red on timing alone; it reads `PluginPopup._shameHandles()` now. Gate GREEN, OVERALL 288/288, 0 FAIL.
 

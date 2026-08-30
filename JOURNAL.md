@@ -1196,3 +1196,45 @@ explaining the fix quoted the old line. Either keep the snippet out of the
 comment or anchor the regex. (3) Item 3/3 (DECORATIONS) is next and lands in the
 same module; the `hold()`/`raise()` plumbing now carries an `immediate` flag it
 can use for the guilt meter.
+
+## 34 — 2026-08-29 — cut — Split js/features.js — extract the existential DECORATIONS (3/3)
+**Did:** Refilled NOW from 3 to 4 (promoted the dead `#tos-accept-btn` selector
+item), then moved the last three `fn` bodies out of `js/features.js`
+(1,365 → 1,324 ln) into `js/existential.js` (547 → 724 ln) as
+`Existential.heatDeathParadox()` / `extinctionAwarenessPing()` /
+`sunkCostReinforcement()`. Pool entries and ids stayed; no alias owed. All three
+queue-named bugs fixed inside the item: (a) **the guilt meter's 5s
+`setInterval` was cleared by nothing, ever** — created inside the
+`if (!document.getElementById('guilt-meter'))` guard, no owner, no close path,
+no Lifecycle, and the meter went straight to `document.body` so the terminal
+suppressor never saw it: the guilt kept visibly accruing on the tombstone. The
+meter is an `ambient` Surface window now and the ticker is a `hold()` record
+scoped to its own node, re-checking `isConnected` at fire time; (b) heat death
+was TWO nodes (overlay mounted, `TEMPORARY` label appended to body), so a
+suppressed mount dropped the dim and KEPT the word — one node, one mount, they
+bail together, and a second dispatch stands the live dim down instead of
+stacking; (c) both teardowns were bare `.remove()` inside nested `setTimeout`s
+(15s→2s, 10s→2s) owned by nobody — every timer is a registry record and every
+exit is `Surface.unmount` via `raise`, cancelled through `onClose` and by the
+`existential` Lifecycle `suspend`. Upheld and wrote down the iter-31 ruling: the
+sunk-cost strip is a toast, stays off Surface, but is not raised at all once
+`Game.isQuiet()`. `js/features.js` now has no existential implementation left.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 250s.
+Sealed invariants "All promises intact."; new Phase 8.50 block **9 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0 over the
+whole run, exit 0. Manifest ceiling unchanged at 288 — new log label
+`DECORATION MODULE TEST`, all 27 assertion names checked programmatically
+against all 175 manifest `pattern:` values (0 collisions). Cross-module leak
+check clean in both directions (features.js has 0 references to the moved
+bodies; existential.js references no `Features.*`).
+**Result:** DONE
+**Next:** (1) **`Surface.mount` appends to `document.body`** — an assertion that
+"this went through Surface" cannot be written as `parentElement !== body`. Ask
+`Surface._registry.has(node)` and check `.layer`; that is also the only way to
+prove which layer a node landed on. (2) **`releaseAll()` calls `rec.cancel()`
+with no arguments**, so a `hold` teardown that forwards an `immediate` flag
+takes the 300ms fade path on suspend — assert node removal after ~400ms, not
+30ms. Cost me nothing this run only because I noticed before the first gate.
+(3) The features.js split is COMPLETE for the existential nine; the next split
+item (the three attention traps → `js/traps.js`) is the last one queued and is
+the biggest remaining block in the file (~215 ln, 113–330).

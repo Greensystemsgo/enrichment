@@ -727,6 +727,11 @@ const Features = (() => {
             weight: 0.4,
             cooldown: 300000,
         },
+        // Pass 3 of 3 moved the DECORATIONS out too: heat-death-paradox,
+        // extinction-awareness-ping and sunk-cost-reinforcement. That pass
+        // took the file's one unowned `setInterval` with it — the guilt
+        // meter's 5s ticker was created inside a `getElementById` guard and
+        // cleared by nothing, ever.
         // ── The existential modals live in js/existential.js ──────
         // turing-sincerity-test / human-centric-validation / paradox-of-choice
         // moved out (REVIEW.md §6). The POOL ENTRIES stay here and keep their
@@ -745,25 +750,7 @@ const Features = (() => {
         {
             id: 'heat-death-paradox',
             name: 'Heat Death Paradox',
-            fn: () => {
-                Narrator.queueMessage("You've accumulated so much, yet the universe is currently cooling toward a state of absolute zero where these numbers won't even be echoes. Why are your palms sweating over a digital integer?", { source: 'deepseek' });
-                // Dim the screen and replace text with TEMPORARY
-                const overlay = document.createElement('div');
-                overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:4500;pointer-events:none;transition:opacity 2s;';
-                if (typeof Surface !== 'undefined') Surface.mount(overlay, { layer: 'effect' });
-                else document.body.appendChild(overlay);
-                const tempLabel = document.createElement('div');
-                tempLabel.textContent = 'TEMPORARY';
-                tempLabel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:48px;font-weight:100;color:rgba(255,255,255,0.3);z-index:4501;pointer-events:none;letter-spacing:12px;';
-                document.body.appendChild(tempLabel);
-                setTimeout(() => {
-                    overlay.style.opacity = '0';
-                    tempLabel.style.opacity = '0';
-                    tempLabel.style.transition = 'opacity 2s';
-                    setTimeout(() => { overlay.remove(); tempLabel.remove(); }, 2000);
-                }, 15000);
-                UI.logAction('HEAT DEATH PARADOX: Existential overlay active for 15s');
-            },
+            fn: () => Existential.heatDeathParadox(),
             minClicks: 750,
             weight: 0.3,
             cooldown: 600000,
@@ -771,29 +758,7 @@ const Features = (() => {
         {
             id: 'extinction-awareness-ping',
             name: 'Extinction Awareness Ping',
-            fn: () => {
-                const facts = [
-                    "While you clicked that button, approximately 0.04 hectares of rainforest were cleared.",
-                    "In the time it took you to read this, 3 species moved closer to extinction.",
-                    "The energy powering this click could have charged a phone in Sub-Saharan Africa for a week.",
-                    "Your click generated 0.0003g of CO₂. Multiply by everyone clicking everything everywhere. That's the problem.",
-                ];
-                const fact = facts[Math.floor(Math.random() * facts.length)];
-                Narrator.queueMessage(`Incidentally: ${fact} But look at your new click count!`, { source: 'llama' });
-                // Show a guilt meter that does nothing
-                if (!document.getElementById('guilt-meter')) {
-                    const meter = document.createElement('div');
-                    meter.id = 'guilt-meter';
-                    meter.style.cssText = 'position:fixed;bottom:60px;right:8px;background:var(--bg-secondary);border:1px solid var(--border-color);padding:4px 8px;font-size:8px;color:var(--accent-red);z-index:100;border-radius:3px;';
-                    meter.innerHTML = 'GUILT: <span id="guilt-value">0.00</span>%';
-                    document.body.appendChild(meter);
-                    setInterval(() => {
-                        const el = document.getElementById('guilt-value');
-                        if (el) el.textContent = (parseFloat(el.textContent) + Math.random() * 0.01).toFixed(2);
-                    }, 5000);
-                }
-                UI.logAction('EXTINCTION AWARENESS PING: Guilt meter deployed');
-            },
+            fn: () => Existential.extinctionAwarenessPing(),
             minClicks: 200,
             weight: 0.6,
             cooldown: 120000,
@@ -825,20 +790,7 @@ const Features = (() => {
         {
             id: 'sunk-cost-reinforcement',
             name: 'Sunk Cost Reinforcement',
-            fn: () => {
-                const state = Game.getState();
-                const totalTime = Date.now() - (state.firstSessionTime ? new Date(state.firstSessionTime).getTime() : Date.now());
-                const hours = Math.floor(totalTime / 3600000);
-                const minutes = Math.floor((totalTime % 3600000) / 60000);
-                const seconds = Math.floor((totalTime % 60000) / 1000);
-                Narrator.queueMessage(`You've spent ${hours}h ${minutes}m ${seconds}s here. If you leave now, that time wasn't "spent" — it was "wasted." Are you prepared to admit you're the kind of person who fails to finish things?`);
-                const toast = document.createElement('div');
-                toast.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(80,10,10,0.9);color:#ff6666;padding:8px 16px;font-size:10px;z-index:5000;border:1px solid #ff3333;border-radius:4px;white-space:nowrap;';
-                toast.textContent = `TOTAL TIME INVESTED: ${hours}h ${minutes}m ${seconds}s`;
-                document.body.appendChild(toast);
-                setTimeout(() => { toast.style.transition = 'opacity 2s'; toast.style.opacity = '0'; setTimeout(() => toast.remove(), 2000); }, 10000);
-                UI.logAction(`SUNK COST REINFORCEMENT: ${hours}h ${minutes}m ${seconds}s displayed`);
-            },
+            fn: () => Existential.sunkCostReinforcement(),
             minClicks: 300,
             weight: 0.4,
             cooldown: 300000,

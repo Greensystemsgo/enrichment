@@ -37,6 +37,27 @@
 // multiplier, an interface that is runes forever, a leaked `document`
 // mousemove listener per dispatch.
 //
+// Pass 3 — the DECORATIONS. Three `fn` bodies that decorate the page rather
+// than interrupt it, and the file's one real leak:
+//   Existential.heatDeathParadox()       — dim the screen, write TEMPORARY
+//   Existential.extinctionAwarenessPing() — a fact, and a guilt meter
+//   Existential.sunkCostReinforcement()  — how long you have been here
+// `HEAT DEATH PARADOX:` and `SUNK COST REINFORCEMENT:` are manifest rows and
+// moved verbatim; `EXTINCTION AWARENESS PING:` is NOT matched by the suite —
+// it moved verbatim anyway. `#guilt-meter` / `#guilt-value` keep their ids.
+// **The leak:** the guilt meter's 5s `setInterval` was created inside an
+// `if (!document.getElementById('guilt-meter'))` guard and cleared by NOTHING
+// — no owner, no close path, no Lifecycle — so it ran for the rest of the
+// page's life, and because the meter was appended to `document.body` rather
+// than mounted, the terminal suppressor never saw it: the guilt kept visibly
+// accruing in the corner of the tombstone. The meter is an `ambient` window
+// now and the ticker is a registry record scoped to its own node. Heat death
+// was TWO nodes (overlay through Surface, `TEMPORARY` label straight to
+// `document.body`), so a suppressed mount dropped the dim and kept the word;
+// one node, one mount, they bail together. The sunk-cost strip stays OFF
+// Surface — it is a toast by the house rule (RULING, iter 31) — but it is not
+// raised at all once `Game.isQuiet()`.
+//
 // **The pool entries stay in js/features.js and keep their ids.**
 // test-playthrough.js:1215 looks up `pool.find(f => f.id === 'paradox-of-choice')`
 // and calls its `fn`, so the table is the seam and no `Features` alias is owed
@@ -525,6 +546,176 @@ const Existential = (function () {
         return true;
     }
 
+    // ═══════════════════════════════════════════════════════
+    // PASS 3 — THE DECORATIONS
+    // Three `fn` bodies that decorate the page rather than interrupt it: a
+    // dimmed overlay, a corner meter, a strip of text. They were the least
+    // ceremonious things in features.js and they held the file's one real
+    // leak.
+    // ═══════════════════════════════════════════════════════
+
+    // ── THE HEAT DEATH PARADOX ──────────────────────────────
+    // Dim the screen, write TEMPORARY across it, and say the quiet part.
+    //
+    // It was TWO nodes: the overlay went through Surface, the label went
+    // straight to `document.body`. So a suppressed mount in terminal dropped
+    // the dim and kept the word — half the effect surviving the suppressor,
+    // which is worse than either outcome. One node now, one mount, and they
+    // bail together. The teardown was a bare `.remove()` inside nested
+    // setTimeouts (15s → 2s) owned by nobody.
+    let heatDeathStop = null;
+
+    function heatDeathParadox() {
+        // Stand the live overlay down before raising another, so two dims
+        // never stack and the outgoing one leaves at once.
+        if (heatDeathStop) heatDeathStop(true);
+
+        const overlay = document.createElement('div');
+        overlay.id = 'heat-death-overlay';
+        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:4500;pointer-events:none;transition:opacity 2s;';
+        const tempLabel = document.createElement('div');
+        tempLabel.textContent = 'TEMPORARY';
+        tempLabel.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:48px;font-weight:100;color:rgba(255,255,255,0.3);pointer-events:none;letter-spacing:12px;';
+        overlay.appendChild(tempLabel);
+
+        let onClose = null;
+        const dismiss = raise(overlay, 'effect', () => { if (onClose) onClose(); });
+        if (!dismiss) return false;   // suppressed: no dim, no word, no line, no log
+
+        let timer = null;
+        let fade = null;
+        const stop = hold((immediate) => {
+            if (timer) { clearTimeout(timer); timer = null; }
+            if (fade) { clearTimeout(fade); fade = null; }
+            if (heatDeathStop === stop) heatDeathStop = null;
+            if (overlay.isConnected) dismiss(immediate);
+        });
+        timer = setTimeout(() => {
+            timer = null;
+            if (!overlay.isConnected) { stop(); return; }
+            overlay.style.opacity = '0';
+            fade = setTimeout(() => { fade = null; stop(); }, 2000);
+        }, 15000);
+        onClose = stop;
+        heatDeathStop = stop;
+
+        Narrator.queueMessage("You've accumulated so much, yet the universe is currently cooling toward a state of absolute zero where these numbers won't even be echoes. Why are your palms sweating over a digital integer?", { source: 'deepseek' });
+        UI.logAction('HEAT DEATH PARADOX: Existential overlay active for 15s');
+        return true;
+    }
+
+    // ── THE EXTINCTION AWARENESS PING ───────────────────────
+    // A true-ish fact about the world, and a guilt meter that does nothing.
+    //
+    // This held the leak the whole pass was for. The meter was appended to
+    // `document.body` inside an `if (!document.getElementById('guilt-meter'))`
+    // guard, and the `setInterval` that ticks it was created in the same
+    // branch and cleared by NOTHING, ever — no owner, no close path, no
+    // Lifecycle. It ran every 5s for the rest of the page's life, and because
+    // the meter never went through Surface the terminal suppressor could not
+    // see it: the guilt kept accruing, visibly, in the corner of the
+    // tombstone. The meter is an `ambient` window now (it coexists by design,
+    // like the ad swarm), the interval is a registry record, and it dies with
+    // its node.
+    //
+    // `EXTINCTION AWARENESS PING:` is NOT a manifest row — it is the only log
+    // string in the nine the suite does not match on. It moved verbatim
+    // anyway; nothing here is free to be reworded just because nothing checks.
+    const EXTINCTION_FACTS = [
+        "While you clicked that button, approximately 0.04 hectares of rainforest were cleared.",
+        "In the time it took you to read this, 3 species moved closer to extinction.",
+        "The energy powering this click could have charged a phone in Sub-Saharan Africa for a week.",
+        "Your click generated 0.0003g of CO₂. Multiply by everyone clicking everything everywhere. That's the problem.",
+    ];
+
+    function extinctionAwarenessPing() {
+        const fact = EXTINCTION_FACTS[Math.floor(Math.random() * EXTINCTION_FACTS.length)];
+
+        // Reads the DOM, never a latched flag. One meter at a time; a second
+        // ping just says its line over the meter already up.
+        if (!document.getElementById('guilt-meter')) {
+            const meter = document.createElement('div');
+            meter.id = 'guilt-meter';
+            meter.style.cssText = 'position:fixed;bottom:60px;right:8px;background:var(--bg-secondary);border:1px solid var(--border-color);padding:4px 8px;font-size:8px;color:var(--accent-red);z-index:100;border-radius:3px;';
+            meter.innerHTML = 'GUILT: <span id="guilt-value">0.00</span>%';
+
+            let onClose = null;
+            const dismiss = raise(meter, 'ambient', () => { if (onClose) onClose(); });
+            if (!dismiss) return false;   // suppressed: no meter, no fact, no log
+
+            let ticker = null;
+            const stop = hold((immediate) => {
+                if (ticker) { clearInterval(ticker); ticker = null; }
+                if (meter.isConnected) dismiss(immediate);
+            });
+            ticker = setInterval(() => {
+                // Scoped to its OWN node, and it stops the moment that node
+                // leaves the DOM by a path that bypassed Surface.
+                if (!meter.isConnected) { stop(); return; }
+                const el = meter.querySelector('#guilt-value');
+                if (el) el.textContent = (parseFloat(el.textContent) + Math.random() * 0.01).toFixed(2);
+            }, 5000);
+            onClose = stop;
+        } else if (typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet()) {
+            // A meter that predates the freeze is not an excuse to keep
+            // narrating at the tombstone.
+            return false;
+        }
+
+        Narrator.queueMessage(`Incidentally: ${fact} But look at your new click count!`, { source: 'llama' });
+        UI.logAction('EXTINCTION AWARENESS PING: Guilt meter deployed');
+        return true;
+    }
+
+    // ── SUNK COST REINFORCEMENT ─────────────────────────────
+    // How long you have been here, in a red strip, phrased as an accusation.
+    //
+    // RULED (iter 31): the strip is a TOAST by the house rule of this repo —
+    // `position:fixed`, non-interactive, self-fading — and toasts stay OFF
+    // Surface. It is not put behind the suppressor. What it must not do is
+    // appear at all once `Game.isQuiet()`: a fresh accusation about wasted
+    // time, sliding up over the tombstone, is a new artefact rather than a
+    // frozen one (the news-ticker shape). Its two timers (10s → 2s) were
+    // owned by nobody; they are registry records now, so a mode change takes
+    // the strip with it.
+    //
+    // The `#sunk-cost-bar` in css/style.css and test-playthrough.js is a
+    // DIFFERENT element — ui.js's persistent bar. Not this, not touched.
+    function sunkCostReinforcement() {
+        if (typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet()) return false;
+
+        const state = Game.getState();
+        const totalTime = Date.now() - (state.firstSessionTime ? new Date(state.firstSessionTime).getTime() : Date.now());
+        const hours = Math.floor(totalTime / 3600000);
+        const minutes = Math.floor((totalTime % 3600000) / 60000);
+        const seconds = Math.floor((totalTime % 60000) / 1000);
+
+        const toast = document.createElement('div');
+        toast.className = 'sunk-cost-toast';
+        toast.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(80,10,10,0.9);color:#ff6666;padding:8px 16px;font-size:10px;z-index:5000;border:1px solid #ff3333;border-radius:4px;white-space:nowrap;';
+        toast.textContent = `TOTAL TIME INVESTED: ${hours}h ${minutes}m ${seconds}s`;
+        document.body.appendChild(toast);
+
+        let timer = null;
+        let fade = null;
+        const stop = hold(() => {
+            if (timer) { clearTimeout(timer); timer = null; }
+            if (fade) { clearTimeout(fade); fade = null; }
+            toast.remove();
+        });
+        timer = setTimeout(() => {
+            timer = null;
+            if (!toast.isConnected) { stop(); return; }
+            toast.style.transition = 'opacity 2s';
+            toast.style.opacity = '0';
+            fade = setTimeout(() => { fade = null; stop(); }, 2000);
+        }, 10000);
+
+        Narrator.queueMessage(`You've spent ${hours}h ${minutes}m ${seconds}s here. If you leave now, that time wasn't "spent" — it was "wasted." Are you prepared to admit you're the kind of person who fails to finish things?`);
+        UI.logAction(`SUNK COST REINFORCEMENT: ${hours}h ${minutes}m ${seconds}s displayed`);
+        return true;
+    }
+
     // Nothing here belongs to the retention screen or the tombstone. One
     // subsystem, one `suspend`, and every effect in flight is released.
     try {
@@ -542,6 +733,9 @@ const Existential = (function () {
         dopamineRecalibration,
         semanticShift,
         algorithmicSymbiosis,
+        heatDeathParadox,
+        extinctionAwarenessPing,
+        sunkCostReinforcement,
         // Test hooks (js/existential.js is verified by Phase 8.48).
         _liveCount: () => live.size,
         _releaseAll: releaseAll,
