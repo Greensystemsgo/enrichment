@@ -3459,3 +3459,31 @@ now costs one string build per tick and bounds nothing that matters. (3) `Handov
 exists for the suite and for anything that replaces the pane node out of band — if a future
 caller swaps `#handover-pane`'s contents without going through `render()`, the cache is stale and
 that hook is the answer.
+
+## 12 — 2026-08-30 — cut — The `cookie_clicker` achievement is permanently unearnable
+**Did:** `js/achievements.js:153` gated on `s._cookieAccepted`; the ACCEPT handler writes
+`cookieAccepted`, no underscore (`js/popups.js:92`). Two names, one of them fictional, so nobody
+who has ever accepted the cookie could earn it. It was unearnable by CONSTRUCTION rather than by
+accident — `save()` (js/game.js:460) refuses any key starting with `_`, so even a writer would not
+have survived a reload. The check reads the real key now, and `cookieAccepted: false` is declared
+in `defaultState()` so the achievement depends on a schema key rather than one `setState` invents.
+The suite was concealing the bug: the achievement sweep's setup set `_cookieAccepted` itself, so
+the row read PASS while the game could never produce it — that setup now writes the real key.
+Checked the whole wall for the same shape: `_scorchedEarth` is the only other `_`-gated check and
+it is legitimate (startSession rebuilds it from localStorage every boot), so it is allow-listed
+rather than changed.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 304s. New Phase 8.110: **8/8 PASS**.
+`grep -c FAIL` on the full run = **0**. OVERALL **289/289 (100.0%)**, unchanged. Label
+`CONSENT ACHIEVEMENT TEST` + all 8 assertion names checked as substrings against all 176
+`pattern:` values — **0 collisions**. `grep -c "PAGE ERROR"` = **3**, the same three carried since
+iter 84. `cookie_clicker` now shows `[PASS]` off the key the game writes, and the run logs a real
+`ACHIEVEMENT UNLOCKED: Cookie Acceptance` from a genuine `#cookie-accept` click.
+**Result:** DONE
+**Next:** (1) Assertion 5 is the durable half — it walks every `Achievements.getAll()` entry's
+`check.toString()` for `_`-prefixed reads and fails on any that is not allow-listed, so the next
+achievement written against a phantom key fails the gate instead of shipping green for months.
+(2) The general lesson is about the SUITE, not the game: a manifest row whose setup writes the key
+the check reads will pass no matter how wrong the key is. Any achievement whose setup mirrors its
+check verbatim is proving nothing — worth a sweep of the other 117 setups for the same shape, but
+that is a different item and a big one. (3) `test-invariants.js` is sealed and stayed untouched;
+this went in as a Phase 8.x block in the playthrough suite.

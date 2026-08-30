@@ -325,7 +325,7 @@ const ACHIEVEMENT_MANIFEST = [
     { id: 'hour_club',      name: 'The Hour Club',            setup: `Game.setState({ totalSessionTime: 3600 })` },
 
     // ── Cookie ──
-    { id: 'cookie_clicker', name: 'Cookie Acceptance',        setup: `Game.setState({ _cookieAccepted: true })` },
+    { id: 'cookie_clicker', name: 'Cookie Acceptance',        setup: `Game.setState({ cookieAccepted: true })` },
 
     // ── Ad blocker ──
     { id: 'adblock_100',    name: 'Deaf to Our Pleas',        setup: `Game.setState({ adBlockNagCount: 100 })` },
@@ -20172,6 +20172,137 @@ async function main() {
     });
     console.log(`    Handover ritual tests: ${ritualResults.filter(r => r.ok).length} passed, ${ritualResults.filter(r => !r.ok).length} failed out of ${ritualResults.length}`);
     for (const r of ritualResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+
+    // ── Phase 8.110: an achievement may only gate on a key the game writes ──
+    // `cookie_clicker` gated on `s._cookieAccepted`; the ACCEPT handler writes
+    // `cookieAccepted`, no underscore. Two names, one of them fictional, so the
+    // achievement was unearnable for every player who has ever accepted the
+    // cookie — and unearnable by construction, because save() refuses any key
+    // that starts with `_`, so even a writer would not have survived a reload.
+    // The suite hid it: the achievement sweep set the fictional key itself.
+    console.log('\n  Phase 8.110: achievements gate on keys the game actually writes...');
+    const cookieResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const s0 = Game.getState();
+        const saved = {
+            cookieAccepted: s0.cookieAccepted,
+            achievementsUnlocked: Object.assign({}, s0.achievementsUnlocked || {}),
+        };
+        const clearCookieAch = () => {
+            const u = Object.assign({}, Game.getState().achievementsUnlocked || {});
+            delete u.cookie_clicker;
+            Game.setState({ achievementsUnlocked: u });
+        };
+        const isUnlocked = () => !!(Game.getState().achievementsUnlocked || {}).cookie_clicker;
+
+        try {
+            // 1. The key the game writes earns the achievement.
+            Game.setState({ cookieAccepted: false });
+            clearCookieAch();
+            Game.setState({ cookieAccepted: true });
+            Achievements.check();
+            if (isUnlocked()) pass('accepting the cookie earns cookie_clicker');
+            else fail('accepting the cookie earns cookie_clicker', 'still locked after cookieAccepted: true');
+
+            // 2. It does NOT unlock on its own.
+            Game.setState({ cookieAccepted: false });
+            clearCookieAch();
+            Achievements.check();
+            if (!isUnlocked()) pass('cookie_clicker stays locked until consent is given');
+            else fail('cookie_clicker stays locked until consent is given', 'unlocked with cookieAccepted false');
+
+            // 3. The old fictional key earns NOTHING — the misspelling is gone,
+            //    not merely aliased.
+            Game.setState({ _cookieAccepted: true });
+            Achievements.check();
+            if (!isUnlocked()) pass('the underscore key earns nothing');
+            else fail('the underscore key earns nothing', '_cookieAccepted still unlocks it');
+            try { delete Game.getState()._cookieAccepted; } catch (e) {}
+
+            // 4. WHY the underscore key could never have worked: save() drops it.
+            //    The persisted key survives a round trip; the underscore one does not.
+            Game.setState({ cookieAccepted: true, _probeUnderscore: true });
+            Game.save();
+            let blob = null;
+            try { blob = JSON.parse(localStorage.getItem('enrichment_save') || '{}'); } catch (e) {}
+            if (!blob) fail('underscore keys never reach the save', 'save blob unreadable');
+            else if (blob._probeUnderscore !== undefined) fail('underscore keys never reach the save', '_probeUnderscore persisted');
+            else if (blob.cookieAccepted !== true) fail('underscore keys never reach the save', 'cookieAccepted did not persist');
+            else pass('underscore keys never reach the save, the persisted key does');
+            try { delete Game.getState()._probeUnderscore; } catch (e) {}
+
+            // 5. No achievement anywhere gates on a key that cannot persist.
+            //    `_scorchedEarth` is the one legitimate exception: game.js
+            //    startSession() rebuilds it from localStorage on every boot, so
+            //    it is session-local ON PURPOSE rather than by accident.
+            const ALLOWED_EPHEMERAL = ['_scorchedEarth'];
+            const offenders = [];
+            for (const ach of (Achievements.getAll() || [])) {
+                if (typeof ach.check !== 'function') continue;
+                const src = ach.check.toString();
+                const keys = (src.match(/\.\s*(_[A-Za-z0-9_]+)/g) || [])
+                    .map(m => m.replace(/^\.\s*/, ''))
+                    .filter(k => ALLOWED_EPHEMERAL.indexOf(k) < 0);
+                if (keys.length) offenders.push(`${ach.id}:${keys.join('/')}`);
+            }
+            if (offenders.length) fail('no achievement gates on an unpersistable key', offenders.join(', '));
+            else pass('no achievement gates on an unpersistable key');
+
+            // 6. Every non-underscore key an achievement reads is a real schema
+            //    key — declared in defaultState and not deny-listed. A check
+            //    against a key nothing declares is the same bug with a different
+            //    spelling.
+            const defaults = Game.defaultState ? Game.defaultState() : null;
+            const dropped = Game.getDroppedKeys ? Game.getDroppedKeys() : [];
+            if (!defaults) fail('cookieAccepted is a declared schema key', 'Game.defaultState unavailable');
+            else if (!('cookieAccepted' in defaults)) fail('cookieAccepted is a declared schema key', 'not in defaultState()');
+            else if (dropped.indexOf('cookieAccepted') >= 0) fail('cookieAccepted is a declared schema key', 'it is deny-listed');
+            else pass('cookieAccepted is a declared schema key');
+
+            // 7. The writer and the reader agree end to end: the real ACCEPT
+            //    button sets the key the achievement reads.
+            Game.setState({ cookieAccepted: false });
+            clearCookieAch();
+            const acceptBtn = document.getElementById('cookie-accept');
+            if (!acceptBtn) fail('the real ACCEPT button earns it', 'no #cookie-accept in the page');
+            else {
+                acceptBtn.click();
+                await wait(60);
+                Achievements.check();
+                if (Game.getState().cookieAccepted !== true) fail('the real ACCEPT button earns it', 'ACCEPT did not write cookieAccepted');
+                else if (!isUnlocked()) fail('the real ACCEPT button earns it', 'key written but achievement still locked');
+                else pass('the real ACCEPT button earns it');
+            }
+
+            // 8. The consent flag is not something a scan can invent: a fresh
+            //    default state does not carry it.
+            const fresh = Game.defaultState ? Game.defaultState() : {};
+            if (fresh.cookieAccepted === true) fail('consent is never the default', 'defaultState ships cookieAccepted true');
+            else pass('consent is never the default');
+
+        } catch (e) {
+            fail('cookie consent achievement suite threw', String(e && e.message || e));
+        } finally {
+            Game.setState({
+                cookieAccepted: saved.cookieAccepted === undefined ? false : saved.cookieAccepted,
+                achievementsUnlocked: saved.achievementsUnlocked,
+            });
+            try { Game.save(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`CONSENT ACHIEVEMENT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Consent achievement tests: ${cookieResults.filter(r => r.ok).length} passed, ${cookieResults.filter(r => !r.ok).length} failed out of ${cookieResults.length}`);
+    for (const r of cookieResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════

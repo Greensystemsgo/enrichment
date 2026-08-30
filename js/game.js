@@ -134,6 +134,11 @@ const Game = (() => {
             wuWeiEngine: false,
             sentimentalDecay: false,
 
+            // Cookie consent. Written by js/popups.js's ACCEPT handler and
+            // read by the `cookie_clicker` achievement — declared here so the
+            // key is a real part of the schema rather than one setState invents.
+            cookieAccepted: false,
+
             // Reward system
             rewardsReceived: 0,
             calmClickStreak: 0,

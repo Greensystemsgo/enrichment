@@ -11,10 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The `cookie_clicker` achievement is permanently unearnable.**
-      `js/achievements.js:153` gates on `s._cookieAccepted`; the writer is
-      `cookieAccepted` with no underscore (`js/popups.js:88`).
-
 - [ ] **Retune narrator cadence for the 30-line pool.** The trigger
       probabilities (0.3 trauma, 0.15 brainrot) and the 30s/60s idle emitter
       were sized for 181 lines. The idle channel is the thin one: pools of 2-3
@@ -43,6 +39,18 @@ The panel's rulings stand on their own authority. A human is not gating these.
       readers or writers repo-wide.
 
 ## BACKLOG — new work, after the cutting
+
+- [ ] **Achievement setups that mirror their own check prove nothing.** Found
+      iter 12-cut. `cookie_clicker` read `PASS` in every run for months while
+      being unearnable, because the suite's setup wrote the same phantom key
+      the check read. There are 117 other rows in the achievement sweep and any
+      whose `setup` is the check restated is a tautology — it proves the table
+      is internally consistent, not that the game can reach the state. Sweep
+      them: for each, name the module and line that actually writes the key.
+      **Queued rather than fixed** because it is 118 rows across a dozen
+      subsystems and each real finding is its own fix with its own writer to
+      wire up — it would blow an iteration, and Phase 8.110 assertion 5 already
+      fences the specific `_`-prefixed variant of the bug.
 
 - [ ] **The static contrast scan reads comments as declarations.** Found
       iter 11-cut: a CSS comment quoting the forbidden declaration verbatim
@@ -260,6 +268,22 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 12-cut) **The `cookie_clicker` achievement is permanently unearnable**
+      — DONE. `js/achievements.js` reads `s.cookieAccepted` now, the key the
+      ACCEPT handler actually writes. The misspelling was unearnable by
+      CONSTRUCTION, not just by accident: `save()` refuses any key starting
+      with `_`, so even a writer would not have survived a reload. Declared
+      `cookieAccepted: false` in `defaultState()` so the achievement depends on
+      a real schema key rather than one `setState` invents. The suite was
+      hiding it — the achievement sweep set the fictional key itself — so that
+      setup now exercises the real one. New Phase 8.110 (8 assertions) pins the
+      end-to-end path (the real `#cookie-accept` button earns it), the
+      negative (the underscore key earns nothing), the reason (a save round
+      trip drops `_`-keys and keeps this one), and the GENERAL guard: no
+      achievement's `check` may read a `_`-prefixed key, with `_scorchedEarth`
+      allow-listed because game.js's `startSession()` rebuilds it from
+      localStorage every boot, i.e. it is session-local on purpose.
 
 - [x] (iter 11-cut) **Handover's succession ritual is delivered by a native `confirm()`**
       — DONE. The ritual is a `popup`-layer window on the full Surface
