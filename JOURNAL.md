@@ -3297,3 +3297,30 @@ sentence. (3) Not fixed, still open at the top of NOW and directly adjacent: `fo
 renders one decimal above 1000, so under ~8% surcharge the struck-through standard and the charged
 price render as the SAME STRING. That is the other half of "the comparison the mechanic exists to
 show" and it wants its own commit.
+
+## 90 — 2026-08-30 — cut — The struck-through price and the charged price render as one string
+**Did:** RULED (recorded in CLAUDE.md under js/ui.js): the pair widens together until it
+separates. `Game.formatNumber` gives one decimal above 1000, so for any surcharge under ~8%
+the listed price and the price charged printed identically — `1.2K` struck through beside
+`1.2K` — which is the whole early ramp and the entire pity-valve decay tail showing the one
+mechanic the player is meant to READ as a formatting glitch. `fmtPricePair(standard, your)`
+formats both and, while they match, re-formats BOTH at 1, 2 then 3 decimals
+(`PRICE_MAX_DECIMALS`); both, because two prices are only comparable at a glance at the same
+shape, and it stops at the default when the default already shows the gap (`1.2K / 1.5K` is
+untouched). `formatNumber` took an **optional** second argument `decimals` — omitted, output
+is byte-identical for every existing caller; passed, trailing zeros are KEPT (`1.20K`), same
+shape reason. Under 1000 the formatter is already exact and is not decorated.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 318s. OVERALL **289/289 (100.0%)** —
+unchanged from the iter-89 receipt, so the manifest ceiling did not move. New Phase 8.106
+block: **8/8 PASS**. Label `PRICE PRECISION TEST` + all 8 assertion names checked against all
+176 `pattern:` values (**0 collisions**). `grep -c "PAGE ERROR"` = **3**, the same three
+carried since iter 84.
+**Result:** DONE
+**Next:** (1) Assertion 1 pins the legacy shape as an exact joined string including `f(-1500)`
+— the negative branch recurses and had to forward the new argument or the sign path would
+have silently dropped the precision. (2) `renderPriceBlock` is now hooked
+(`UI._renderPriceBlock`, non-enumerable) so a card's markup can be asserted without seeding a
+tolerance state; that is cheaper than driving the real ladder and it is the honest unit here,
+since the collapse is a property of two numbers. (3) The same collapse exists anywhere else
+two near numbers are printed side by side — the Concessions quota/fee lines and the
+handover Tenure grant are the candidates, unaudited. Filed to BACKLOG.

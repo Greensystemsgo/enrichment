@@ -223,7 +223,26 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects). The O
                           deliberately still bare:** the comparison toast is a toast by the
                           house rule, and `#analytics-eye` / `#sunk-cost-bar` are persistent
                           bars. Verified by Phase 8.71 (7 assertions).
-js/ui.js                — DOM manipulation, animations, button chaos. **The pricing banner
+js/ui.js                — DOM manipulation, animations, button chaos. **The two prices RENDER
+                          apart since iter 90.** The strikethrough is the mechanic, and it only
+                          says anything if the two numbers come out as different strings —
+                          `Game.formatNumber` gives one decimal above 1000, so for any surcharge
+                          under ~8% the listed price and the price charged printed as the SAME
+                          STRING, `1.2K` struck through beside `1.2K`. That is the whole early
+                          ramp and the entire pity-valve decay tail rendering the one mechanic
+                          the player is supposed to be able to READ as a formatting glitch.
+                          **RULING (iter 90): the pair widens together until it separates.**
+                          `fmtPricePair(standard, your)` formats both, and while they match it
+                          re-formats BOTH at 1, 2, then 3 decimals (`PRICE_MAX_DECIMALS`) —
+                          both, because two prices are only comparable at a glance if they are
+                          the same shape, and it stops at the default when the default already
+                          shows the gap (`1.2K / 1.5K` is left alone). `formatNumber` takes an
+                          **optional** second argument `decimals`; omitted, every existing caller
+                          gets byte-identical output, and when passed the trailing zeros are
+                          KEPT (`1.20K`, not `1.2K`) for the same shape reason. Under 1000 the
+                          formatter is already exact and is not decorated. Hooks
+                          `_fmtPricePair`/`_renderPriceBlock` are NON-ENUMERABLE; verified by
+                          Phase 8.106 (8 assertions). **The pricing banner
                           quotes what the CARDS quote since iter 89.** `pricingBannerSig()` read
                           `Attention.getSurchargePct()` — the raw ceiling `T` is climbing toward
                           — while every card eight lines below it read `q.surcharge`, which

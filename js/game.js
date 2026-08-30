@@ -1076,9 +1076,17 @@ const Game = (() => {
 
     // ── Number Formatting ────────────────────────────────────
     // 999 → "999", 1500 → "1.5K", 2300000 → "2.3M", etc.
-    function formatNumber(n) {
+    //
+    // `decimals` is OPTIONAL and changes nothing when omitted — every existing
+    // caller keeps the one-decimal, trailing-zero-stripped shape above. Pass a
+    // number and the mantissa is rendered at exactly that many places, zeros
+    // and all (`1.20K`, not `1.2K`), because the only reason to ask for more
+    // precision is to tell two nearby numbers apart and a stripped zero puts
+    // them back on different shapes. See ui.js `fmtPricePair`.
+    function formatNumber(n, decimals) {
+        const fixed = typeof decimals === 'number' && isFinite(decimals);
         if (n === undefined || n === null || isNaN(n)) return '0';
-        if (n < 0) return '-' + formatNumber(-n);
+        if (n < 0) return '-' + formatNumber(-n, decimals);
         if (n < 1000) return Math.floor(n).toString();
         const tiers = [
             { threshold: 1e15, suffix: 'Q' },
@@ -1090,6 +1098,7 @@ const Game = (() => {
         for (const tier of tiers) {
             if (n >= tier.threshold) {
                 const val = n / tier.threshold;
+                if (fixed) return val.toFixed(Math.max(0, Math.min(6, decimals))) + tier.suffix;
                 return (val >= 100 ? Math.floor(val) : val.toFixed(1).replace(/\.0$/, '')) + tier.suffix;
             }
         }

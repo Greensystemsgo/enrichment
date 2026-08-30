@@ -19464,6 +19464,115 @@ async function main() {
     for (const r of bannerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.106: the strikethrough has to be legible as a difference ──
+    // `formatNumber` renders one decimal above 1000, so the listed price and
+    // the price actually charged came out as the SAME STRING for any surcharge
+    // under ~8%: `1.2K` beside `1.2K`, struck through, changing nothing. That
+    // is the whole early ramp and the entire pity-valve decay tail — the one
+    // mechanic in the work that depends on the player being able to READ what
+    // is being done to them, rendered unreadable by the formatter. RULING
+    // (iter 90): both numbers widen together until they differ.
+    console.log('\n  Phase 8.106: the listed price and your price render apart...');
+    const precisionResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const f = Game.formatNumber;
+        const pairOf = UI._fmtPricePair;
+
+        // 1. The optional argument changes NOTHING for the callers that don't
+        //    pass it. Every number in the game goes through this function.
+        try {
+            const got = [f(999), f(1500), f(1500000), f(1500000000), f(123456), f(1000), f(-1500)].join(',');
+            const want = '999,1.5K,1.5M,1.5B,123K,1K,-1.5K';
+            if (got === want) pass('legacy-shape-untouched: no second argument, no change');
+            else fail('legacy-shape-untouched', `got=${got} want=${want}`);
+        } catch (e) { fail('legacy-shape-untouched', e.message); }
+
+        // 2. Asking for decimals KEEPS the trailing zeros. A stripped `.0`
+        //    would put the two prices back on different shapes, which is the
+        //    thing that makes them uncomparable at a glance.
+        try {
+            const got = [f(1234, 2), f(1200, 2), f(1200, 0), f(5010000, 2)].join(',');
+            const want = '1.23K,1.20K,1K,5.01M';
+            if (got === want) pass('decimals-keep-zeros: 1200 at two places is 1.20K');
+            else fail('decimals-keep-zeros', `got=${got} want=${want}`);
+        } catch (e) { fail('decimals-keep-zeros', e.message); }
+
+        // 3. THE BUG. 1200 vs 1230 is a real 2.5% surcharge and used to print
+        //    as one string twice.
+        try {
+            const [a, b] = pairOf(1200, 1230);
+            const legacySame = f(1200) === f(1230);
+            if (legacySame && a !== b) pass('small-surcharge-visible: 1200 vs 1230 no longer collapses');
+            else fail('small-surcharge-visible', `legacySame=${legacySame} a=${a} b=${b}`);
+        } catch (e) { fail('small-surcharge-visible', e.message); }
+
+        // 4. Both sides widen TOGETHER — same suffix, same decimal count.
+        try {
+            const [a, b] = pairOf(1200, 1230);
+            const places = (s) => (s.split('.')[1] || '').replace(/[^0-9]/g, '').length;
+            if (places(a) === places(b) && a.slice(-1) === b.slice(-1)) pass('pair-shares-one-shape: same places, same suffix');
+            else fail('pair-shares-one-shape', `a=${a} b=${b}`);
+        } catch (e) { fail('pair-shares-one-shape', e.message); }
+
+        // 5. No needless precision. A gap the default already shows stays at
+        //    the default — the widening is a repair, not a house style.
+        try {
+            const [a, b] = pairOf(1200, 1500);
+            if (a === '1.2K' && b === '1.5K') pass('wide-gaps-left-alone: 1.2K / 1.5K unchanged');
+            else fail('wide-gaps-left-alone', `a=${a} b=${b}`);
+        } catch (e) { fail('wide-gaps-left-alone', e.message); }
+
+        // 6. Under 1000 the formatter is exact already; do not decorate it.
+        try {
+            const [a, b] = pairOf(410, 415);
+            if (a === '410' && b === '415') pass('sub-thousand-exact: integers stay integers');
+            else fail('sub-thousand-exact', `a=${a} b=${b}`);
+        } catch (e) { fail('sub-thousand-exact', e.message); }
+
+        // 7. It has to hold at every magnitude the workforce reaches — tier 12
+        //    prices run into the billions, and the mantissa resolution is what
+        //    collapses, not the absolute size.
+        try {
+            const bad = [];
+            for (let mag = 1e3; mag <= 1e13; mag *= 10) {
+                for (const mantissa of [1, 3.3, 9.7]) {
+                    const std = Math.floor(mag * mantissa);
+                    const your = Math.floor(std * 1.02);   // +2%, well under the old ~8% floor
+                    const [a, b] = pairOf(std, your);
+                    if (a === b) bad.push(`${std}->${a}`);
+                }
+            }
+            if (bad.length === 0) pass('every-magnitude-separates: +2% is visible from 1K to 10T');
+            else fail('every-magnitude-separates', bad.slice(0, 4).join(' '));
+        } catch (e) { fail('every-magnitude-separates', e.message); }
+
+        // 8. The card itself, not just the helper: the struck-through span and
+        //    the buy amount must not print the same characters.
+        try {
+            const html = UI._renderPriceBlock({ standard: 1200, your: 1230, surcharge: 1.025, factor: 1.025, frozen: false, units: [] });
+            const host = document.createElement('div');
+            host.innerHTML = html;
+            const struck = host.querySelector('.building-price-standard');
+            const charged = host.querySelector('.building-buy-amount');
+            const note = host.querySelector('.building-price-note.surcharge');
+            const ok = struck && charged && note
+                && struck.textContent.trim() !== charged.textContent.replace(/\s*EU\s*$/, '').trim();
+            if (ok) pass('card-prints-two-numbers: the strikethrough differs from the charge');
+            else fail('card-prints-two-numbers', `struck=${struck && struck.textContent} charged=${charged && charged.textContent}`);
+        } catch (e) { fail('card-prints-two-numbers', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`PRICE PRECISION TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Price precision tests: ${precisionResults.filter(r => r.ok).length} passed, ${precisionResults.filter(r => !r.ok).length} failed out of ${precisionResults.length}`);
+    for (const r of precisionResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

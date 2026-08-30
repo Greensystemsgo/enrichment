@@ -709,6 +709,26 @@ const UI = (() => {
         return 0;
     }
 
+    // The strikethrough is the mechanic. It only says anything if the two
+    // numbers RENDER differently, and `formatNumber` gives one decimal above
+    // 1000 — so for any surcharge under ~8% the listed price and the price
+    // charged came out as the SAME STRING, `1.2K` beside `1.2K`. That is the
+    // whole early ramp and the entire pity-valve decay tail: a struck-through
+    // number that visibly changes nothing, which reads as a bug rather than as
+    // being overcharged. Widen the precision for BOTH numbers together (they
+    // are only comparable at the same shape) until they differ, or until three
+    // decimals says they honestly don't. fmtRate does the same for sub-10 CPS.
+    const PRICE_MAX_DECIMALS = 3;
+    function fmtPricePair(standard, your) {
+        let a = Game.formatNumber(standard);
+        let b = Game.formatNumber(your);
+        for (let d = 1; a === b && d <= PRICE_MAX_DECIMALS; d++) {
+            a = Game.formatNumber(standard, d);
+            b = Game.formatNumber(your, d);
+        }
+        return [a, b];
+    }
+
     // The buy button's price block. Three shapes:
     //   frozen        — billed at the listed rate; say so, count the relief down
     //   surcharged    — <s>list</s> + your price + the markup, named
@@ -727,10 +747,11 @@ const UI = (() => {
             `;
         }
         if (pct >= 1 && q.standard > 0 && q.your > q.standard) {
+            const [std, yours] = fmtPricePair(q.standard, q.your);
             return `
                 <span class="building-price surcharged">
-                    <s class="building-price-standard" title="Standard listed price">${fmt(q.standard)}</s>
-                    <span class="building-buy-amount">${fmt(q.your)} EU</span>
+                    <s class="building-price-standard" title="Standard listed price">${std}</s>
+                    <span class="building-buy-amount">${yours} EU</span>
                 </span>
                 <span class="building-price-note surcharge" title="Your price is the listed price plus a surcharge calculated from your own measured behaviour.">YOUR RATE +${pct}%</span>
             `;
@@ -1793,6 +1814,11 @@ const UI = (() => {
     // The strip's own view of the number, so a test can read it without
     // parsing prose out of the banner.
     Object.defineProperty(api, '_pricingBannerSig', { value: pricingBannerSig });
+    // The pair the card prints. Driving the real ladder to a sub-8% surcharge
+    // on demand is not something the suite can do; the collapse is a property
+    // of the two numbers, so test it on the two numbers.
+    Object.defineProperty(api, '_fmtPricePair', { value: fmtPricePair });
+    Object.defineProperty(api, '_renderPriceBlock', { value: renderPriceBlock });
     // The node the chaos actually paints: js/the-visit.js rebuilds the
     // scaffold with a NEW #click-button, so getElementById and the node
     // cached at init() are not always the same element.

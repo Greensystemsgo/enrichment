@@ -11,14 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`formatNumber` collapses the comparison the mechanic exists to show.**
-      `js/game.js:976-994` + `js/ui.js:526-556`. Above 1000 it renders one
-      decimal, so for any surcharge under ~8% the struck-through standard and
-      the price charged render as the SAME STRING: `1.2K` beside `1.2K`. The
-      whole early ramp and the entire pity-valve decay tail show a strikethrough
-      that visibly changes nothing. `fmtRate` already solved this for sub-10
-      CPS; the price path needs the same treatment.
-
 - [ ] **De-flake the gate — it is failing a different test almost every run.**
       Four consecutive full runs produced: stock-market overlay (terminal-mode
       contamination), synergy-pill + ready-cue (state left zeroed by a
@@ -145,6 +137,14 @@ The panel's rulings stand on their own authority. A human is not gating these.
       readers or writers repo-wide.
 
 ## BACKLOG — new work, after the cutting
+
+- [ ] **Audit the other side-by-side number pairs for the iter-90 collapse.**
+      Found while fixing the price pair; queued rather than fixed because it is a
+      different render path per site and each wants its own assertion. `formatNumber`
+      still flattens any two numbers within ~8% of each other above 1000, and the
+      building card is not the only place the work prints two of them next to each
+      other: the Concessions quota-vs-fee line, the handover Tenure grant beside the
+      cost, and the stock desk's P&L. `UI._fmtPricePair` is the shape to reuse.
 
 - [ ] **The `currencyConverted` reward listener is wired to a dead event.**
       Found iter 3 (cut) while wiring the music gift; queued rather than fixed
@@ -313,6 +313,17 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 90) **`formatNumber` collapses the comparison the mechanic exists to show.**
+      `js/game.js:976-994` + `js/ui.js:526-556`. Above 1000 it renders one
+      decimal, so for any surcharge under ~8% the struck-through standard and
+      the price charged render as the SAME STRING: `1.2K` beside `1.2K`. The
+      whole early ramp and the entire pity-valve decay tail show a strikethrough
+      that visibly changes nothing. `fmtRate` already solved this for sub-10
+      CPS; the price path needs the same treatment.
+      → `fmtPricePair` in js/ui.js widens both numbers together until they
+        separate; `Game.formatNumber` grew an optional `decimals` argument that
+        changes nothing when omitted. Phase 8.106, 8/8.
 
 - [x] (iter 89) **The pricing banner and the cards quote different surcharges.**
       RULED: the honest number is the one that leaves the balance. The strip is
