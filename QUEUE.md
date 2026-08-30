@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/taxes.js` — the assessment and the inflation events ignore the
+- [~] (iter 47) **Audit `js/taxes.js` — the assessment and the inflation events ignore the
       mount result.** Refill (iter 45 — NOW was down to 2), from REVIEW.md §6
       housekeeping and the house shape. The module was audited in the economy
       pass for its *arithmetic* (the bill is charged against the live balance,
@@ -56,6 +56,21 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `transmissions` Lifecycle subsystem (activeIn:['active']) to drop live
       popups on the way into retention. `BRAINROT:` **is** a manifest row
       (line 88, category Chaos — grepped iter 46) and must move verbatim. Add a Phase 8.x block.
+
+- [ ] **Audit the `democracy-promo` modal in `js/features.js` — the last
+      carry-on mount left in the file.** Refill (iter 47 — NOW was down to 3),
+      from the iter 46 follow-up. `js/features.js:699` is the
+      `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
+      shape that carries on regardless: a denied mount in terminal still calls
+      `requestAnimationFrame`, wires `#democracy-promo-go`/`#democracy-promo-close`,
+      logs `DEMOCRACY PROMO: Broadcast invitation displayed` and — on GO — opens
+      the Democracy Feed page off a node that never surfaced. Both exits are a
+      bare `modal.remove()` inside a 300ms `setTimeout` owned by nobody,
+      orphaning the registration for `prune()`. It lives in the feature-pool
+      table rather than its own module, which is why every module sweep has
+      missed it. Bail before a line, a log or a listener; both exits
+      `Surface.unmount` after an owned fade; keep the log string verbatim
+      (grep the manifest before believing it is a row).
 
 ## BACKLOG — new work, after the cutting
 
