@@ -56,6 +56,23 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `HIDDEN_MESSAGES`, `flashTitle` or any `play*` cue** — the sounds are the
       joke and are triggered by player action, not by a timer.
 
+- [ ] **The two STATIC toggle modals discard what `Surface.show` returns.**
+      Refill (iter 67 — NOW was down to 3). Every DYNAMIC mount has been swept
+      over iterations 36–56, but `Surface.show`/`hide` — the seam for the two
+      modals that live in `index.html` and are toggled rather than built — never
+      was, and both call sites are the carry-on-regardless shape:
+      `js/ui.js:288` (`showRewardModal`) and `js/collectibles.js:394` (the shop
+      button). `Surface.show()` returns **null** when the suppressor denies it,
+      so in terminal Phase 7 neither modal gets its `active` class — and both
+      functions carry straight on. The reward one is the live one:
+      it spawns a 30-particle burst into a node nobody can see, logs
+      `REWARD ASSESSMENT:` onto the tombstone, and arms a 3s `revealReward()`
+      against an invisible modal. The shop just repaints a hidden grid.
+      Make both read the answer and bail before the particles, the log and the
+      timer; keep `REWARD ASSESSMENT:` and the `shop`/`reward` surface ids
+      verbatim. **Note the `else` fallbacks** (`classList.add('active')` when
+      `Surface` is undefined) are the house shape and must survive.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
