@@ -13155,6 +13155,206 @@ async function main() {
     for (const r of botContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+
+    // ── Phase 8.67: the fiscal desk is on the Surface contract ──
+    // `present()` returned nothing, so both entry points carried on regardless
+    // of a denied mount — and the devaluation events called `Game.setState`
+    // BEFORE the modal, so a suppressed mount in terminal took 15-40% of the
+    // balance in total silence. The 300ms fade, the 8s auto-dismiss and the 30s
+    // bubble burst were bare `setTimeout`s owned by nobody.
+    console.log('\n  Phase 8.67: tax + inflation surface contract...');
+    const fiscalContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const before = Game.getState();
+        const saved = {
+            eu: before.eu,
+            totalTaxesPaid: before.totalTaxesPaid,
+            phase7Choice: before.phase7Choice,
+            phase7Triggered: before.phase7Triggered,
+        };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = () => {
+            Taxes._closeLive();
+            document.querySelectorAll('.feature-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.isConnected) n.remove();
+            });
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live assessment returns true and registers on Surface.
+            try {
+                goActive();
+                sweep();
+                const ret = Taxes.showSeason();
+                const btn = document.getElementById('tax-pay');
+                const node = btn && btn.closest('.feature-modal');
+                if (ret === true && node && registered(node) && Taxes._live() === node) {
+                    pass('a live assessment returns true and registers on Surface');
+                } else {
+                    fail('a live assessment returns true and registers on Surface',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'}`);
+                }
+                sweep();
+            } catch (e) { fail('a live assessment returns true and registers on Surface', e.message); }
+
+            // 2. A denied assessment returns false and wires nothing.
+            try {
+                sweep();
+                goTerminal();
+                const ret = Taxes.showSeason();
+                const btn = document.getElementById('tax-pay');
+                if (ret === false && !btn && Taxes._live() === null && Taxes._timersPending() === 0) {
+                    pass('a denied assessment returns false and wires no bill at all');
+                } else {
+                    fail('a denied assessment returns false and wires no bill at all',
+                        `ret=${ret} btn=${!!btn} live=${Taxes._live() !== null} timers=${Taxes._timersPending()}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a denied assessment returns false and wires no bill at all', e.message); }
+
+            // 3. THE MONEY DOES NOT MOVE WHEN THE NOTICE IS DENIED. The old
+            //    order was setState-then-mount: a silent 15-40% haircut.
+            try {
+                sweep();
+                goTerminal();
+                Game.setState({ eu: 400000 });
+                logged = [];
+                const ret = Taxes.showInflation();
+                const euAfter = Game.getState().eu;
+                const spoke = logged.some(l => /MARKET CRASH:|HYPERINFLATION:|MARKET BUBBLE:/.test(l));
+                if (ret === false && euAfter === 400000 && !spoke && Taxes._live() === null) {
+                    pass('a denied devaluation moves no money and says nothing');
+                } else {
+                    fail('a denied devaluation moves no money and says nothing',
+                        `ret=${ret} eu=${euAfter} spoke=${spoke}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a denied devaluation moves no money and says nothing', e.message); }
+
+            // 4. The 300ms fade is owned: an eviction mid-fade drains it, and
+            //    three clicks stack one fade rather than three.
+            try {
+                goActive();
+                sweep();
+                Game.setState({ eu: 500000 });
+                Taxes.showSeason();
+                const btn = document.getElementById('tax-pay');
+                const node = btn.closest('.feature-modal');
+                btn.click(); btn.click(); btn.click();
+                const armed = Taxes._timersPending();
+                Surface.unmount(node);
+                const drained = Taxes._timersPending();
+                if (armed === 1 && drained === 0 && Taxes._live() === null && !node.isConnected) {
+                    pass('three clicks stack one fade and an eviction drains it');
+                } else {
+                    fail('three clicks stack one fade and an eviction drains it',
+                        `armed=${armed} drained=${drained} live=${Taxes._live() !== null}`);
+                }
+                sweep();
+            } catch (e) { fail('three clicks stack one fade and an eviction drains it', e.message); }
+
+            // 5. The devaluation notice's 8s auto-dismiss is owned too.
+            try {
+                goActive();
+                sweep();
+                Game.setState({ eu: 400000 });
+                const ret = Taxes.showInflation();
+                const ack = document.getElementById('inflation-ack');
+                const node = ack && ack.closest('.feature-modal');
+                const armed = Taxes._timersPending();
+                if (node) Surface.unmount(node);
+                const drained = Taxes._timersPending();
+                if (ret === true && node && armed >= 1 && drained === 0 && Taxes._live() === null) {
+                    pass('an eviction drains the 8s auto-dismiss instead of reaching past the notice');
+                } else {
+                    fail('an eviction drains the 8s auto-dismiss instead of reaching past the notice',
+                        `ret=${ret} node=${!!node} armed=${armed} drained=${drained}`);
+                }
+                sweep();
+            } catch (e) { fail('an eviction drains the 8s auto-dismiss instead of reaching past the notice', e.message); }
+
+            // 6. ACKNOWLEDGE deregisters instead of orphaning the registration.
+            try {
+                goActive();
+                sweep();
+                Game.setState({ eu: 400000 });
+                Taxes.showInflation();
+                const ack = document.getElementById('inflation-ack');
+                const node = ack.closest('.feature-modal');
+                const was = registered(node);
+                ack.click();
+                await sleep(420);
+                if (was && !registered(node) && !node.isConnected && Taxes._timersPending() === 0) {
+                    pass('ACKNOWLEDGE deregisters the notice through Surface, leaving no orphan');
+                } else {
+                    fail('ACKNOWLEDGE deregisters the notice through Surface, leaving no orphan',
+                        `was=${was} still=${registered(node)} inDom=${node.isConnected} timers=${Taxes._timersPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('ACKNOWLEDGE deregisters the notice through Surface, leaving no orphan', e.message); }
+
+            // 7. The pending 30s crash does not follow the player into
+            //    retention, and a second bubble never arms a second crash.
+            try {
+                goActive();
+                sweep();
+                Game.setState({ eu: 400000 });
+                const origRandom = Math.random;
+                Math.random = () => 0.9; // > 0.8 picks the bubble variant
+                Taxes.showInflation();
+                const first = Taxes._timersPending(); // the notice + the burst
+                Taxes.showInflation();
+                const second = Taxes._timersPending();
+                Math.random = origRandom;
+                goTerminal();
+                const after = Taxes._timersPending();
+                if (first >= 2 && second === first && after === 0 && Taxes._live() === null) {
+                    pass('a second bubble replaces the pending crash and the suspend cancels it');
+                } else {
+                    fail('a second bubble replaces the pending crash and the suspend cancels it',
+                        `first=${first} second=${second} afterSuspend=${after}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a second bubble replaces the pending crash and the suspend cancels it', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`FISCAL CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Fiscal contract tests: ${fiscalContractResults.filter(r => r.ok).length} passed, ${fiscalContractResults.filter(r => !r.ok).length} failed out of ${fiscalContractResults.length}`);
+    for (const r of fiscalContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

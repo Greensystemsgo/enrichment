@@ -515,6 +515,19 @@ js/taxes.js             — Tax Season and the currency inflation events: the 18
                           latch; a double-click used to bill and log twice). The 30s bubble burst
                           stands down if `Game.isQuiet()` — in retention/terminal the Surface
                           suppressor denies the modal, so the deduction landed with no notice at all.
+                          On the Surface contract since iter 47: `present()` returned nothing, so both entry
+                          points carried on regardless of a denied mount — and the devaluation events called
+                          `Game.setState` **BEFORE** the modal, so a suppressed mount in terminal took 15–40%
+                          of the balance in total silence. `present()` returns true/false, every variant mounts
+                          FIRST, and both `showSeason()`/`showInflation()` return **false** before a state change,
+                          a narrator line, a log or a listener. One module-level timer pair (the module is
+                          one-popup-at-a-time — the `popup` layer is exclusive) owns the 300ms fade and the 8s
+                          auto-dismiss, cancelled through Surface's `onClose`; the 30s bubble burst is a pending
+                          EVENT, not a node, so it never stacks (a second bubble replaces the first) and a `taxes`
+                          Lifecycle subsystem (activeIn:['active']) cancels it along with any live notice.
+                          `TAXES PAID:`, `MARKET CRASH:`, `HYPERINFLATION:` and `MARKET BUBBLE:` are manifest
+                          rows; **`BUBBLE BURST:` is NOT** — it moved verbatim anyway. Verified by Phase 8.67
+                          (7 assertions).
                           Loads after mortality.js, before features.js.
 js/forced-break.js      — The forced interaction breaks: five compliance tasks (type the word, wait
                           timer, moving target, riddle, hold for exactly five seconds) and the button

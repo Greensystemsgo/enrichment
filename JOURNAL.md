@@ -1867,3 +1867,37 @@ synchronous — reusable for the taxes/stock-market/transmissions audits still q
 (3) `js/features.js:699` (the `democracy-promo` pool entry) is the same carry-on
 mount with two bare `modal.remove()` exits, still unaudited and not yet queued — it
 lives in features.js rather than its own module, which is why it keeps being missed.
+
+## 47 — 2026-08-29 — cut — Audit js/taxes.js: the assessment and the inflation events ignore the mount result
+**Did:** Refilled NOW from 3 to 4 (audit the `democracy-promo` modal in
+`js/features.js` — the last carry-on mount in the file, two bare `modal.remove()`
+exits, and GO opens the Democracy Feed off a node that never surfaced), then took the
+claimed item. `present()` returns true/false instead of nothing, and both entry points
+bail before a state change, a narrator line, a log or a listener. **The real find was
+worse than the queue entry said:** all three devaluation variants (and the burst)
+called `Game.setState` BEFORE `showInflationModal`, so a suppressed mount in terminal
+took 15–40% of the balance in total silence — precisely the failure the existing
+`Game.isQuiet()` burst guard was written to prevent. Every variant mounts first now and
+returns false with the money untouched. Timers: the 300ms fade and the 8s auto-dismiss
+are one module-level pair (this module is one-popup-at-a-time — the `popup` layer is
+exclusive) cancelled through Surface's `onClose`, with one fade per node (three PAY
+clicks used to be harmless only because of the `paid` latch, but ACKNOWLEDGE stacked);
+the 30s bubble burst is a pending EVENT, not a node, so it is owned separately, never
+stacks (a second bubble replaces the first crash) and is cancelled with any live notice
+by a `taxes` Lifecycle subsystem (activeIn:['active']).
+**Verified:** `ENRICHMENT_TEST_PORT=8127 .coldframe/verify` — GREEN in 267s.
+Invariants "All promises intact."; new Phase 8.67 block **7 passed / 0 failed**; the
+pre-existing tax module block still 7/7; playthrough OVERALL 288/288 (100.0%),
+`grep -c '[FAIL]'` = **0** over the whole run, exit 0. Manifest ceiling unchanged at
+288 — new log label `FISCAL CONTRACT TEST`, all 7 assertion names plus the label checked
+programmatically against all 175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) The queue's manifest claim was RIGHT this time (`TAXES PAID:` is row 61,
+and row 62 covers `MARKET CRASH:|HYPERINFLATION:|MARKET BUBBLE:`) — but `BUBBLE BURST:`
+is not matched by anything; grep is still cheaper than trusting the entry.
+(2) **A module-level timer record needs a drain hook the test can call**, or the block
+goes flaky: `_closeLive` is `standDown()` (fade + auto + burst + the live node), so a
+bubble armed earlier in the run cannot leak into a later `_timersPending() === 0`
+assertion. The stock-market/transmissions audits will want the same.
+(3) Forcing a variant with `Math.random = () => 0.9` around a synchronous entry point is
+a clean way to test a branch the pool picks at random — restore it in the same tick.

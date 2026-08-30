@@ -11,21 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] (iter 47) **Audit `js/taxes.js` — the assessment and the inflation events ignore the
-      mount result.** Refill (iter 45 — NOW was down to 2), from REVIEW.md §6
-      housekeeping and the house shape. The module was audited in the economy
-      pass for its *arithmetic* (the bill is charged against the live balance,
-      one signature per assessment, the 30s bubble burst stands down if
-      `Game.isQuiet()`) but never for its *surface*: `present()` at `:79` is the
-      `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
-      shape and returns nothing, so both `showSeason()` and `showInflation()`
-      carry on regardless of a denied mount — listeners wired, `TAXES PAID:`
-      reachable, and the inflation modal's own timers armed against a node that
-      never surfaced. Make `present()` return the mount result, bail before a
-      line, a log or a listener, and confirm every exit goes through `dismiss()`
-      (which already unmounts) with the 300ms fade owned. `TAXES PAID:` is a
-      manifest row — verbatim.
-
 - [ ] **Audit `js/stock-market.js` — the desk ignores the mount result and the
       Back button orphans the registration.** Refill (iter 45), same source.
       Smaller than the others: `releaseDesk` is already wired as `onClose` at
@@ -148,6 +133,16 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Audit `js/taxes.js` — the fiscal desk is on the Surface contract**
+      (iter 47, cut). `present()` returned nothing, so both entry points carried
+      on regardless of a denied mount, and the devaluation events called
+      `Game.setState` BEFORE the modal — a suppressed mount in terminal took
+      15–40% of the balance in silence. Mount first, return false before a state
+      change, a line, a log or a listener; the 300ms fade and the 8s
+      auto-dismiss are one owned pair cancelled through `onClose`; the 30s
+      bubble burst never stacks and is cancelled by a `taxes` Lifecycle
+      subsystem. Phase 8.67, 7/7; suite 288/288.
 
 - [x] **Audit `js/chatbot.js` — customer service is on the Surface
       contract.** (iter 46) `show()` returns **false** and says nothing at all
