@@ -17824,6 +17824,168 @@ async function main() {
     for (const r of wallTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+
+    // ── Phase 8.96: the plugin prompt owns its install chain ──
+    // Iter 33 gave js/plugin-popup.js a Lifecycle subsystem that owned three
+    // handles out of fourteen timers. The INSTALL chain (1500/3000/2000ms)
+    // wrote into a captured button and then NARRATED, so a prompt dismissed
+    // mid-install kept writing into a detached node; the shared `dismiss()`
+    // fade was anonymous, so it was also the missing one-dismissal latch; and
+    // four chains of a minute or more all SPEAK with nothing to stand them
+    // down. `ambient` windows coexist, so the prompt's timers are PER-NODE.
+    console.log('\n  Phase 8.96: the plugin prompt owns its install chain...');
+    const pluginTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+        };
+        const goActive = () => Game.setState({ phase7Choice: null, phase7Triggered: false });
+        const reset = async () => { goActive(); PluginPopup._suspendModule(); await sleep(30); };
+        const prompts = () => document.querySelectorAll('.plugin-popup').length;
+        const openOne = async () => {
+            PluginPopup.show();
+            await sleep(60);
+            // The NEWEST prompt: ambient windows coexist, so `querySelector`
+            // would hand back the one that is already on screen.
+            const all = document.querySelectorAll('.plugin-popup');
+            return all[all.length - 1];
+        };
+
+        try {
+            // 1. A live prompt is one owned record with nothing armed yet.
+            try {
+                await reset();
+                const node = await openOne();
+                const live = PluginPopup._nodesLive();
+                const armed = PluginPopup._nodeTimersPending();
+                if (node && live === 1 && armed === 0 && prompts() === 1)
+                    pass('a live prompt is one owned record');
+                else fail('a live prompt is one owned record',
+                    `node=${!!node} live=${live} armed=${armed} painted=${prompts()}`);
+            } catch (e) { fail('a live prompt is one owned record', e.message); }
+
+            // 2. INSTALL arms its theatre against the prompt, not the module.
+            try {
+                await reset();
+                const node = await openOne();
+                node.querySelector('#plugin-install').click();
+                const armed = PluginPopup._nodeTimersPending();
+                if (armed === 2) pass('INSTALL arms its chain on the prompt that is playing it');
+                else fail('INSTALL arms its chain on the prompt that is playing it', `armed=${armed}`);
+            } catch (e) { fail('INSTALL arms its chain on the prompt that is playing it', e.message); }
+
+            // 3. THE BUG: dismissing mid-install drains the chain, so nothing
+            //    writes into the detached button and nothing narrates after.
+            try {
+                await reset();
+                const node = await openOne();
+                node.querySelector('#plugin-install').click();
+                const during = PluginPopup._nodeTimersPending();
+                PluginPopup._dismiss(node);
+                const after = PluginPopup._nodeTimersPending();
+                await sleep(420);
+                const gone = !Surface._registry.has(node) && !node.parentNode;
+                if (during === 2 && after === 1 && gone && PluginPopup._nodeTimersPending() === 0)
+                    pass('dismissing mid-install drains the chain and leaves no orphan');
+                else fail('dismissing mid-install drains the chain and leaves no orphan',
+                    `during=${during} afterDismiss=${after} gone=${gone} pending=${PluginPopup._nodeTimersPending()}`);
+            } catch (e) { fail('dismissing mid-install drains the chain and leaves no orphan', e.message); }
+
+            // 4. The fade is the one-dismissal-per-prompt latch.
+            try {
+                await reset();
+                const node = await openOne();
+                const first = PluginPopup._dismiss(node);
+                const second = PluginPopup._dismiss(node);
+                const third = PluginPopup._dismiss(node);
+                const armed = PluginPopup._nodeTimersPending();
+                if (first === true && second === false && third === false && armed === 1)
+                    pass('three dismissals stack one fade');
+                else fail('three dismissals stack one fade',
+                    `first=${first} second=${second} third=${third} armed=${armed}`);
+                await sleep(420);
+            } catch (e) { fail('three dismissals stack one fade', e.message); }
+
+            // 5. Ambient windows COEXIST, so the records are per-node: one
+            //    prompt's teardown must not touch the other's install chain.
+            try {
+                await reset();
+                const a = await openOne();
+                const b = await openOne();
+                b.querySelector('#plugin-install').click();
+                const both = PluginPopup._nodesLive();
+                PluginPopup._dismiss(a);
+                await sleep(420);
+                const stillArmed = PluginPopup._nodeTimersPending();
+                if (both === 2 && a !== b && stillArmed === 2)
+                    pass('one prompt leaving does not drain the other prompt');
+                else fail('one prompt leaving does not drain the other prompt',
+                    `live=${both} distinct=${a !== b} stillArmed=${stillArmed}`);
+            } catch (e) { fail('one prompt leaving does not drain the other prompt', e.message); }
+
+            // 6. The suspend takes every live prompt away — no node stranded
+            //    at opacity 0 with a drained fade (the traps.js iter-51 shape).
+            try {
+                await reset();
+                const a = await openOne();
+                await openOne();
+                a.querySelector('#plugin-install').click();
+                PluginPopup._suspendModule();
+                const gone = !Surface._registry.has(a) && !a.parentNode;
+                if (prompts() === 0 && PluginPopup._nodesLive() === 0
+                    && PluginPopup._nodeTimersPending() === 0 && gone)
+                    pass('a suspend takes the prompts away and leaves nothing pending');
+                else fail('a suspend takes the prompts away and leaves nothing pending',
+                    `painted=${prompts()} live=${PluginPopup._nodesLive()} pending=${PluginPopup._nodeTimersPending()} gone=${gone}`);
+            } catch (e) { fail('a suspend takes the prompts away and leaves nothing pending', e.message); }
+
+            // 7. The minute-long chains that SPEAK are the subsystem's: armed
+            //    while active, drained by the suspend.
+            try {
+                await reset();
+                PluginPopup._armShame(() => {}, 60000);
+                PluginPopup._armShame(() => {}, 60000);
+                const armed = PluginPopup._shamePending();
+                PluginPopup._suspendModule();
+                const after = PluginPopup._shamePending();
+                if (armed === 2 && after === 0)
+                    pass('the shame chains are drained by the suspend');
+                else fail('the shame chains are drained by the suspend', `armed=${armed} after=${after}`);
+            } catch (e) { fail('the shame chains are drained by the suspend', e.message); }
+
+            // 8. THE ENDING: a minute is long enough for WALK AWAY to land
+            //    inside the wait, so nothing arms once the mode is quiet.
+            try {
+                await reset();
+                Game.setState({ phase7Triggered: true, phase7Choice: 'walk_away' });
+                const handle = PluginPopup._armShame(() => {}, 60000);
+                const pending = PluginPopup._shamePending();
+                if (handle === null && pending === 0)
+                    pass('nothing is armed onto a tombstone');
+                else fail('nothing is armed onto a tombstone', `handle=${handle} pending=${pending}`);
+            } catch (e) { fail('nothing is armed onto a tombstone', e.message); }
+        } finally {
+            try { PluginPopup._suspendModule(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+            });
+        }
+
+        for (const r of results) {
+            UI.logAction(`PLUGIN TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Plugin timer tests: ${pluginTimerResults.filter(r => r.ok).length} passed, ${pluginTimerResults.filter(r => !r.ok).length} failed out of ${pluginTimerResults.length}`);
+    for (const r of pluginTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

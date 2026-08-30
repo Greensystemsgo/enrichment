@@ -2980,3 +2980,39 @@ that ~7s gap between toasts was an artifact of the bug, not a design.
 there is only ever one toast, so no assertion needs them apart (contrast taxes.js iter 57).
 (4) Still unswept in this shape: `js/plugin-popup.js` (queued), `js/ui.js` (queued),
 `js/mechanics.js` sabotages (queued this iteration), `js/buildings.js`, `js/handover.js`.
+
+## 80 — 2026-08-30 — cut — The plugin popup installs nothing and owns nothing
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/game.js:635` — the
+escrowed-click payout is a handle-less 10s `setTimeout` that mutates `state.eu`/`lifetimeEU`
+directly and pays out onto the tombstone, with ui.js floating "+N EU RELEASED" onto the wiped
+body and sounds.js playing the cue), committed, then took the top item. `js/plugin-popup.js`:
+iter 33's subsystem owned 3 handles out of 14 timers; the other 6 now have owners. The INSTALL
+chain (1500/3000ms + a nested 2000ms dismiss) is a PER-NODE `{install, fade}` record in
+`liveNodes` — ambient windows coexist, so each prompt owns its own theatre — drained by
+Surface's `onClose`, `isConnected` re-checked at fire time, and the aftermath line re-reads the
+quiet guard before it speaks. The shared `dismiss()` fade is that record's handle and therefore
+the missing one-dismissal-per-window latch (three clicks stacked three fades and three
+`Surface.unmount` calls). The four chains that SPEAK — the 60s guilt modal, the 8s narrator
+line, the modal's own 60s recheck, `detectAdBlocker`'s 15s thank-you — go through `armShame`
+(refuses once `Game.isQuiet()`, re-checks at FIRE time, files with the `plugin-popup`
+subsystem); `suspendModule` drains them, cancels the re-arm, stops the guilt and takes every
+live window away IMMEDIATELY rather than stranding one at opacity 0 with a drained fade.
+`PLUGIN_POPUPS`/`getOSPlugins`, the four log strings, the one-pending-`rearmTimer` rule and the
+`_adBlocked` deny-list untouched.
+**Verified:** `.coldframe/verify` GREEN in 288s RC=0. Playthrough OVERALL 288/288 (100.0%), new
+Phase 8.96 block **8 passed / 0 failed**, `grep -c '[FAIL]'` = **0 for the entire run**. Label
+`PLUGIN TIMER TEST` + all 8 assertion names checked against all 175 `pattern:` values (0
+collisions), so the manifest ceiling is unchanged at 288.
+**Result:** DONE
+**Next:** (1) **RULING recorded in CLAUDE.md: `armAdBlockShame` stays ungated on mode.** Both
+entry paths are already covered — features.js arms `detectAdBlocker` through its own
+quiet-refusing `armBoot`, and `recheckAdBlocker` is now reached only from `armShame` — and
+gating the arm itself would cost the `AD BLOCKER DETECTED:` manifest row, which Phase 8.36
+reaches by calling `detectAdBlocker()` directly with `#frame` blanked. (2) First run of 8.96
+was red on assertion 5 only: `openOne()` used `querySelector`, which hands back the FIRST
+ambient prompt, so `a === b`. Any coexisting-window test must take
+`querySelectorAll(...)[len-1]`. (3) `liveNodes` deliberately holds the ad-block MODAL too
+(popup layer) as well as the ambient prompt — one teardown path for both, and the popup layer's
+`clearExcept` fires the same `onClose`. (4) Still unswept in this shape: `js/ui.js` chaos
+timers (queued), `js/mechanics.js` sabotages (queued), `js/game.js` escrow (queued this
+iteration), `js/buildings.js`, `js/handover.js`.

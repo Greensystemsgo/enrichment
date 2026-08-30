@@ -791,8 +791,39 @@ js/plugin-popup.js      — The fake plugin popup and the ad-block shakedown: th
                           re-arm are a `plugin-popup` Lifecycle subsystem (activeIn:['active']), and
                           there is only ever ONE pending re-arm — the old code scheduled a fresh
                           unkillable chain per click. `_adBlocked` was written and read by nothing;
-                          the write is gone and the key is deny-listed. Loads after taxes.js, before
-                          features.js.
+                          the write is gone and the key is deny-listed. **On the full timer contract
+                          since iter 80** — iter 33's subsystem owned three handles out of the file's
+                          fourteen timers and the other six were bare. The INSTALL chain
+                          (1500/3000ms plus a nested 2000ms dismiss) wrote `btn.textContent` into a
+                          captured button and then NARRATED, so a prompt dismissed by hand
+                          mid-install kept writing into a detached node and announced the aftermath
+                          of an install the player had already walked away from. **`ambient` windows
+                          COEXIST, so it is a PER-NODE record** (the browser-audit/transmissions
+                          shape): `liveNodes` maps each open window — the prompt AND the ad-block
+                          modal — to its `{install, fade}`, drained by Surface's `onClose` and
+                          re-checked against `isConnected` at fire time. The shared `dismiss()` fade
+                          was an anonymous 300ms `setTimeout` and therefore the missing
+                          one-dismissal-per-window latch (three clicks stacked three fades and three
+                          `Surface.unmount` calls); it is the record's own handle now. The four
+                          chains that SPEAK — the 60s guilt modal, the 8s narrator line, the modal's
+                          own 60s recheck and `detectAdBlocker`'s 15s thank-you — go through
+                          `armShame`, which **refuses once `Game.isQuiet()` and re-reads the guard at
+                          FIRE time** (a minute is long enough for WALK AWAY to land twice) and files
+                          its handle with the subsystem; `suspendModule` drains the set, cancels the
+                          re-arm, stops the guilt and **takes every live window away immediately**
+                          rather than leaving one at opacity 0 with a drained fade (the traps.js
+                          iter-51 lesson). **`armAdBlockShame` itself stays ungated on mode** — both
+                          entry points are already covered (features.js arms `detectAdBlocker`
+                          through its own quiet-refusing `armBoot`, and `recheckAdBlocker` is now
+                          reached only from `armShame`), and gating it would cost the
+                          `AD BLOCKER DETECTED:` manifest row. `PLUGIN_POPUPS`/`getOSPlugins`, the
+                          four log strings, the one-pending-`rearmTimer` rule and the `_adBlocked`
+                          deny-list are untouched. The iter-80 hooks
+                          (`_nodesLive`/`_nodeTimersPending`/`_shamePending`/`_dismiss`/`_armShame`/
+                          `_suspendModule`) are NON-ENUMERABLE; the four older ones
+                          (`_probe`/`_armed`/`_rearmHandle`/`_shameHandles`) predate the convention
+                          and Phase 8.36 reads them by name. Verified by Phase 8.96 (8 assertions).
+                          Loads after taxes.js, before features.js.
 js/taxes.js             — Tax Season and the currency inflation events: the 18 invented line items,
                           the quarterly fiscal assessment and the crash / hyperinflation / bubble
                           variants. Extracted from features.js (REVIEW.md §6). Public API

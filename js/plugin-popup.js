@@ -38,6 +38,30 @@
 // "Remind Me Later" is on the same handle and there is only ever ONE pending
 // — the old code scheduled a fresh unkillable chain per click.
 //
+// Iter 33 stopped there, and the subsystem owned three handles out of the
+// file's fourteen timers. The other six were bare:
+//
+//   · the INSTALL chain (1500ms / 3000ms / 2000ms) wrote into a captured
+//     button and then NARRATED, so a prompt dismissed by hand mid-install
+//     kept writing into a detached node and announced the aftermath of an
+//     install the player had already walked away from. `ambient` windows
+//     COEXIST, so it is a PER-NODE record (`liveNodes`), drained by
+//     Surface's `onClose` and re-checked against `isConnected` at fire time.
+//   · the shared `dismiss()` fade was an anonymous 300ms `setTimeout` — and
+//     therefore the missing one-dismissal-per-window latch: three clicks
+//     stacked three fades and three `Surface.unmount` calls.
+//   · four chains of a minute or more (the 60s guilt modal, the 8s narrator
+//     line, the modal's own 60s recheck and the 15s thank-you) all SPEAK,
+//     and a minute is long enough for WALK AWAY to land twice. They go
+//     through `armShame`, which refuses once the mode is quiet, re-reads the
+//     guard at FIRE time and files its handle with the subsystem.
+//
+// The two entry points were already covered on the way in — features.js
+// arms `detectAdBlocker` through its own quiet-refusing `armBoot`, and
+// `recheckAdBlocker` is now only ever reached from `armShame` — so
+// `armAdBlockShame` itself stays ungated and the `AD BLOCKER DETECTED:`
+// row keeps firing for the suite.
+//
 // ── One dropped key ──
 // `_adBlocked` was written into game state and read by nothing, anywhere; it
 // is not in `defaultState()`, so it lived in the save blob forever on the
@@ -53,17 +77,102 @@ const PluginPopup = (() => {
         Game.registerDroppedKeys(['_adBlocked']);
     }
 
+    // ── Every timer belongs to a node or to the subsystem ────────
+    // `ambient` windows COEXIST by design, so a plugin prompt's timers are a
+    // PER-NODE record (the browser-audit / transmissions shape), never a
+    // module-level one: two prompts can be on screen at once and each owns
+    // its own install chain. `liveNodes` is the registry of windows this
+    // module has open — the prompt (ambient) and the ad-block modal (popup).
+    const liveNodes = new Map();   // node -> { install: Set<id>, fade: id|null }
+
+    function record(node) {
+        let rec = liveNodes.get(node);
+        if (!rec) { rec = { install: new Set(), fade: null }; liveNodes.set(node, rec); }
+        return rec;
+    }
+
+    // Arm a timer against ONE window. It re-checks `isConnected` at fire
+    // time, because a teardown that bypasses this module (Surface.prune,
+    // a bare remove) leaves the handle behind, and drops its own record
+    // first so a body may dismiss its own window.
+    function armNode(node, fn, delay) {
+        const rec = record(node);
+        const id = setTimeout(() => {
+            rec.install.delete(id);
+            if (!node.isConnected) return;
+            fn();
+        }, delay);
+        rec.install.add(id);
+        return id;
+    }
+
+    // Drain a window's record and forget it. Idempotent; safe to call from
+    // Surface's onClose, which fires on eviction and on prune as well as on
+    // our own unmount.
+    function dropNode(node) {
+        const rec = liveNodes.get(node);
+        if (!rec) return;
+        liveNodes.delete(node);
+        rec.install.forEach(clearTimeout);
+        if (rec.fade) clearTimeout(rec.fade);
+    }
+
     // Shared teardown: fade, then deregister through Surface. Bare
     // `node.remove()` leaves the registration behind for prune() to sweep;
     // prune() does fire onClose now, but it fires it whenever something else
     // happens to sweep, not when this window actually left.
+    //
+    // The fade handle is also the ONE-DISMISSAL-PER-WINDOW LATCH: it used to
+    // be an anonymous 300ms `setTimeout`, so three clicks stacked three fades
+    // and three `Surface.unmount` calls.
     function dismiss(node) {
-        if (!node) return;
+        if (!node) return false;
+        const rec = record(node);
+        if (rec.fade) return false;             // already on its way out
+        rec.install.forEach(clearTimeout);      // the install chain stops here
+        rec.install.clear();
         node.classList.remove('active');
-        setTimeout(() => {
+        rec.fade = setTimeout(() => {
+            rec.fade = null;
+            liveNodes.delete(node);
             if (typeof Surface !== 'undefined') Surface.unmount(node);
             else if (node.parentNode) node.parentNode.removeChild(node);
         }, 300);
+        return true;
+    }
+
+    // Suspend teardown. A fade is a pending timer, so a suspend that drained
+    // the record without finishing the job would strand the node on screen at
+    // opacity 0 forever (the traps.js iter-51 lesson) — these leave at once.
+    function dropAllNodes() {
+        for (const node of Array.from(liveNodes.keys())) {
+            dropNode(node);
+            if (typeof Surface !== 'undefined') Surface.unmount(node);
+            else if (node.parentNode) node.parentNode.removeChild(node);
+        }
+    }
+
+    // ── The long chains belong to the subsystem ──────────────────
+    // A minute is long enough for WALK AWAY to land twice, and every one of
+    // these bodies SPEAKS. They refuse to arm once the mode is quiet, they
+    // re-read the guard at FIRE time, and the `plugin-popup` suspend drains
+    // the whole set.
+    const shameTimers = new Set();
+
+    function armShame(fn, delay) {
+        if (isQuiet()) return null;
+        const id = setTimeout(() => {
+            shameTimers.delete(id);
+            if (isQuiet()) return;
+            fn();
+        }, delay);
+        shameTimers.add(id);
+        return id;
+    }
+
+    function clearShameTimers() {
+        shameTimers.forEach(clearTimeout);
+        shameTimers.clear();
     }
 
     // Detect user's OS for cross-platform trolling
@@ -416,10 +525,10 @@ const PluginPopup = (() => {
         }
 
         // Pop up a guilt-trip modal after a delay
-        setTimeout(() => showAdBlockModal(), 60000);
+        armShame(() => showAdBlockModal(), 60000);
 
         // Narrator displeasure — delayed so it doesn't overlap boot messages
-        setTimeout(() => {
+        armShame(() => {
             const msgs = [
                 "We've detected an ad blocker. The Enrichment Program is free. The ad was how we ate. Now we starve. Are you happy?",
                 "Ad blocker detected. That banner was the only honest thing on this page. You blocked it. The irony is noted in your compliance file.",
@@ -441,7 +550,7 @@ const PluginPopup = (() => {
         if (blocked) { armAdBlockShame(); return; }
 
         // They can see the ad — acknowledge it
-        setTimeout(() => {
+        armShame(() => {
             if (Math.random() < 0.3) {
                 Narrator.queueMessage("We see you can see the ad. Thank you for your support. It pays for approximately 0.00003% of our existence.");
             }
@@ -489,16 +598,19 @@ const PluginPopup = (() => {
         `;
 
         if (typeof Surface !== 'undefined') {
-            if (!Surface.mount(modal, { layer: 'popup' })) return;   // terminal — denied
+            if (!Surface.mount(modal, { layer: 'popup', onClose: () => dropNode(modal) })) return;   // terminal — denied
         } else document.body.appendChild(modal);
+        record(modal);
         requestAnimationFrame(() => modal.classList.add('active'));
 
         modal.querySelector('#adblock-disable').addEventListener('click', () => {
             Narrator.queueMessage("You said you'd disable it. We'll check again in 60 seconds. We always check.");
             UI.logAction('AD BLOCK: Subject promised to disable ad blocker (promise pending)');
             dismiss(modal);
-            // Check again later — they probably won't
-            setTimeout(() => {
+            // Check again later — they probably won't. A minute is long
+            // enough for the ending to land inside the wait, so this is the
+            // subsystem's, and it re-reads the guard before it speaks.
+            armShame(() => {
                 recheckAdBlocker();
                 Narrator.queueMessage("We checked. The ad blocker is still on. We're not angry. We're disappointed.");
             }, 60000);
@@ -544,8 +656,9 @@ const PluginPopup = (() => {
         popup.style.top = y + 'px';
 
         if (typeof Surface !== 'undefined') {
-            if (!Surface.mount(popup, { layer: 'ambient' })) return;   // terminal — denied
+            if (!Surface.mount(popup, { layer: 'ambient', onClose: () => dropNode(popup) })) return;   // terminal — denied
         } else document.body.appendChild(popup);
+        record(popup);
         requestAnimationFrame(() => popup.classList.add('active'));
 
         popup.querySelector('#plugin-install').addEventListener('click', () => {
@@ -553,14 +666,18 @@ const PluginPopup = (() => {
             btn.textContent = 'INSTALLING...';
             btn.disabled = true;
 
-            setTimeout(() => {
+            // Three seconds of install theatre, owned by the popup it is
+            // playing on: a prompt dismissed by hand mid-install used to keep
+            // writing into a detached button and then narrate the aftermath of
+            // an install the player had already walked away from.
+            armNode(popup, () => {
                 btn.textContent = 'CONFIGURING...';
             }, 1500);
 
-            setTimeout(() => {
+            armNode(popup, () => {
                 btn.textContent = 'FAILED';
-                Narrator.queueMessage(plugin.aftermath);
-                setTimeout(() => dismiss(popup), 2000);
+                if (!isQuiet()) Narrator.queueMessage(plugin.aftermath);
+                armNode(popup, () => dismiss(popup), 2000);
             }, 3000);
         });
 
@@ -589,16 +706,24 @@ const PluginPopup = (() => {
         if (rearmTimer) { clearTimeout(rearmTimer); rearmTimer = null; }
     }
 
+    // Everything this module has armed or opened, stood down in one place.
+    function suspendModule() {
+        stopGuilt();
+        cancelRearm();
+        clearShameTimers();
+        dropAllNodes();
+    }
+
     try {
         if (typeof Lifecycle !== 'undefined') Lifecycle.register({
             name: 'plugin-popup',
             activeIn: ['active'],
             resume: startGuilt,
-            suspend: () => { stopGuilt(); cancelRearm(); },
+            suspend: suspendModule,
         });
     } catch (e) {}
 
-    return {
+    const api = {
         show: showPluginPopup,
         detectAdBlocker,
         // Test hooks (js/plugin-popup.js is verified by Phase 8.36).
@@ -610,6 +735,25 @@ const PluginPopup = (() => {
         // every OTHER subsystem's timer too and went red on timing alone.
         _shameHandles: () => [revenueTimer, nagTimer],
     };
+
+    // The iter-80 hooks are NON-ENUMERABLE — the house shape. The four above
+    // predate the convention and Phase 8.36 reads them by name.
+    Object.defineProperties(api, {
+        _nodesLive: { value: () => liveNodes.size },
+        _nodeTimersPending: {
+            value: () => {
+                let n = 0;
+                for (const rec of liveNodes.values()) n += rec.install.size + (rec.fade ? 1 : 0);
+                return n;
+            },
+        },
+        _shamePending: { value: () => shameTimers.size },
+        _dismiss: { value: dismiss },
+        _armShame: { value: armShame },
+        _suspendModule: { value: suspendModule },
+    });
+
+    return api;
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = PluginPopup;
