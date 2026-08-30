@@ -444,25 +444,32 @@ const Transmissions = (() => {
     }
 
     // ── Milestone Check ──────────────────────────────────────────
+    // The once-per-save latch goes through `Game.setState`, and
+    // `milestonesSeen` is a NESTED object, so it is passed WHOLE — the old code
+    // seeded and then set the key on the object `getState()` hands back, so
+    // nothing emitted `stateChange` and the latch was persisted only because
+    // the serializer happened to walk the same reference.
     function checkMilestone(totalClicks) {
         const milestone = MILESTONES[totalClicks];
         if (!milestone) return null;
 
-        const state = Game.getState();
-        if (!state.milestonesSeen) state.milestonesSeen = {};
-        if (state.milestonesSeen[totalClicks]) return null;
+        const seen = Game.getState().milestonesSeen || {};
+        if (seen[totalClicks]) return null;
 
-        state.milestonesSeen[totalClicks] = true;
+        Game.setState({ milestonesSeen: { ...seen, [totalClicks]: true } });
         return milestone;
     }
 
     // ── Random Trauma Dump ───────────────────────────────────────
+    // `transmissionsShown` is a scalar and three achievements read it
+    // (transmission_1 / _25 / _50), so the tally is written through
+    // `Game.setState`, read at dispatch time, rather than `state.x++` on the
+    // live object.
     function getTraumaDump() {
-        const state = Game.getState();
-        if (!state.transmissionsShown) state.transmissionsShown = 0;
+        const shown = Game.getState().transmissionsShown || 0;
 
         const dump = TRAUMA_DUMPS[Math.floor(Math.random() * TRAUMA_DUMPS.length)];
-        state.transmissionsShown++;
+        Game.setState({ transmissionsShown: shown + 1 });
         return dump;
     }
 

@@ -15988,6 +15988,148 @@ async function main() {
     for (const r of profileCopyResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.83: the sabotage ledger and the transmission tally ──
+    // `js/transmissions.js` seeded and set `state.milestonesSeen[n]` and did
+    // `state.transmissionsShown++` on the object `getState()` hands back;
+    // `js/mechanics.js` did `state.sabotages[id] = true` +
+    // `state.sabotageHistory.push(...)`, `delete state.sabotages[id]` and
+    // `state.rerollsUsed++` the same way. Nothing emitted `stateChange`, and
+    // four achievements read those keys (`sabotaged`, `transmission_1/_25/_50`,
+    // `reroll_1/_10`), so the scanner could run against a ledger the merge had
+    // never recorded.
+    console.log('\n  Phase 8.83: the sabotage ledger is written whole...');
+    const ledgerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const before = Game.getState();
+        const saved = {
+            milestonesSeen: { ...(before.milestonesSeen || {}) },
+            transmissionsShown: before.transmissionsShown || 0,
+            sabotages: { ...(before.sabotages || {}) },
+            sabotageHistory: (before.sabotageHistory || []).slice(),
+            rerollsUsed: before.rerollsUsed || 0,
+            eu: before.eu,
+        };
+
+        // Capture the state as the FIRST `stateChange` listener sees it — that
+        // is the only way to prove two keys rode the SAME write rather than
+        // two, and it is robust to whatever else emits afterwards.
+        const firstSeen = (fn) => {
+            let seen = null;
+            const h = () => { if (!seen) seen = { ...Game.getState() }; };
+            Game.on('stateChange', h);
+            try { return { ret: fn(), seen }; }
+            finally { Game.off('stateChange', h); }
+        };
+
+        try {
+            // 1. A milestone latches through setState — `milestonesSeen` is
+            //    NESTED, so the merge REPLACES it and identity changes.
+            try {
+                Game.setState({ milestonesSeen: {} });
+                const held = Game.getState().milestonesSeen;
+                const got = Transmissions.checkMilestone(100);
+                const now = Game.getState().milestonesSeen;
+                if (got && now !== held && now[100] === true)
+                    pass('a milestone latches through setState');
+                else fail('a milestone latches through setState',
+                    `got=${!!got} same=${now === held} latched=${now[100]}`);
+            } catch (e) { fail('a milestone latches through setState', e.message); }
+
+            // 2. ...and the object handed out beforehand is NOT written into.
+            try {
+                Game.setState({ milestonesSeen: {} });
+                const held = Game.getState().milestonesSeen;
+                Transmissions.checkMilestone(500);
+                if (held[500] === undefined && Object.keys(held).length === 0)
+                    pass('the held milestonesSeen object is not mutated');
+                else fail('the held milestonesSeen object is not mutated',
+                    `held=${JSON.stringify(held)}`);
+            } catch (e) { fail('the held milestonesSeen object is not mutated', e.message); }
+
+            // 3. The one-shot contract survives: a second look returns null and
+            //    writes NOTHING at all.
+            try {
+                Game.setState({ milestonesSeen: { 1000: true } });
+                const held = Game.getState().milestonesSeen;
+                const got = Transmissions.checkMilestone(1000);
+                const now = Game.getState().milestonesSeen;
+                if (got === null && now === held)
+                    pass('a milestone already seen returns null and writes nothing');
+                else fail('a milestone already seen returns null and writes nothing',
+                    `got=${got} same=${now === held}`);
+            } catch (e) { fail('a milestone already seen returns null and writes nothing', e.message); }
+
+            // 4. The transmission tally the three achievements read moves
+            //    through setState, and a stateChange listener sees it.
+            try {
+                Game.setState({ transmissionsShown: 7 });
+                const { ret, seen } = firstSeen(() => Transmissions.getTraumaDump());
+                const now = Game.getState().transmissionsShown;
+                if (ret && seen && seen.transmissionsShown === 8 && now === 8)
+                    pass('a trauma dump tallies through setState');
+                else fail('a trauma dump tallies through setState',
+                    `dump=${!!ret} seen=${seen && seen.transmissionsShown} now=${now}`);
+            } catch (e) { fail('a trauma dump tallies through setState', e.message); }
+
+            // 5. Applying a sabotage passes BOTH nested containers whole — the
+            //    arrays and objects handed out beforehand are untouched.
+            try {
+                Game.setState({ sabotages: {}, sabotageHistory: [] });
+                const heldFlags = Game.getState().sabotages;
+                const heldLog = Game.getState().sabotageHistory;
+                Mechanics.applySabotage('pixelDrift');
+                const flags = Game.getState().sabotages;
+                const log = Game.getState().sabotageHistory;
+                const clean = heldLog.length === 0 && heldFlags.pixelDrift === undefined;
+                if (clean && flags.pixelDrift === true && log.length === 1 && log[0].id === 'pixelDrift')
+                    pass('a sabotage is recorded without mutating the held containers');
+                else fail('a sabotage is recorded without mutating the held containers',
+                    `heldClean=${clean} flag=${flags.pixelDrift} rows=${log.length}`);
+            } catch (e) { fail('a sabotage is recorded without mutating the held containers', e.message); }
+
+            // 6. Fixing one clears the flag by COPY — the object handed out
+            //    before the fix still carries it, the live one does not.
+            try {
+                Game.setState({ eu: 1000000, sabotages: { pixelDrift: true } });
+                const held = Game.getState().sabotages;
+                const ok = Mechanics.fixSabotage('pixelDrift');
+                const now = Game.getState().sabotages;
+                if (ok && now !== held && now.pixelDrift === undefined && held.pixelDrift === true)
+                    pass('fixing a sabotage clears the flag by copy');
+                else fail('fixing a sabotage clears the flag by copy',
+                    `ok=${ok} same=${now === held} live=${now.pixelDrift} held=${held.pixelDrift}`);
+            } catch (e) { fail('fixing a sabotage clears the flag by copy', e.message); }
+
+            // 7. The reroll debit and the reroll tally ride ONE write — a
+            //    listener woken by it sees both, never the debit alone.
+            try {
+                Game.setState({ eu: 5000, rerollsUsed: 3 });
+                const { seen } = firstSeen(() => Mechanics.doReroll(10));
+                const now = Game.getState();
+                if (seen && seen.eu === 4990 && seen.rerollsUsed === 4 &&
+                    now.rerollsUsed === 4)
+                    pass('a reroll bills and tallies in one write');
+                else fail('a reroll bills and tallies in one write',
+                    `seenEU=${seen && seen.eu} seenN=${seen && seen.rerollsUsed} nowN=${now.rerollsUsed}`);
+            } catch (e) { fail('a reroll bills and tallies in one write', e.message); }
+
+        } finally {
+            try { Mechanics.clearAllSabotages(); } catch (e) {}
+            Game.setState(saved);
+        }
+
+        for (const r of results) {
+            UI.logAction(`SABOTAGE LEDGER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Sabotage ledger tests: ${ledgerResults.filter(r => r.ok).length} passed, ${ledgerResults.filter(r => !r.ok).length} failed out of ${ledgerResults.length}`);
+    for (const r of ledgerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

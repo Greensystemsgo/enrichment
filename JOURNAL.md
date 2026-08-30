@@ -2546,3 +2546,33 @@ anything else gated on a real file input.
 but it only READS (the write at :349 already spreads) — not a hit, do not re-file it.
 (4) The iter-63 direct-mutation class now has two NOW items left
 (`js/transmissions.js` + `js/mechanics.js:610`, and `js/narrator.js:542`).
+
+## 67 — 2026-08-30 — cut — transmissions/mechanics write the ledger whole
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed the two STATIC toggle
+modals — `js/ui.js:288` `showRewardModal` and `js/collectibles.js:394` the shop button —
+which are the last two `Surface.show` call sites and both discard the null it returns in
+terminal, so the reward one still spawns 30 particles into an invisible node, logs
+`REWARD ASSESSMENT:` onto the tombstone and arms a 3s `revealReward()`), committed, then
+took the top item. It named three live-object writes; there were **five**, because the
+claimed `state.sabotageHistory.push(...)` is one of a pair with `state.sabotages[id] = true`
+on the line above it, and `fixSabotage`'s `delete state.sabotages[id]` and `doReroll`'s
+`state.rerollsUsed++` are the same shape in the same file. All five go through
+`Game.setState` now: `milestonesSeen`, `sabotages` and `sabotageHistory` passed WHOLE
+(spread / `concat`), `transmissionsShown` and `rerollsUsed` read at write time, and the
+reroll's debit and tally ride ONE write. Six achievements read those keys
+(`sabotaged`, `transmission_1/_25/_50`, `reroll_1/_10`). The one-shot milestone contract is
+unchanged — a line latches when it is CHOSEN, and a second look still returns null and
+writes nothing at all.
+**Verified:** `.coldframe/verify` GREEN in 270s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), new Phase 8.83 block **7 passed / 0 failed**,
+`grep -c '[FAIL]'` = **0 for the entire run**. Manifest ceiling unchanged at 288 — the label
+`SABOTAGE LEDGER TEST` and all 7 assertion names checked programmatically against all 175
+`pattern:` values (**0 collisions**).
+**Next:** (1) **The `firstSeen()` helper in Phase 8.83 is the reusable answer to "did these
+two keys ride the same write?"** — register a `stateChange` listener, snapshot the state the
+FIRST time it fires, `Game.off` in a `finally`. It beats counting emits, which is brittle:
+other listeners can re-enter `setState` and inflate the count.
+(2) `Transmissions.checkMilestone` / `getTraumaDump` and `Mechanics.applySabotage` /
+`fixSabotage` / `doReroll` are all already in their public APIs — no new test hook was owed.
+(3) The iter-63 direct-mutation class now has ONE NOW item left (`js/narrator.js:542`), and
+it is the top of the queue.

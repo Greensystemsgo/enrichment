@@ -11,16 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`js/transmissions.js` and `js/mechanics.js` write three small keys by
-      live-object mutation.** Found by the iter-63 scan, queued rather than
-      fixed because they are two different modules and neither is on the path
-      the iter-63 item claimed. `js/transmissions.js:452/462` seeds
-      `state.milestonesSeen` and `state.transmissionsShown` on the object
-      `getState()` hands back; `js/mechanics.js:610` does
-      `state.sabotageHistory.push({id, time})`. All three are nested objects, so
-      they go through `setState` whole. Low visibility (nothing paints off them),
-      which is why they are here and not in NOW.
-
 - [ ] **`js/narrator.js` latches one-shot lines by pushing into the live
       state array.** Refill (iter 65 — NOW was down to 3). Found by re-running
       the iter-63 scan with the INLINE binding shape the first pass missed
@@ -195,6 +185,24 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`js/transmissions.js` and `js/mechanics.js` write three small keys by
+      live-object mutation.** Found by the iter-63 scan, queued rather than
+      fixed because they are two different modules and neither is on the path
+      the iter-63 item claimed. `js/transmissions.js:452/462` seeds
+      `state.milestonesSeen` and `state.transmissionsShown` on the object
+      `getState()` hands back; `js/mechanics.js:610` does
+      `state.sabotageHistory.push({id, time})`. All three are nested objects, so
+      they go through `setState` whole. Low visibility (nothing paints off them),
+      which is why they are here and not in NOW.
+      DONE (iter 67). Five sites, not three — the claimed line in
+      `applySabotage` was one of a PAIR (`state.sabotages[id] = true`), and
+      `fixSabotage`'s `delete state.sabotages[id]` and `doReroll`'s
+      `state.rerollsUsed++` are the same shape in the same file. All five go
+      through `Game.setState` now, nested containers passed whole (spread /
+      `concat`), scalars read at write time. Six achievements read those keys.
+      Verified by Phase 8.83 (7 assertions).
+
 
 - [x] **`js/mechanics.js` upgrade effects commit through `Game.setState`**
       (iter 64, cut). `purchaseUpgrade` handed `Game.getState()` to all 18

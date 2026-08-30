@@ -605,9 +605,17 @@ const Mechanics = (() => {
         const sabotage = SABOTAGES[id];
         if (!sabotage) return;
 
+        // `sabotages` and `sabotageHistory` are both NESTED, so both go through
+        // `Game.setState` WHOLE — the old code set the flag and pushed the row
+        // onto the objects `getState()` hands back, so nothing emitted
+        // `stateChange` and the `sabotaged` achievement (which reads
+        // `sabotageHistory.length`) could be scanned against a history the
+        // merge had not recorded.
         const state = Game.getState();
-        state.sabotages[id] = true;
-        state.sabotageHistory.push({ id, time: Date.now() });
+        Game.setState({
+            sabotages: { ...state.sabotages, [id]: true },
+            sabotageHistory: (state.sabotageHistory || []).concat([{ id, time: Date.now() }]),
+        });
 
         sabotage.apply();
         Narrator.queueMessage(sabotage.applyNarrator);
@@ -635,7 +643,11 @@ const Mechanics = (() => {
         }
 
         sabotage.remove();
-        delete state.sabotages[id];
+        // Re-read: `spendEU` has moved the balance underneath the snapshot, and
+        // `sabotages` is nested, so the clear is a copy without the key.
+        const live = { ...Game.getState().sabotages };
+        delete live[id];
+        Game.setState({ sabotages: live });
         Narrator.queueMessage(sabotage.fixNarrator);
         Game.emit('sabotageFixed', { id });
         return true;
@@ -684,8 +696,8 @@ const Mechanics = (() => {
         const cost = Math.max(0, Math.floor(Number(costEU) || 0));
         if (!Number.isFinite(state.eu) || state.eu < cost) return null;
 
-        Game.setState({ eu: state.eu - cost });
-        state.rerollsUsed++;
+        // One write: the debit and the tally that `reroll_1`/`reroll_10` read.
+        Game.setState({ eu: state.eu - cost, rerollsUsed: (state.rerollsUsed || 0) + 1 });
 
         const reward = generateReward();
         Game.emit('rerollResult', { reward, cost });
