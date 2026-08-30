@@ -75,6 +75,27 @@ The panel's rulings stand on their own authority. A human is not gating these.
       the fade, one signature per spin. `GACHA SPIN:` and `GACHA:` are manifest
       rows — move them verbatim. Add a Phase 8.x block and verify.
 
+- [ ] **Audit `js/battlepass.js` — the Eternal Season is off the Surface contract.**
+      Refill (iter 34 — NOW was down to 3), same four marks as the gacha item and
+      the same fix shape. 305 ln, never audited by this lane. (a) `:174` calls
+      `Surface.mount` and **ignores what it returns**, then wires listeners and
+      logs `BATTLE PASS: Eternal Season Pass opened` at `:254` — a denied mount
+      in terminal still announces the season onto the tombstone; (b) `:220` tears
+      the modal out with a bare `modal.remove()` inside a 300ms `setTimeout`,
+      orphaning the Surface registration for `prune()`; (c) the premium-purchase
+      chain at `:183`/`:188` is nested `setTimeout`s owned by nobody that write
+      into the modal and log `BATTLE PASS: Payment processing error (as designed)`
+      — an evicted modal gets the writes into a detached node; (d) `:108`–`:110`,
+      `:235`, `:246`–`:251` and `:289` write `state.battlePassLevel`/`XP`/`Season`
+      by direct mutation on the live object instead of `Game.setState`, so the XP
+      the season awards never reaches the save until something else saves. Fix all
+      four in the established shape: bail before a line/log/listener on a denied
+      mount, one record for the timers cancelled through Surface's `onClose` and
+      by a `battlepass` Lifecycle subsystem (activeIn:['active']), `isConnected`
+      re-checked at fire time, every exit `Surface.unmount` after the fade, one
+      signature per claim. `BATTLE PASS` log strings are manifest rows — move them
+      verbatim. Add a Phase 8.x block and verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
