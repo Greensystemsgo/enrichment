@@ -2716,8 +2716,8 @@ async function main() {
         try {
             // NOT `Game.setState({ st: 100 })` any more: `st` is deny-listed
             // (Wave 2C) and re-injecting it here puts a retired key back on live
-            // state. js/gacha.js was not repriced with the rest of the economy
-            // and still reads `s.st` for its 5-ST spin cost — see the report.
+            // state. The wheel is priced in EU (21 EU/spin) and spends through
+            // `Currencies.spendEU`; its Surface contract is Phase 8.56.
             Game.setState({ eu: 100000 });
             Gacha.show();
             await new Promise(r => setTimeout(r, 500));
@@ -11119,6 +11119,202 @@ async function main() {
     });
     console.log(`    Surface reap tests: ${reapResults.filter(r => r.ok).length} passed, ${reapResults.filter(r => !r.ok).length} failed out of ${reapResults.length}`);
     for (const r of reapResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.56: The gacha wheel is on the Surface contract
+    // ════════════════════════════════════════════════════════
+    // js/gacha.js ignored what Surface.mount returned (a denied mount still
+    // narrated and logged the terminal onto the tombstone), tore its modal out
+    // with a bare .remove(), left the 4.2s reveal owned by nobody (an evicted
+    // modal kept spinning and awarded the drop into a detached node), and
+    // wrote gachaPity/gachaSpins by direct mutation on the live state object.
+    console.log('\n  Phase 8.56: Gacha surface contract...');
+    const gachaContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        if (typeof Gacha === 'undefined' || !Gacha._spinPending) {
+            fail('module exposes the spin probe', 'Gacha._spinPending missing');
+            return results;
+        }
+
+        const registered = (node) => Surface._registry.has(node);
+        const liveModal = () => document.getElementById('gacha-modal');
+
+        // The feature dispatcher fires centred modals throughout a long
+        // assertion; on the exclusive popup layer that would evict the wheel
+        // mid-spin and the block would measure the wrong teardown.
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const savedEU = before.eu;
+        const savedPity = before.gachaPity;
+        const savedSpins = before.gachaSpins;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+
+        try {
+            // 1. Nothing is announced onto a tombstone.
+            try {
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                logged = [];
+                const opened = Gacha.show();
+                const said = logged.filter(m => m.indexOf('GACHA:') === 0).length;
+                const node = liveModal();
+                if (opened === false && !node && said === 0) {
+                    pass('a denied mount opens no terminal and logs nothing');
+                } else {
+                    fail('a denied mount opens no terminal and logs nothing',
+                        `returned=${opened} node=${!!node} gachaLogs=${said}`);
+                }
+                if (node) { Surface.unmount(node); if (node.isConnected) node.remove(); }
+            } catch (e) { fail('a denied mount opens no terminal and logs nothing', e.message); }
+
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+
+            // 2. In active mode it opens AND it is a registered window.
+            try {
+                Game.setState({ eu: 100000 });
+                logged = [];
+                const opened = Gacha.show();
+                await sleep(60);
+                const node = liveModal();
+                const known = node ? registered(node) : false;
+                const said = logged.filter(m => m.indexOf('GACHA:') === 0).length;
+                if (opened === true && node && known && said === 1) {
+                    pass('the wheel opens as a registered Surface window');
+                } else {
+                    fail('the wheel opens as a registered Surface window',
+                        `returned=${opened} node=${!!node} registered=${known} gachaLogs=${said}`);
+                }
+            } catch (e) { fail('the wheel opens as a registered Surface window', e.message); }
+
+            // 3. The pending reveal dies with the window — no award, no log,
+            //    no write, against a node the player can no longer see.
+            try {
+                const node = liveModal();
+                if (!node) throw new Error('no modal open');
+                document.getElementById('gacha-spin').click();
+                const pendingWhileOpen = Gacha._spinPending();
+                logged = [];
+                Surface.unmount(node);
+                const pendingAfterClose = Gacha._spinPending();
+                if (pendingWhileOpen === true && pendingAfterClose === false) {
+                    pass('unmounting the wheel cancels the pending reveal');
+                } else {
+                    fail('unmounting the wheel cancels the pending reveal',
+                        `whileOpen=${pendingWhileOpen} afterClose=${pendingAfterClose}`);
+                }
+            } catch (e) { fail('unmounting the wheel cancels the pending reveal', e.message); }
+
+            // 4. One signature per spin: a second click bills nothing and
+            //    stacks no second reveal.
+            try {
+                Game.setState({ eu: 100000 });
+                Gacha.show();
+                await sleep(60);
+                const spinBtn = document.getElementById('gacha-spin');
+                const euBefore = Game.getState().eu;
+                spinBtn.click();
+                spinBtn.disabled = false;   // the latch must not be the button
+                spinBtn.click();
+                const euAfter = Game.getState().eu;
+                const spent = Math.round(euBefore - euAfter);
+                if (spent === 21) pass('a double click bills one spin');
+                else fail('a double click bills one spin', `spent=${spent} EU`);
+            } catch (e) { fail('a double click bills one spin', e.message); }
+
+            // 5. The counters go through Game.setState, not a direct write to
+            //    the object getState() hands back.
+            try {
+                const origSet = Game.setState;
+                const keys = new Set();
+                Game.setState = function (patch) {
+                    if (patch) for (const k of Object.keys(patch)) keys.add(k);
+                    return origSet.apply(this, arguments);
+                };
+                try {
+                    await sleep(4500);   // the 4.2s reveal from assertion 4
+                } finally {
+                    Game.setState = origSet;
+                }
+                const spun = logged.filter(m => m.indexOf('GACHA SPIN:') === 0).length;
+                // gachaSpins is written at click time (assertion 4), before this
+                // probe was installed; the reveal is what writes gachaPity.
+                if (keys.has('gachaPity') && spun >= 1) {
+                    pass('the pity counter is written through setState at award time');
+                } else {
+                    fail('the pity counter is written through setState at award time',
+                        `keys=${[...keys].join(',')} spinLogs=${spun}`);
+                }
+            } catch (e) { fail('the pity counter is written through setState at award time', e.message); }
+
+            // 6. WALK AWAY deregisters through Surface instead of tearing the
+            //    node out and leaving the registration for prune().
+            try {
+                const node = liveModal();
+                if (!node) throw new Error('no modal open');
+                document.getElementById('gacha-close').click();
+                await sleep(450);
+                const stillThere = node.isConnected;
+                const stillKnown = registered(node);
+                if (!stillThere && !stillKnown) {
+                    pass('WALK AWAY deregisters the window');
+                } else {
+                    fail('WALK AWAY deregisters the window',
+                        `connected=${stillThere} registered=${stillKnown}`);
+                }
+            } catch (e) { fail('WALK AWAY deregisters the window', e.message); }
+
+            // 7. Retention and the tombstone do not run a loot terminal.
+            try {
+                Game.setState({ eu: 100000 });
+                Gacha.show();
+                await sleep(60);
+                const node = liveModal();
+                const mod = Lifecycle._mods && Lifecycle._mods.find
+                    ? Lifecycle._mods.find(m => m.name === 'gacha')
+                    : null;
+                if (!mod) throw new Error('no gacha Lifecycle subsystem');
+                mod.suspend();
+                const gone = !node || !node.isConnected;
+                const pending = Gacha._spinPending();
+                if (gone && pending === false) {
+                    pass('suspending the subsystem takes the wheel away');
+                } else {
+                    fail('suspending the subsystem takes the wheel away',
+                        `gone=${gone} pending=${pending}`);
+                }
+            } catch (e) { fail('suspending the subsystem takes the wheel away', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            const leftover = document.getElementById('gacha-modal');
+            if (leftover) { try { Surface.unmount(leftover); } catch (e) {} if (leftover.isConnected) leftover.remove(); }
+            Game.setState({
+                phase7Choice: savedChoice, phase7Triggered: savedTriggered,
+                eu: savedEU, gachaPity: savedPity, gachaSpins: savedSpins,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`GACHA CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Gacha contract tests: ${gachaContractResults.filter(r => r.ok).length} passed, ${gachaContractResults.filter(r => !r.ok).length} failed out of ${gachaContractResults.length}`);
+    for (const r of gachaContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════

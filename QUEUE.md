@@ -11,27 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/gacha.js` — the wheel is off the Surface contract.**
-      Refill (iter 37 — NOW was down to 3), from REVIEW.md §6 housekeeping and
-      the shape the features.js splits kept finding. 341 ln, never audited by
-      this lane, and it has all four marks: (a) `:170` calls `Surface.mount`
-      and **ignores what it returns**, then narrates, wires listeners and logs
-      `GACHA: Loot Acquisition Terminal opened` at `:323` — so a denied mount
-      in terminal still announces the terminal onto the tombstone; (b) `:314`
-      tears the modal out with a bare `modal.remove()` inside a 300ms
-      `setTimeout`, orphaning the Surface registration for `prune()`; (c) the
-      spin chain at `:256` is a `setTimeout` owned by nobody that writes into
-      the modal and then logs `GACHA SPIN:` at `:306` — a modal evicted from
-      the exclusive `popup` layer keeps spinning in a detached node and awards
-      the drop anyway; (d) `:132`/`:133` write `state.gachaPity`/`state.gachaSpins`
-      by direct mutation on the live object instead of `Game.setState`. Fix all
-      four in the established shape: bail before a line/log/listener on a denied
-      mount, one record for the spin timers cancelled through Surface's
-      `onClose` and by a `gacha` Lifecycle subsystem (activeIn:['active']),
-      `isConnected` re-checked at fire time, every exit `Surface.unmount` after
-      the fade, one signature per spin. `GACHA SPIN:` and `GACHA:` are manifest
-      rows — move them verbatim. Add a Phase 8.x block and verify.
-
 - [ ] **Audit `js/battlepass.js` — the Eternal Season is off the Surface contract.**
       Refill (iter 34 — NOW was down to 3), same four marks as the gacha item and
       the same fix shape. 305 ln, never audited by this lane. (a) `:174` calls
@@ -67,6 +46,19 @@ The panel's rulings stand on their own authority. A human is not gating these.
       checked. **Queued rather than fixed** because it is ten pages and their
       manifest rows in one commit, which would have blown the split it was
       found in.
+
+- [ ] **Audit `js/cohort.js` — the cluster report is off the Surface contract.**
+      Refill (iter 36 — NOW was down to 3), from REVIEW.md §6 housekeeping and
+      the shape the gacha/battlepass items share. 355 ln, never audited by this
+      lane. (a) `:303` is the `if (typeof Surface !== 'undefined') Surface.mount(...)`
+      shape that carries on regardless, then wires listeners and logs
+      `COHORT: Subject filed under Cluster` at `:320` — a denied mount in
+      terminal announces the assignment onto the tombstone; (b) `:308` tears the
+      modal out with a bare `modal.remove()` inside a 300ms `setTimeout`,
+      orphaning the Surface registration for `prune()`; (c) `:316`'s RERUN
+      re-opens through an unowned 250ms `setTimeout` and `:262` reaches for the
+      old node by global id rather than deregistering it. Fix in the established
+      shape and add a Phase 8.x block. `COHORT:` is a manifest row — verbatim.
 
 ## BACKLOG — new work, after the cutting
 
@@ -123,6 +115,22 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **The gacha wheel is on the Surface contract** (iter 36, cut). Four marks
+      in `js/gacha.js`, all fixed: `show()` ignored what `Surface.mount`
+      returned and went on to build the strip, wire both handlers, narrate and
+      log `GACHA: Loot Acquisition Terminal opened` onto the tombstone — it
+      returns false and says nothing at all now; the 4.2s reveal was owned by
+      nobody, so an evicted modal kept spinning, logged `GACHA SPIN:` and
+      awarded the drop into a detached node — it is one module-level record
+      cancelled through `onClose` and by a `gacha` Lifecycle subsystem, with
+      `isConnected` re-checked at fire time; the reopen path and WALK AWAY were
+      both a bare `.remove()` — every exit is `Surface.unmount` after the fade;
+      and `gachaPity`/`gachaSpins` were direct mutations on the live object with
+      a hand-rolled `stateChange` — both go through `Game.setState`, read at
+      click and award time. The pending record IS the one-signature latch, so
+      re-enabling the button by hand cannot bill a second spin. Phase 8.56,
+      7 assertions. Both log strings unchanged.
 
 - [x] **`Surface.prune()` fires `onClose`** (iter 35, cut). `prune()` deleted a
       detached/de-activated entry from the registry in silence, stranding the one

@@ -605,7 +605,21 @@ js/democracy-feed.js    — The Democracy Feed's six approved content zones (sur
 js/collectibles.js      — Emoji collectibles with lifecycle/degradation
 js/minigames.js         — 5 canvas betrayal games + 25-question quiz
 js/chaos.js             — 6 chaos events (subway surfers, matrix, 90s, etc.)
-js/gacha.js             — Gacha/loot box system (rigged wheel, near-miss)
+js/gacha.js             — Gacha/loot box system (rigged wheel, near-miss). On the Surface
+                          contract since iter 36: `show()` returns false and says nothing at
+                          all on a denied mount (it used to build the strip, wire both
+                          handlers, narrate and log `GACHA:` onto the tombstone); the 4.2s
+                          reveal is ONE module-level record cancelled through Surface's
+                          `onClose` and by a `gacha` Lifecycle subsystem (activeIn:['active']),
+                          re-checked against `isConnected` at fire time — an evicted modal used
+                          to keep spinning, log `GACHA SPIN:` and award the drop into a
+                          detached node; every exit is `Surface.unmount` after the fade (the
+                          reopen path and WALK AWAY were both a bare `.remove()`); and
+                          `gachaPity`/`gachaSpins` go through `Game.setState` read at click
+                          time instead of direct mutation on the live object. The pending
+                          record IS the one-signature-per-spin latch, so the disabled button
+                          is decoration, not the guard. Verified by Phase 8.56 (7 assertions);
+                          `GACHA:` and `GACHA SPIN:` are manifest rows.
 js/battlepass.js        — Battle Pass/Eternal Season (impossible dailies)
 js/transmissions.js     — 30 curated AI self-roasts (16 trauma dumps, 10 brainrot lines, 4 click milestones) across 11 voiced models. Cut from 181 by panel ruling (REVIEW.md §2 — the chorus was the weakest thing in the work); **the pools are capped at 30 total, adding a line means removing one** — see the CURATION RULE at the top of the file. Also holds `MODEL_REGISTRY` — the **single source of truth for model provenance**, 28 entries (16 founding + 12 succession). `getByCohort('succession')` is what the Credits page renders from; see the crediting convention below before adding one.
 js/cheats.js            — Anti-cheat detection (save edit, console, time warp, inflation) → 5 secret achievements. **Landmine:** the EU-inflation ceiling must stay decoupled from any single CPS key — if it silently reads undefined the ceiling collapses and legitimate players are auto-awarded `cheat_inflate`. Equally, `hashState()` still hashes the retired `st`/`cc`/`tickets` fields **on purpose**: they hash as 0 on both sides so it is self-consistent, and changing the field list would invalidate every checksum already on disk and flag innocent returning players as save editors. Do not 'clean it up' (see the note at the site). Integrity check hashes the PARSED save file against the stored checksum (not in-memory state — that false-positived on every reload because startSession() mutates sessionCount). Self-heals the old bogus savedit flag + achievement on boot if the current save validates cleanly.

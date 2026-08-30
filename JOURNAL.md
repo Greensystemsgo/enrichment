@@ -1439,3 +1439,45 @@ the reap is reachable through `count()` for exactly that reason.
 to prove a teardown; assertion 6 uses the forced break because its 500ms watchdog
 is slower than the assertion, so a release inside 100ms can only have come from
 the hook. That trick generalises to any module with a watchdog.
+
+## 36 — 2026-08-29 — cut — Audit js/gacha.js: the wheel is off the Surface contract
+**Did:** Refilled NOW from 3 to 4 (audit `js/cohort.js` — the same four marks:
+the `if (typeof Surface !== 'undefined')` mount that carries on regardless, a
+bare `modal.remove()` fade, an unowned 250ms RERUN re-open), then took the
+claimed item. All four gacha marks fixed in the established shape: (1) `show()`
+ignored the mount result and then built the strip, wired the spin and close
+handlers, queued a narrator line and logged `GACHA:` — it returns false and says
+nothing at all on a denied mount; (2) the 4.2s reveal was owned by nobody, so a
+modal evicted off the exclusive `popup` layer kept writing the wheel result into
+a detached node, logged `GACHA SPIN:` and emitted the drop — one module-level
+record, cancelled through Surface's `onClose` and by a `gacha` Lifecycle
+subsystem (activeIn:['active'], whose suspend also takes any live wheel away),
+`isConnected` re-checked at fire time; (3) the reopen path (`existing.remove()`)
+and WALK AWAY (a bare `modal.remove()` inside a 300ms `setTimeout`) both orphaned
+the registration for `prune()` — every exit is `Surface.unmount` after the fade,
+the fade timer cancelled through `onClose`; (4) `gachaPity`/`gachaSpins` were
+written by direct mutation on the object `getState()` hands back plus a
+hand-rolled `Game.emit('stateChange')` — both go through `Game.setState`, read at
+click time and at award time. Done inside the item: the pending record IS the
+one-signature latch (the `spinning` boolean and the disabled button were the only
+guards, and the button is reachable from the console), and the no-Currencies
+spend fallback stopped writing `s.eu -= n` on the live object. Stale suite
+comment claiming gacha still reads `s.st` corrected.
+**Verified:** `ENRICHMENT_TEST_PORT=8116 .coldframe/verify` — GREEN in 284s.
+Invariants "All promises intact."; new Phase 8.56 block **7 passed / 0 failed**;
+existing Phase 8i gacha block still 8/8; playthrough OVERALL 288/288 (100.0%),
+`grep -c '[FAIL]'` = 0 over the whole run, exit 0. Manifest ceiling unchanged at
+288 — new log label `GACHA CONTRACT TEST`, all 8 assertion names checked
+programmatically against all 175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) `Gacha._spinPending()` is the probe that makes "the reveal died
+with its window" assertable without waiting 4.2s — the same trick works for
+js/battlepass.js (next NOW item) and js/cohort.js. (2) **`Game.setState` is
+`Object.assign` onto the very object `getState()` returns**, so a direct
+mutation and a `setState` are indistinguishable by reading state afterwards.
+Phase 8.56 proves the write goes through `setState` by wrapping `Game.setState`
+for the duration and recording the patch keys, restoring it in a `finally`; the
+alternative (watching `stateChange`) proves nothing, because every listener gets
+the same shared object. (3) Assertion 4 re-enables the spin button by hand
+before the second click, on purpose — a latch that is only `btn.disabled` is not
+a latch.

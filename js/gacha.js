@@ -9,6 +9,37 @@
 //   the jackpot drift away in slow motion. The pity counter promises a
 //   guaranteed legendary at 10/10 then resets. I am not proud. I am accurate."
 
+//
+// ── The wheel is on the Surface contract (iter 36, cut) ──
+// Four marks, all of them the shape the features.js splits kept finding:
+//
+//  * Nothing is spun onto a tombstone. `show()` called `Surface.mount` and
+//    ignored what it returned, then built the strip, wired the spin and close
+//    handlers, queued a narrator line and logged
+//    `GACHA: Loot Acquisition Terminal opened` — so a mount denied by the
+//    terminal suppressor still announced the terminal. It bails before a
+//    line, a log or a listener, and returns false.
+//  * The reveal does not outlive its modal. The 4.2s `setTimeout` that
+//    resolves a spin was owned by nobody: a modal evicted from the exclusive
+//    `popup` layer kept writing the wheel result into a detached node, logged
+//    `GACHA SPIN:` against it and emitted the drop anyway. It is ONE
+//    module-level record, cancelled through Surface's `onClose` and by a
+//    `gacha` Lifecycle subsystem (activeIn:['active']), and re-checked
+//    against `isConnected` at fire time for teardowns that bypass Surface.
+//  * Every exit is `Surface.unmount` after the fade. Both the reopen path
+//    (`existing.remove()`) and WALK AWAY (a bare `modal.remove()` inside a
+//    300ms `setTimeout`) tore the node out from under its registration and
+//    left it for `prune()`.
+//  * The pity counter and the spin tally go through `Game.setState`, read at
+//    click time. They were written by direct mutation on the object
+//    `Game.getState()` hands back, with a hand-rolled
+//    `Game.emit('stateChange')`, so the debit never reached the save and the
+//    counter rode a snapshot taken when the modal opened.
+//
+// One signature per spin: the pending record IS the latch, so a second click
+// cannot bill twice or stack two reveals. `GACHA:` and `GACHA SPIN:` are
+// manifest rows and are unchanged.
+//
 const Gacha = (() => {
 
     // ── Loot Table ────────────────────────────────────────────
@@ -123,14 +154,32 @@ const Gacha = (() => {
         return pattern;
     }
 
+    // ── Surface plumbing ──────────────────────────────────────
+    const FADE_MS = 300;
+    const SPIN_MS = 4200;   // matches the 4s strip transition
+
+    // The one pending reveal. Module-level because there is only ever one
+    // wheel, and because Lifecycle has to be able to reach it.
+    let spinTimer = null;
+
+    function clearSpin() {
+        if (spinTimer) { clearTimeout(spinTimer); spinTimer = null; }
+    }
+
+    // Leave through Surface so the registration goes with the node.
+    function closeLive() {
+        const live = document.getElementById('gacha-modal');
+        if (!live) return;
+        if (typeof Surface !== 'undefined') Surface.unmount(live);
+        else live.remove();
+    }
+
     // ── Show Gacha Modal ──────────────────────────────────────
     function show() {
-        const existing = document.getElementById('gacha-modal');
-        if (existing) existing.remove();
-
-        const state = Game.getState();
-        if (!state.gachaPity) state.gachaPity = 0;
-        if (!state.gachaSpins) state.gachaSpins = 0;
+        // A reopen leaves through Surface, so the outgoing modal's onClose
+        // fires and its pending reveal dies with it.
+        closeLive();
+        clearSpin();
 
         const segments = buildWheelOrder();
 
@@ -138,7 +187,7 @@ const Gacha = (() => {
         modal.className = 'feature-modal';
         modal.id = 'gacha-modal';
 
-        const pityIdx = Math.min(state.gachaPity, PITY_MESSAGES.length - 1);
+        const pityIdx = Math.min(Game.getState().gachaPity || 0, PITY_MESSAGES.length - 1);
 
         modal.innerHTML = `
             <div class="feature-overlay"></div>
@@ -167,9 +216,30 @@ const Gacha = (() => {
             </div>
         `;
 
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
+        // A denied mount says nothing at all: no strip, no listener, no
+        // narrator line, no log.
+        let fade = null;
+        const mounted = (typeof Surface !== 'undefined')
+            ? Surface.mount(modal, {
+                layer: 'popup',
+                onClose: () => {
+                    if (fade) { clearTimeout(fade); fade = null; }
+                    clearSpin();
+                },
+            })
+            : (document.body.appendChild(modal), modal);
+        if (!mounted) return false;
         requestAnimationFrame(() => modal.classList.add('active'));
+
+        const dismiss = () => {
+            if (fade) return;                 // already leaving
+            modal.classList.remove('active');
+            fade = setTimeout(() => {
+                fade = null;
+                if (typeof Surface !== 'undefined') Surface.unmount(modal);
+                else modal.remove();
+            }, FADE_MS);
+        };
 
         // Build the visual strip (horizontal scrolling wheel)
         const strip = modal.querySelector('#gacha-strip');
@@ -195,26 +265,28 @@ const Gacha = (() => {
         const resultDiv = modal.querySelector('#gacha-result');
         const pityDiv = modal.querySelector('#gacha-pity');
         const historyDiv = modal.querySelector('#gacha-history');
-        let spinning = false;
 
         spinBtn.addEventListener('click', () => {
-            if (spinning) return;
-            const s = Game.getState();
+            if (spinTimer) return;            // one signature per spin
             // Spend through Currencies so the debit is real. Reading a retired
             // key here used to make `undefined < SPIN_COST` false — the guard
             // never fired, spins were free, and `s.st -= n` wrote NaN.
-            const paid = (typeof Currencies !== 'undefined' && Currencies.spendEU)
-                ? Currencies.spendEU(SPIN_COST)
-                : (s.eu >= SPIN_COST ? (s.eu -= SPIN_COST, true) : false);
+            let paid;
+            if (typeof Currencies !== 'undefined' && Currencies.spendEU) {
+                paid = Currencies.spendEU(SPIN_COST);
+            } else {
+                const live = Game.getState().eu;
+                paid = live >= SPIN_COST;
+                if (paid) Game.setState({ eu: live - SPIN_COST });
+            }
             if (!paid) {
                 resultDiv.textContent = `Insufficient EU. You need ${SPIN_COST} EU to spin.`;
                 resultDiv.style.color = '#8b3a3a';
                 return;
             }
 
-            s.gachaSpins = (s.gachaSpins || 0) + 1;
-            Game.emit('stateChange', s);
-            spinning = true;
+            // Read at click time, written through setState so it reaches the save.
+            Game.setState({ gachaSpins: (Game.getState().gachaSpins || 0) + 1 });
             spinBtn.disabled = true;
             resultDiv.textContent = '';
 
@@ -253,20 +325,28 @@ const Gacha = (() => {
             });
 
             // Reveal result after animation
-            setTimeout(() => {
+            spinTimer = setTimeout(() => {
+                spinTimer = null;
+                // A teardown that bypassed Surface (a bare .remove(), an
+                // innerHTML wipe) leaves the wheel spinning into nothing.
+                // Nothing is awarded, written or logged against a detached node.
+                if (!modal.isConnected) return;
+
                 // If near-miss, show the item at the target position (which is trash/common)
                 const actualItem = isNearMiss ? segments[targetIdx % 20] : drop;
                 const finalDrop = (actualItem.rarity === 'legendary') ? rollDrop() : actualItem;
 
-                // Update pity
-                s.gachaPity = (s.gachaPity || 0) + 1;
-                if (s.gachaPity >= 10) {
+                // Update pity — read at award time, not from the snapshot the
+                // modal opened on.
+                const pity = (Game.getState().gachaPity || 0) + 1;
+                if (pity >= 10) {
                     // PITY COUNTER RESET — the cruelest part
-                    s.gachaPity = 0;
+                    Game.setState({ gachaPity: 0 });
                     pityDiv.textContent = PITY_MESSAGES[11]; // "RESET" message
                     pityDiv.style.color = '#8b3a3a';
                 } else {
-                    pityDiv.textContent = PITY_MESSAGES[Math.min(s.gachaPity, PITY_MESSAGES.length - 1)];
+                    Game.setState({ gachaPity: pity });
+                    pityDiv.textContent = PITY_MESSAGES[Math.min(pity, PITY_MESSAGES.length - 1)];
                     pityDiv.style.color = '';
                 }
 
@@ -300,19 +380,15 @@ const Gacha = (() => {
                 const items = historyDiv.querySelectorAll('.gacha-hist-item');
                 if (items.length > 10) items[0].remove();
 
-                spinning = false;
                 spinBtn.disabled = false;
 
                 UI.logAction(`GACHA SPIN: ${finalDrop.name} [${finalDrop.rarity}]${isNearMiss ? ' (near-miss!)' : ''}`);
                 Game.emit('gachaSpin', { item: finalDrop, isNearMiss });
-            }, 4200);
+            }, SPIN_MS);
         });
 
         // Close
-        modal.querySelector('#gacha-close').addEventListener('click', () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-        });
+        modal.querySelector('#gacha-close').addEventListener('click', dismiss);
 
         // Narrator
         if (typeof Narrator !== 'undefined') {
@@ -321,6 +397,7 @@ const Gacha = (() => {
         }
 
         UI.logAction('GACHA: Loot Acquisition Terminal opened');
+        return true;
     }
 
     // Find a segment index matching the drop item
@@ -333,9 +410,21 @@ const Gacha = (() => {
         return nearIdx + 3; // fallback
     }
 
+    // Retention and the tombstone do not run a loot terminal: the pending
+    // reveal is cancelled and any live wheel leaves through Surface.
+    try {
+        if (typeof Lifecycle !== 'undefined') Lifecycle.register({
+            name: 'gacha',
+            activeIn: ['active'],
+            suspend: () => { closeLive(); clearSpin(); },
+        });
+    } catch (e) {}
+
     // ── Public API ────────────────────────────────────────────
     return {
         show,
         LOOT_TABLE,
+        // Test hook (js/gacha.js is verified by Phase 8.56).
+        _spinPending: () => spinTimer !== null,
     };
 })();
