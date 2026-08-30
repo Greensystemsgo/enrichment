@@ -62,6 +62,21 @@ The panel's rulings stand on their own authority. A human is not gating these.
       flags, the chain table or `clearEffectTimer`** — that ground was settled in
       iter 56.
 
+- [ ] **`js/features.js` pays the streak reward by direct live-object mutation.**
+      Refill (iter 58 — NOW was down to 3). Same house-rule class as the
+      `js/mechanics.js` item above but a different module, so it needs its own
+      commit and its own gate run. `init()`'s `streakMilestone` handler does
+      `const s = Game.getState(); s.eu += bonus; s.lifetimeEU += bonus;` — no
+      `Game.setState`, no `stateChange`, so the HUD shows the old balance until
+      the next tick (the traps.js ration bug, verbatim) and the payout is a
+      snapshot write onto the object `getState()` hands back. Three more direct
+      writes in the same file: `notificationDotsActive` (line ~126) and the two
+      `calmClickStreak` writes (~1076, ~1082), which also keep a module-local
+      `calmStreak` counter beside the state key so the two can disagree after a
+      save restore. Route every one through `Game.setState`, **read at fire
+      time**, and check the HUD actually moves. Do not touch the reward content
+      or the `STREAK REWARD` / `CALM CLICKING REWARD` log strings.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
