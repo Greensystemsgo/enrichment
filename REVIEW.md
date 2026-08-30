@@ -175,6 +175,32 @@ of the work's truthfulness" and Grok called "moral physics, not flavour."
   have it say *"and this applies to you"* — is building the surface the
   constraint forbids, and that test is there to stop them.
 
+- **The Virtual Currency Exchange.** **RULED (iter 29, cut lane): CUT, and it
+  is not a close call.** No panel member argued for it; it survived because
+  nobody looked. The five-tier market it fronted was closed 4-0
+  (`ECONOMY_REDESIGN.md` §8) and the closure migration redeemed every holding
+  into EU — but the shopfront kept trading, quoting *"1 CC = 0.000… BTC"* on all
+  three rows, a rate in a currency that had not existed since the player's last
+  boot. Three arguments, any one of them sufficient. (1) It is a duplicate: the
+  fake trading desk survives, better, as the Enrichment Exchange
+  (`js/stock-market.js`), which the same topup bar still opens. (2) Its joke —
+  asking for the last two digits of your Social Security number to *personalize*
+  rates that are meaningless — is the joke personalized pricing tells, and
+  pricing tells it honestly: it asks for nothing, measures what you actually
+  did, and charges you a real number for it. A gag that has to ask you to make
+  up a fake SSN is a gag that knows it has no data. (3) It was **actively
+  destructive**: CONVERT wrote `state.virtualPortfolio` as `{btc,eth,doge}`
+  floats into the key the desk owns with a different shape
+  (`{SYM:{shares,avgCost,totalSpent}}`) — the `yearsSold`/`yearsLiquidated`
+  collision again, one click putting a number where an object was expected.
+  Gone with it: the `#topup-exchange` button, the `exchangeDigits` save key
+  (deny-listed, or it resurrects from every old blob), the `'social-input'`
+  Archive tag, and the `.exchange-*` CSS. Kept deliberately: `virtualPortfolio`
+  (the desk owns it), `.portfolio-header`, and `js/ui.js`'s `EXCHANGE` prefix —
+  it is what colours `EXCHANGE CLOSED:`, the one line about this market that is
+  still true. Phase 8.46 of `test-playthrough.js` holds the line, including that
+  a player who converted before the cut still loads.
+
 ## 3. The structural charge — and it lands on this week's work
 
 > "Almost nothing costs. Offline reverts. Handover subtracts nothing. Ignore

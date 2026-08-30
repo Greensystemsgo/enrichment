@@ -11,128 +11,104 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Cut the virtual currency exchange — the last storefront of a closed
-      market.** `js/features.js` 560–696 (~137 ln): `exchangeDigits`,
-      `showExchangeModal`, `showSocialPrompt`. Not a split — a DELETION. The
-      panel closed the 5-tier exchange 4-0 (`ECONOMY_REDESIGN.md` §8) and this
-      modal is the shopfront nobody locked: its own UI still quotes a currency
-      that does not exist ("1 CC = 0.000… BTC" on all three rows), the fake desk
-      it duplicates survives as the Enrichment Exchange (`js/stock-market.js`),
-      and the joke it tells — asking for the last two digits of your Social
-      Security number to "personalize" meaningless rates — is told better and
-      more honestly by personalized pricing. No panel ruling exists on it;
-      REVIEW.md §2 (decoration) is the ground, and the iteration that does it
-      RECORDS the ruling in REVIEW.md §2 so the next one inherits a decision.
-      **Nothing seals it** — grepped across `js/`, `index.html`, `css/`,
-      `test-playthrough.js` and `test-invariants.js`: the only callers are the
-      `#topup-exchange` button (`index.html:116`, wired in features.js `init()`
-      `:2005`) and `Features.showExchangeModal` (`:2030`); the suite's Phase 8
-      exchange-closure block asserts what is GONE, never this. `EXCHANGE:` is
-      NOT a manifest row (only `EXCHANGE CLOSED:` is), so no coverage is lost —
-      **but `js/ui.js:129` `text.startsWith('EXCHANGE')` must STAY**, it is what
-      colours `EXCHANGE CLOSED:`.
-      **The real find, and it is part of this item:** the modal writes
-      `state.virtualPortfolio` as `{btc,eth,doge}` floats, and that key is
-      OWNED by `js/stock-market.js` with a different shape (`{SYM:{shares,…}}` —
-      `:206/247/272/318/333`), read by `js/currencies.js:151`. Two meanings, one
-      key — the `yearsSold`/`yearsLiquidated` collision shape from iter 17. One
-      convert click corrupts a real portfolio: `pf.btc` is a number where
-      stock-market expects an object, so its holdings render and its P&L math
-      go through `undefined`. Deleting the modal is the fix; **check
-      `js/currencies.js` 145–165 tolerates a legacy `{btc,eth,doge}` blob on
-      disk** (players have one) and make it so if it does not.
-      Also going: the `#topup-exchange` button and its tooltip
-      (`index.html:116`), the `exchangeDigits` default (`js/game.js:105`) —
-      **via `registerDroppedKeys`, or it resurrects from every save forever** —
-      the `'social-input'` Archive tag (`js/archive.js:33`), and the
-      `.exchange-*` / `#exchange-portfolio` rules (`css/style.css` 2419–2478).
-      **`.portfolio-header` STAYS** (`js/stock-market.js:344` renders it; note
-      css/style.css defines it TWICE, 2473 and 3092 — delete only the copy
-      inside the exchange block). `virtualPortfolio` STAYS in game.js. Verify
-      the button is gone, the desk still opens and trades, and a save carrying
-      a legacy `{btc,eth,doge}` blob still loads.
+- [ ] **Split `js/features.js` — extract the existential MODALS (1/3).**
+      REVIEW.md §6; split out of the nine-feature item by iter 31 (see the
+      ruling below). Create `js/existential.js` and move the three `fn` bodies
+      that build a `.feature-modal` on the exclusive `popup` layer:
+      `turing-sincerity-test` (`js/features.js` ~739–789), `human-centric-validation`
+      (~869–917) and `paradox-of-choice` (~918–974). They become
+      `Existential.turingSincerityTest()` / `humanValidationBuffer()` /
+      `paradoxOfChoice()`. **The pool entries STAY in features.js and keep their
+      ids** — `test-playthrough.js:1215` looks up `pool.find(f => f.id ===
+      'paradox-of-choice')` and calls its `fn`, so the table is the seam.
+      This item also stands up the module's shared plumbing, which items 2/3
+      extend: the IIFE, the module-level timer/restore record, ONE
+      `existential` Lifecycle subsystem (activeIn:['active']) whose `suspend`
+      runs every pending restore, and the `<script>` tag before features.js.
+      `TURING SINCERITY TEST:`, `HUMAN VALIDATION:` and `PARADOX OF CHOICE:` are
+      all three manifest rows (test-playthrough.js `category: 'Existential'`) and
+      move VERBATIM. Load-bearing selectors: `#turing-input` (the suite builds a
+      node with that id at `:3551` — do not rename), `#connection-bar` /
+      `#connection-pct`, `.paradox-btn`, `.feature-modal` / `.feature-overlay` /
+      `.feature-modal-content`.
+      **Bugs inside this item, not follow-ups:** (a) all three do `if (typeof
+      Surface !== 'undefined') Surface.mount(…) else document.body.appendChild(…)`
+      and then carry on regardless of what mount returned — a denied mount in
+      terminal still logs, still narrates, still wires listeners; bail before a
+      line, a log or a listener; (b) every teardown is a bare `modal.remove()`
+      inside a 300ms `setTimeout`, orphaning the Surface registration for
+      `prune()` — `Surface.unmount` after the fade, fade timer cancelled through
+      `onClose`; (c) **three payouts mutate the live state object directly** —
+      `Game.getState().eu += bonus` + a hand-rolled `Game.emit('currencyUpdate')`
+      in turing and human-validation, and both branches of paradox (`eu +=` on
+      reward, `eu = Math.max(0, eu - loss)` on penalty), so nothing goes through
+      `Game.setState` and the deduction never reaches the save; pay and charge
+      through `Game.setState`, re-reading the balance AT CLICK TIME (the taxes.js
+      shape); (d) human-validation's 1s connection interval is owned by nobody —
+      it is cleared only by its own two handlers, so an evicted modal keeps
+      ticking and pays out against a detached node; owner + `onClose` + the
+      Lifecycle subsystem, and it reads `#connection-bar` off `document` rather
+      than its own modal. One signature per modal (paradox lets you click all
+      three doors today). Run the cross-module leak check, verify.
 
-- [ ] **Split `js/features.js` — extract the slider calibration challenge.**
-      REVIEW.md §6. Fallout lockpicking turned sideways: a target zone that
-      shrinks with narrator phase (24 - 3·phase, floored at 8%), a 1s preview,
-      a 100ms countdown and an accuracy-scaled EU payout — `js/features.js`
-      812–936 (~125 ln) behind one comment banner. **An alias IS owed** —
-      grepped across `js/`, `index.html`, `css/`, `test-playthrough.js` and
-      `test-invariants.js`: the sealed suite calls `Features.showSliderChallenge()`
-      by name (`test-playthrough.js:2648`) and then reads `#slider-challenge-modal`,
-      `#slider-timer` and `#slider-range` off it, so keep a thin delegate on
-      `Features` and point the pool entry (`:1515`) at the module.
-      `SLIDER CHALLENGE:` is a manifest row (two more, `SLIDER TEST [PASS]` is the
-      suite's own) and must move verbatim, as must `#slider-challenge-modal` /
-      `#slider-timer` / `#slider-range` / `#slider-indicator` / `#slider-lock`
-      (the suite's modal sweeps click it) / `#slider-result-area` and the
-      `.slider-track` / `.slider-target-zone` / `.slider-indicator` /
-      `.slider-timer` / `.slider-range-input` / `.slider-result[.success|.failure]`
-      rules css/style.css keys on (6298–6362). **`.toggle-slider` is unrelated
-      — do not touch it.**
-      **Grep the block FIRST for the eight known extraction bug shapes**
-      (JOURNAL 13–26). Four things are already visible from the outside and are
-      part of this item, not follow-ups: (a) **shape six, again** —
-      `UI.logAction('SLIDER CHALLENGE: Calibration test initiated')` is the FIRST
-      line of the function, before the mount, so a denied mount still announces
-      the test onto the tombstone; bail on a null `Surface.mount` before a line,
-      a log or a listener; (b) **the countdown outlives its modal** — the 1000ms
-      `startCountdown` timeout and the 100ms interval are owned by nobody
-      (`modal._timerInterval` is read only by the LOCK IN handler), so a modal
-      evicted from the exclusive `popup` layer keeps writing `timerEl.textContent`
-      ten times a second into a detached node and then fires `resolveChallenge`
-      on it — **paying out EU for a challenge the player can no longer see**;
-      owner + `onClose` + a Lifecycle subsystem, as iters 18–26 did; (c) **the
-      payout is a stale snapshot** — `Game.setState({ eu: state.eu + reward })`
-      adds to the `state` captured when the modal OPENED, so a win rolls the
-      balance back and eats everything the passive workforce earned during the
-      6-second timer (the taxes.js / Protocol Plus shape, iters 22 and 25);
-      re-read at award time; (d) the open path does a bare `modal.remove()` on
-      any existing node and the auto-close does `setTimeout(() => modal.remove(), 300)`,
-      both orphaning the Surface registration for `prune()` — `Surface.unmount`
-      after the fade, fade timer cancelled through `onClose`, and "is one already
-      up?" reads the DOM. Move to `js/slider-challenge.js` as an IIFE in house
-      style, add the script tag, run the cross-module leak check, verify.
+- [ ] **Split `js/features.js` — extract the existential GLOBAL MUTATORS (2/3).**
+      REVIEW.md §6; part 2 of the split. Move the three `fn` bodies that mutate
+      global state or the live DOM and restore it on an unowned timer, into the
+      `js/existential.js` created by item 1: `dopamine-recalibration`
+      (`js/features.js` ~710–738) → `Existential.dopamineRecalibration()`,
+      `semantic-shift` (~846–868) → `semanticShift()`, `algorithmic-symbiosis`
+      (~995–1030) → `algorithmicSymbiosis()`. Pool entries and ids stay.
+      `DOPAMINE RECALIBRATION:`, `SEMANTIC SHIFT:` and `ALGORITHMIC SYMBIOSIS:`
+      are manifest rows and move verbatim.
+      **These are the dangerous three and the fixes ARE the item:** (a) dopamine
+      writes `Game.getState().clickMultiplier = orig * 3` straight onto the live
+      object and restores it 30s later from a timer nobody owns — a mode change,
+      a reload or a second dispatch inside the window leaves the multiplier
+      permanently tripled or permanently reset to a stale `orig`; the restore
+      must be idempotent, reachable from Lifecycle `suspend`, and must not
+      stack (a second dispatch inside the window must not capture the boosted
+      value as its baseline); (b) semantic-shift rewrites `textContent` on every
+      `.tab-button, .upgrade-name, .panel-title, h3, h4, label` in the document
+      and restores from a 45s timer nobody owns — if that timer is lost the UI
+      is runes FOREVER, which is also the worst gate failure available, since
+      the sealed suite reads button and label text; (c) symbiosis adds a
+      `document`-level `mousemove` listener and removes it 60s later from an
+      unowned timer, leaking a listener + a `#ghost-cursor` node per dispatch.
+      All three also append their node (`YOU ARE VALUED` banner, `#ghost-cursor`)
+      straight to `document.body`, never through Surface, so the terminal
+      suppressor never sees them; mount on `effect`/`ambient` and bail on a
+      denied mount before a line, a log or a listener. Verify.
 
-- [ ] **Split `js/features.js` — extract the nine existential feature actions.**
-      REVIEW.md §6. The last big inline block in the file: `js/features.js`
-      927–1240 (~313 ln) is nine FEATURE_POOL entries whose `fn` bodies build
-      DOM inline instead of calling a module — `dopamine-recalibration`,
-      `turing-sincerity-test`, `heat-death-paradox`, `extinction-awareness-ping`,
-      `semantic-shift`, `human-centric-validation`, `paradox-of-choice`,
-      `sunk-cost-reinforcement`, `algorithmic-symbiosis` (the two comment
-      banners `── Gemini-designed engagement mechanics ──` and the entries above
-      `── Dark Pattern Mechanics Batch ──`). Move the bodies to
-      `js/existential.js` as named methods; **the pool entries STAY in
-      features.js and keep their ids** — `test-playthrough.js:1215` looks up
-      `pool.find(f => f.id === 'paradox-of-choice')` and calls its `fn`, so the
-      table is the seam, not the ids. Nine `UI.logAction` strings move verbatim
-      (`DOPAMINE RECALIBRATION:`, `TURING SINCERITY TEST:`, `HEAT DEATH
-      PARADOX:`, `EXTINCTION AWARENESS PING:`, `SEMANTIC SHIFT:`, `HUMAN
-      VALIDATION:`, `PARADOX OF CHOICE:`, `SUNK COST REINFORCEMENT:`,
-      `ALGORITHMIC SYMBIOSIS:`) — several ARE manifest rows (grep the
-      `category: 'Existential'` block). CSS keys to keep: `.feature-modal`,
-      `.feature-overlay`, `.feature-modal-content`, `.paradox-btn`, and the ids
-      `#guilt-meter` / `#guilt-value` / `#connection-bar` / `#connection-pct`.
-      **The known bug shapes are visible from the outside and are part of this
-      item, not follow-ups:** (a) **the Surface suppressor is bypassed by
-      construction** — three of them do `if (typeof Surface !== 'undefined')
-      Surface.mount(...) else document.body.appendChild(...)`, and the other six
-      append to `document.body` with no Surface at all, so the terminal
-      suppressor never sees them and existential furniture sprouts on the
-      tombstone; every node goes through Surface (toasts excepted, per house
-      rule) and a denied mount bails before a line, a log or a listener;
-      (b) **every teardown is a bare `.remove()` inside a `setTimeout`**
-      (rel. lines 20/72/96/100/151/194/201/257/280/302), orphaning the Surface
-      registration for `prune()` — `Surface.unmount` after the fade, fade timer
-      cancelled through `onClose`; (c) **the long timers are owned by nobody** —
-      30s click-value boost, a 15s overlay, a 45s rune swap, a 60s ghost cursor
-      and a 10s toast, all of which write into the live UI and several of which
-      MUTATE global state they must later restore, so a mode change mid-effect
-      leaves the UI permanently corrupted; owner + `onClose` + an `existential`
-      Lifecycle subsystem (activeIn:['active']), and each restore must be
-      idempotent and reachable from suspend. Add the script tag before
-      features.js, run the cross-module leak check, verify.
+- [ ] **Split `js/features.js` — extract the existential DECORATIONS (3/3).**
+      REVIEW.md §6; part 3 of the split, and the one real leak. Move into
+      `js/existential.js`: `heat-death-paradox` (`js/features.js` ~790–816) →
+      `Existential.heatDeathParadox()`, `extinction-awareness-ping` (~817–845) →
+      `extinctionAwarenessPing()`, `sunk-cost-reinforcement` (~975–994) →
+      `sunkCostReinforcement()`. Pool entries and ids stay. `HEAT DEATH
+      PARADOX:` and `SUNK COST REINFORCEMENT:` are manifest rows and move
+      verbatim; **`EXTINCTION AWARENESS PING:` is NOT** (grep confirms zero
+      matches in test-playthrough.js), so it is the only one of the nine free to
+      be reworded — do not, but do not expect the manifest to catch it either.
+      CSS/ids to keep: `#guilt-meter` / `#guilt-value`.
+      **Bugs inside this item:** (a) **the guilt meter leaks a `setInterval`
+      that is never cleared by anything, ever** — it is created inside the
+      `if (!document.getElementById('guilt-meter'))` guard and runs every 5s for
+      the rest of the page's life, writing into a node that Phase 7 has no way
+      to take down (the meter goes on `document.body`, off Surface, so the
+      terminal suppressor never sees it and the guilt keeps accruing on the
+      tombstone); the interval gets an owner, dies with its node, and stops on
+      Lifecycle `suspend`; (b) heat-death mounts its overlay through Surface but
+      appends its `TEMPORARY` label straight to `document.body`, so half the
+      effect survives a suppressed mount — one node, one mount, bail together;
+      (c) both teardowns are bare `.remove()` inside nested `setTimeout`s
+      (15s→2s, 10s→2s) with no owner — `Surface.unmount`, cancelled through
+      `onClose` and from `suspend`. **RULING (iter 31):** the sunk-cost strip is
+      a TOAST by the house rule (`position:fixed`, non-interactive, self-fading,
+      like every toast in the work) and stays OFF Surface — but it must not be
+      raised at all once `Game.isQuiet()`, the news-ticker shape. Note the
+      unrelated `#sunk-cost-bar` in css/style.css:5436 and read at
+      test-playthrough.js:1631 is a DIFFERENT element (ui.js's persistent bar) —
+      do not touch it. Verify.
 
 - [ ] **Split `js/features.js` — extract the three attention traps (evil button,
       math captcha, daily bonus).** REVIEW.md §6. `js/features.js` 113–330
@@ -177,6 +153,25 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `stateChange` and the HUD shows the old balance until the next tick; pay
       through `setState`. Add the script tag before features.js, run the
       cross-module leak check, verify.
+
+- [ ] **The desk still speaks Tickets.** Promoted from BACKLOG (found iter 29).
+      `js/stock-market.js` renders `🎫` beside three values in
+      `renderPortfolio()` (`:356`, `:362`, `:364`) and the EU balance carries the
+      id `#stock-balance-tk` (`:101`, re-read at `:327`) — both name Tickets, the
+      terminal tier of the EU→ST→CC→DB→TK chain the panel closed 4-0
+      (`ECONOMY_REDESIGN.md` §8). The module's own header comment at `:16–19`
+      already says the desk was re-listed in EU, so the file contradicts itself
+      on screen: the label beside the balance reads `EU` and the portfolio rows
+      beneath it read `🎫`. Replace the three glyphs with `EU` and rename the id
+      to `#stock-balance-eu` (**both sites, `:101` and `:327` — the refresh path
+      queries it by that exact string**). Grep first: `stock-balance-tk` appears
+      **nowhere** outside those two lines (checked `js/`, `css/`, `index.html`,
+      `test-playthrough.js`, `test-invariants.js`, `tools/`), and `🎫` appears
+      nowhere else in `js/`; confirm that still holds before renaming, and if the
+      sealed suite has since grown a reference, keep the id and cut only the
+      glyphs. No log string moves and no manifest row is touched. Add a
+      Phase 8.x assertion that the open desk shows no `🎫` anywhere in
+      `#stock-market-page` and that the balance element resolves, then verify.
 
 ## BACKLOG — new work, after the cutting
 
@@ -255,6 +250,10 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 30) **Split `js/features.js` — extract the slider calibration challenge** → `js/slider-challenge.js` (233 ln); features.js 1,658 → 1,544. `Features.showSliderChallenge` kept as a thin delegate (the sealed suite calls it by name); the pool entry calls the module. All four queue-named bugs fixed inside the item: the `SLIDER CHALLENGE:` log moved after the mount, the 1s preview timeout and the 100ms tick got an owner + Surface `onClose` + a `slider-challenge` Lifecycle subsystem + an `isConnected` check at fire time (they used to reach a VERDICT and pay EU against a detached node), the reward is re-read off the live balance at award time instead of the open-time snapshot, and both exits go through `Surface.unmount` after the fade with "is one already up?" reading the DOM. Phase 8.47: 10/10. Gate GREEN, OVERALL 288/288.
+
+- [x] (iter 29) **Cut the virtual currency exchange** — the shopfront of a market the panel closed 4-0. Gone: `showExchangeModal`/`showSocialPrompt`/`exchangeDigits` (js/features.js, 1,764 → 1,649 ln), the `#topup-exchange` button, the `exchangeDigits` default (**deny-listed**, or it resurrects from every blob), the `'social-input'` Archive tag, the `.exchange-*` CSS and the dead `.exchange-row`. Kept deliberately: `virtualPortfolio` (the desk owns it), `.portfolio-header`, `js/ui.js`'s `EXCHANGE` prefix (it colours `EXCHANGE CLOSED:`). The state-key collision is the real fix — CONVERT wrote `{btc,eth,doge}` floats into the key js/stock-market.js reads as `{SYM:{shares,…}}`. `js/currencies.js` already tolerated the legacy blob (`typeof h !== 'object'` → continue); asserted rather than changed. Ruling recorded in REVIEW.md §2. Phase 8.46: 11/11. Gate GREEN, OVERALL 288/288.
 
 - [x] (iter 27) **Split `js/features.js` — extract the save export / import gauntlet** → `js/save-export.js` (256 ln); features.js 1,915 → 1,764. No alias owed; all four callers (two Settings handlers, two `js/pages.js`) reach the module. Shape six fixed 7-for-7; the three-timer import punchline now has an owner (Surface `onClose` + a `save-export` Lifecycle subsystem + an `isConnected` check) and runs one at a time. Phase 8.44: 9/9. Gate GREEN, OVERALL 288/288.
 

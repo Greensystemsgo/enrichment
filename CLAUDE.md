@@ -39,7 +39,12 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           the FOMO / sunk-cost absence tax to js/fomo.js, the two banner
                           ads to js/ads.js, Protocol Plus + the CAPTCHA labor mines to
                           js/subscription.js, the three media widgets to js/media.js, the save export /
-                          import gauntlet to js/save-export.js.
+                          import gauntlet to js/save-export.js. The Virtual Currency
+                          Exchange (the `#topup-exchange` shopfront that still quoted
+                          "1 CC =" after the market closed, and wrote `virtualPortfolio`
+                          in a shape js/stock-market.js does not use) was CUT outright —
+                          REVIEW.md §2; `exchangeDigits` is deny-listed, `virtualPortfolio`
+                          stays because the desk owns it.
 js/save-export.js       — The data-portability joke: the fake `.enrichment` file (an
                           `ENRCH…DEADBEEFCAFE` header and one of four existential screeds
                           hex-encoded so it looks like save data) and the import gauntlet,
@@ -71,6 +76,41 @@ js/save-export.js       — The data-portability joke: the fake `.enrichment` fi
                           bare `modal.remove()`, orphaning the Surface registration; every exit
                           is `Surface.unmount` after the fade, with the fade timer cancelled
                           through `onClose`. Loads after media.js, before features.js.
+js/slider-challenge.js  — The calibration test: Fallout lockpicking turned sideways. A green
+                          zone that narrows as the narrator hardens (24 − 3·phase, floored at
+                          8%), one second of preview you are not allowed to touch, a six-second
+                          countdown ticking ten times a second, and an accuracy-scaled handful
+                          of EU for putting a marker where you were told. Extracted from
+                          features.js (REVIEW.md §6). Public API is one name,
+                          `SliderChallenge.show()`; **an alias IS owed** — the sealed suite calls
+                          `Features.showSliderChallenge()` by name and reads
+                          `#slider-challenge-modal` / `#slider-timer` / `#slider-range` off it,
+                          so a thin delegate stays on `Features` and the pool entry calls the
+                          module. `SLIDER CHALLENGE:` is a manifest row and moved verbatim, as
+                          did `#slider-lock` (the suite's modal sweeps click it),
+                          `#slider-indicator` / `#slider-result-area` and the `.slider-track` /
+                          `.slider-target-zone` / `.slider-indicator` / `.slider-timer` /
+                          `.slider-range-input` / `.slider-result` classes css/style.css keys on.
+                          **`.toggle-slider` is unrelated and was not touched.**
+                          **The countdown does not outlive its modal** — the 1000ms preview
+                          timeout and the 100ms tick were owned by nobody (`modal._timerInterval`
+                          was read only by the LOCK IN handler), so a modal evicted from the
+                          exclusive `popup` layer kept writing `textContent` ten times a second
+                          into a detached node and then reached a VERDICT on it, **paying out EU
+                          for a challenge the player could no longer see**; every timer is one
+                          module-level record, cancelled through Surface's `onClose`, cancelled
+                          by a `slider-challenge` Lifecycle subsystem (activeIn:['active']), and
+                          re-checked against `isConnected` at fire time for teardowns that bypass
+                          Surface. **The payout is read at award time** — `eu: state.eu + reward`
+                          added to the snapshot taken when the modal opened, so winning rolled the
+                          balance back six seconds and ate everything the passive workforce earned
+                          while the player aimed (the taxes.js / Protocol Plus shape). **Nothing is
+                          calibrated on a tombstone:** the `SLIDER CHALLENGE:` log was the FIRST
+                          line of the function, before the mount, so a denied mount still announced
+                          the test; it bails before a node, a line, a log or a listener. Both exits
+                          are `Surface.unmount` after the fade instead of a bare `modal.remove()`,
+                          and "is one already up?" reads the DOM. Loads after save-export.js,
+                          before features.js.
 js/media.js             — The three media widgets: the YouTube StumbleUpon (eight long-form
                           public videos behind a RETURN button that counts down at you), the
                           music player reward (three real public-domain recordings, the one

@@ -2415,69 +2415,6 @@ body.chaos-90s #narrator-box {
     margin: 8px 0;
 }
 
-/* ── Currency Exchange ────────────────────────────────────── */
-.exchange-content {
-    border-color: var(--accent-gold) !important;
-}
-
-.exchange-rates {
-    margin: 14px 0;
-}
-
-.exchange-rate-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--border-color);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--text-secondary);
-}
-
-.btn-exchange {
-    background: none;
-    border: 1px solid var(--accent-gold);
-    color: var(--accent-gold);
-    font-family: var(--font-mono);
-    font-size: 10px;
-    padding: 4px 10px;
-    cursor: pointer;
-    letter-spacing: 1px;
-    transition: all 0.2s;
-}
-
-.btn-exchange:hover {
-    background: var(--accent-gold);
-    color: var(--bg-primary);
-}
-
-.exchange-disclaimer {
-    font-family: var(--font-mono);
-    font-size: 8px;
-    color: var(--text-muted);
-    margin: 8px 0;
-}
-
-.exchange-portfolio,
-#exchange-portfolio {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--text-secondary);
-    margin: 12px 0;
-    padding: 10px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border-color);
-}
-
-.portfolio-header {
-    font-size: 9px;
-    letter-spacing: 2px;
-    color: var(--text-muted);
-    margin-bottom: 6px;
-    text-transform: uppercase;
-}
-
 /* ── Music Player ─────────────────────────────────────────── */
 .music-content {
     border-color: var(--accent-green) !important;
@@ -2544,12 +2481,6 @@ body.chaos-90s #narrator-box {
 @keyframes banner-rainbow {
     0% { background-position: 0% 50%; }
     100% { background-position: 300% 50%; }
-}
-
-/* ── Exchange Row (added to conversion panel) ────────────── */
-.exchange-row {
-    border-color: rgba(255, 215, 0, 0.3);
-    background: linear-gradient(135deg, var(--bg-secondary), rgba(26, 26, 10, 0.3));
 }
 
 /* ═══════════════════════════════════════════════════════════

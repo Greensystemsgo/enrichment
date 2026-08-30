@@ -985,3 +985,122 @@ header still *names* `cachedGeoData` in prose explaining that it is gone;
 matching `let cachedGeoData` keeps the history readable and the check honest.
 (3) Next queued item is the virtual currency exchange DELETION — not a split,
 and it carries a real state-key collision (`virtualPortfolio`, two shapes).
+
+## 29 — 2026-08-29 — cut — Cut the virtual currency exchange
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 8fe0902 — extracting the
+evil button, the math captcha and the daily bonus, whose evil button is off
+Surface entirely and keeps billing 5% of the balance on the tombstone). Then
+DELETED the Virtual Currency Exchange: `showExchangeModal`, `showSocialPrompt`
+and the module-local `exchangeDigits` out of `js/features.js` (1,764 -> 1,649
+ln), the `#topup-exchange` button out of `index.html` (`addExchangeButton` is
+now `bindTopupBar`, binding the three that remain), the `exchangeDigits` default
+out of `js/game.js` **plus a `registerDroppedKeys(['exchangeDigits'])` at the
+top of features.js** — deleting a write does not stop mergeSave resurrecting the
+key — the `'social-input'` tag out of `js/archive.js`, and the `.exchange-*` /
+`#exchange-portfolio` block plus the orphaned `.exchange-row` out of
+`css/style.css`. Kept on purpose: `virtualPortfolio` (the desk owns it),
+`.portfolio-header` (the 3029 copy), `js/ui.js`'s `EXCHANGE` prefix, which is
+what colours `EXCHANGE CLOSED:`. **The state-key collision is the real fix** —
+CONVERT wrote `{btc,eth,doge}` floats into the key `js/stock-market.js` reads as
+`{SYM:{shares,avgCost,totalSpent}}`. `js/currencies.js`'s rescale already
+tolerated the legacy blob (`typeof h !== 'object'` -> continue) and so does the
+desk's holdings filter (`v.shares > 0` is false for a number), so nothing needed
+changing there — it is now asserted instead of assumed. Ruling recorded in
+REVIEW.md §2 with the three arguments (duplicate desk, the joke told better by
+personalized pricing, active data corruption).
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 201s.
+Sealed invariants: "All promises intact."; new Phase 8.46 block **11 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — the new log string is `STOREFRONT CUT TEST`
+(deliberately not `EXCHANGE …`, which would have swallowed the `EXCHANGE CLOSED:`
+manifest row as a substring), all 33 assertion names checked programmatically
+against all 175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **JOURNAL 28's note (2) cost me a gate run anyway** — my
+`source clean` assertion matched the WORDS `'1 CC ='` and `'social-input'`, and
+the moved-to comment banner recording the cut quotes both on purpose, so it went
+red on my own tombstone comment. It matches declarations and markup now
+(`function showExchangeModal`, `class="exchange-rate-row"`, `id="social-input"`).
+Any source-text check in this repo must assume the banner explaining a deletion
+will name the thing deleted. (2) A FAIL inside a Phase 8.x block does NOT turn
+the gate red — exit code derives from manifest coverage only, so
+`grep -c '[FAIL]'` on the log is a required second read, not a nicety.
+(3) Two cheap deletions found while grepping and NOT taken (filed to BACKLOG):
+`.exchange-row` was already dead before this item, and `#stock-balance-tk` /
+the `🎫` glyphs in `renderPortfolio` still name Tickets, a currency retired with
+the same market.
+
+## 30 — 2026-08-29 — cut — Split js/features.js — extract the slider calibration challenge
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 86e8b34 — promoted "the desk
+still speaks Tickets" from BACKLOG). Then moved the calibration test out of
+`js/features.js` (1,658 -> 1,544 ln) into `js/slider-challenge.js` (233 ln) as
+`SliderChallenge.show()`; `Features.showSliderChallenge` stays as a thin
+delegate because the sealed suite calls it by name at :2648 and then reads
+`#slider-challenge-modal` / `#slider-timer` / `#slider-range` off it, and the
+pool entry calls the module. **All four queue-named bugs fixed inside the
+item:** (a) shape six — `UI.logAction('SLIDER CHALLENGE: …')` was the FIRST line
+of the function, so a denied mount announced the test onto the tombstone; it now
+bails before a node, a line, a log or a listener; (b) the 1000ms preview timeout
+and the 100ms tick were owned by nobody (`modal._timerInterval` was read only by
+the LOCK IN handler), so an evicted modal kept writing ten times a second into a
+detached node and then reached a VERDICT on it, paying out EU for a challenge
+nobody could see — one module-level timer record, Surface `onClose`, a
+`slider-challenge` Lifecycle subsystem (activeIn:['active']) and an
+`isConnected` check at fire time; (c) the payout added to the `state` snapshot
+taken when the modal opened, eating six seconds of passive production on a win —
+re-read at award time (the taxes.js / Protocol Plus shape, third time); (d) the
+open path bare-`remove()`d any existing node and the auto-close bare-`remove()`d
+its own — every exit is `Surface.unmount` after the fade, fade timer cancelled
+through `onClose`, and "is one already up?" reads the DOM and opens nothing.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 220s.
+Sealed invariants: "All promises intact."; new Phase 8.47 block **10 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — new log string `CALIBRATION MODULE TEST`,
+all 10 assertion names checked programmatically against all 175 manifest
+`pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **`CALIBRATION` was already taken as a console label** — `const
+calibrationResults` exists at :5736 for the attention.js Calibration Check, and
+the collision was a hard SyntaxError, not a test failure. Grep the suite for
+your result-variable name before inserting a Phase 8.x block. (2) **Do not
+assert on a log-count DELTA.** `actionLogEntries` caps at 50 and the narrator
+queue writes into it asynchronously, so "grew by exactly 1" is flaky under
+eviction; the module got a `_resolveCount()` test hook for the positive claim,
+and the negative claim ("said nothing") is asserted as `count <= before`, which
+eviction can only help. (3) Two attention-trap items and the nine existential
+actions are still in NOW; the existential block is the last big inline one and
+its nine `fn` bodies bypass Surface entirely.
+
+## 31 — 2026-08-29 — cut — Split the nine-existential-actions item into 3 (harness called this invocation "iteration 27 of cut"; numbered 31 to keep the journal monotonic)
+**Did:** Claimed the top NOW item (extract the nine existential feature actions,
+`js/features.js` 709–1040) and SPLIT it — it is 3 prior-iterations' worth of
+work in one entry: nine `fn` bodies, **eight of the nine are manifest rows** so
+all eight fire live during the playthrough, and each carries its own Surface
+bypass + unowned timer + direct-state-mutation bug. Three concrete NOW items at
+the top, grouped so each is independently landable and independently gateable:
+(1) **MODALS** — turing / human-validation / paradox, plus the module skeleton,
+the shared timer record, the one `existential` Lifecycle subsystem and the
+script tag; (2) **GLOBAL MUTATORS** — dopamine's `clickMultiplier` ×3,
+semantic-shift's 45s rune swap over every `h3/h4/label` in the document, and
+symbiosis's `document`-level mousemove listener; (3) **DECORATIONS** —
+heat-death, sunk-cost, and the guilt meter's `setInterval` that **nothing has
+ever cleared**. Each item carries the bug list, the load-bearing selectors and
+the manifest facts I grepped, so none of it is re-derived. No code changed.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 235s
+against the tree being committed. Sealed invariants "All promises intact.";
+playthrough OVERALL 288/288 (100.0%), Features 169/169, `grep -c '[FAIL]'` = 0,
+exit 0. (Baseline for the three items that follow: any of them going red is
+theirs, not inherited.)
+**Result:** SPLIT (3 items)
+**Next:** (1) The split leaves NOW at **5** unblocked, so the ≥4 depth rule is
+satisfied by the split itself — no separate refill commit this time. (2) Two
+facts worth not re-grepping: **`EXTINCTION AWARENESS PING:` is the only one of
+the nine that is NOT a manifest row** (0 matches in test-playthrough.js), and
+`#turing-input` is built by the suite itself at `:3551`, so it is a name, not
+just a selector. (3) The riskiest of the three is item 2: if semantic-shift's
+restore is ever lost the UI is runes permanently and the sealed suite, which
+reads button and label text everywhere, goes red across the board — write that
+one's restore to be idempotent and reachable from `suspend` BEFORE moving the
+body. (4) Ruled in the item, not to be re-litigated: the sunk-cost strip is a
+toast by the house rule and stays off Surface; it just must not be raised once
+`Game.isQuiet()`.
