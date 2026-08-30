@@ -1567,10 +1567,32 @@ const Pages = (() => {
         const mapEl = overlay.querySelector('#security-map');
         const findingEl = overlay.querySelector('#security-ip-finding');
 
-        // Use free IP geolocation API
-        fetch('https://ipapi.co/json/')
-            .then(r => r.json())
+        const MAP_UNAVAILABLE = '<div style="padding:20px;text-align:center;color:var(--text-muted);font-family:var(--font-mono);font-size:10px;">Map unavailable. Your location remains a mystery. For now.</div>';
+        const NO_IP = 'Could not determine IP. You win this round.';
+
+        // No geo, or a geo without coordinates: the finding drops to INFO and
+        // says so. Scoped to this overlay, and skipped if the report has been
+        // closed behind the answer — the lookup is network-late.
+        const downgrade = (ipText, mapHtml) => {
+            if (!overlay.isConnected) return;
+            if (findingEl) {
+                findingEl.className = 'security-finding severity-info';
+                findingEl.querySelector('.security-severity').textContent = 'INFO';
+            }
+            if (ipEl) ipEl.textContent = ipText;
+            if (mapEl) mapEl.innerHTML = mapHtml;
+        };
+
+        // js/geo.js owns the ipapi.co lookup, its one cache and its one
+        // in-flight request; it resolves to null rather than rejecting, so a
+        // dead network reaches the same downgrade the old .catch did.
+
+        Geo.get()
             .then(data => {
+                // The answer is network-late and the report may already be
+                // closed behind it.
+                if (!overlay.isConnected) return;
+                if (!data) return downgrade(NO_IP, MAP_UNAVAILABLE);
                 const ip = data.ip || 'Unknown';
                 const city = data.city || '?';
                 const region = data.region || '?';
@@ -1589,24 +1611,11 @@ const Pages = (() => {
                         mapEl.innerHTML = `<iframe src="https://www.openstreetmap.org/export/embed.html?bbox=${lng - 0.05},${lat - 0.03},${lng + 0.05},${lat + 0.03}&layer=mapnik&marker=${lat},${lng}" loading="lazy"></iframe>`;
                     }
                 } else {
-                    // Partial data — downgrade to info
-                    if (findingEl) {
-                        findingEl.className = 'security-finding severity-info';
-                        findingEl.querySelector('.security-severity').textContent = 'INFO';
-                    }
-                    if (ipEl) ipEl.textContent = ip !== 'Unknown' ? ip : 'Could not determine IP. You win this round.';
-                    if (mapEl) mapEl.innerHTML = '';
+                    // Partial data — an IP but nowhere to put it on a map.
+                    downgrade(ip !== 'Unknown' ? ip : NO_IP, '');
                 }
             })
-            .catch(() => {
-                // Fetch failed — downgrade to info
-                if (findingEl) {
-                    findingEl.className = 'security-finding severity-info';
-                    findingEl.querySelector('.security-severity').textContent = 'INFO';
-                }
-                if (ipEl) ipEl.textContent = 'Could not determine IP. You win this round.';
-                if (mapEl) mapEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-muted);font-family:var(--font-mono);font-size:10px;">Map unavailable. Your location remains a mystery. For now.</div>';
-            });
+            .catch(() => downgrade(NO_IP, MAP_UNAVAILABLE));
     }
 
     // ═══════════════════════════════════════════════════════════

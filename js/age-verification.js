@@ -36,28 +36,20 @@
 const AgeVerification = (function () {
     'use strict';
 
-    // One lookup per session, shared by every variant. ipapi.co is free and
-    // CORS-friendly; if it says nothing, the joke does not fire at all —
-    // inventing a jurisdiction would make the compliance notice a lie about
-    // the player rather than about the legislature.
-    let cachedGeoData = null;
-    async function getGeoData() {
-        if (cachedGeoData) return cachedGeoData;
-        try {
-            const res = await fetch('https://ipapi.co/json/');
-            cachedGeoData = await res.json();
-            return cachedGeoData;
-        } catch (e) {
-            return null;
-        }
-    }
+    // One lookup per session, shared by every variant AND with the other two
+    // callers — js/geo.js owns the endpoint and the single cache; the private
+    // `cachedGeoData` that used to live here is gone. If it says nothing, the
+    // joke does not fire at all: inventing a jurisdiction would make the
+    // compliance notice a lie about the player rather than about the
+    // legislature. `Geo.get()` resolves to null instead of throwing, so a dead
+    // network cannot take the mount path down with it.
 
     const AGE_VERIFY_STATES = ['LA', 'VA', 'UT', 'TX', 'MS', 'MT', 'AR', 'NC', 'IN', 'ID', 'KS', 'KY', 'NE', 'OK', 'FL'];
 
     const CLOSE_DELAY_MS = 1500;
 
     async function showAgeVerification() {
-        const geo = await getGeoData();
+        const geo = await Geo.get();
         if (!geo) return;
         // The lookup is network-slow; something else may have opened one in
         // the meantime. Ask the DOM, never a latched flag.

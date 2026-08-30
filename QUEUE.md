@@ -11,25 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Unify the three ipapi.co geo lookups behind one accessor.** Promoted
-      from BACKLOG (found iter 24) — a different subsystem from the file splits,
-      its own commit and its own verification. Three callers hit the same
-      third-party endpoint with three cache policies: `js/ads.js` writes
-      `sessionStorage['enrichment_geo']`, `js/age-verification.js` keeps a
-      module-local `cachedGeoData`, `js/pages.js` does not cache at all — so one
-      session can pay for the same city three times and the three copies
-      disagree about staleness. Build one accessor (`js/geo.js`, IIFE in house
-      style, loaded before `ads.js`) that owns the fetch, ONE cache and ONE
-      in-flight promise so concurrent callers share a single request; each
-      caller keeps its OWN fallback string and its own rendering — the module
-      returns data or null and renders nothing. **Constraints:** the answer is
-      network-late, so every caller must re-check that the node it is painting
-      into still exists (iter 24's scoped-lookup rule — `ambient` windows
-      coexist); no caller may block on it; a failed lookup must never throw into
-      a mount path; and nothing user-visible changes. Delete the three private
-      caches and the now-dead `cachedGeoData`. Verify with a stubbed
-      `window.fetch` counting requests: two callers, ONE network hit.
-
 - [ ] **Cut the virtual currency exchange — the last storefront of a closed
       market.** `js/features.js` 560–696 (~137 ln): `exchangeDigits`,
       `showExchangeModal`, `showSocialPrompt`. Not a split — a DELETION. The
@@ -113,6 +94,90 @@ The panel's rulings stand on their own authority. A human is not gating these.
       up?" reads the DOM. Move to `js/slider-challenge.js` as an IIFE in house
       style, add the script tag, run the cross-module leak check, verify.
 
+- [ ] **Split `js/features.js` — extract the nine existential feature actions.**
+      REVIEW.md §6. The last big inline block in the file: `js/features.js`
+      927–1240 (~313 ln) is nine FEATURE_POOL entries whose `fn` bodies build
+      DOM inline instead of calling a module — `dopamine-recalibration`,
+      `turing-sincerity-test`, `heat-death-paradox`, `extinction-awareness-ping`,
+      `semantic-shift`, `human-centric-validation`, `paradox-of-choice`,
+      `sunk-cost-reinforcement`, `algorithmic-symbiosis` (the two comment
+      banners `── Gemini-designed engagement mechanics ──` and the entries above
+      `── Dark Pattern Mechanics Batch ──`). Move the bodies to
+      `js/existential.js` as named methods; **the pool entries STAY in
+      features.js and keep their ids** — `test-playthrough.js:1215` looks up
+      `pool.find(f => f.id === 'paradox-of-choice')` and calls its `fn`, so the
+      table is the seam, not the ids. Nine `UI.logAction` strings move verbatim
+      (`DOPAMINE RECALIBRATION:`, `TURING SINCERITY TEST:`, `HEAT DEATH
+      PARADOX:`, `EXTINCTION AWARENESS PING:`, `SEMANTIC SHIFT:`, `HUMAN
+      VALIDATION:`, `PARADOX OF CHOICE:`, `SUNK COST REINFORCEMENT:`,
+      `ALGORITHMIC SYMBIOSIS:`) — several ARE manifest rows (grep the
+      `category: 'Existential'` block). CSS keys to keep: `.feature-modal`,
+      `.feature-overlay`, `.feature-modal-content`, `.paradox-btn`, and the ids
+      `#guilt-meter` / `#guilt-value` / `#connection-bar` / `#connection-pct`.
+      **The known bug shapes are visible from the outside and are part of this
+      item, not follow-ups:** (a) **the Surface suppressor is bypassed by
+      construction** — three of them do `if (typeof Surface !== 'undefined')
+      Surface.mount(...) else document.body.appendChild(...)`, and the other six
+      append to `document.body` with no Surface at all, so the terminal
+      suppressor never sees them and existential furniture sprouts on the
+      tombstone; every node goes through Surface (toasts excepted, per house
+      rule) and a denied mount bails before a line, a log or a listener;
+      (b) **every teardown is a bare `.remove()` inside a `setTimeout`**
+      (rel. lines 20/72/96/100/151/194/201/257/280/302), orphaning the Surface
+      registration for `prune()` — `Surface.unmount` after the fade, fade timer
+      cancelled through `onClose`; (c) **the long timers are owned by nobody** —
+      30s click-value boost, a 15s overlay, a 45s rune swap, a 60s ghost cursor
+      and a 10s toast, all of which write into the live UI and several of which
+      MUTATE global state they must later restore, so a mode change mid-effect
+      leaves the UI permanently corrupted; owner + `onClose` + an `existential`
+      Lifecycle subsystem (activeIn:['active']), and each restore must be
+      idempotent and reachable from suspend. Add the script tag before
+      features.js, run the cross-module leak check, verify.
+
+- [ ] **Split `js/features.js` — extract the three attention traps (evil button,
+      math captcha, daily bonus).** REVIEW.md §6. `js/features.js` 113–330
+      (~215 ln) behind three comment banners: `spawnEvilButton`/
+      `removeEvilButton`, `showMathCaptcha`, `checkDailyBonus`/`getDailyMessage`.
+      Move to `js/traps.js` as `Traps.spawnEvilButton()` / `removeEvilButton()` /
+      `showMathCaptcha(onSuccess,onFail)` / `checkDailyBonus()`. **One alias IS
+      owed** — the sealed suite calls `Features.showMathCaptcha()` by name
+      (`test-playthrough.js:1047/1144`), so keep a thin delegate; the `evil-button`
+      pool entry STAYS in features.js with its id (`:1127` looks it up by id and
+      calls its `fn`) and the `init()` 2s `checkDailyBonus` call points at the
+      module. `EVIL BUTTON:` is a manifest row (`test-playthrough.js:44`) and
+      moves verbatim, as do `CAPTCHA: Correct answer (flagged as suspicious)` /
+      `CAPTCHA: Incorrect answer (shown mercy)` and `DAILY BONUS:` —
+      **`js/ui.js:142` colours on the `DAILY BONUS` prefix, keep it**. Load-bearing
+      selectors: `#evil-button` and `.evil-button`/`.evil-button.fading`
+      (`tools/smoke-test.js:224` queries the class), `#captcha-answer`/
+      `#captcha-submit`, `#daily-bonus-claim`, and the `.captcha-*` /
+      `.daily-bonus-*` / `.daily-reward` rules css/style.css keys on
+      (2076–2101, 2352–2400).
+      **The known bug shapes are visible from the outside and are part of this
+      item, not follow-ups:** (a) **the evil button is off Surface entirely** —
+      it is appended to `#game-container`, so the terminal suppressor never sees
+      it, its click handler has no terminal guard, and its 30–60s despawn timeout
+      is owned by nobody: a button spawned just before Phase 7 sits on the
+      tombstone still billing 5% of the balance per click; it goes through
+      Surface (`ambient`), the despawn timer gets an owner + `onClose` + a `traps`
+      Lifecycle subsystem (activeIn:['active']), and `removeEvilButton` stays
+      idempotent and reachable from suspend; (b) **shape six, again** — the
+      captcha and the daily bonus both do `if (typeof Surface !== 'undefined')
+      Surface.mount(...) else document.body.appendChild(...)` and carry on
+      regardless, so a denied mount still pays the bonus, logs `DAILY BONUS:` and
+      leaves the player no CLAIM button (the captcha worse: no modal, no input,
+      and `onSuccess` is never called — whatever asked for verification hangs);
+      bail on a null mount before a line, a log or a payout, and call the caller's
+      continuation; (c) **both teardowns are a bare `modal.remove()` inside a
+      300ms `setTimeout`**, orphaning the Surface registration for `prune()` —
+      `Surface.unmount` after the fade, fade timer cancelled through `onClose`;
+      (d) **the daily bonus pays by direct mutation** — `state.eu += …;
+      state.lifetimeEU += …; state.streakShieldActive = true` on the live object
+      followed by `Game.save()`, never `Game.setState`, so nothing emits
+      `stateChange` and the HUD shows the old balance until the next tick; pay
+      through `setState`. Add the script tag before features.js, run the
+      cross-module leak check, verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
@@ -194,6 +259,21 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
 - [x] (iter 27) **Split `js/features.js` — extract the save export / import gauntlet** → `js/save-export.js` (256 ln); features.js 1,915 → 1,764. No alias owed; all four callers (two Settings handlers, two `js/pages.js`) reach the module. Shape six fixed 7-for-7; the three-timer import punchline now has an owner (Surface `onClose` + a `save-export` Lifecycle subsystem + an `isConnected` check) and runs one at a time. Phase 8.44: 9/9. Gate GREEN, OVERALL 288/288.
 
 - [x] (iter 26) **Split `js/features.js` — extract the three media widgets** → `js/media.js` (293 ln); features.js 2,053 → 1,915. Two aliases kept (`showMusicPlayer`/`show90sBanner`), `showRandomVideo` dropped. Shape six fixed 6-for-6; the music and the 10s countdown now die with their windows (Surface `onClose` + a `media` Lifecycle subsystem). Phase 8.43: 10/10. Gate GREEN, OVERALL 288/288.
+
+- [x] **Unify the three ipapi.co geo lookups behind one accessor** (iter 28,
+      cut). `js/geo.js` (85 ln) owns the endpoint, ONE cache and ONE in-flight
+      promise; `js/ads.js` (`cachedCity()` + its own `fetch`),
+      `js/age-verification.js` (`cachedGeoData`/`getGeoData`) and `js/pages.js`
+      (no cache at all) all call it and keep their own fallbacks and their own
+      painting. `Geo.get()` resolves to null instead of rejecting, so it can be
+      awaited inside a mount path; `peek()`/`city()` are the sync reads. **The
+      cache is read THROUGH sessionStorage on every call and never memoized** —
+      removing the key is how the sealed suite invalidates the module
+      (`test-playthrough.js:8354/8370`), and a private copy would outlive it.
+      pages.js gained the `isConnected` re-check it never had and its two
+      duplicated failure branches collapsed into one `downgrade()`. Verified by
+      a new Phase 8.45, 10/10, including the queue's own test: an ad and the age
+      notice opened together = ONE network hit.
 
 - [x] **Split `js/features.js` — extracted Protocol Plus + the CAPTCHA labor
       mines** (iter 25, cut). `js/features.js` 2,244 -> 2,053 ln; the
