@@ -362,46 +362,6 @@ body {
     font-weight: 700;
 }
 
-/* ── Conversion Panel ───────────────────────────────────────── */
-.conversion-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.conversion-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-color);
-}
-
-.conversion-rate {
-    flex: 1;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--text-secondary);
-}
-
-.btn-convert {
-    background: none;
-    border: 1px solid var(--accent-blue);
-    color: var(--accent-blue-text);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    padding: 6px 14px;
-    cursor: pointer;
-    letter-spacing: 1px;
-    transition: all var(--transition-speed);
-}
-
-.btn-convert:hover {
-    background: var(--accent-blue-text);
-    color: var(--bg-primary);
-}
-
 /* (Streak + Investment Score moved to ticker bar — old panel CSS removed) */
 
 /* ── Upgrade Panel ──────────────────────────────────────────── */
@@ -618,14 +578,6 @@ body {
     text-transform: uppercase;
 }
 
-.settings-notice {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    color: var(--accent-red-text);
-    margin-bottom: 20px;
-    letter-spacing: 1px;
-}
-
 .setting-row {
     display: flex;
     align-items: center;
@@ -638,13 +590,6 @@ body {
 .setting-row label:first-child {
     min-width: 120px;
     color: var(--text-secondary);
-}
-
-.setting-note {
-    font-family: var(--font-mono);
-    font-size: 9px;
-    color: var(--text-muted);
-    margin-left: auto;
 }
 
 .toggle {
@@ -1718,12 +1663,6 @@ body.chaos-90s #narrator-box {
         font-size: 20px;
     }
 
-    .conversion-row {
-        flex-direction: column;
-        gap: 6px;
-        text-align: center;
-    }
-
     .reward-content {
         padding: 20px;
     }
@@ -2299,6 +2238,9 @@ body.chaos-90s #narrator-box {
     --accent-red: #a02828;
     --accent-red-text: #a02828;
     --accent-blue-text: #2c4c7a;
+    /* Gold is a heading colour on a near-black page and unreadable on cream
+       (#c4a035 is 2.4:1 here). Same re-point as the three above. */
+    --accent-gold: #7a5c00;
     color: var(--text-primary);
     background: linear-gradient(135deg, #fff8e1, #fff3cd);
     border: 2px solid #ff6b00;
@@ -3392,12 +3334,6 @@ body.chaos-90s #narrator-box {
     background: rgba(196, 160, 53, 0.05);
 }
 
-.badge-locked {
-    border-color: var(--border-color);
-    color: var(--text-muted);
-    background: none;
-}
-
 /* ── Expanded Settings ───────────────────────────────────────── */
 .settings-expanded {
     max-width: 500px;
@@ -3723,12 +3659,6 @@ body.chaos-90s #narrator-box {
     color: var(--text-secondary);
     white-space: pre-wrap;
     min-height: 300px;
-}
-
-.privacy-edit-highlight {
-    background: rgba(74, 111, 165, 0.2);
-    border-left: 2px solid var(--accent-blue);
-    padding: 2px 4px;
 }
 
 .privacy-footer {

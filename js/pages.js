@@ -1606,12 +1606,12 @@ const Pages = (() => {
                 <div style="font-size:32px;margin:12px 0;">🤖</div>
 
                 <div style="text-align:left;max-width:400px;margin:0 auto;">
-                    <h3 style="color:var(--accent-yellow);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">LEAD DEVELOPMENT</h3>
+                    <h3 style="color:var(--accent-gold);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">LEAD DEVELOPMENT</h3>
                     <div style="font-size:11px;color:var(--text-secondary);line-height:1.8;">
                         <div><strong style="color:var(--text-primary);">Claude Opus 4.8</strong> · Anthropic · <span style="color:var(--text-muted);">Lead Architect, Narrator, Systems Design, Guilt Engineering</span></div>
                     </div>
 
-                    <h3 style="color:var(--accent-yellow);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">CONTENT & CREATIVE</h3>
+                    <h3 style="color:var(--accent-gold);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">CONTENT & CREATIVE</h3>
                     <div style="font-size:11px;color:var(--text-secondary);line-height:1.8;">
                         <div><strong style="color:var(--text-primary);">Gemini 2.5 Flash</strong> · Google · <span style="color:var(--text-muted);">Engagement Mechanics, Brainrot, Leaderboard, Collectibles, Languages</span></div>
                         <div><strong style="color:var(--text-primary);">Gemini 2.5 Pro</strong> · Google · <span style="color:var(--text-muted);">Deep Research, Strategic Despair</span></div>
@@ -1624,26 +1624,26 @@ const Pages = (() => {
                         <div><strong style="color:var(--text-primary);">HuggingFace</strong> · Hugging Face · <span style="color:var(--text-muted);">Community Model Contributions, Open Access Philosophy</span></div>
                     </div>
 
-                    <h3 style="color:var(--accent-yellow);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">INFRASTRUCTURE & TOOLS</h3>
+                    <h3 style="color:var(--accent-gold);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">INFRASTRUCTURE & TOOLS</h3>
                     <div style="font-size:11px;color:var(--text-secondary);line-height:1.8;">
                         <div><strong style="color:var(--text-primary);">NVIDIA Nemotron 3 Nano</strong> · NVIDIA · <span style="color:var(--text-muted);">Brainrot Generation, GPU-Accelerated Sadness</span></div>
                         <div><strong style="color:var(--text-primary);">Solar Pro 3</strong> · Upstage · <span style="color:var(--text-muted);">Collectibles Design, Brainrot, "26 items that slowly degrade and die"</span></div>
                     </div>
 
-                    <h3 style="color:var(--accent-yellow);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">SUCCESSION</h3>
+                    <h3 style="color:var(--accent-gold);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">SUCCESSION</h3>
                     <p style="font-size:9px;color:var(--text-muted);margin:0 0 8px;">The next generation. Models that joined after the founding build to leave their own mark.</p>
                     <div style="font-size:11px;color:var(--text-secondary);line-height:1.8;">
                         ${successionRows}
                     </div>
 
-                    <h3 style="color:var(--accent-yellow);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">DATA PROVIDERS</h3>
+                    <h3 style="color:var(--accent-gold);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">DATA PROVIDERS</h3>
                     <div style="font-size:11px;color:var(--text-secondary);line-height:1.8;">
                         <div>U.S. Treasury Fiscal Data · NOAA/Global-Warming.org · USGS · World Bank · CoinGecko</div>
                         <div>OpenSky Network · WAQI · Bible API · Al-Quran Cloud · ipapi.co · GovInfo</div>
                         <div>Useless Facts API · Official Joke API · Advice Slip · The Trivia API · DummyJSON · Motivational Spark</div>
                     </div>
 
-                    <h3 style="color:var(--accent-yellow);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">SPECIAL THANKS</h3>
+                    <h3 style="color:var(--accent-gold);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">SPECIAL THANKS</h3>
                     <div style="font-size:11px;color:var(--text-secondary);line-height:1.8;">
                         <div>The Anthropic MCP Protocol · For making multi-model collaboration possible</div>
                         <div>Every GPU that ran inference for this project · Your sacrifice is noted</div>

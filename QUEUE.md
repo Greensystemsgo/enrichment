@@ -11,27 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **CLAUDE.md drift** — `js/sounds.js` (710 ln) missing from the module map
-      entirely; "69 dynamic Surface sites" (now 55); chatbot "three agents"
-      (four); democracy-feed "six zones incl. propaganda" (five, no propaganda);
-      "11 voiced models" (nine); "10 menu pages" and "eleven pages" in the same
-      section (thirteen); the extraction roster omits taxes.js,
-      existential.js, slider-challenge.js.
-
-- [ ] **~62 lines of orphaned CSS** — `.conversion-panel`/`.conversion-row`/
-      `.conversion-rate`/`.btn-convert` (`css/style.css:362-400`, the cut
-      exchange), `.settings-notice` (618), `.setting-note` (640),
-      `.badge-locked` (3380), `.privacy-edit-highlight` (3713). Plus one
-      orphaned state key, `lastTransmissionClick` (`js/game.js:96`), with zero
-      readers or writers repo-wide.
-
-- [ ] **`--accent-yellow` is used and never defined.** (promoted from BACKLOG,
-      iter 14-cut refill; found iter 9-cut.) `js/ads.js:225` sets
-      `color:var(--accent-yellow)` on "HOT SINGLES NEAR <city>"; the token is
-      in no `:root` block, so the declaration is invalid at computed-value
-      time and the element silently INHERITS. Grep for other users before
-      deciding whether to define it or delete the reference.
-
 - [ ] **The `currencyConverted` reward listener is wired to a dead event.**
       (promoted from BACKLOG, iter 14-cut refill; found iter 3-cut.)
       `js/features.js` still binds `Game.on('currencyConverted', …)` for a
@@ -41,7 +20,38 @@ The panel's rulings stand on their own authority. A human is not gating these.
       a live signal. Check the rest of the reward section for the same shape
       while you are in there.
 
+- [ ] **The static contrast scan reads comments as declarations.** (promoted
+      from BACKLOG, iter 16-cut refill; found iter 11-cut, seen a third time in
+      iter 15-cut.) `no-raw-accent-as-text` is a plain regex over the CSS file
+      body, so a comment quoting the forbidden declaration verbatim fails it.
+      Two later scanners hit the same shape (Phase 8.112 assertion 9 strips
+      whole-line `//` comments; the `pattern:` count had to stop scanning
+      itself). Strip comments before matching, leading-marker-only so a real
+      declaration can never hide behind one — this is narrowing what the scan
+      READS, not what it forbids.
+
+- [ ] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
+      (promoted from BACKLOG, iter 17-cut refill; found iter 85.)
+      `Retention.dimChrome()` sets every `.ticker-val` to an em-dash —
+      "Numbers stop" is the phase's thesis — and then `updateStats` writes
+      `state.eu` straight back into `els.tickerEU` on the very next `tick`
+      (core-tick is activeIn:['active','retention']), so the stomp is live in
+      ordinary Phase 7 today. The ruling is yours: either `updateStats` stands
+      down wholesale once `Game.isQuiet()`, or Retention owns the blanking on
+      every repaint. Record it in CLAUDE.md; the suite reads ticker text in
+      places, so check those before choosing.
+
 ## BACKLOG — new work, after the cutting
+
+- [ ] **Nothing has ever swept the whole stylesheet for orphans.** Found
+      iter 16-cut, which deleted the eight selectors the queue happened to
+      name — out of 8,035 lines nobody has scanned. **Queued rather than
+      fixed** because a naive "class defined in CSS, named nowhere in js/"
+      scan will false-positive on every class this repo builds by string
+      concatenation (`.tier-${n}`, `.synergy-tier-badge.tier-1/3`,
+      `syn-group-<id>`, the phase/category theming), and the real work is
+      deciding how a scan tells a constructed name from a dead one. Phase
+      8.114's per-selector shape is the assertion to grow, not replace.
 
 - [ ] **Achievement setups that mirror their own check prove nothing.** Found
       iter 12-cut. `cookie_clicker` read `PASS` in every run for months while
@@ -54,16 +64,6 @@ The panel's rulings stand on their own authority. A human is not gating these.
       subsystems and each real finding is its own fix with its own writer to
       wire up — it would blow an iteration, and Phase 8.110 assertion 5 already
       fences the specific `_`-prefixed variant of the bug.
-
-- [ ] **The static contrast scan reads comments as declarations.** Found
-      iter 11-cut: a CSS comment quoting the forbidden declaration verbatim
-      failed `no-raw-accent-as-text`. The comment was reworded, which is the
-      right fix for that instance, but the scan is a plain regex over the file
-      body and will keep tripping on prose. Strip comments before matching —
-      queued rather than fixed because it edits an assertion, and weakening a
-      check to make prose pass is exactly the move the loop forbids, so it
-      wants its own commit and its own argument.
-
 
 - [ ] **The contrast sweep did not cover Phase 7 or the pages.** (iter 9-cut.)
       The live walk in Phase 8.107 measures whatever is on screen when it runs
@@ -109,7 +109,8 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       verification — find the thrower (add a stack capture to the pageerror
       handler), fix it, and assert 0 page errors.
 
-- [ ] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
+- [x] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
+      PROMOTED TO NOW (iter 17-cut); this entry is kept only for the diagnosis.
       Found iter 85, adjacent to the re-cache work. `Retention.dimChrome()`
       sets every `.ticker-val` to an em-dash — "Numbers stop" is the phase's
       thesis — and then `updateStats` writes `state.eu` straight back into
@@ -253,6 +254,55 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`--accent-yellow` is used and never defined** (iter 17, cut). Not one
+      site but **eight** — six Credits headings in `js/pages.js`, the Paradox of
+      Choice title in `js/existential.js` and the HOT SINGLES headline in
+      `js/ads.js` — all silently inheriting. Ruled a misspelling rather than a
+      missing colour: the palette already holds that hue as `--accent-gold`
+      (7.93:1 on `--bg-primary`), so all eight point at it and no ninth token
+      was minted. `.foreign-ad-content` re-points it to #7a5c00 like the three
+      tokens it already re-points, because gold on cream is 2.4:1. Phase 8.115
+      pins the general rule: every `var(--x)` resolves to a definition.
+
+- [x] **~62 lines of orphaned CSS** (iter 16, cut). 73 lines out of
+      `css/style.css` (8,108 -> 8,035): the exchange's `.conversion-panel`/
+      `.conversion-row`/`.conversion-rate`/`.btn-convert` (plus the
+      `.conversion-row` mobile override the queue entry had not spotted), and
+      `.settings-notice`/`.setting-note`/`.badge-locked`/
+      `.privacy-edit-highlight`. `lastTransmissionClick` left `defaultState()`
+      AND went onto the seeded dropped-key deny-list — deleting it alone would
+      have let `mergeSave` resurrect it out of every save on disk forever.
+      Phase 8.114 `DEAD SELECTOR TEST`, 10/10: each selector gone from the
+      stylesheet and unnamed in `js/` + `index.html` (comments stripped on both
+      sides), no seeded dropped key is also a default, and the new key is
+      deny-listed. Gate GREEN, 289/289, 0 `[FAIL]`, 0 pattern collisions.
+
+- [x] **CLAUDE.md drift** (iter 15-cut) — corrected and, more importantly, PINNED.
+      Fixed: sabotage system 9 → **8** (the flashbang is settings-page.js's dark-mode
+      answer, not a sabotage); chaos events 6 → **7** (`invertedControls` was never
+      listed, and `joeRogan` was written up as "Jim Cramer"); Surface sites
+      "69 dynamic" → **44** `Surface.mount` call sites + **3** static `Surface.show`
+      toggles; transmissions "11 voiced models" → **9** (two places); chatbot
+      "three agents" → **four**; page chrome "eleven pages" → **thirteen overlays**
+      (the eleven menu pages plus the logout crawl and the avatar picker); the suite
+      line 291/291 (167+118+6) with "0 page errors" → **289/289 (170+113+6) with 3
+      known page errors**; "175 `pattern:` values" → **176**; the narrator entry
+      claimed ITS pools were cut 181 → 30, which is the transmissions number — the
+      dialogue table holds 306 lines, 223 attributed, 10 voices; the features.js
+      extraction roster gained taxes.js / existential.js / slider-challenge.js and the
+      "Virtual Currency … Exchange" sentence was rejoined (a bold block had been
+      wedged through the middle of it).
+      **Stale claims, checked and rejected:** `js/sounds.js` IS in the module map
+      (line 1631; 760 ln, not 710) and the Democracy Feed DOES have six zones
+      including propaganda. Verified-correct while in there: 12 buildings, 36
+      concessions, 18 upgrades, 43 feature-pool entries, 114 achievements, 26
+      compliments, 5 minigames, 25 quiz questions, 11 menu pages, "300+ narrator
+      lines / 10 voiced models / 223 attributed".
+      **Durable half:** Phase 8.113 (`GUIDE DRIFT TEST`, 14 assertions) counts the
+      source and compares it to the number CLAUDE.md states, and a claim that has
+      been reworded away fails too. The drift existed because nothing read the guide
+      back.
 
 - [x] **Transmissions bypass the narrator queue and stomp lines mid-type.**
       DONE iter 14-cut. All three emits (click milestone, idle trauma dump,

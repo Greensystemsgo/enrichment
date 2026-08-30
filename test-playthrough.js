@@ -20631,6 +20631,282 @@ async function main() {
     for (const r of routingResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.113: the guide's countable claims match the source ──
+    // CLAUDE.md is the first thing every iteration reads, and nothing has ever
+    // checked it. It had drifted on eight separate counts at once — a sabotage
+    // table of 8 described as 9, seven chaos events described as six, 53
+    // Surface sites described as 69, nine transmission voices described as 11,
+    // and a suite line claiming 291/291 and zero page errors when the receipt
+    // says 289/289 and three. A guide that is confidently wrong is worse than
+    // one that is silent, because it is read instead of the code. Every claim
+    // below is a NUMBER the source can be counted for; prose is left alone.
+    console.log('\n  Phase 8.113: CLAUDE.md countable claims vs the source...');
+    const docResults = [];
+    try {
+        const doc = fs.readFileSync('CLAUDE.md', 'utf8');
+        const src = (f) => fs.readFileSync(f, 'utf8');
+        // Whole-line `//` comments are stripped before any source is counted —
+        // the iter-14 lesson: a ruling written out in the file it governs
+        // quotes the thing it forbids, and a plain scan counts the prose.
+        const code = (f) => src(f).split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const slice = (t, a, b) => {
+            const i = t.indexOf(a);
+            if (i < 0) return '';
+            const j = b ? t.indexOf(b, i) : -1;
+            return t.slice(i, j < 0 ? t.length : j);
+        };
+        const WORDS = { four: 4, eleven: 11, twelve: 12, thirteen: 13 };
+        // Read the claim out of the guide: `re` must capture one number (or one
+        // number-word). A claim that has been REWORDED away is a failure too —
+        // silently dropping the sentence is how a count stops being checked.
+        const claim = (re) => {
+            const m = doc.match(re);
+            if (!m) return null;
+            const raw = m[1].toLowerCase();
+            return WORDS[raw] !== undefined ? WORDS[raw] : parseInt(raw, 10);
+        };
+        const check = (name, re, actual) => {
+            const stated = claim(re);
+            const ok = stated === actual;
+            docResults.push({ name, ok, reason: ok ? undefined : `guide says ${stated === null ? '<claim not found>' : stated}, source has ${actual}` });
+        };
+
+        check('sabotage effects', /sabotage system \((\d+) effects\)/,
+            (slice(code('js/mechanics.js'), 'const SABOTAGES = {', '\n    };').match(/^ {8}[a-zA-Z]+: \{$/gm) || []).length);
+
+        check('chaos events', /js\/chaos\.js\s+— (\d+) chaos events/,
+            (code('js/chaos.js').match(/^ {12}id: '[a-zA-Z]+',$/gm) || []).length);
+
+        check('workforce buildings', /- (\d+) workforce buildings/,
+            (slice(code('js/buildings.js'), 'const BUILDING_ORDER', ']').match(/'/g) || []).length / 2);
+
+        check('feature pool entries', /Feature pool \((\d+) entries\)/,
+            (slice(code('js/features.js'), 'const FEATURE_POOL = [', '\n    ];').match(/^ {12}id: '/gm) || []).length);
+
+        check('upgrades', /- (\d+) upgrades, all priced in EU/,
+            (slice(code('js/mechanics.js'), 'const UPGRADES = {', 'const SABOTAGES').match(/^ {8}[a-zA-Z]+: \{$/gm) || []).length);
+
+        check('achievement wall', /The (\d+)-entry achievement wall/,
+            (code('js/achievements.js').match(/^ {8}\{ id: '/gm) || []).length);
+
+        check('dynamic Surface.mount sites', /\((\d+) dynamic `Surface\.mount` call sites/,
+            ['features', 'taxes', 'browser-audit', 'media', 'gacha', 'retention', 'slider-challenge',
+             'leaderboard', 'synchronicity', 'battlepass', 'the-visit', 'validation-booth', 'chaos',
+             'existential', 'mortality', 'plugin-popup', 'subscription', 'transmissions', 'ads',
+             'forced-break', 'chatbot', 'fomo', 'traps', 'pages', 'save-export', 'stock-market',
+             'terms-of-service', 'mechanics', 'age-verification', 'popups', 'archive', 'minigames',
+             'cohort', 'handover']
+                .reduce((n, f) => n + (code('js/' + f + '.js').match(/Surface\.mount\(/g) || []).length, 0));
+
+        {
+            const tx = slice(code('js/transmissions.js'), 'const MILESTONES = {', 'const IDLE');
+            const voices = new Set((tx.match(/source: '[a-z0-9]+'/g) || []).map(x => x));
+            check('transmission voices (module map)', /4 click milestones\) across (\d+) voiced models/, voices.size);
+            check('transmission voices (feature list)', /self-roasts across (\d+) voiced models/, voices.size);
+        }
+
+        {
+            const overlays = ['pages', 'settings-page']
+                .reduce((n, f) => n + (code('js/' + f + '.js').match(/createPageOverlay\(\s*'/g) || []).length, 0);
+            check('page overlays (chrome seam)', /chrome shared by all ([a-z]+|\d+) page overlays/, overlays);
+            check('page overlays (teardown)', /both shared by all ([a-z]+|\d+) page overlays/, overlays);
+        }
+
+        check('chatbot agents', /two potatoes and some wire\. The ([a-z]+|\d+) agents/,
+            (slice(code('js/chatbot.js'), 'const CHATBOT_AGENTS = [', '\n    ];').match(/^ {12}name: '/gm) || []).length);
+
+        check('manifest feature rows', /features (\d+)\/\d+ · achievements/,
+            (slice(code('test-playthrough.js'), 'const FEATURE_MANIFEST = [', '\n];').match(/\{\s*id: '/g) || []).length);
+
+        // Counted inside the two tables only. A whole-file scan would count the
+        // regex on this very line and inflate its own answer by two.
+        check('manifest pattern values', /verified against all (\d+) `pattern:` values/,
+            (slice(src('test-playthrough.js'), 'const FEATURE_MANIFEST = [', '\n];').match(/pattern:/g) || []).length +
+            (slice(src('test-playthrough.js'), 'const POPUP_CATEGORIES = [', '\n];').match(/pattern:/g) || []).length);
+    } catch (e) {
+        docResults.push({ name: 'CLAUDE.md drift scan', ok: false, reason: String(e && e.message || e) });
+    }
+    console.log(`    Guide drift tests: ${docResults.filter(r => r.ok).length} passed, ${docResults.filter(r => !r.ok).length} failed out of ${docResults.length}`);
+    for (const r of docResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    try {
+        await page.evaluate((rows) => {
+            for (const r of rows) UI.logAction(`GUIDE DRIFT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }, docResults);
+    } catch (e) {}
+
+    // ── Phase 8.114: the cut stays cut ──
+    // Deleting a feature leaves two kinds of residue, and both are invisible.
+    // CSS for a screen that no longer exists is dead weight nobody can tell
+    // from live weight (the exchange's `.conversion-*` panel outlived the
+    // 5-tier currency by an entire redesign), and a state key removed from
+    // `defaultState()` WITHOUT a `registerDroppedKeys` entry resurrects out of
+    // every save blob on disk forever, because `mergeSave` is
+    // `{...defaultState(), ...saved}`. This block pins both: the retired
+    // selectors stay unreachable, and the seeded deny-list and the defaults
+    // never both claim the same key.
+    console.log('\n  Phase 8.114: retired selectors and keys stay retired...');
+    const cutResults = [];
+    const cutOk = (name, cond, reason) => cutResults.push({ name, ok: !!cond, reason: cond ? '' : (reason || '') });
+    try {
+        // Comments stripped on BOTH sides — the iter-11/14/15 lesson, three
+        // scanners deep now: prose that names the thing it retired is not a
+        // use of it, and a scan that cannot tell them apart fails on writing.
+        const stripCss = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '');
+        const stripJs = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const cssSrc = stripCss(fs.readFileSync('css/style.css', 'utf8'));
+        const consumers = fs.readdirSync('js').filter(f => f.endsWith('.js'))
+            .map(f => stripJs(fs.readFileSync('js/' + f, 'utf8')))
+            .concat([fs.readFileSync('index.html', 'utf8')])
+            .join('\n');
+
+        // Retired with the 5-tier exchange (currencies.js / ECONOMY_REDESIGN
+        // §8) and with the settings/privacy/badge screens that were trimmed.
+        const RETIRED_SELECTORS = [
+            'conversion-panel', 'conversion-row', 'conversion-rate', 'btn-convert',
+            'settings-notice', 'setting-note', 'badge-locked', 'privacy-edit-highlight',
+        ];
+        for (const sel of RETIRED_SELECTORS) {
+            const styled = new RegExp('\\.' + sel + '(?![-\\w])').test(cssSrc);
+            const used = new RegExp('(?<![-\\w])' + sel + '(?![-\\w])').test(consumers);
+            cutOk(`.${sel} is gone and unreferenced`, !styled && !used,
+                styled ? 'still has a rule in css/style.css' : 'still named in js/ or index.html');
+        }
+
+        // The deny-list and the defaults may never both claim a key: one says
+        // "never let this back in", the other hands it back on every boot.
+        const gameSrc = fs.readFileSync('js/game.js', 'utf8');
+        const seedStart = gameSrc.indexOf('const droppedKeys = new Set([');
+        const seeded = stripJs(gameSrc.slice(seedStart, gameSrc.indexOf(']);', seedStart)))
+            .match(/'([^']+)'/g) || [];
+        const dsStart = gameSrc.indexOf('function defaultState');
+        const defaults = gameSrc.slice(dsStart, gameSrc.indexOf('\n    }\n', dsStart));
+        const contradictions = seeded.map(q => q.slice(1, -1))
+            .filter(k => new RegExp('^\\s*' + k + '\\s*:', 'm').test(defaults));
+        cutOk('no seeded dropped key is also a default', contradictions.length === 0,
+            'defaultState() hands back ' + contradictions.join(', '));
+
+        cutOk('lastTransmissionClick is deny-listed, not merely deleted',
+            seeded.includes("'lastTransmissionClick'"),
+            'removing a key without registerDroppedKeys lets every save resurrect it');
+    } catch (e) {
+        cutResults.push({ name: 'retired-selector scan', ok: false, reason: String(e && e.message || e) });
+    }
+    console.log(`    Dead selector tests: ${cutResults.filter(r => r.ok).length} passed, ${cutResults.filter(r => !r.ok).length} failed out of ${cutResults.length}`);
+    for (const r of cutResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    try {
+        await page.evaluate((rows) => {
+            for (const r of rows) UI.logAction(`DEAD SELECTOR TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }, cutResults);
+    } catch (e) {}
+
+    // ── Phase 8.115: a token that is used and never defined ──
+    // `color: var(--accent-yellow)` looks like a colour and is not one: the
+    // name is in no `:root` block, so the declaration is invalid at
+    // computed-value time and the element silently INHERITS whatever its
+    // parent had. It rendered as *something* on all eight sites — six credits
+    // headings, the paradox modal's title and the HOT SINGLES headline — so
+    // nothing ever looked broken enough to find. The palette already had that
+    // colour under a real name (`--accent-gold`); the phantom was never a
+    // missing token, it was a misspelling nobody could see. This block pins
+    // the general rule rather than the one name: every `var(--x)` in the work
+    // resolves to a definition.
+    console.log('\n  Phase 8.115: every custom property used is defined...');
+    const tokResults = [];
+    const tokOk = (name, cond, reason) => tokResults.push({ name, ok: !!cond, reason: cond ? '' : (reason || '') });
+    try {
+        // Comments stripped on BOTH sides — fifth scanner to need it (iter
+        // 11/14/15/16). Prose that quotes a declaration is not a declaration,
+        // and leading-marker-only means a real one can never hide behind it.
+        const stripCss = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '');
+        const stripJs = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const cssSrc = stripCss(fs.readFileSync('css/style.css', 'utf8'));
+        const jsSrcs = fs.readdirSync('js').filter(f => f.endsWith('.js'))
+            .map(f => stripJs(fs.readFileSync('js/' + f, 'utf8')));
+        const htmlSrc = stripCss(fs.readFileSync('index.html', 'utf8'));
+        const all = [cssSrc, htmlSrc].concat(jsSrcs).join('\n');
+
+        // Defined: any `--x:` declaration anywhere (the stylesheet, an inline
+        // style attribute, a local re-point like `.foreign-ad-content`), plus
+        // anything handed to setProperty at runtime (`--dx`/`--dy`).
+        const defined = new Set();
+        for (const m of all.matchAll(/(--[a-zA-Z][\w-]*)\s*:/g)) defined.add(m[1]);
+        for (const m of all.matchAll(/setProperty\(\s*['"](--[\w-]+)['"]/g)) defined.add(m[1]);
+
+        const used = new Map();
+        const sources = [['css/style.css', cssSrc], ['index.html', htmlSrc]]
+            .concat(fs.readdirSync('js').filter(f => f.endsWith('.js')).map((f, i) => ['js/' + f, jsSrcs[i]]));
+        for (const [name, body] of sources) {
+            for (const m of body.matchAll(/var\(\s*(--[\w-]+)/g)) {
+                if (!used.has(m[1])) used.set(m[1], name);
+            }
+        }
+        const orphans = Array.from(used.keys()).filter(t => !defined.has(t));
+
+        // A regex that quietly stops matching passes this block by finding
+        // nothing wrong, so the scan states its own reach.
+        tokOk('the token scan actually read the work', used.size >= 15 && defined.size >= 15,
+            `used=${used.size} defined=${defined.size}`);
+        tokOk('every var(--x) resolves to a definition', orphans.length === 0,
+            orphans.map(t => `${t} (${used.get(t)})`).slice(0, 5).join(', '));
+        tokOk('--accent-yellow never comes back', !used.has('--accent-yellow') && !defined.has('--accent-yellow'),
+            'the palette calls that colour --accent-gold');
+    } catch (e) {
+        tokResults.push({ name: 'token-definition scan', ok: false, reason: String(e && e.message || e) });
+    }
+    try {
+        const live = await page.evaluate(() => {
+            const toRGB = (c) => {
+                if (!c) return null;
+                if (c[0] === '#') {
+                    let h = c.slice(1);
+                    if (h.length === 3) h = h.split('').map(x => x + x).join('');
+                    return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
+                }
+                const m = c.match(/rgba?\(([^)]+)\)/);
+                if (!m) return null;
+                const p = m[1].split(',').map(x => parseFloat(x));
+                return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+            };
+            const lum = (c) => {
+                const f = [c.r, c.g, c.b].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+                return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2];
+            };
+            const cr = (a, b) => {
+                const x = toRGB(a), y = toRGB(b);
+                if (!x || !y) return 0;
+                const l1 = lum(x), l2 = lum(y);
+                return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+            };
+            const tok = (n, el) => getComputedStyle(el || document.documentElement).getPropertyValue(n).trim();
+            // The dark page: gold is a heading colour on eight sites now.
+            const dark = cr(tok('--accent-gold'), tok('--bg-primary'));
+            // The cream ad card: the same token, re-pointed locally. #c4a035
+            // on #fff8e1 is 2.4:1, so inheriting the global here is the bug
+            // that lifting the palette for a near-black page always creates.
+            const probe = document.createElement('div');
+            probe.className = 'foreign-ad';
+            probe.style.cssText = 'position:absolute;left:-9999px;top:0;opacity:1';
+            probe.innerHTML = '<div class="foreign-ad-content">'
+                + '<div class="probe-gold" style="color:var(--accent-gold)">HOT SINGLES</div></div>';
+            (document.body || document.documentElement).appendChild(probe);
+            const gold = getComputedStyle(probe.querySelector('.probe-gold')).color;
+            const cream = cr(gold, '#fff8e1');
+            probe.remove();
+            return { dark, cream, gold };
+        });
+        tokOk('--accent-gold clears AA as text on the dark page', live.dark >= 4.5, `${live.dark.toFixed(2)}:1`);
+        tokOk('the cream ad card re-points gold too', live.cream >= 4.5, `${live.cream.toFixed(2)}:1 (${live.gold})`);
+    } catch (e) {
+        tokResults.push({ name: 'gold contrast probe', ok: false, reason: String(e && e.message || e) });
+    }
+    console.log(`    Token definition tests: ${tokResults.filter(r => r.ok).length} passed, ${tokResults.filter(r => !r.ok).length} failed out of ${tokResults.length}`);
+    for (const r of tokResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    try {
+        await page.evaluate((rows) => {
+            for (const r of rows) UI.logAction(`TOKEN DEFINITION TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }, tokResults);
+    } catch (e) {}
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

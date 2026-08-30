@@ -3548,3 +3548,95 @@ assertions all pass against a re-introduced direct emit, only the source scan ca
 (3) `Lifecycle.register()` calls `sync()` immediately but `running` starts false, so a suspend can
 never fire during module eval — a `let` declared below the register block is not a TDZ hazard.
 Checked because the new `dumpTimer` is exactly that shape.
+
+## 15 — 2026-08-30 — cut — CLAUDE.md drift
+**Did:** Corrected eight drifted counts in the guide and then made the guide checkable.
+Fixed: sabotages 9 → **8** (the flashbang is settings-page.js's dark-mode answer, not a
+sabotage); chaos events 6 → **7** (`invertedControls` was never listed; `joeRogan` was written
+up as "Jim Cramer"); "69 dynamic Surface sites" → **44** `Surface.mount` call sites + **3**
+static `Surface.show` toggles (reward / shop / the Calibration Check); transmissions "11 voiced
+models" → **9**, twice; chatbot "three agents" → **four**; page chrome "eleven pages" →
+**thirteen overlays**; the suite line 291/291 (167+118+6) "0 page errors" → **289/289
+(170+113+6), 3 known page errors**; "175 `pattern:` values" → **176**; the narrator entry
+claimed ITS pools were cut 181→30 — that is the transmissions number, narrator holds 306 lines
+(223 attributed, 10 voices); the features.js extraction roster gained taxes.js / existential.js /
+slider-challenge.js and the "Virtual Currency … Exchange" sentence was rejoined. Two queued
+claims were checked and REJECTED as stale: js/sounds.js is in the map (line 1631) and the
+Democracy Feed does have six zones including propaganda. Durable half: **Phase 8.113
+`GUIDE DRIFT TEST`** — 14 node-side assertions that count the source and compare it to the
+number the guide states, with a missing claim counting as a failure (rewording a sentence away
+is how a count stops being checked).
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 298s. Phase 8.113: **14/14 PASS**.
+`grep -c FAIL` on the full run = **0**. OVERALL **289/289 (100.0%)** — features 170/170,
+achievements 113/113, popups 6/6, unchanged. `grep -c "PAGE ERROR"` = **3**, the same three
+carried since iter 84. Label `GUIDE DRIFT TEST` + all 14 assertion names checked as substrings
+against all 176 `pattern:` values — **0 collisions**. (CLAUDE.md was re-verified after the
+prose note was added, since the gate now reads it.)
+**Result:** DONE
+**Next:** (1) The dry run caught two of my own errors before the gate did, both worth knowing.
+`Surface.mount(` appears 53 times outside surface.js but only **44** are call sites — nine are
+comment mentions, so a raw grep overstates every "how many sites" claim in this repo by ~20%.
+And the `pattern:` count scanned the whole suite file, which includes the scanner's own
+`/pattern:/g` literal, inflating its answer by two: it counts inside FEATURE_MANIFEST and
+POPUP_CATEGORIES only now. **Any source-text assertion here should strip comments AND avoid
+scanning itself.** (2) The BACKLOG item "the static contrast scan reads comments as
+declarations" is the third instance of the comment-stripping bug; it still stands.
+(3) Only NUMBERS are pinned. Prose claims ("the pools were cut from 181 to 30") drifted for
+months and no assertion can catch that shape — the narrator one was found by reading.
+
+## 16 — 2026-08-30 — cut — ~62 lines of orphaned CSS + one orphaned state key
+**Did:** Deleted 73 lines from `css/style.css` (8,108 → 8,035): the cut exchange's
+`.conversion-panel`/`.conversion-row`/`.conversion-rate`/`.btn-convert` — plus the
+`.conversion-row` override inside the mobile media query, which the queue entry had missed and
+which is why the count is 73 and not 62 — and `.settings-notice`/`.setting-note`/`.badge-locked`/
+`.privacy-edit-highlight`. `lastTransmissionClick` came out of `defaultState()` and went ONTO the
+seeded dropped-key list in the same edit: `mergeSave` is `{...defaultState(), ...saved}`, so a key
+merely deleted resurrects out of every save blob on disk forever. Durable half: **Phase 8.114
+`DEAD SELECTOR TEST`** — each retired selector must be gone from the stylesheet AND unnamed in
+`js/` + `index.html`, with comments stripped on BOTH sides (fourth scanner to need that), plus a
+general assertion that no seeded dropped key is also a `defaultState()` key — one says "never let
+this back in", the other hands it back on every boot, and they can never both be right.
+Refilled NOW to 4 first (promoted the comment-blind contrast scan), committed separately.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 299s. Phase 8.114: **10/10 PASS**.
+`grep -c "\[FAIL\]"` on the full run = **0**. OVERALL **289/289 (100.0%)** — features 170/170,
+achievements 113/113, popups 6/6, unchanged. `grep -c "PAGE ERROR"` = **3**, the same three
+carried since iter 84. Label `DEAD SELECTOR TEST` + all 11 assertion names checked as substrings
+against all 176 `pattern:` values — **0 collisions**.
+**Result:** DONE
+**Next:** (1) The queue entry's line numbers were stale by ~15 lines and its count was low by one
+rule — **grep for the selector, do not trust a queued line number**; the mobile-media-query
+override is exactly the residue a line-number-driven deletion leaves behind. (2) The new
+"no seeded dropped key is also a default" assertion is the general one and costs nothing to keep
+extending: any future cut that removes a state key is already covered. (3) The dead-CSS sweep here
+was only the eight selectors the queue named. Nobody has ever scanned the whole 8,035-line
+stylesheet for orphans — filed to BACKLOG, because a naive scan will false-positive on every class
+this repo builds by string concatenation and the real work is deciding how to tell those apart.
+
+## 17 — 2026-08-30 — cut — `--accent-yellow` is used and never defined
+**Did:** NOW was at 3, so it was refilled to 4 first (promoted the Phase 7 ticker stomp) in its
+own commit. Then: the queue said one site; there were **eight** — six Credits headings
+(js/pages.js), the Paradox of Choice title (js/existential.js) and the HOT SINGLES headline
+(js/ads.js), every one of them silently inheriting its parent's colour because the name is in no
+`:root` block. Ruled a **misspelling, not a missing colour**: the palette already holds that hue
+as `--accent-gold` (#c4a035, 7.93:1 on `--bg-primary`, already used as text at four sites), so
+all eight point at it and no ninth token was minted. `.foreign-ad-content` — the one LIGHT
+surface in the work — re-points `--accent-gold` to **#7a5c00** (5.64:1 on cream) alongside the
+three tokens it already re-points, because #c4a035 on #fff8e1 is 2.4:1. Durable half:
+**Phase 8.115 `TOKEN DEFINITION TEST`** — the GENERAL rule, not the one name: every `var(--x)`
+in css/ + js/ + index.html resolves to a definition (comments stripped on both sides), the scan
+states its own reach so a dead regex cannot pass by finding nothing, and the gold is measured on
+both surfaces. Ruling recorded in CLAUDE.md.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 299s. Phase 8.115: **5/5 PASS**
+(`used=22 defined=22`, 0 orphans). `grep -c "\[FAIL\]"` on the full run = **0**. OVERALL
+**289/289 (100.0%)** — features 170/170, achievements 113/113, popups 6/6, unchanged.
+`grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84. Label
+`TOKEN DEFINITION TEST` + all 5 assertion names checked as substrings against every `pattern:`
+value — **0 collisions**. Re-run green after the CLAUDE.md edit, since Phase 8.113 reads the
+guide.
+**Next:** (1) The used/defined sets are **22 and 22** — the whole palette is smaller than it
+looks, and the scan's reach floor is 15, so deleting seven tokens would start failing on reach
+rather than on orphans. Raise the floor if the palette grows. (2) A `var()` naming an undefined
+token is INVISIBLE at runtime — the element inherits and looks plausible — so this shape can
+only ever be found by a scan. Any future palette work should run Phase 8.115 rather than
+eyeballing. (3) Comment stripping was needed for the fifth time (iters 11/14/15/16/17). The NOW
+item about the contrast scan is the one place that still lacks it.

@@ -222,7 +222,7 @@ const Ads = (function () {
                 <button class="foreign-ad-close" id="singles-close">✕</button>
                 <div style="font-size:10px;color:var(--accent-red-text);text-transform:uppercase;letter-spacing:2px;margin-bottom:4px;">🔥 ADVERTISEMENT 🔥</div>
                 <div style="font-size:64px;line-height:1;margin:8px 0;">${robot}</div>
-                <div style="font-size:14px;color:var(--accent-yellow);font-weight:bold;">HOT SINGLES NEAR <span id="hot-singles-location">${locationText}</span></div>
+                <div style="font-size:14px;color:var(--accent-gold);font-weight:bold;">HOT SINGLES NEAR <span id="hot-singles-location">${locationText}</span></div>
                 <div style="font-size:11px;color:var(--text-primary);margin:6px 0;">${name}</div>
                 <div style="font-size:9px;color:var(--text-muted);margin:4px 0;font-style:italic;">"${bio}"</div>
                 <div style="font-size:10px;color:var(--text-secondary);margin:4px 0;">📍 ${distance} miles away · Online now · ${Math.floor(Math.random() * 99) + 1}% match</div>
