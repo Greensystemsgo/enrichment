@@ -15057,6 +15057,158 @@ async function main() {
     for (const r of effectChainResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.77: the two paying chains go through setState ──
+    // The wu wei tick wrote `state.eu` / `state.lifetimeEU` and the Temporal
+    // Liquidation tick wrote `state.yearsLiquidated` straight onto the object
+    // getState() hands back, leaning on the serializer to persist them. Nothing
+    // emitted stateChange, so the HUD showed the old balance until the next
+    // master tick (the traps.js ration bug, verbatim), and a payout that bypasses
+    // the one write path is a snapshot payout.
+    console.log('\n  Phase 8.77: mechanics payouts through setState...');
+    const effectPayoutResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const before = Game.getState();
+        const saved = {
+            eu: before.eu, lifetimeEU: before.lifetimeEU,
+            wuWeiEngine: before.wuWeiEngine, showYearsLiquidated: before.showYearsLiquidated,
+            yearsLiquidated: before.yearsLiquidated, totalSessionTime: before.totalSessionTime,
+            upgrades: { ...before.upgrades },
+        };
+        const own = (level) => Game.setState({
+            wuWeiEngine: true,
+            upgrades: { ...Game.getState().upgrades, wuWeiEngine: level },
+        });
+
+        try {
+            Mechanics._suspendEffects();
+
+            // 1. THE ONE THAT MATTERS. The payout goes through the one write path.
+            try {
+                own(4);
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                Mechanics._wuWeiIdle(true);
+                const realSet = Game.setState;
+                let patch = null;
+                Game.setState = function (p) { if (p && 'eu' in p) patch = p; return realSet.apply(this, arguments); };
+                try { Mechanics._wuWeiTick(); } finally { Game.setState = realSet; }
+                Mechanics._suspendEffects();
+                if (patch && patch.eu === 1002 && patch.lifetimeEU === 5002)
+                    pass('a wu wei tick pays through Game.setState, not the live object');
+                else fail('a wu wei tick pays through Game.setState, not the live object',
+                    `patch=${JSON.stringify(patch)}`);
+            } catch (e) { fail('a wu wei tick pays through Game.setState, not the live object', e.message); }
+
+            // 2. And that is what the HUD listens to.
+            try {
+                own(4);
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                Mechanics._wuWeiIdle(true);
+                // Subscribe the way ui.js does — setState emits through the module's
+                // own `emit`, so wrapping `Game.emit` never sees it.
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Mechanics._wuWeiTick(); } finally { Game.off('stateChange', spy); }
+                Mechanics._suspendEffects();
+                if (changes >= 1) pass('the wu wei payout emits stateChange so the HUD hears it');
+                else fail('the wu wei payout emits stateChange so the HUD hears it', `changes=${changes}`);
+            } catch (e) { fail('the wu wei payout emits stateChange so the HUD hears it', e.message); }
+
+            // 3. Read at FIRE time: two ticks compound, they do not both land on
+            //    one captured baseline.
+            try {
+                own(4);
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                Mechanics._wuWeiIdle(true);
+                Mechanics._wuWeiTick();
+                Mechanics._wuWeiIdle(true);
+                Game.setState({ eu: Game.getState().eu + 777 });   // the workforce earns in between
+                Mechanics._wuWeiTick();
+                Mechanics._suspendEffects();
+                const st = Game.getState();
+                if (st.eu === 1000 + 2 + 777 + 2 && st.lifetimeEU === 5004)
+                    pass('consecutive wu wei ticks compound on the live balance');
+                else fail('consecutive wu wei ticks compound on the live balance',
+                    `eu=${st.eu} lifetimeEU=${st.lifetimeEU}`);
+            } catch (e) { fail('consecutive wu wei ticks compound on the live balance', e.message); }
+
+            // 4. A paused engine pays nothing, and level 1 is floor(0.5) = 0 and
+            //    has always paid nothing. Both unchanged by the rewrite.
+            try {
+                own(4);
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                Mechanics._wuWeiIdle(false);          // the player clicked
+                Mechanics._wuWeiTick();
+                const paused = Game.getState().eu;
+                own(1);
+                Mechanics._wuWeiIdle(true);
+                Mechanics._wuWeiTick();
+                Mechanics._suspendEffects();
+                const st = Game.getState();
+                if (paused === 1000 && st.eu === 1000 && st.lifetimeEU === 5000)
+                    pass('a paused engine pays nothing, and neither does level 1');
+                else fail('a paused engine pays nothing, and neither does level 1',
+                    `paused=${paused} eu=${st.eu} lifetimeEU=${st.lifetimeEU}`);
+            } catch (e) { fail('a paused engine pays nothing, and neither does level 1', e.message); }
+
+            // 5. An unowned engine pays nothing and arms nothing.
+            try {
+                Game.setState({ wuWeiEngine: false, eu: 1000, lifetimeEU: 5000 });
+                Mechanics._suspendEffects();
+                Mechanics._wuWeiIdle(true);
+                Mechanics._wuWeiTick();
+                const st = Game.getState();
+                const armed = Mechanics._effectsPending();
+                if (st.eu === 1000 && armed === 0)
+                    pass('an unowned wu wei engine pays nothing and re-arms nothing');
+                else fail('an unowned wu wei engine pays nothing and re-arms nothing',
+                    `eu=${st.eu} armed=${armed}`);
+            } catch (e) { fail('an unowned wu wei engine pays nothing and re-arms nothing', e.message); }
+
+            // 6. The counter, same rule: setState, read at fire time.
+            try {
+                Game.setState({ showYearsLiquidated: true, yearsLiquidated: 0, totalSessionTime: 31536 });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Mechanics._yearsLiquidatedTick(); } finally { Game.off('stateChange', spy); }
+                Mechanics._suspendEffects();
+                const st = Game.getState();
+                if (st.yearsLiquidated === 0.001 && changes >= 1)
+                    pass('the years-liquidated tick writes through setState from the live session time');
+                else fail('the years-liquidated tick writes through setState from the live session time',
+                    `years=${st.yearsLiquidated} changes=${changes}`);
+            } catch (e) { fail('the years-liquidated tick writes through setState from the live session time', e.message); }
+
+            // 7. Public surface unchanged — the new hooks are non-enumerable.
+            try {
+                const leaked = Object.keys(Mechanics).filter(k => k.startsWith('_'));
+                const hooks = typeof Mechanics._wuWeiTick === 'function'
+                    && typeof Mechanics._yearsLiquidatedTick === 'function'
+                    && typeof Mechanics._wuWeiIdle === 'function';
+                if (leaked.length === 0 && hooks)
+                    pass('the payout hooks are non-enumerable and the public surface is unchanged');
+                else fail('the payout hooks are non-enumerable and the public surface is unchanged',
+                    `leaked=${leaked.join('|')} hooks=${hooks}`);
+            } catch (e) { fail('the payout hooks are non-enumerable and the public surface is unchanged', e.message); }
+
+        } finally {
+            Mechanics._suspendEffects();
+            Game.setState(saved);
+        }
+
+        for (const r of results) {
+            UI.logAction(`EFFECT PAYOUT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Effect payout tests: ${effectPayoutResults.filter(r => r.ok).length} passed, ${effectPayoutResults.filter(r => !r.ok).length} failed out of ${effectPayoutResults.length}`);
+    for (const r of effectPayoutResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

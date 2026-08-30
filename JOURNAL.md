@@ -2311,3 +2311,37 @@ evicted the instant after it mounts, and by then the firing IS spent. That is th
 making the report un-evictable.
 (3) The deterministic-repro method beat waiting for the gate: stub the network, force the
 state, call the module directly, and read the victim node. Cheaper than three 270s runs.
+
+## 60 — 2026-08-30 — cut — mechanics.js pays through setState, read at fire time
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed js/collectibles.js's
+direct tally mutation), committed, then took the top item. The wu wei tick wrote
+`state.eu`/`state.lifetimeEU` and the Temporal Liquidation tick wrote
+`state.yearsLiquidated` straight onto the object `getState()` hands back, leaning on the
+serializer — no `Game.setState`, so nothing emitted `stateChange` and the HUD showed the
+old balance until the next master tick (the traps.js ration bug, verbatim). Both now
+re-read the live balance in the tick and write through `Game.setState`. Both tick bodies
+were hoisted out of their starter closures to module-level `wuWeiTick`/`yearsLiquidatedTick`
+so the payout is drivable and assertable; the starters keep their arming delays (5000/2000,
+10000) and `EFFECT_CHAINS`, the effect flags and `clearEffectTimer` were NOT touched — that
+ground was settled in iter 56. New non-enumerable hooks `_wuWeiTick`/`_yearsLiquidatedTick`/
+`_wuWeiIdle`. **The first gate run went red 2/7 on my own instrumentation, not the product:**
+`Game.setState` emits through game.js's module-internal `emit`, so wrapping `Game.emit` from
+outside never sees a `stateChange` — the spy subscribes via `Game.on`/`Game.off` now, which
+is the path ui.js actually uses.
+**Verified:** `.coldframe/verify` GREEN in 279s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), new Phase 8.77 block **7 passed / 0 failed** (was
+5 passed / 2 failed on the first run), `grep -c '[FAIL]'` = **0 for the entire run**.
+Manifest ceiling unchanged at 288 — new log label `EFFECT PAYOUT TEST` and all 7 assertion
+names checked programmatically against all 175 `pattern:` values (**0 collisions**).
+**Result:** DONE
+**Next:** (1) Filed to BACKLOG: `purchaseUpgrade` applies all 18 `upgrade.effect(state)`
+bodies by direct live-object mutation plus a bare `Game.save()` — same house-rule class,
+but a player-action path rather than a timer, eighteen call sites, and the iter-56 ruling
+fenced the effect flags off. The honest fix is ONE `setState` at the end of
+`purchaseUpgrade` over a patch the effects fill, not eighteen rewrites.
+(2) **Do not spy on `Game.emit` to prove a `stateChange`.** `setState` calls the IIFE's own
+`emit`; the only observer that works from a `page.evaluate` is `Game.on('stateChange', fn)`
+with a matching `Game.off`. Cost this iteration one 285s gate run.
+(3) `Mechanics._suspendEffects()` sets `wuWeiActive = false`, so any test that drives
+`_wuWeiTick()` after a suspend must re-arm idle with `_wuWeiIdle(true)` or the tick silently
+pays nothing and the assertion looks like a product bug.

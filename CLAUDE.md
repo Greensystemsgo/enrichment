@@ -71,9 +71,21 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects). The O
                           (`wuWeiBound`): `startWuWeiEngine` runs on every save restore
                           and every resume and each call used to add another listener.
                           **Do not "fix" `clearEffectTimer` calling `clearInterval` on
-                          `setTimeout` handles** — shared id space, deliberate. Hooks
-                          `_effectsPending`/`_suspendEffects`/`_resumeEffects` are
-                          NON-ENUMERABLE; verified by Phase 8.76 (7 assertions).
+                          `setTimeout` handles** — shared id space, deliberate. Since iter 60 the
+                          two PAYING chains go through `Game.setState`, read at fire time:
+                          `wuWeiTick` wrote `state.eu`/`state.lifetimeEU` and
+                          `yearsLiquidatedTick` wrote `state.yearsLiquidated` straight onto
+                          the object `getState()` hands back, leaning on the serializer, so
+                          nothing emitted `stateChange` and the HUD showed the old balance
+                          until the next master tick (the traps.js ration bug, verbatim).
+                          Both ticks are module-level functions rather than closures inside
+                          their starters so the payout can be driven and asserted; the
+                          `upgrade.effect(state)` table is a DIFFERENT path and was not
+                          touched. Hooks
+                          `_effectsPending`/`_suspendEffects`/`_resumeEffects` and
+                          `_wuWeiTick`/`_yearsLiquidatedTick`/`_wuWeiIdle` are
+                          NON-ENUMERABLE; verified by Phase 8.76 and Phase 8.77
+                          (7 assertions each).
                           **The three neighbours are
                           deliberately still bare:** the comparison toast is a toast by the
                           house rule, and `#analytics-eye` / `#sunk-cost-bar` are persistent

@@ -1047,6 +1047,36 @@ const Mechanics = (() => {
         }, 5000);
     }
 
+    // Both ticks below are module-level rather than closures inside their
+    // starters so the payout can be driven directly and asserted (Phase 8.77).
+    // They still reschedule themselves; the `mechanics-effects` subsystem owns
+    // the handles either way.
+
+    // Tick: generate EU while idle.
+    function wuWeiTick() {
+        const state = Game.getState();
+        if (!state.wuWeiEngine) return;
+        if (wuWeiActive) {
+            const level = state.upgrades.wuWeiEngine || 1;
+            const gain = Math.floor(0.5 * level);
+            if (gain > 0) {
+                // Paid through setState, read at FIRE time. This used to write
+                // `state.eu` straight onto the object getState() hands back and
+                // lean on the serializer: nothing emitted stateChange, so the HUD
+                // showed the old balance until the next master tick (the traps.js
+                // ration bug, verbatim), and the payout was a snapshot write that
+                // rolled back whatever the passive workforce earned in between.
+                const live = Game.getState();
+                Game.setState({
+                    eu: (Number(live.eu) || 0) + gain,
+                    lifetimeEU: (Number(live.lifetimeEU) || 0) + gain,
+                });
+                Game.emit('wuWeiGain', { amount: gain });
+            }
+        }
+        effectTimers.wuWei = setTimeout(wuWeiTick, 2000);
+    }
+
     function startWuWeiEngine() {
         clearEffectTimer('wuWei');
         if (!wuWeiBound) {
@@ -1055,34 +1085,24 @@ const Mechanics = (() => {
         }
         // Start immediately idle
         wuWeiActive = true;
-        // Tick: generate EU while idle
-        const tick = () => {
-            const state = Game.getState();
-            if (!state.wuWeiEngine) return;
-            if (wuWeiActive) {
-                const level = state.upgrades.wuWeiEngine || 1;
-                const gain = Math.floor(0.5 * level);
-                if (gain > 0) {
-                    state.eu += gain;
-                    state.lifetimeEU += gain;
-                    Game.emit('wuWeiGain', { amount: gain });
-                }
-            }
-            effectTimers.wuWei = setTimeout(tick, 2000);
-        };
-        effectTimers.wuWei = setTimeout(tick, 5000);
+        effectTimers.wuWei = setTimeout(wuWeiTick, 5000);
     }
 
     // -- Years Liquidated Timer: keep counter updating --
+    function yearsLiquidatedTick() {
+        const state = Game.getState();
+        if (!state.showYearsLiquidated) return;
+        // Same house rule: read at fire time, write through setState so the
+        // counter's readers hear about it instead of waiting for a master tick.
+        Game.setState({
+            yearsLiquidated: parseFloat(((state.totalSessionTime || 0) / 31536000).toFixed(6)),
+        });
+        effectTimers.yearsLiquidated = setTimeout(yearsLiquidatedTick, 10000);
+    }
+
     function startYearsLiquidatedTimer() {
         clearEffectTimer('yearsLiquidated');
-        const tick = () => {
-            const state = Game.getState();
-            if (!state.showYearsLiquidated) return;
-            state.yearsLiquidated = parseFloat(((state.totalSessionTime || 0) / 31536000).toFixed(6));
-            effectTimers.yearsLiquidated = setTimeout(tick, 10000);
-        };
-        effectTimers.yearsLiquidated = setTimeout(tick, 10000);
+        effectTimers.yearsLiquidated = setTimeout(yearsLiquidatedTick, 10000);
     }
 
     // ── The six effect chains stand down together ───────────────
@@ -1284,6 +1304,9 @@ const Mechanics = (() => {
         _effectsPending: effectTimersPending,
         _resumeEffects: resumeEffectChains,
         _suspendEffects: suspendEffectChains,
+        _wuWeiTick: wuWeiTick,
+        _yearsLiquidatedTick: yearsLiquidatedTick,
+        _wuWeiIdle: (v) => { if (v !== undefined) wuWeiActive = !!v; return wuWeiActive; },
     }).forEach(([name, value]) => {
         Object.defineProperty(api, name, { value, enumerable: false });
     });

@@ -11,24 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] (iter 60) **`js/mechanics.js` pays and bills by direct live-object mutation.** Refill
-      (iter 57 — NOW was down to 3), from JOURNAL iter 56 follow-up (2), which
-      recorded it deliberately unfixed so a lifecycle change would not become an
-      economy change. The wu wei tick writes `state.eu` / `state.lifetimeEU` and
-      the Temporal Liquidation tick writes `state.yearsLiquidated` straight onto
-      the object `Game.getState()` hands back, then leans on the serializer to
-      persist it — the house rule everywhere else in the work is `Game.setState`,
-      **read at fire time**, precisely because a value captured before a timer
-      fires rolls back whatever the passive workforce earned in between (the
-      taxes.js / Protocol Plus / slider-challenge shape). Both chains now run
-      under the `mechanics-effects` subsystem, so the windows are bounded, but a
-      snapshot payout is still a snapshot payout. Route both through
-      `Game.setState`, re-reading the live balance in the tick, and check the HUD
-      actually moves (a direct write leaves the display stale until the next
-      tick, which is how the traps.js ration bug read). **Do not touch the effect
-      flags, the chain table or `clearEffectTimer`** — that ground was settled in
-      iter 56.
-
 - [ ] **`js/features.js` pays the streak reward by direct live-object mutation.**
       Refill (iter 58 — NOW was down to 3). Same house-rule class as the
       `js/mechanics.js` item above but a different module, so it needs its own
@@ -174,6 +156,22 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       just caught something, which is the one thing the loop forbids. Related:
       the `Surface.prune()` item below.
 
+- [ ] **`purchaseUpgrade` applies all 18 upgrade effects by direct live-object
+      mutation.** Found iter 60 while routing the two paying mechanics ticks
+      through `Game.setState`. `purchaseUpgrade` does `state.upgrades[id] = …;
+      upgrade.effect(state);` on the object `Game.getState()` hands back and then
+      a bare `Game.save()` — so eighteen `effect(state)` bodies (`autoClickRate`,
+      `streakShieldActive`, `hasSeenVeil`, `clickDepreciation`,
+      `existentialTaxRate`, `yearsLiquidated`, `retroactiveSadness`,
+      `clickAuditActive`, `showSunkCost`, `comparisonEngine`, `dopamineThrottle`,
+      …) each write straight onto it and nothing emits `stateChange`. **Queued
+      rather than fixed** because it is a different path from the timer ticks
+      (a player action, not a chain), it is eighteen call sites plus the shared
+      applier, and the iter-56 ruling explicitly fenced the effect flags off — so
+      it needs its own commit and its own gate run. The honest shape is one
+      `setState` at the end of `purchaseUpgrade` over a patch the effects fill,
+      not eighteen separate rewrites.
+
 ## OVERTURNED
 
 - [x] ~~The Lookalike Audience~~ — previously approved 4–0 to BUILD, now killed
@@ -181,6 +179,30 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 60) **`js/mechanics.js` pays and bills by direct live-object mutation.** Refill
+      (iter 57 — NOW was down to 3), from JOURNAL iter 56 follow-up (2), which
+      recorded it deliberately unfixed so a lifecycle change would not become an
+      economy change. The wu wei tick writes `state.eu` / `state.lifetimeEU` and
+      the Temporal Liquidation tick writes `state.yearsLiquidated` straight onto
+      the object `Game.getState()` hands back, then leans on the serializer to
+      persist it — the house rule everywhere else in the work is `Game.setState`,
+      **read at fire time**, precisely because a value captured before a timer
+      fires rolls back whatever the passive workforce earned in between (the
+      taxes.js / Protocol Plus / slider-challenge shape). Both chains now run
+      under the `mechanics-effects` subsystem, so the windows are bounded, but a
+      snapshot payout is still a snapshot payout. Route both through
+      `Game.setState`, re-reading the live balance in the tick, and check the HUD
+      actually moves (a direct write leaves the display stale until the next
+      tick, which is how the traps.js ration bug read). **Do not touch the effect
+      flags, the chain table or `clearEffectTimer`** — that ground was settled in
+      iter 56.
+      **DONE (iter 60).** Both ticks read at fire time and write through
+      `Game.setState`; both were hoisted to module-level functions so the payout
+      is drivable. Phase 8.77, 7 assertions, all green. The
+      `upgrade.effect(state)` table is a different path and was left alone —
+      filed to BACKLOG.
+
 
 - [x] (iter 59) **The intermittent popup-eviction class: Phase 8.53 and Phase 8.27
       both go red ~1 run in 3.** Evictor NAMED before anything changed, with a
