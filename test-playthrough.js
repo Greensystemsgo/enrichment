@@ -18673,6 +18673,121 @@ async function main() {
     for (const r of milestoneResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.101: the cache survives The Visit's rebuild ──
+    // UI.cacheDom() ran once, at init(), and WALK AWAY then did
+    // `document.body.innerHTML = ''` — so by the time js/the-visit.js rebuilds
+    // a page, every els.* handle points at a node that was destroyed. The
+    // stats repaint, the button label and the chaos styles all landed on a
+    // detached orphan. RULING (iter 85): the Visit ANNOUNCES (`domRebuilt`)
+    // and ui.js re-caches; a refresh never demotes a live handle to null.
+    console.log('\n  Phase 8.101: the DOM cache survives The Visit\'s rebuild...');
+    const recacheResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+        };
+        // The live page already owns these ids; the scaffold mounts a SECOND
+        // copy, and getElementById would keep answering with the first in
+        // document order. Orphan the originals for the duration.
+        const originals = ['click-button', 'narrator-box', 'narrator-text']
+            .map(id => document.getElementById(id))
+            .filter(Boolean);
+        originals.forEach(el => { el.dataset.savedId = el.id; el.removeAttribute('id'); });
+
+        let scaffold = null;
+        try {
+            // 1 — the rebuild re-points the click button
+            try {
+                scaffold = TheVisit._mountScaffold();
+                const live = document.getElementById('click-button');
+                if (scaffold && live && UI._clickButton() === live)
+                    pass('the rebuilt click button is the one UI paints');
+                else fail('the rebuilt click button is the one UI paints',
+                    `scaffold=${!!scaffold} live=${!!live} same=${UI._clickButton() === live}`);
+            } catch (e) { fail('the rebuilt click button is the one UI paints', e.message); }
+
+            // 2 — the narrator nodes come along
+            try {
+                const n = UI._narratorNodes();
+                if (n.text === document.getElementById('narrator-text') && n.text)
+                    pass('the rebuilt narrator text is the one UI types into');
+                else fail('the rebuilt narrator text is the one UI types into', 'stale handle');
+            } catch (e) { fail('the rebuilt narrator text is the one UI types into', e.message); }
+
+            // 3 — a refresh never nulls a handle the scaffold does not provide
+            try {
+                if (UI._rewardNode()) pass('a refresh does not demote a live handle to null');
+                else fail('a refresh does not demote a live handle to null', 'rewardModal is null');
+            } catch (e) { fail('a refresh does not demote a live handle to null', e.message); }
+
+            // 4 — the SECOND rebuild is caught too. Retention's
+            // transformClickButton() clones the button to bind hold-to-tend,
+            // so one announcement would not be enough.
+            try {
+                const before = UI._clickButton();
+                const clone = before.cloneNode(true);
+                before.parentNode.replaceChild(clone, before);
+                Game.emit('domRebuilt');
+                if (UI._clickButton() === clone && clone !== before)
+                    pass('a cloned button re-caches on the second announcement');
+                else fail('a cloned button re-caches on the second announcement',
+                    `same=${UI._clickButton() === clone}`);
+            } catch (e) { fail('a cloned button re-caches on the second announcement', e.message); }
+
+            // 5 — quiet: the label belongs to Retention, not to updateStats
+            try {
+                Game.setState({ phase7Triggered: true, phase7Choice: null });
+                if (Game.refreshMode) Game.refreshMode();
+                const btn = UI._clickButton();
+                btn.textContent = 'Hold';
+                UI.updateStats(Game.getState());
+                if (btn.textContent === 'Hold') pass('updateStats leaves the tend label alone while quiet');
+                else fail('updateStats leaves the tend label alone while quiet', `label=${btn.textContent}`);
+            } catch (e) { fail('updateStats leaves the tend label alone while quiet', e.message); }
+
+            // 6 — active: the escalation still happens
+            try {
+                Game.setState({ phase7Triggered: false, phase7Choice: null });
+                if (Game.refreshMode) Game.refreshMode();
+                const btn = UI._clickButton();
+                btn.textContent = 'Hold';
+                UI.updateStats(Game.getState());
+                if (btn.textContent !== 'Hold' && btn.textContent.length)
+                    pass('updateStats still escalates the label while active');
+                else fail('updateStats still escalates the label while active', `label=${btn.textContent}`);
+            } catch (e) { fail('updateStats still escalates the label while active', e.message); }
+        } finally {
+            try { if (scaffold) Surface.unmount(scaffold); } catch (e) {}
+            try { document.getElementById('the-visit-scaffold')?.remove(); } catch (e) {}
+            originals.forEach(el => { el.id = el.dataset.savedId; delete el.dataset.savedId; });
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+            Game.emit('domRebuilt'); // put the real page back in the cache
+        }
+
+        // 7 — the cache is back on the real page after the cleanup
+        try {
+            if (UI._clickButton() === document.getElementById('click-button'))
+                results.push({ name: 'the cache is restored to the real page', ok: true });
+            else results.push({ name: 'the cache is restored to the real page', ok: false, reason: 'stale' });
+        } catch (e) { results.push({ name: 'the cache is restored to the real page', ok: false, reason: e.message }); }
+
+        for (const r of results) {
+            UI.logAction(`VISIT RECACHE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Visit re-cache tests: ${recacheResults.filter(r => r.ok).length} passed, ${recacheResults.filter(r => !r.ok).length} failed out of ${recacheResults.length}`);
+    for (const r of recacheResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

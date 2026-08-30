@@ -11,20 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] (iter 85) **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
-      cached.** Promoted from BACKLOG (iter 82 refill; found iter 81).
-      `js/the-visit.js:186` rebuilds `#the-visit-scaffold` with its own
-      `<button id="click-button">` and nothing re-caches, so after The Visit
-      every `els.*` handle in js/ui.js points at a detached orphan — the stats
-      repaint, the button label escalation and the chaos styles all land on a
-      node that is not in the page. **Make the call and record it** in
-      CLAUDE.md: either re-cache on the Visit's handoff (`UI.cacheDom()` is
-      already idempotent) or have the Visit reuse the original nodes. The
-      Visit's `timers.sequence`/`timers.drift` split and `LINES` are fenced —
-      whichever way it goes, do not merge the two timer scopes. Verify by
-      asserting `document.getElementById('click-button') === UI._clickButton()`
-      after a scaffold rebuild.
-
 - [ ] **The music player has no way in.** Promoted from BACKLOG (iter 83
       refill; NOW was down to 3; found iter 26). `Media.showMusicPlayer()` has
       no feature-pool entry and no in-game caller — the only caller anywhere is
@@ -211,6 +197,29 @@ The panel's rulings stand on their own authority. A human is not gating these.
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
 
+- [ ] **Three `PAGE ERROR: Cannot read properties of null (reading 'classList')`
+      in every gate run.** Found iter 85 (pre-existing — the same three appear
+      at the same points in the iter-84 receipt, so this is not new). Two fire
+      inside Phase 8.94 (the popups ad block) and one just after it. The suite
+      passes anyway because the exit code derives from manifest coverage, not
+      from page errors, so an uncaught null deref has been riding along
+      unnoticed. **Queued rather than fixed** because it is a different module
+      from the one iter 85 claimed and needs its own commit and its own
+      verification — find the thrower (add a stack capture to the pageerror
+      handler), fix it, and assert 0 page errors.
+
+- [ ] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
+      Found iter 85, adjacent to the re-cache work. `Retention.dimChrome()`
+      sets every `.ticker-val` to an em-dash — "Numbers stop" is the phase's
+      thesis — and then `updateStats` writes `state.eu` straight back into
+      `els.tickerEU` on the very next `tick` (core-tick is
+      activeIn:['active','retention']). Unlike the button label this handle was
+      never stale, so the stomp is live in ordinary Phase 7 today. **Queued
+      rather than fixed** because it is Retention's chrome contract, not the
+      cache: the call is whether `updateStats` stands down wholesale once
+      `Game.isQuiet()` or whether Retention owns the blanking on a repaint,
+      and the suite reads ticker text in places. Record the ruling in CLAUDE.md.
+
 - [x] **Phase 8.67 assertions 5 and 6 are variant-dependent and red ~1 run in 3.**
       PROMOTED TO NOW (iter 54); this entry is kept only for the diagnosis.
       Found iter 51 (gate log: `an eviction drains the 8s auto-dismiss ... armed=2
@@ -343,6 +352,20 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
+      cached** (iter 85, cut). RULED: ui.js RE-CACHES; the Visit cannot reuse
+      the original nodes because `walkAway()` does
+      `document.body.innerHTML = ''` (js/retention.js:368) and destroys them.
+      `announceRebuild()` emits `domRebuilt` after `mountScaffold()` and again
+      after `Retention._enterPhase7()` (`transformClickButton()` clones
+      `#click-button`, so one emit is not enough); `cacheDom(true)` refreshes
+      and **never demotes a live handle to null** — the scaffold is a minimum
+      and a null would throw at the unguarded sites. Found inside the item:
+      re-pointing the handle made `updateStats` able to stomp Retention's
+      `Hold` label every tick, so the button-label escalation is now guarded on
+      `chaosQuiet()`. `timers.sequence`/`timers.drift` and `LINES` untouched.
+      Verified by Phase 8.101 (7 assertions); gate 289/289 (100.0%), rc=0.
 
 - [x] **`js/buildings.js` and `js/handover.js` have never been swept** (iter 84,
       cut). Audited both against the four shapes. **buildings.js**: no DOM, no

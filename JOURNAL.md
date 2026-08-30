@@ -3143,3 +3143,33 @@ NOT fixed, because it is a design call and outside this item's fence: `Buildings
 rides `core-tick`, which is activeIn `['active','retention']`, so the passive workforce keeps
 earning on the retention screen where "the numbers stop". Worth a ruling from someone; it is not
 a leak. (4) NOW is at 3 after this — the next iteration refills first.
+
+## 85 — 2026-08-30 — cut — UI.cacheDom() runs once and The Visit replaces the nodes it cached
+**Did:** RULED that ui.js re-caches rather than the Visit reusing the originals — it
+cannot, `walkAway()` does `document.body.innerHTML = ''` (retention.js:368) and destroys
+every node cached at `init()`. `js/the-visit.js` gained `announceRebuild()` emitting
+`domRebuilt` after `mountScaffold()` and again after `Retention._enterPhase7()` (which
+clones `#click-button` for hold-to-tend, so one emit is not enough); `cacheDom(refresh)`
+refreshes off it and **never demotes a live handle to null** — the scaffold is a minimum,
+and a null would throw at the unguarded sites like `clickEffect`'s
+`els.clickButton.classList.add`. Found inside the item: re-pointing the handle newly let
+`updateStats` overwrite Retention's `Hold` label every tick (safe until now only because
+the handle was stale), so the button-label escalation is guarded on `chaosQuiet()`.
+Recorded the ruling in CLAUDE.md under js/ui.js and js/the-visit.js.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 297s. OVERALL 289/289 (100.0%),
+features 170/170, achievements 113/113 — identical to the iter-84 receipt. New Phase 8.101
+block: 7/7 PASS.
+**Result:** DONE
+**Note:** the iteration landed in TWO commits, not one — something outside this session
+committed `js/ui.js` + the QUEUE claim as `1a1b3a1` mid-iteration. It was unmerged and
+local to `coldframe/cut`; rewriting a commit I did not author to tidy the count seemed
+worse than recording it, so the rest (the-visit.js, the Phase 8.101 block, CLAUDE.md,
+QUEUE, this entry) went in as a second commit. Both are the same unit of work.
+**Next:** (1) The gate has emitted **3 `PAGE ERROR: Cannot read properties of null
+(reading 'classList')`** on every run for at least two iterations (same three lines in the
+iter-84 receipt), two inside Phase 8.94 and one just after — the suite passes because the
+exit code is manifest coverage, not page errors. Filed to BACKLOG; needs a stack capture on
+the `pageerror` handler. (2) `updateStats` writes `state.eu` back into `els.tickerEU` on the
+next tick after `Retention.dimChrome()` blanked every `.ticker-val` to an em-dash, so
+"Numbers stop" is already broken in ORDINARY Phase 7 — that handle was never stale. Filed
+to BACKLOG; it is Retention's chrome contract, not the cache, and wants its own ruling.

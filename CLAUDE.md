@@ -223,7 +223,29 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects). The O
                           deliberately still bare:** the comparison toast is a toast by the
                           house rule, and `#analytics-eye` / `#sunk-cost-bar` are persistent
                           bars. Verified by Phase 8.71 (7 assertions).
-js/ui.js                — DOM manipulation, animations, button chaos. **Fully on the timer
+js/ui.js                — DOM manipulation, animations, button chaos. **The DOM cache is
+                          refreshed on The Visit's rebuild since iter 85.** `cacheDom()` ran
+                          exactly once, at `init()`, and `walkAway()` then does
+                          `document.body.innerHTML = ''` (js/retention.js:368) — so by the time
+                          js/the-visit.js rebuilds a page every `els.*` handle points at a node
+                          that was destroyed, and the stats repaint, the button label escalation
+                          and the chaos styles all landed on a detached orphan. **RULING (iter
+                          85): ui.js RE-CACHES; the Visit does not reuse the original nodes,
+                          because there are none left to reuse.** The Visit emits `domRebuilt`
+                          (js/the-visit.js `announceRebuild()`) after it mounts the scaffold AND
+                          again after `Retention._enterPhase7()` — `transformClickButton()`
+                          CLONES `#click-button` to bind hold-to-tend, so one announcement is not
+                          enough — and `cacheDom(true)` refreshes. **A refresh NEVER demotes a
+                          live handle to null:** the scaffold is a minimum (narrator box,
+                          narrator text, click button), most ids are legitimately gone, and a
+                          null there would turn today's harmless write-into-an-orphan into a
+                          throw at the unguarded sites (`clickEffect`'s
+                          `els.clickButton.classList.add`). **`updateStats`' button-label
+                          escalation is now guarded on `chaosQuiet()`** — from Phase 7 on the
+                          button belongs to Retention's `Hold`/`Holding…`, and before iter 85
+                          that was safe only by accident, because the cached handle was stale.
+                          The Visit's `timers.sequence`/`timers.drift` split and `LINES` are
+                          untouched. Verified by Phase 8.101 (7 assertions). **Fully on the timer
                           contract since iter 81** — iter 72's `ui-narrator` owned two handles
                           out of twenty-one and the other nineteen were bare, with the live ones
                           all on the game's primary button. `buttonChaosEffect()` fires on every
@@ -1475,7 +1497,7 @@ js/cohort.js            — Behavioral Cohort Assignment. Tracks real player pat
                           a bare `.remove()`), the fade timer dies with the window, and both
                           buttons are looked up on the modal rather than on `document`.
                           Verified by Phase 8.59 (7 assertions); `COHORT:` is a manifest row.
-js/the-visit.js         — Phase 7.5: The Visit. If a player chose WALK AWAY and returns 1+ hour later, fade the tombstone, replay the six-line sequence, restore Hold-to-Tend mode with the WALK AWAY door SEALED (REVIEW.md §4 — it must read as a door closing, not a reconciliation). The button is not deleted: `sealChoices()` leaves it on screen, labelled, struck through and aria-disabled, rewrites Retention's two-option prompt, and lets the click through so refusal is something you experience — each attempt counted, the count quoted back. **Binding constraint in the module header:** no apology/forgiveness/reunion language in `LINES`, and the remaining option may never be described as a choice; Phase 8.2 of the suite asserts both. On the Surface/timer contract since iter 74: the module was a one-shot
+js/the-visit.js         — Phase 7.5: The Visit. **Announces its page rebuild since iter 85** — `announceRebuild()` emits `domRebuilt` after `mountScaffold()` and again after `Retention._enterPhase7()`, and js/ui.js re-caches off it; see the ruling in the js/ui.js entry. The two emits are not redundant: `transformClickButton()` clones `#click-button`. If a player chose WALK AWAY and returns 1+ hour later, fade the tombstone, replay the six-line sequence, restore Hold-to-Tend mode with the WALK AWAY door SEALED (REVIEW.md §4 — it must read as a door closing, not a reconciliation). The button is not deleted: `sealChoices()` leaves it on screen, labelled, struck through and aria-disabled, rewrites Retention's two-option prompt, and lets the click through so refusal is something you experience — each attempt counted, the count quoted back. **Binding constraint in the module header:** no apology/forgiveness/reunion language in `LINES`, and the remaining option may never be described as a choice; Phase 8.2 of the suite asserts both. On the Surface/timer contract since iter 74: the module was a one-shot
                           cinematic with 11 bare `setTimeout`s and no handle on any of them, so
                           nothing could stand the eighteen-second sequence down once it started.
                           ONE record, TWO scopes — `timers.sequence` belongs to the black overlay
