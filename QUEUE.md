@@ -32,6 +32,26 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `pageerror` handler), fix it, and assert 0 page errors so it cannot come
       back silently.
 
+- [ ] **Audit the other side-by-side number pairs for the iter-90 collapse.**
+      (promoted from BACKLOG, iter 20-cut refill; found iter 90.)
+      `Game.formatNumber` gives one decimal above 1000, so any two numbers
+      within ~8% of each other print as the SAME STRING. The building card was
+      fixed with `UI._fmtPricePair`; the other sites that print two numbers side
+      by side were not — the Concessions quota-vs-fee line, the handover Tenure
+      grant beside its cost, and the stock desk's P&L. Reuse the pair shape
+      where the two numbers are meant to be COMPARED; where they are not, say so
+      in the ruling rather than widening them. One assertion per site fixed.
+
+- [ ] **The contrast sweep never covered Phase 7 or the eleven pages.**
+      (promoted from BACKLOG, iter 20-cut refill; found iter 9-cut.)
+      Phase 8.107's live walk measures whatever is on screen when it runs — the
+      boot page — so the retention / tombstone / STAY screens, the `js/pages.js`
+      overlays and the Archive ceremony have never been in a scan. Some of it is
+      deliberately faint (`body.phase7-active` drops the chrome to
+      `opacity: 0.18`; the tombstone is meant to be bare), so this needs a
+      RULING on which surfaces are decorative BEFORE it is a fix. Record it in
+      CLAUDE.md, then extend the walk to the surfaces the ruling covers.
+
 ## BACKLOG — new work, after the cutting
 
 - [ ] **Nothing has ever swept the whole stylesheet for orphans.** Found
@@ -56,7 +76,8 @@ The panel's rulings stand on their own authority. A human is not gating these.
       wire up — it would blow an iteration, and Phase 8.110 assertion 5 already
       fences the specific `_`-prefixed variant of the bug.
 
-- [ ] **The contrast sweep did not cover Phase 7 or the pages.** (iter 9-cut.)
+- [x] **The contrast sweep did not cover Phase 7 or the pages.** (iter 9-cut.)
+      PROMOTED TO NOW (iter 20-cut); this entry is kept only for the diagnosis.
       The live walk in Phase 8.107 measures whatever is on screen when it runs
       — 524 nodes, the boot page plus whatever the suite left open — and a
       separate manual sweep opened 15 modals at Phase 6. The **Phase 7 /
@@ -79,7 +100,8 @@ The panel's rulings stand on their own authority. A human is not gating these.
       is (1) run the suite N times and prove the assertion set is stable, then
       (2) make `fails > 0` exit 1. Do not do (2) before (1).
 
-- [ ] **Audit the other side-by-side number pairs for the iter-90 collapse.**
+- [x] **Audit the other side-by-side number pairs for the iter-90 collapse.**
+      PROMOTED TO NOW (iter 20-cut); this entry is kept only for the diagnosis.
       Found while fixing the price pair; queued rather than fixed because it is a
       different render path per site and each wants its own assertion. `formatNumber`
       still flattens any two numbers within ~8% of each other above 1000, and the
