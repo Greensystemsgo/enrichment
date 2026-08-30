@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/stock-market.js` — the desk ignores the mount result and the
+- [~] (iter 48) **Audit `js/stock-market.js` — the desk ignores the mount result and the
       Back button orphans the registration.** Refill (iter 45), same source.
       Smaller than the others: `releaseDesk` is already wired as `onClose` at
       `:115` and it owns `priceUpdateInterval`, so the 30s poller is fine. Two
@@ -56,6 +56,29 @@ The panel's rulings stand on their own authority. A human is not gating these.
       missed it. Bail before a line, a log or a listener; both exits
       `Surface.unmount` after an owned fade; keep the log string verbatim
       (grep the manifest before believing it is a row).
+
+- [ ] **Audit the Open Source Guilt banner in `js/mechanics.js` — it is off
+      Surface entirely.** Refill (iter 48 — NOW was down to 3), found by
+      sweeping `document.body.appendChild` for nodes that never reach the
+      arbiter. `startOpenSourceGuilt()` at `:845` appends an INTERACTIVE banner
+      (a `.guilt-dismiss` button that logs `GUILT: Dismissed. The guilt
+      remains.`) straight to `document.body`, so the terminal suppressor never
+      sees it: a banner raised in the minute before Phase 7 sits on the tombstone
+      with a live button, and the 60–120s `tick` keeps raising new ones (the
+      effect timer is cleared only by `clearEffectTimer`, and the state flag
+      `openSourceGuilt` is never cleared by the phase change). Its 10ms reveal,
+      the 400ms fade and the 15s auto-dismiss are owned by nobody, so a banner
+      torn out by any other path leaves two pending writes into a detached node.
+      It should be an `ambient` window (the class is `position:fixed` — check
+      css/style.css before moving it), bail on a denied mount before the node,
+      the listener or the log, own every timer per-node (ambient windows coexist,
+      so module-level records are wrong — the browser-audit finding shape,
+      iter 43), exit through `Surface.unmount` after the fade, and stand down on
+      the way into retention. **The three neighbours are NOT part of this:** the
+      comparison toast (`:833`) is a toast by the house rule, and
+      `#analytics-eye` / `#sunk-cost-bar` are persistent bars — both categories
+      are intentionally left bare (CLAUDE.md, js/surface.js header). Grep the
+      manifest for `GUILT:` before believing it is a row. Add a Phase 8.x block.
 
 ## BACKLOG — new work, after the cutting
 
