@@ -87,6 +87,34 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `queueMessage`'s guard position** — the entry guard is correct, it is just
       only half the contract.
 
+- [ ] **Phase 7's own screen orphans every registration it mounts, and six of
+      its timers have no owner.** Refill (iter 73 — NOW was down to 3).
+      `js/retention.js` holds 15 timers and `clearAllTimers()` (`:440`) owns
+      exactly four of them — the intervals. Every other one is a bare
+      `setTimeout` with no handle. `startReceiptTicker()` (`:398`) mounts a
+      `.phase7-receipt` on the `phase7` layer every 18 seconds and tears each one
+      down with a bare `r.remove()` in THREE places (`:412`, `:419`, `:412`'s
+      caught-path twin), so every receipt orphans its Surface registration for
+      `prune()` — on the one screen in the work designed to be left open
+      indefinitely, that is an unbounded registry of dead entries, and
+      `js/synchronicity.js`'s `popupLayerBusy()` prunes the whole registry on
+      every 90s poll. The per-receipt 4500ms/1500ms pair, the STAY whisper's
+      5000ms hide (`:380`), `stay()`'s `STAY_ETERNAL_MS` achievement timer
+      (`:386`), `enterPhase7()`'s 4000ms beat (`:135`), `showLine()`'s duration
+      clear (`:152`) and `init()`'s 800ms/1000ms boot timers are all handle-less,
+      so a choice made mid-flight leaves each of them firing against a body
+      `walkAway()` has already wiped. Two dead seams in the same file to cut
+      while you are in it: `confessionIntervalId` (`:83`) is declared and cleared
+      and **never assigned**, and `showLine()`'s preferred branch calls
+      `Narrator.show`, which **does not exist** (`Object.keys(Narrator)` is
+      `init,queueMessage,setVeilActive,getDialogue`) — every line Phase 7 has
+      ever spoken took the fallback. Own every pending timer in ONE record in the
+      house shape, drain it from `clearAllTimers()`, re-check `isConnected` at
+      fire time, and make every receipt exit `Surface.unmount`. **Do not touch
+      `WHISPERS`/`CONFESSIONS`/`GOODBYE_LINES`, `shouldTrigger()`'s gate, the
+      `phase7*` state keys or the `PHASE 7:` log strings** — Phase 8.2 and the
+      manifest bind them.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
