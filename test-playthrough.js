@@ -520,7 +520,7 @@ const DISMISS_SCRIPT = `
         document.querySelectorAll('.feature-modal.active').forEach(modal => {
             const selectors = [
                 '.btn-close-feature:not([disabled])',
-                '#tos-accept-btn', '#tax-pay-btn', '#inflation-close',
+                '#tos-accept', '#tax-pay', '#inflation-ack',
                 '#fomo-close', '#peer-close', '#lb-close', '#chatbot-close',
                 '#video-close', '#music-close', '#mortality-close',
                 '#connection-disconnect', '#slider-lock', '#gacha-close', '#bp-close', '#sub-accept', '#captcha-skip',
@@ -903,7 +903,7 @@ async function main() {
                 document.querySelectorAll('.feature-modal.active').forEach(modal => {
                     const selectors = [
                         '.btn-close-feature:not([disabled])',
-                        '#tos-accept-btn', '#tax-pay-btn', '#inflation-close',
+                        '#tos-accept', '#tax-pay', '#inflation-ack',
                         '#fomo-close', '#peer-close', '#lb-close', '#chatbot-close',
                         '#video-close', '#music-close', '#mortality-close',
                         '#connection-disconnect',
@@ -1019,7 +1019,7 @@ async function main() {
             document.querySelectorAll('.feature-modal.active').forEach(m => {
                 const selectors = [
                     '.btn-close-feature:not([disabled])',
-                    '#tos-accept-btn', '#tax-pay-btn', '#inflation-close',
+                    '#tos-accept', '#tax-pay', '#inflation-ack',
                     '#fomo-close', '#peer-close', '#lb-close', '#chatbot-close',
                     '#video-close', '#music-close', '#mortality-close',
                     '#connection-disconnect', '#slider-lock', '#gacha-close', '#bp-close', '#sub-accept', '#captcha-skip',
@@ -1180,7 +1180,7 @@ async function main() {
         clearModals();
         await new Promise(r => setTimeout(r, 200));
 
-        // 5. TOS — show and accept (button id: tos-accept, NOT tos-accept-btn)
+        // 5. TOS — show and accept (button id: tos-accept)
         try {
             Features.showTermsOfService();
             await new Promise(r => setTimeout(r, 500));
@@ -1194,7 +1194,7 @@ async function main() {
         clearModals();
         await new Promise(r => setTimeout(r, 200));
 
-        // 6. Tax Season — show and pay (button id: tax-pay, NOT tax-pay-btn)
+        // 6. Tax Season — show and pay (button id: tax-pay)
         try {
             Game.setState({ eu: 5000 });   // tax season is EU-only since the exchange closed
             Features.showTaxSeason();
@@ -10558,6 +10558,126 @@ async function main() {
     });
     console.log(`    Desk denomination tests: ${deskUnitResults.filter(r => r.ok).length} passed, ${deskUnitResults.filter(r => !r.ok).length} failed out of ${deskUnitResults.length}`);
     for (const r of deskUnitResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.53: The modal sweep names ids that exist
+    // ════════════════════════════════════════════════════════
+    // The three `clearModals()` selector arrays are the only place a reader
+    // learns which buttons the sweep is meant to press. Five of their entries
+    // named nothing: `#tos-accept-btn`, `#tax-pay-btn`, `#inflation-close`
+    // (wrong strings for `#tos-accept`, `#tax-pay`, `#inflation-ack`) and
+    // `#fomo-close`/`#peer-close` (real intent, but js/fomo.js shipped both
+    // buttons with no id at all). A dead entry is silent: the sweep falls
+    // through to stripping `.active` and calling `.remove()`, which tears the
+    // node out from under its Surface registration instead of closing it. This
+    // block reads the arrays OUT OF THE FILE — not a copy — and holds them to
+    // the shipped source.
+    console.log('\n  Phase 8.53: Modal sweep selectors...');
+    const sweepResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const savedTos = Game.getState().tosAcceptances || 0;
+        const arrays = [];
+
+        try {
+            // ── The arrays, read out of the suite itself ──
+            try {
+                const testSrc = await fetch('test-playthrough.js').then(r => r.text());
+                const re = /const selectors = \[([\s\S]*?)\];/g;
+                let m;
+                while ((m = re.exec(testSrc)) !== null) {
+                    arrays.push((m[1].match(/'([^']+)'/g) || []).map(q => q.slice(1, -1)));
+                }
+                if (arrays.length === 3 && arrays.every(a => a.length >= 11)) {
+                    pass('all three clearModals() selector arrays parse out of the suite source');
+                } else {
+                    fail('three sweep arrays parse', `arrays=${arrays.length} sizes=${arrays.map(a => a.length).join(',')}`);
+                }
+            } catch (e) { fail('three sweep arrays parse', e.message); }
+
+            // ── The five that named nothing are gone ──
+            try {
+                // Built by concatenation and checked against the PARSED arrays,
+                // never against the raw file: this block's own comment names all
+                // three, and a source grep would match itself.
+                const dead = ['#tos-accept' + '-btn', '#tax-pay' + '-btn', '#inflation' + '-close'];
+                const hits = dead.filter(d => arrays.some(a => a.includes(d)));
+                if (hits.length === 0) pass('no sweep array names a button id that never existed');
+                else fail('dead selector strings are gone', `still present: ${hits.join(' ')}`);
+            } catch (e) { fail('dead selector strings are gone', e.message); }
+
+            // ── Every id the sweep names is in the shipped source ──
+            // index.html is the manifest of what actually loads; anything the
+            // sweep points at must be somewhere behind one of those tags.
+            try {
+                const html = await fetch('index.html').then(r => r.text());
+                const srcs = (html.match(/<script[^>]+src="([^"]+)"/g) || [])
+                    .map(t => t.match(/src="([^"]+)"/)[1])
+                    .filter(u => u.startsWith('js/'));
+                const bodies = await Promise.all(srcs.map(u => fetch(u).then(r => r.text()).catch(() => '')));
+                const all = bodies.join('\n');
+                const wanted = Array.from(new Set([].concat(...arrays)));
+                const missing = wanted.filter(sel => {
+                    if (sel.startsWith('#')) return !all.includes(`id="${sel.slice(1)}"`);
+                    const cls = sel.replace(/^\./, '').split(':')[0];
+                    return !all.includes(cls);
+                });
+                if (srcs.length > 20 && missing.length === 0) {
+                    pass(`every selector in the sweep resolves to shipped markup (${wanted.length} across ${srcs.length} modules)`);
+                } else {
+                    fail('sweep selectors resolve to shipped markup', `files=${srcs.length} missing=${missing.join(' ') || 'none'}`);
+                }
+            } catch (e) { fail('sweep selectors resolve to shipped markup', e.message); }
+
+            // ── And the sweep closes the TOS by consent, not by force ──
+            // The whole point of the array is that the modal leaves through its
+            // own button. Run the FIRST array, as parsed above, against a real
+            // Terms of Service window.
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false });
+                if (Game.refreshMode) Game.refreshMode();
+                document.querySelectorAll('.feature-modal').forEach(m => { try { Surface.unmount(m); } catch (e) {} if (m.isConnected) m.remove(); });
+                TermsOfService.show();
+                await sleep(300);
+                const modal = document.getElementById('tos-accept') && document.getElementById('tos-accept').closest('.feature-modal');
+                let matched = null;
+                for (const sel of (arrays[0] || [])) {
+                    const btn = modal && modal.querySelector(sel);
+                    if (btn && btn.offsetParent !== null) { matched = sel; break; }
+                }
+                const beforeTos = Game.getState().tosAcceptances || 0;
+                if (matched === '#tos-accept') {
+                    modal.querySelector(matched).click();
+                    await sleep(450);
+                    const afterTos = Game.getState().tosAcceptances || 0;
+                    const registered = (typeof Surface !== 'undefined' && Surface._registry)
+                        ? Surface._registry.has(modal) : false;
+                    if (afterTos === beforeTos + 1 && !modal.isConnected && !registered) {
+                        pass('the sweep presses I ACCEPT, the tally moves and the window deregisters from Surface');
+                    } else {
+                        fail('sweep closes the TOS through its own button', `tos ${beforeTos}->${afterTos} connected=${modal.isConnected} registered=${registered}`);
+                    }
+                } else {
+                    fail('sweep closes the TOS through its own button', `matched=${matched} modal=${!!modal}`);
+                }
+            } catch (e) { fail('sweep closes the TOS through its own button', e.message); }
+
+        } finally {
+            document.querySelectorAll('.feature-modal').forEach(m => { try { Surface.unmount(m); } catch (e) {} if (m.isConnected) m.remove(); });
+            Game.setState({ tosAcceptances: savedTos });
+        }
+
+        for (const r of results) {
+            UI.logAction(`MODAL SWEEP TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Modal sweep tests: ${sweepResults.filter(r => r.ok).length} passed, ${sweepResults.filter(r => !r.ok).length} failed out of ${sweepResults.length}`);
+    for (const r of sweepResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════

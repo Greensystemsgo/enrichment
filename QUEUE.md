@@ -11,21 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Dead `#tos-accept-btn` selector in the suite's modal sweeps.**
-      Promoted from BACKLOG (iter 34 refill — NOW was down to 3). Found iter 10.
-      `test-playthrough.js` lists `'#tos-accept-btn'` in three `clearModals()`
-      selector arrays (`:523`, `:906`, `:1022`); the real id is `#tos-accept`
-      and always has been (line 1183 says so in a comment), so those three
-      entries have never matched anything. The sweep still removes the whole
-      `.feature-modal` by other means, so this is a lie in the file rather than
-      a broken check — but the three arrays are also the only place a reader
-      learns which ids the sweep is meant to hit. Fix: replace the dead string
-      with `#tos-accept` in all three arrays (do not simply delete it — the
-      sweep SHOULD be clicking the accept button, that is what the other
-      entries in those arrays do), grep to confirm `#tos-accept-btn` then
-      appears nowhere in the repo, and verify. The gate cost that made this a
-      BACKLOG item is no longer a reason: every iteration runs the gate anyway.
-
 - [ ] **Split `js/pages.js` — extract the Settings page.** REVIEW.md §6 names
       `pages.js` by line count and it is now the biggest file in the repo
       (1,900 ln). `js/pages.js` 367–671 (~305 ln): `showSettingsPage`,
@@ -145,6 +130,31 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 37) **Dead selectors in the suite's modal sweeps — five, not one.**
+      `test-playthrough.js`'s three `clearModals()` selector arrays named five
+      buttons that resolved to nothing. Three were wrong strings:
+      `#tos-accept-btn` -> `#tos-accept`, `#tax-pay-btn` -> `#tax-pay`,
+      `#inflation-close` -> `#inflation-ack` (the suite already clicks the real
+      ids elsewhere, at `:1202` and `:7499`, so the arrays were the only place
+      lying). The other two, `#fomo-close` and `#peer-close`, named the right
+      intent against markup that had no id at all — `js/fomo.js` shipped both
+      buttons as a bare `.btn-feature`, so they got ids. Found inside the item,
+      fixed inside the item. **This was never cosmetic:** a dead entry makes the
+      sweep fall through to stripping `.active` and calling `.remove()`, which
+      tears the node out from under its Surface registration and leaves it for
+      `prune()` — the exact leak this lane has spent ten iterations closing. The
+      TOS, the tax bill and the two guilt trips were all leaving that way. The
+      two stale `NOT tos-accept-btn` / `NOT tax-pay-btn` comments went too.
+      **Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` GREEN in 240s —
+      invariants "All promises intact.", new Phase 8.53 block 4 passed / 0
+      failed, playthrough OVERALL 288/288 (100.0%), 0 `[FAIL]`, exit 0. The new
+      block reads the three arrays OUT OF the suite source with a regex, then
+      holds every selector in them against the markup behind index.html's 54
+      script tags (17 selectors, 0 missing) — so the next dead entry fails a
+      check instead of going quiet. The dead-name assertion is built by string
+      concatenation and run against the PARSED arrays, never a source grep: this
+      block's own comment names all three, and a grep would have matched itself.
 
 - [x] (iter 36) **The desk still speaks Tickets.** `js/stock-market.js`: the
       three `🎫` in `renderPortfolio()` (holding value, total value, P&L) are

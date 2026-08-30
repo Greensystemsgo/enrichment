@@ -135,7 +135,7 @@ const Fomo = (function () {
                             </div>
                         `).join('')}
                     </div>
-                    <button class="btn-feature">I UNDERSTAND MY FAILURE</button>
+                    <button class="btn-feature" id="fomo-close">I UNDERSTAND MY FAILURE</button>
                 </div>
             `;
             if (!raise(modal)) return;   // suppressed: no line, no log
@@ -182,7 +182,7 @@ const Fomo = (function () {
                     "Comparison is the thief of joy." — Theodore Roosevelt<br>
                     (We added this quote to make the comparison feel worse.)
                 </div>
-                <button class="btn-feature">ACCEPT MEDIOCRITY</button>
+                <button class="btn-feature" id="peer-close">ACCEPT MEDIOCRITY</button>
             </div>
         `;
         if (!raise(modal)) return false;   // suppressed: no line, no log

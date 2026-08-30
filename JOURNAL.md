@@ -1312,3 +1312,39 @@ real BUY and asserts the balance element's text equals the live balance, which
 is the only way to prove `:327` resolves — a rename that missed it fails
 silently everywhere else. (3) `js/pages.js` (1,900 ln) is still the biggest file
 and its Settings-page split is two items down in NOW.
+
+## 37 — 2026-08-29 — cut — Dead `#tos-accept-btn` selector in the suite's modal sweeps
+**Did:** Refilled NOW from 3 to 4 (audit `js/gacha.js` — mount return ignored,
+bare `modal.remove()`, unowned spin timer, direct `state.gachaPity` writes), then
+took the claimed item and found the dead selector was five, not one. Three were
+wrong strings in all three `clearModals()` arrays — `#tos-accept-btn` ->
+`#tos-accept`, `#tax-pay-btn` -> `#tax-pay`, `#inflation-close` ->
+`#inflation-ack`; the suite already clicks the real ids elsewhere (`:1202`,
+`:7499`), so only the arrays were lying. The other two, `#fomo-close` and
+`#peer-close`, named the right intent against markup with no id at all —
+`js/fomo.js` shipped both buttons as a bare `.btn-feature`, so they got the ids
+the sweep had been asking for since it was written. **Not cosmetic:** a dead
+entry makes the sweep fall through to stripping `.active` and calling
+`.remove()`, tearing the node out from under its Surface registration and
+leaving it for `prune()` — the leak this lane keeps closing. The TOS, the tax
+bill and both guilt trips were all leaving that way. Two stale
+`NOT tos-accept-btn` / `NOT tax-pay-btn` comments went with them.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 240s.
+Invariants "All promises intact."; new Phase 8.53 block **4 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0 over the whole run,
+exit 0. Manifest ceiling unchanged at 288 — new log label `MODAL SWEEP TEST`,
+all 7 assertion names checked programmatically against all 169 manifest
+`pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) The durable half of this is the new block: it regexes the three
+arrays out of `test-playthrough.js` itself and holds all 17 selectors against
+the markup behind index.html's 54 script tags. A test that copies the array it
+is testing proves nothing; read it out of the file. (2) **A source grep run from
+inside the suite matches the suite's own comment.** The dead-name assertion is
+built by concatenation (`'#tos-accept' + '-btn'`) and checked against the PARSED
+arrays for that reason — same trap iter 33 hit. (3) Beware `node -e "require(
+'./test-playthrough.js')"` as a syntax check: `main()` runs at module load and
+you start a full 4-minute gate by accident. `node --check` is the syntax check.
+(4) The sweep now actually PAYS the tax bill and signs the TOS when it meets
+them, rather than force-removing the modal. Both are what the arrays always
+claimed to do, and the gate held at 288/288 with it.
