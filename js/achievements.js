@@ -306,6 +306,63 @@ const Achievements = (() => {
     let achievementQueue = [];
     let achievementShowing = false;
 
+    // ── The toast queue's timers ───────────────────────────────
+    // This is the only queue in the work drained by a timer chain rather than
+    // by a surface (the toast is a toast, so it stays OFF Surface by the house
+    // rule — that part is correct). It used to own nothing: the 7000ms hide and
+    // its nested 500ms body were handle-less, and the 500ms body called
+    // `drainAchievementQueue()` again — so a click on the toast, which cleared
+    // `achievementShowing` WITHOUT draining, left that chain pending and any
+    // unlock inside the window forked a SECOND concurrent drain (two toasts on
+    // screen, the queue shifted twice a beat, the flag disagreeing with the
+    // page). ONE record per toast, one idempotent dismissal that owns the drain.
+    let liveToast = null;   // { node, hide, fade }
+    let bootTimer = null;
+
+    // Derived DIRECTLY from state, never cached — the game.js iter-71 shape.
+    // The wall keeps UNLOCKING in retention and terminal (retention.js calls
+    // the scanner by hand at both endings); what stops is the SURFACING.
+    function canSurface() {
+        return !(typeof Game !== 'undefined' &&
+                 typeof Game.isTerminalPhase7 === 'function' &&
+                 Game.isTerminalPhase7());
+    }
+
+    // Idempotent. Clears the record FIRST so a body it cancels cannot re-enter,
+    // and does NOT drain — the caller decides whether the queue moves on.
+    function dismissToast() {
+        const rec = liveToast;
+        if (!rec) return false;
+        liveToast = null;
+        if (rec.hide) clearTimeout(rec.hide);
+        if (rec.fade) clearTimeout(rec.fade);
+        rec.node.remove();
+        achievementShowing = false;
+        return true;
+    }
+
+    // The tombstone stays bare. `checkAchievements` suppresses at UNLOCK time,
+    // but said nothing about entries ALREADY queued when the choice landed —
+    // and walkAway() wipes the body, so each survivor appended a fresh toast
+    // onto the wiped page with sound and a title flash, for up to 7.5s apiece.
+    // They are recorded in state either way; only the painting is dropped.
+    function suspendWall() {
+        achievementQueue.length = 0;
+        dismissToast();
+        if (bootTimer) { clearTimeout(bootTimer); bootTimer = null; }
+    }
+
+    function registerLifecycle() {
+        if (typeof Lifecycle === 'undefined') return;
+        Lifecycle.register({
+            name: 'achievements',
+            activeIn: ['active', 'retention'],
+            suspend: suspendWall,
+            // Nothing to re-arm: the next unlock drains the queue itself.
+            resume() {},
+        });
+    }
+
     function checkAchievements() {
         const state = Game.getState();
         const unlocked = state.achievementsUnlocked || {};
@@ -335,11 +392,17 @@ const Achievements = (() => {
     }
 
     function showAchievementToast(ach) {
+        if (!canSurface()) return;
         achievementQueue.push(ach);
         if (!achievementShowing) drainAchievementQueue();
     }
 
     function drainAchievementQueue() {
+        if (!canSurface()) {
+            achievementQueue.length = 0;
+            achievementShowing = false;
+            return;
+        }
         if (achievementQueue.length === 0) {
             achievementShowing = false;
             return;
@@ -367,19 +430,33 @@ const Achievements = (() => {
         toast.style.cursor = 'pointer';
         toast.title = 'Click to view all achievements';
         toast.addEventListener('click', () => {
-            toast.remove();
-            achievementShowing = false;
+            // ONE idempotent dismissal that owns the drain. This used to do a
+            // bare `toast.remove()` and drop the flag, leaving the 7000ms chain
+            // pending — the fork described at the top of this section.
+            if (!dismissToast()) return;
             if (typeof Pages !== 'undefined') Pages.showProfilePage();
+            drainAchievementQueue();
         });
 
-        document.body.appendChild(toast);
-        requestAnimationFrame(() => toast.classList.add('show'));
+        const rec = { node: toast, hide: null, fade: null };
+        liveToast = rec;
 
-        setTimeout(() => {
+        document.body.appendChild(toast);
+        requestAnimationFrame(() => {
+            if (toast.isConnected) toast.classList.add('show');
+        });
+
+        rec.hide = setTimeout(() => {
+            rec.hide = null;
+            if (liveToast !== rec || !toast.isConnected) return;
             toast.classList.remove('show');
             toast.classList.add('hide');
-            setTimeout(() => {
+            rec.fade = setTimeout(() => {
+                rec.fade = null;
+                if (liveToast !== rec) return;
+                liveToast = null;
                 toast.remove();
+                achievementShowing = false;
                 drainAchievementQueue();
             }, 500);
         }, 7000);
@@ -390,6 +467,10 @@ const Achievements = (() => {
     }
 
     function init() {
+        // Second statement of init(), before anything is armed, so a boot
+        // straight onto a tombstone registers already-suspended.
+        registerLifecycle();
+
         // Check on the master clock (catches non-click unlocks within ~1s)
         // plus a click throttle — NOT on every stateChange, which re-scanned
         // all 66 predicates several times per click.
@@ -399,12 +480,30 @@ const Achievements = (() => {
             if (Game.getState().totalClicks % 10 === 0) checkAchievements();
         });
         // Initial check
-        setTimeout(checkAchievements, 2000);
+        bootTimer = setTimeout(() => {
+            bootTimer = null;
+            checkAchievements();
+        }, 2000);
     }
 
-    return {
+    const api = {
         init,
         check: checkAchievements,
         getAll: getAchievements,
     };
+
+    // Test hooks — NON-ENUMERABLE (the house shape): the suite pins
+    // Object.keys(Achievements) to the three public names.
+    Object.defineProperties(api, {
+        _toastLive: { value: () => !!liveToast },
+        _toastPending: { value: () => (liveToast ? (liveToast.hide ? 1 : 0) + (liveToast.fade ? 1 : 0) : 0) + (bootTimer ? 1 : 0) },
+        _queueLength: { value: () => achievementQueue.length },
+        _showing: { value: () => achievementShowing },
+        _showToast: { value: (ach) => showAchievementToast(ach) },
+        _dismissToast: { value: () => dismissToast() },
+        _canSurface: { value: () => canSurface() },
+        _suspendWall: { value: () => suspendWall() },
+    });
+
+    return api;
 })();

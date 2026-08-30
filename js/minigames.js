@@ -14,6 +14,68 @@ const MiniGames = (() => {
 
     let activeGame = null;
 
+    // ── SURFACE CONTRACT (iter 41) ─────────────────────────────
+    // All three overlays used the `if (typeof Surface !== 'undefined')
+    // Surface.mount(...)` shape and carried on regardless of the answer, so a
+    // mount denied by the terminal suppressor still wired listeners, logged
+    // `MINIGAME:` / `INTERROGATION: Quiz launched` / `CYOA: Historical Archive
+    // launched` and narrated onto the tombstone — and burned the day's quiz.
+    // Every exit is `Surface.unmount` after the fade now (all three tore the
+    // node out with a bare `overlay.remove()` inside a 300ms `setTimeout`,
+    // orphaning the registration for `prune()`), every fade is an owned record
+    // cancelled through Surface's `onClose`, and the betrayal loop dies with
+    // its overlay: an evicted game used to keep painting into a detached canvas
+    // and reach its betrayal there. The three latches (`activeGame`,
+    // `quizActive`, `cyoaActive`) are released by `onClose` on EVERY teardown
+    // path — an eviction off the exclusive `popup` layer used to leave one set
+    // forever, and nothing could ever launch again.
+    const FADE_MS = 300;
+
+    // One pending fade per overlay id. The popup layer is exclusive, so only
+    // one of the three is ever live — but each leaves through its own timer.
+    const fadeTimers = { 'minigame-overlay': null, 'quiz-overlay': null, 'cyoa-overlay': null };
+
+    // The one betrayal loop. Module-level because Surface's `onClose` has to be
+    // able to reach it.
+    let animFrame = null;
+
+    function stopLoop() {
+        if (animFrame !== null) { cancelAnimationFrame(animFrame); animFrame = null; }
+    }
+
+    function clearFade(id) {
+        if (fadeTimers[id]) { clearTimeout(fadeTimers[id]); fadeTimers[id] = null; }
+    }
+
+    // Leave through Surface so the registration goes with the node.
+    function closeLive(id) {
+        const live = document.getElementById(id);
+        if (!live) return;
+        if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(live);
+        else live.remove();
+    }
+
+    // Fade, then deregister. One fade at a time per overlay.
+    function fadeOut(overlay) {
+        const id = overlay.id;
+        if (fadeTimers[id]) return;
+        overlay.classList.remove('active');
+        fadeTimers[id] = setTimeout(() => {
+            fadeTimers[id] = null;
+            if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(overlay);
+            else overlay.remove();
+        }, FADE_MS);
+    }
+
+    // Mount and hand back the node, or null if the surface refused it.
+    function raise(overlay, onClose) {
+        if (typeof Surface !== 'undefined' && Surface.mount) {
+            return Surface.mount(overlay, { layer: 'popup', onClose });
+        }
+        document.body.appendChild(overlay);
+        return overlay;
+    }
+
     // ═══════════════════════════════════════════════════════════
     // GAME REGISTRY
     // ═══════════════════════════════════════════════════════════
@@ -102,14 +164,13 @@ const MiniGames = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function launchRandom() {
-        if (activeGame) return;
+        if (activeGame) return false;
         const game = GAMES[Math.floor(Math.random() * GAMES.length)];
-        launchGame(game);
+        return launchGame(game);
     }
 
     function launchGame(game) {
-        if (activeGame) return;
-        activeGame = game;
+        if (activeGame) return false;
 
         // Create overlay
         const overlay = document.createElement('div');
@@ -126,11 +187,19 @@ const MiniGames = (() => {
                 <div class="minigame-controls" id="minigame-controls">TAP / CLICK to play</div>
             </div>
         `;
-        if (typeof Surface !== 'undefined') Surface.mount(overlay, { layer: 'popup' });
-        else document.body.appendChild(overlay);
+        // A denied mount says nothing at all: no listener, no loop, no log,
+        // no line — and the latch is never taken, so the next launch works.
+        const mounted = raise(overlay, () => {
+            clearFade('minigame-overlay');
+            stopLoop();
+            activeGame = null;
+        });
+        if (!mounted) return false;
+
+        activeGame = game;
         requestAnimationFrame(() => overlay.classList.add('active'));
 
-        const canvas = document.getElementById('minigame-canvas');
+        const canvas = overlay.querySelector('#minigame-canvas');
         const ctx = canvas.getContext('2d');
 
         // Show intro narrator message
@@ -153,9 +222,13 @@ const MiniGames = (() => {
         canvas.addEventListener('click', inputHandler);
         canvas.addEventListener('touchstart', inputHandler);
 
-        // Game loop
-        let animFrame;
+        // Game loop. It re-checks isConnected at fire time: an overlay torn
+        // down by a path that bypasses Surface used to keep painting into a
+        // detached canvas and reach its betrayal there.
         const loop = () => {
+            animFrame = null;
+            if (!overlay.isConnected) { activeGame = null; return; }
+
             const elapsed = Date.now() - startTime;
             renderer.update(gameState, elapsed, canvas, ctx);
             renderer.draw(gameState, canvas, ctx);
@@ -164,7 +237,6 @@ const MiniGames = (() => {
                 animFrame = requestAnimationFrame(loop);
             } else {
                 // BETRAYAL
-                cancelAnimationFrame(animFrame);
                 canvas.removeEventListener('click', inputHandler);
                 canvas.removeEventListener('touchstart', inputHandler);
                 showBetrayal(game, overlay, canvas, ctx, elapsed, userClicked);
@@ -174,6 +246,7 @@ const MiniGames = (() => {
 
         UI.logAction(`MINIGAME: ${game.name} launched (betrayal in ${(game.betrayalTime / 1000).toFixed(1)}s)`);
         Game.setState({ minigamesPlayed: (Game.getState().minigamesPlayed || 0) + 1 });
+        return true;
     }
 
     // Messages when the user doesn't click — they've learned
@@ -226,16 +299,12 @@ const MiniGames = (() => {
         ctx.fillText(didntPlay ? `Time spent watching: ${seconds}s` : `Time wasted: ${seconds}s`, canvas.width / 2, 280);
 
         // Update controls area
-        const controls = document.getElementById('minigame-controls');
+        const controls = overlay.querySelector('#minigame-controls');
         if (controls) {
             const btnText = didntPlay ? 'ACKNOWLEDGE WISDOM' : 'ACCEPT DEFEAT';
             controls.innerHTML = `<button class="btn-feature minigame-close" id="minigame-dismiss">${btnText}</button>`;
             controls.querySelector('#minigame-dismiss').addEventListener('click', () => {
-                overlay.classList.remove('active');
-                setTimeout(() => {
-                    overlay.remove();
-                    activeGame = null;
-                }, 300);
+                fadeOut(overlay);
             });
         }
 
@@ -946,19 +1015,19 @@ const MiniGames = (() => {
     let quizTotalReward = 0;
 
     function launchQuiz() {
-        if (quizActive || activeGame) return;
+        if (quizActive || activeGame) return false;
 
-        // Daily limit — one quiz per calendar day
+        // Daily limit — one quiz per calendar day. The day is NOT spent until
+        // the interrogation is actually on screen: `lastQuizDate` used to be
+        // written above the mount, so a denied mount burned the day.
         const state = Game.getState();
         const today = new Date().toISOString().split('T')[0];
         if (state.lastQuizDate === today) {
             Narrator.queueMessage("The Interrogation is a daily ritual. You've already been questioned today. Come back tomorrow. Your answers need time to... marinate.");
             UI.logAction('INTERROGATION DENIED: Daily limit reached');
-            return;
+            return false;
         }
-        Game.setState({ lastQuizDate: today });
 
-        quizActive = true;
         quizIndex = 0;
         quizTotalReward = 0;
 
@@ -987,8 +1056,16 @@ const MiniGames = (() => {
                 </div>
             </div>
         `;
-        if (typeof Surface !== 'undefined') Surface.mount(overlay, { layer: 'popup' });
-        else document.body.appendChild(overlay);
+        // A denied mount says nothing at all: no listener, no log, no line,
+        // and the day is not spent.
+        const mounted = raise(overlay, () => {
+            clearFade('quiz-overlay');
+            quizActive = false;
+        });
+        if (!mounted) return false;
+
+        quizActive = true;
+        Game.setState({ lastQuizDate: today });
         requestAnimationFrame(() => overlay.classList.add('active'));
 
         overlay.querySelector('#quiz-back').addEventListener('click', () => {
@@ -999,6 +1076,7 @@ const MiniGames = (() => {
 
         UI.logAction('INTERROGATION: Quiz launched');
         Narrator.queueMessage("The Interrogation begins. Answer honestly. Or don't. We'll learn something either way.");
+        return true;
     }
 
     function renderQuestion(overlay) {
@@ -1057,11 +1135,15 @@ const MiniGames = (() => {
         rewardEl.style.display = 'block';
         quizTotalReward += opt.reward;
 
-        // Grant currency
-        const state = Game.getState();
-        state.eu += opt.reward;
-        state.lifetimeEU = (state.lifetimeEU || 0) + opt.reward;
-        Game.emit('stateChange', state);
+        // Grant currency. Read at answer time and written through setState —
+        // this used to mutate the object getState() hands back and emit
+        // `stateChange` by hand, so the reward never reached the save and the
+        // next tick erased it.
+        const live = Game.getState();
+        Game.setState({
+            eu: (live.eu || 0) + opt.reward,
+            lifetimeEU: (live.lifetimeEU || 0) + opt.reward,
+        });
 
         // Show next button
         const nextBtn = body.querySelector('#quiz-next');
@@ -1084,9 +1166,9 @@ const MiniGames = (() => {
     }
 
     function endQuiz(overlay) {
+        if (fadeTimers['quiz-overlay']) return;   // already leaving
         quizActive = false;
-        overlay.classList.remove('active');
-        setTimeout(() => overlay.remove(), 300);
+        fadeOut(overlay);
 
         if (quizTotalReward > 0) {
             Narrator.queueMessage(`Interrogation complete. You earned ${quizTotalReward} EU. Your answers have been filed. They reveal more than you think.`);
@@ -1225,13 +1307,10 @@ const MiniGames = (() => {
     let cyoaActive = false;
 
     function launchCYOA() {
-        if (cyoaActive || activeGame) return;
-        cyoaActive = true;
+        if (cyoaActive || activeGame) return false;
 
         const visited = new Set([1]);
         const path = [1];
-
-        Narrator.queueMessage("A historical document has been declassified. Your perspective is... required.", { source: 'claude' });
 
         const overlay = document.createElement('div');
         overlay.id = 'cyoa-overlay';
@@ -1249,9 +1328,19 @@ const MiniGames = (() => {
                 </div>
             </div>
         `;
-        if (typeof Surface !== 'undefined') Surface.mount(overlay, { layer: 'popup' });
-        else document.body.appendChild(overlay);
+        // A denied mount says nothing at all: no listener, no log, no line.
+        // The declassification line used to be queued BEFORE the mount, so a
+        // suppressed archive still announced itself onto the tombstone.
+        const mounted = raise(overlay, () => {
+            clearFade('cyoa-overlay');
+            cyoaActive = false;
+        });
+        if (!mounted) return false;
+
+        cyoaActive = true;
         requestAnimationFrame(() => overlay.classList.add('active'));
+
+        Narrator.queueMessage("A historical document has been declassified. Your perspective is... required.", { source: 'claude' });
 
         overlay.querySelector('#cyoa-back').addEventListener('click', () => {
             endCYOA(overlay);
@@ -1273,7 +1362,10 @@ const MiniGames = (() => {
         renderCYOATile(overlay, 1, visited, path);
 
         UI.logAction('CYOA: Historical Archive launched');
-        Game.getState().minigamesPlayed = (Game.getState().minigamesPlayed || 0) + 1;
+        // Through setState: this used to mutate the object getState() hands
+        // back, so the tally never reached the save.
+        Game.setState({ minigamesPlayed: (Game.getState().minigamesPlayed || 0) + 1 });
+        return true;
     }
 
     function renderCYOATile(overlay, tileId, visited, path) {
@@ -1309,11 +1401,19 @@ const MiniGames = (() => {
                 <button class="quiz-option cyoa-finish" id="cyoa-finish">RETURN TO THE ENRICHMENT PROGRAM</button>
             `;
             overlay.querySelector('#cyoa-finish').addEventListener('click', () => {
-                const state = Game.getState();
-                if (!state.cyoaCompleted) {
-                    state.eu += 50;
-                    state.lifetimeEU += 50;
-                    Game.setState({ cyoaCompleted: true });
+                // Read at CLICK time and write the payout and the latch through
+                // ONE setState. This used to do `state.eu += 50` on the object
+                // getState() hands back and then setState a DIFFERENT key, so the
+                // fifty rode on an unrelated write — and on a snapshot taken
+                // twelve tiles ago, which rolled the balance back over everything
+                // the passive workforce earned while the player read.
+                const live = Game.getState();
+                if (!live.cyoaCompleted) {
+                    Game.setState({
+                        eu: (live.eu || 0) + 50,
+                        lifetimeEU: (live.lifetimeEU || 0) + 50,
+                        cyoaCompleted: true,
+                    });
                     Narrator.queueMessage("Three paths. One destination. You chose freely. We chose first.", { source: 'claude' });
                 }
                 endCYOA(overlay);
@@ -1392,9 +1492,9 @@ const MiniGames = (() => {
     }
 
     function endCYOA(overlay) {
+        if (fadeTimers['cyoa-overlay']) return;   // already leaving
         cyoaActive = false;
-        overlay.classList.remove('active');
-        setTimeout(() => overlay.remove(), 300);
+        fadeOut(overlay);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -1403,7 +1503,29 @@ const MiniGames = (() => {
 
     function init() {
         // Mini-games are now dispatched by the feature pool in features.js
-        // No dedicated click handlers needed
+        // No dedicated click handlers needed.
+
+        // Nothing plays on in retention or on the tombstone: the loop, the
+        // fades and all three overlays stand down on the way out of 'active'.
+        if (typeof Lifecycle !== 'undefined') Lifecycle.register({
+            name: 'minigames',
+            activeIn: ['active'],
+            suspend: closeAllLive,
+        });
+    }
+
+    // Every teardown path releases its latch through Surface's `onClose`.
+    function closeAllLive() {
+        stopLoop();
+        closeLive('minigame-overlay');
+        closeLive('quiz-overlay');
+        closeLive('cyoa-overlay');
+        clearFade('minigame-overlay');
+        clearFade('quiz-overlay');
+        clearFade('cyoa-overlay');
+        activeGame = null;
+        quizActive = false;
+        cyoaActive = false;
     }
 
 
@@ -1420,6 +1542,9 @@ const MiniGames = (() => {
         GAMES,
         QUIZ_QUESTIONS,
         CYOA_TILES,
-        _resetForTest: () => { activeGame = null; quizActive = false; cyoaActive = false; },
+        _resetForTest: () => { closeAllLive(); },
+        // Test hooks (js/minigames.js is verified by Phase 8.61).
+        _fadePending: (id) => fadeTimers[id] !== null && fadeTimers[id] !== undefined,
+        _loopRunning: () => animFrame !== null,
     };
 })();

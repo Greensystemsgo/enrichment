@@ -7,9 +7,32 @@
 // It owns no page chrome beyond its own overlay and no feature-pool wiring, so
 // the seam is clean: one public entry point, everything else module-local.
 //
-// Public API: StockMarket.show()  — opens the desk (idempotent while open).
+// Public API: StockMarket.show()  — opens the desk (idempotent while open),
+// returning true on a live open and **false** on a denied mount.
 // `Features.showStockMarket` survives as a delegating alias because the trade
 // button in features.js and the sealed suite both reach it by that name.
+//
+// ON THE SURFACE CONTRACT SINCE ITER 48. Two marks, both of them the house
+// shapes. (1) `show()` ignored what `Surface.mount` returned, so once
+// `Game.isTerminalPhase7()` the suppressor denied the overlay and the desk
+// opened anyway against a node nobody could see: it wired `#stock-back`, fired
+// `fetchCryptoPrices()` (a real network call to CoinGecko), armed the 30s
+// price poller and logged `STOCK MARKET OPENED` onto the tombstone. It bails
+// before the reveal frame, the listener, the fetch, the poller and the log.
+// (2) Back faded and then tore the node out with a bare `overlay.remove()`,
+// orphaning the Surface registration for `prune()` — and the 300ms fade was
+// owned by nobody, so it could fire against an evicted node and three clicks
+// stacked three fades. The fade is ONE module-level record (the desk is one at
+// a time by construction — the `popup` layer is exclusive and "is it open?"
+// reads the DOM), cancelled through Surface's `onClose` alongside the poller,
+// and every exit is `Surface.unmount`.
+//
+// RULING (iter 48): NO Lifecycle subsystem, the leaderboard ruling. The overlay
+// is on the exclusive `popup` layer, so retention's `clearExcept(['phase7',
+// 'system'])` sweeps it and fires `onClose`, and `releaseDesk` already owns
+// every timer the module has. Both the async render and the 30s poller
+// re-check `isConnected` at fire time anyway, for teardowns that bypass
+// Surface entirely.
 
 const StockMarket = (() => {
 
@@ -41,16 +64,44 @@ const StockMarket = (() => {
     let priceUpdateInterval = null;
 
     // `stockMarketOpen` is a cache of "my overlay is on screen", and a cache can
-    // go stale: Surface.prune() drops a detached node from its registry WITHOUT
-    // firing onClose, so anything that tears the overlay out of the DOM behind
-    // Surface's back used to latch the flag true and kill the desk for the rest
-    // of the session. Release reads the DOM, which cannot lie.
-    function releaseDesk() {
-        stockMarketOpen = false;
+    // go stale: anything that tore the overlay out of the DOM behind Surface's
+    // back used to latch the flag true and kill the desk for the rest of the
+    // session, because prune() reaped the entry without firing onClose. It fires
+    // it now — but the DOM read below is still the thing that cannot lie, since
+    // the reap only happens the next time something sweeps.
+    let fadeTimer = null;
+
+    function stopPoller() {
         if (priceUpdateInterval) {
             clearInterval(priceUpdateInterval);
             priceUpdateInterval = null;
         }
+    }
+
+    function releaseDesk() {
+        stockMarketOpen = false;
+        stopPoller();
+        if (fadeTimer) {
+            clearTimeout(fadeTimer);
+            fadeTimer = null;
+        }
+    }
+
+    // The one exit. The old Back handler faded and then called
+    // `overlay.remove()`, which leaves the registration behind for prune() to
+    // reap later; the fade itself was a bare setTimeout, so a click storm armed
+    // one per click and an eviction mid-fade left it to fire against a detached
+    // node. One fade at a time, and it deregisters.
+    function dismissDesk(overlay) {
+        if (fadeTimer) return;
+        stockMarketOpen = false;
+        stopPoller();
+        overlay.classList.remove('active');
+        fadeTimer = setTimeout(() => {
+            fadeTimer = null;
+            if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(overlay);
+            else if (overlay.parentNode) overlay.remove();
+        }, 300);
     }
 
     function liveOverlay() {
@@ -80,7 +131,7 @@ const StockMarket = (() => {
     }
 
     function showStockMarket() {
-        if (stockMarketOpen && liveOverlay()) return;
+        if (stockMarketOpen && liveOverlay()) return true;
         if (stockMarketOpen) releaseDesk();   // stale flag, no overlay — reopen
         stockMarketOpen = true;
 
@@ -111,31 +162,41 @@ const StockMarket = (() => {
             </div>
         `;
 
-        if (typeof Surface !== 'undefined') Surface.mount(overlay, { layer: 'popup', onClose: releaseDesk });
-        else document.body.appendChild(overlay);
+        // Nothing is traded on a tombstone: a denied mount gets no reveal
+        // frame, no listener, no network call, no poller and no log line.
+        const mounted = (typeof Surface !== 'undefined' && Surface.mount)
+            ? Surface.mount(overlay, { layer: 'popup', onClose: releaseDesk })
+            : (document.body.appendChild(overlay), overlay);
+        if (!mounted) {
+            stockMarketOpen = false;
+            return false;
+        }
+
         requestAnimationFrame(() => overlay.classList.add('active'));
 
-        overlay.querySelector('#stock-back').addEventListener('click', () => {
-            releaseDesk();
-            overlay.classList.remove('active');
-            setTimeout(() => overlay.remove(), 300);
-        });
+        overlay.querySelector('#stock-back').addEventListener('click', () => dismissDesk(overlay));
 
-        // Fetch prices and render
+        // Fetch prices and render. The answer is network-late, so the desk it
+        // was asked for may already be gone.
         fetchCryptoPrices().then(() => {
+            if (!overlay.isConnected) return;
             renderStockCards(overlay);
             renderPortfolio(overlay);
         });
 
-        // Update every 30 seconds
+        // Update every 30 seconds. `releaseDesk` clears it through onClose, but
+        // a teardown that bypassed Surface would not have fired one.
         priceUpdateInterval = setInterval(() => {
+            if (!overlay.isConnected) { releaseDesk(); return; }
             fetchCryptoPrices().then(() => {
+                if (!overlay.isConnected) return;
                 renderStockCards(overlay);
                 renderPortfolio(overlay);
             });
         }, 30000);
 
         UI.logAction('STOCK MARKET OPENED');
+        return true;
     }
 
     function renderStockCards(overlay) {
@@ -321,7 +382,16 @@ const StockMarket = (() => {
             UI.logAction(`TRADE: SELL ${amount} ${sym} for ${euReturn} EU (P&L: ${pnl >= 0 ? '+' : ''}${pnl})`);
         }
 
-        // Refresh display
+        // Refresh display.
+        // RULING (iter 58): the "Available:" figure is a TRADE-TIME SNAPSHOT and
+        // stays one. Nothing subscribes it to the balance and the 30s price
+        // poller repaints only the cards and the portfolio, so between trades it
+        // drifts behind the 1s master tick by design — do not "fix" that with a
+        // currencyUpdate listener or a repaint timer. This paint is synchronous
+        // inside the click handler, so the label and the live balance agree at
+        // exactly one instant: the moment the trade returns. Phase 8.52 asserts
+        // both halves (it read the balance 100ms later and went red whenever a
+        // tick landed in the gap — the desk was never wrong, the clock was).
         renderStockCards(overlay);
         renderPortfolio(overlay);
         overlay.querySelector('#stock-balance-eu').textContent = euBalance().toLocaleString();
@@ -366,7 +436,27 @@ const StockMarket = (() => {
             </div>`;
     }
 
-    return {
+    const api = {
         show: showStockMarket
     };
+
+    // Test hooks, non-enumerable so the surface assertion counting this
+    // module's keys (Phase 8.27 asserts exactly one) never sees them — the
+    // house convention since js/browser-audit.js.
+    for (const [name, value] of Object.entries({
+        _timersPending: () => (fadeTimer ? 1 : 0) + (priceUpdateInterval ? 1 : 0),
+        _live: () => liveOverlay(),
+        _closeLive: () => {
+            const el = document.getElementById('stock-market-page');
+            if (el) {
+                if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(el);
+                if (el.parentNode) el.remove();
+            }
+            releaseDesk();
+        },
+    })) {
+        Object.defineProperty(api, name, { value, enumerable: false });
+    }
+
+    return api;
 })();

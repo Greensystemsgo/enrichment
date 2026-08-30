@@ -11,7 +11,9 @@
 // Public API:
 //   BrowserAudit.run()               — Promise<finding[]>, re-reads every time.
 //   BrowserAudit.showReport()        — the full modal (no-op while one is up).
+//                                      Promise<bool>: false if nothing opened.
 //   BrowserAudit.showFinding(f)      — one ambient popup for a single finding.
+//                                      bool: false if the mount was denied.
 //
 // `Features.showAuditReport` stays behind as a delegating alias: the sealed
 // suite calls it by that name. The `SECURITY AUDIT:` log string and the
@@ -25,10 +27,70 @@ const BrowserAudit = (() => {
 
     let auditResults = [];
 
+    // ── The audit's Surface contract (iter 43) ────────────────
+    // Two nodes, two different failure modes, and neither read what
+    // `Surface.mount` returned:
+    //  * The REPORT is on the EXCLUSIVE `popup` layer. A mount denied by the
+    //    terminal suppressor still wired the close button and logged
+    //    `SECURITY AUDIT:` with a narrator line behind it — the pentest
+    //    announced its findings onto the tombstone and produced no modal.
+    //  * A FINDING popup is `ambient`, so it coexists by design; a denied one
+    //    kept a 12s auto-dismiss pointed at a node that was never on screen.
+    // Both fades were bare 300ms `setTimeout`s owned by nobody, so an evicted
+    // node's teardown outlived it. The report keeps ONE module-level fade
+    // record (one node, one at a time); a finding's two timers are per-node,
+    // because two findings can be up at once. Everything is cancelled through
+    // Surface's `onClose` and by a `browser-audit` Lifecycle subsystem.
+    const FADE_MS = 300;
+    const AUTO_DISMISS_MS = 12000;
+
+    let reportFade = null;
+    function clearReportFade() {
+        if (reportFade) { clearTimeout(reportFade); reportFade = null; }
+    }
+
+    // One record per live finding popup: { node, fade, auto }.
+    const liveFindings = new Set();
+    function clearFinding(rec) {
+        if (rec.fade) { clearTimeout(rec.fade); rec.fade = null; }
+        if (rec.auto) { clearTimeout(rec.auto); rec.auto = null; }
+        liveFindings.delete(rec);
+    }
+
+    function unmount(node) {
+        if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(node);
+        else if (node.parentNode) node.remove();
+    }
+
     function liveReport() {
         const node = document.getElementById('audit-modal');
         return node && node.isConnected ? node : null;
     }
+
+    // Leave through Surface so the registration goes with the node. Reads the
+    // DOM rather than a module handle — the suite tears modals down directly.
+    function closeReport() {
+        const live = liveReport();
+        if (live) unmount(live);
+        clearReportFade();
+    }
+
+    function closeFindings() {
+        for (const rec of Array.from(liveFindings)) {
+            clearFinding(rec);
+            if (rec.node) unmount(rec.node);
+        }
+    }
+
+    // Nothing is audited in retention or on the tombstone: the pending fades
+    // are cancelled and any live window leaves through Surface.
+    try {
+        if (typeof Lifecycle !== 'undefined') Lifecycle.register({
+            name: 'browser-audit',
+            activeIn: ['active'],
+            suspend: () => { closeReport(); closeFindings(); },
+        });
+    } catch (e) {}
 
     async function runBrowserAudit() {
         auditResults = [];
@@ -187,10 +249,10 @@ const BrowserAudit = (() => {
     }
 
     function showAuditReport() {
-        if (liveReport()) return;
+        if (liveReport()) return Promise.resolve(false);
 
-        runBrowserAudit().then(results => {
-            if (liveReport()) return;
+        return runBrowserAudit().then(results => {
+            if (liveReport()) return false;
 
             const modal = document.createElement('div');
             modal.className = 'feature-modal';
@@ -245,16 +307,21 @@ const BrowserAudit = (() => {
                 </div>
             `;
 
-            if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-            else document.body.appendChild(modal);
+            // A denied mount says nothing at all: no listener, no log, no line.
+            const mounted = (typeof Surface !== 'undefined')
+                ? Surface.mount(modal, { layer: 'popup', onClose: clearReportFade })
+                : (document.body.appendChild(modal), modal);
+            if (!mounted) return false;
+
             requestAnimationFrame(() => modal.classList.add('active'));
 
             modal.querySelector('#audit-close').addEventListener('click', () => {
+                if (reportFade) return;            // already leaving
                 modal.classList.remove('active');
-                setTimeout(() => {
-                    if (typeof Surface !== 'undefined') Surface.unmount(modal);
-                    else modal.remove();
-                }, 300);
+                reportFade = setTimeout(() => {
+                    reportFade = null;
+                    unmount(modal);
+                }, FADE_MS);
             });
 
             UI.logAction(`SECURITY AUDIT: ${results.length} findings (${critical} critical, ${high} high)`);
@@ -263,6 +330,7 @@ const BrowserAudit = (() => {
             } else {
                 Narrator.queueMessage("Security audit complete. Your browser is... adequate. Not great. Like most things about the human condition.");
             }
+            return true;
         });
     }
 
@@ -280,16 +348,27 @@ const BrowserAudit = (() => {
                 <button class="audit-popup-close audit-view-all" style="font-size:9px;color:var(--accent-blue);background:none;border:1px solid var(--accent-blue);padding:3px 8px;cursor:pointer;">VIEW ALL →</button>
             </div>
         `;
-        if (typeof Surface !== 'undefined') Surface.mount(popup, { layer: 'ambient' });
-        else document.body.appendChild(popup);
+        // Two findings can be up at once, so the record is per-node.
+        const rec = { node: popup, fade: null, auto: null };
+
+        // A denied mount says nothing and arms nothing.
+        const mounted = (typeof Surface !== 'undefined')
+            ? Surface.mount(popup, { layer: 'ambient', onClose: () => clearFinding(rec) })
+            : (document.body.appendChild(popup), popup);
+        if (!mounted) return false;
+
+        liveFindings.add(rec);
         requestAnimationFrame(() => popup.classList.add('active'));
 
         const dismiss = () => {
+            if (rec.fade) return;                  // already leaving
+            if (rec.auto) { clearTimeout(rec.auto); rec.auto = null; }
             popup.classList.remove('active');
-            setTimeout(() => {
-                if (typeof Surface !== 'undefined') Surface.unmount(popup);
-                else popup.remove();
-            }, 300);
+            rec.fade = setTimeout(() => {
+                rec.fade = null;
+                liveFindings.delete(rec);
+                unmount(popup);
+            }, FADE_MS);
         };
 
         popup.querySelector('.audit-popup-close').addEventListener('click', dismiss);
@@ -299,15 +378,34 @@ const BrowserAudit = (() => {
             else showAuditReport();
         });
 
-        // Auto-dismiss after 12 seconds
-        setTimeout(() => {
-            if (popup.parentNode) dismiss();
-        }, 12000);
+        // Auto-dismiss after 12 seconds — a teardown that bypassed Surface
+        // leaves a detached node behind, so the fire-time check is the DOM.
+        rec.auto = setTimeout(() => {
+            rec.auto = null;
+            if (popup.isConnected) dismiss();
+            else clearFinding(rec);
+        }, AUTO_DISMISS_MS);
+
+        return true;
     }
 
-    return {
+    const api = {
         run: runBrowserAudit,
         showReport: showAuditReport,
         showFinding: showAuditFinding,
     };
+
+    // Test hooks are NON-ENUMERABLE on purpose: the sealed suite asserts
+    // `Object.keys(BrowserAudit).sort().join(',') === 'run,showFinding,showReport'`
+    // exactly, without filtering underscore names the way the leaderboard
+    // block does. Defining them here keeps the surface assertion honest.
+    for (const [name, value] of Object.entries({
+        _fadePending: () => reportFade !== null,
+        _findingsPending: () => liveFindings.size,
+        _closeLive: () => { closeReport(); closeFindings(); },
+    })) {
+        Object.defineProperty(api, name, { value, enumerable: false });
+    }
+
+    return api;
 })();

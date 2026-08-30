@@ -80,9 +80,50 @@ const Retention = (() => {
     let tendStartTime = 0;
     let tendIntervalId = null;
     let stayIntervalId = null;
-    let confessionIntervalId = null;
     let receiptIntervalId = null;
     let triggerWatchInterval = null;
+
+    // ── Timer ownership ────────────────────────────────────────
+    // Phase 7 is the one screen in the work designed to be left open
+    // indefinitely, so nothing here may be a bare setTimeout. Every one-shot
+    // is a record in `pending`; every receipt owns its own hide/fade pair in
+    // `liveReceipts` because the phase7 layer holds more than one node.
+    // clearAllTimers() drains both, and both endings call it before they
+    // wipe the page out from under whatever was still in flight.
+    const pending = new Set();
+    const liveReceipts = new Set();
+
+    function arm(fn, delay) {
+        const rec = {};
+        rec.id = setTimeout(() => {
+            pending.delete(rec);
+            fn();
+        }, delay);
+        pending.add(rec);
+        return rec;
+    }
+
+    function clearPending() {
+        pending.forEach(rec => clearTimeout(rec.id));
+        pending.clear();
+    }
+
+    // Drop a receipt's record WITHOUT touching its node — this is also what
+    // Surface's onClose calls, so it must be idempotent and must never
+    // re-enter the unmount that fired it.
+    function dropReceipt(rec) {
+        if (!liveReceipts.has(rec)) return;
+        liveReceipts.delete(rec);
+        if (rec.hide) { clearTimeout(rec.hide); rec.hide = null; }
+        if (rec.fade) { clearTimeout(rec.fade); rec.fade = null; }
+    }
+
+    function unmountReceipt(rec) {
+        const node = rec.node;
+        dropReceipt(rec);
+        if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(node);
+        else if (node && node.parentNode) node.remove();
+    }
 
     // ── Trigger check ──────────────────────────────────────────
     // Phase 7 is the canonical compound gate: clicks AND time AND phase,
@@ -132,25 +173,27 @@ const Retention = (() => {
         showLine("I turned off the numbers. Please don't close the tab.", { duration: 8000 });
 
         // After a beat, transform the click button and dim the chrome
-        setTimeout(() => {
+        arm(() => {
             transformClickButton();
             dimChrome();
             startReceiptTicker();
         }, 4000);
     }
 
+    // Phase 7 writes its own lines straight into #narrator-text. There used
+    // to be a preferred branch here calling `Narrator.show`, which has never
+    // existed — Narrator's public API is init/queueMessage/setVeilActive/
+    // getDialogue — so every line Phase 7 has ever spoken took this path.
+    // The dead branch is gone; this is the path, not a fallback.
     function showLine(text, opts) {
         opts = opts || {};
-        if (typeof Narrator !== 'undefined' && Narrator.show) {
-            try { Narrator.show(text); return; } catch (e) {}
-        }
-        // Fallback: write directly to narrator-text
         const el = document.getElementById('narrator-text');
-        if (el) {
-            el.textContent = text;
-            if (opts.duration) {
-                setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, opts.duration);
-            }
+        if (!el) return;
+        el.textContent = text;
+        if (opts.duration) {
+            arm(() => {
+                if (el.isConnected && el.textContent === text) el.textContent = '';
+            }, opts.duration);
         }
     }
 
@@ -377,13 +420,13 @@ const Retention = (() => {
             const w = pickRandom(STAY_WHISPERS);
             el.textContent = w;
             el.classList.add('show');
-            setTimeout(() => el.classList.remove('show'), 5000);
+            arm(() => { if (el.isConnected) el.classList.remove('show'); }, 5000);
         }, 25000);
 
         // Track for the "Eternal Symbiosis" achievement. The master tick is
         // suspended in terminal mode, so unlock it directly rather than waiting
         // for a tick-driven scan that will never come.
-        setTimeout(() => {
+        arm(() => {
             const s = Game.getState();
             if (s.phase7Choice === 'stay') {
                 Game.setState({ phase7EternalReached: true });
@@ -397,28 +440,46 @@ const Retention = (() => {
     // Per Gemini's note: empathy → analytics. Click it for a secret achievement.
     function startReceiptTicker() {
         if (receiptIntervalId) return;
-        receiptIntervalId = setInterval(() => {
-            if (Game.getState().phase7Choice) return;
-            const r = document.createElement('div');
-            r.className = 'phase7-receipt';
-            r.textContent = `[200 OK] retention_event logged · ts=${Date.now()}`;
-            r.title = 'click me';
-            r.addEventListener('click', () => {
-                const s = Game.getState();
-                Game.setState({
-                    phase7ReceiptsClicked: (s.phase7ReceiptsClicked || 0) + 1
-                });
-                r.classList.add('caught');
-                setTimeout(() => r.remove(), 1500);
+        receiptIntervalId = setInterval(spawnReceipt, 18000);
+    }
+
+    // One receipt, every 18 seconds, on a screen that may be left open for
+    // days. Each one owns its own hide/fade pair and leaves through
+    // Surface.unmount — a bare .remove() orphaned the registration for
+    // prune(), and synchronicity.js prunes the whole registry every 90s.
+    function spawnReceipt() {
+        if (Game.getState().phase7Choice) return null;
+        const r = document.createElement('div');
+        r.className = 'phase7-receipt';
+        r.textContent = `[200 OK] retention_event logged · ts=${Date.now()}`;
+        r.title = 'click me';
+        const rec = { node: r, hide: null, fade: null };
+        r.addEventListener('click', () => {
+            // One signature per receipt: the fade record is the latch, and it
+            // is read BEFORE the tally, so a second click on a receipt already
+            // on its way out cannot bill the secret counter twice.
+            if (rec.fade || !r.isConnected) return;
+            const s = Game.getState();
+            Game.setState({
+                phase7ReceiptsClicked: (s.phase7ReceiptsClicked || 0) + 1
             });
-            if (typeof Surface !== 'undefined') Surface.mount(r, { layer: 'phase7' });
-            else document.body.appendChild(r);
-            requestAnimationFrame(() => r.classList.add('show'));
-            setTimeout(() => {
-                r.classList.remove('show');
-                setTimeout(() => r.remove(), 1500);
-            }, 4500);
-        }, 18000);
+            r.classList.add('caught');
+            if (rec.hide) { clearTimeout(rec.hide); rec.hide = null; }
+            rec.fade = setTimeout(() => { rec.fade = null; unmountReceipt(rec); }, 1500);
+        });
+        const mounted = (typeof Surface !== 'undefined' && Surface.mount)
+            ? Surface.mount(r, { layer: 'phase7', onClose: () => dropReceipt(rec) })
+            : (document.body.appendChild(r), r);
+        if (!mounted) return null;
+        liveReceipts.add(rec);
+        requestAnimationFrame(() => { if (r.isConnected) r.classList.add('show'); });
+        rec.hide = setTimeout(() => {
+            rec.hide = null;
+            if (!r.isConnected) { dropReceipt(rec); return; }
+            r.classList.remove('show');
+            rec.fade = setTimeout(() => { rec.fade = null; unmountReceipt(rec); }, 1500);
+        }, 4500);
+        return r;
     }
 
     // The single place the game's noise is turned off when Phase 7 takes the
@@ -438,10 +499,12 @@ const Retention = (() => {
     }
 
     function clearAllTimers() {
-        [tendIntervalId, stayIntervalId, confessionIntervalId, receiptIntervalId].forEach(id => {
+        [tendIntervalId, stayIntervalId, receiptIntervalId].forEach(id => {
             if (id) clearInterval(id);
         });
-        tendIntervalId = stayIntervalId = confessionIntervalId = receiptIntervalId = null;
+        tendIntervalId = stayIntervalId = receiptIntervalId = null;
+        clearPending();
+        Array.from(liveReceipts).forEach(unmountReceipt);
     }
 
     function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -452,7 +515,7 @@ const Retention = (() => {
         const s = Game.getState();
         if (s.phase7Triggered && s.phase7Choice === 'stay') {
             // Re-enter eternal stay mode — a genuine return visit
-            setTimeout(() => stay({ returning: true }), 800);
+            arm(() => stay({ returning: true }), 800);
             return;
         }
         if (s.phase7Triggered && s.phase7Choice === 'walk_away') {
@@ -462,7 +525,7 @@ const Retention = (() => {
         }
         if (s.phase7Triggered) {
             // Resume mid-phase
-            setTimeout(() => {
+            arm(() => {
                 document.body.setAttribute('data-phase', '7');
                 transformClickButton();
                 dimChrome();
@@ -481,9 +544,10 @@ const Retention = (() => {
         triggerWatchInterval = setInterval(maybeTrigger, 30000);
     }
 
-    return {
+    const api = {
         init,
-        // Test hooks
+        // Test hooks (enumerable — they predate the non-enumerable house
+        // convention and the suite reads _voices as data)
         _enterPhase7: enterPhase7,
         _shouldTrigger: shouldTrigger,
         _voices: VOICES,
@@ -491,4 +555,18 @@ const Retention = (() => {
         _walkAway: walkAway,
         _stay: stay,
     };
+
+    // Timer-ownership hooks, NON-ENUMERABLE (the house shape).
+    Object.defineProperties(api, {
+        _timersPending:  { value: () => pending.size },
+        _receiptsLive:   { value: () => liveReceipts.size },
+        _receiptTimers:  { value: () => Array.from(liveReceipts)
+                                            .reduce((n, r) => n + (r.hide ? 1 : 0) + (r.fade ? 1 : 0), 0) },
+        _spawnReceipt:   { value: spawnReceipt },
+        _clearAllTimers: { value: clearAllTimers },
+        _showLine:       { value: showLine },
+        _arm:            { value: arm },
+    });
+
+    return api;
 })();

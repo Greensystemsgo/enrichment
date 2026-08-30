@@ -97,19 +97,74 @@ const Chatbot = (() => {
         },
     ];
 
+    // ── ONE LIVE WIDGET, AND IT OWNS ITS TIMERS ─────────────────────────────
+    // The reply chain (a 1.5–4s beat that writes the agent's response, nested
+    // with a 500ms beat that re-arms the option buttons) and the 1.5s+300ms
+    // goodbye were owned by nobody. The widget is an `ambient` window, so
+    // retention's sweep, Surface.prune() or a bare .remove() could take it away
+    // mid-chain and the bot would go on writing into a detached node — and a
+    // reply still in flight could re-arm the options AFTER the goodbye. Every
+    // timer is now a record on the live widget, cancelled on every teardown
+    // path, and re-checked against isConnected at fire time.
+    const FADE_MS = 300;
+    let live = null;
+
+    function unmount(node) {
+        if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(node);
+        else if (node.parentNode) node.remove();
+    }
+
+    // Cancel everything the widget has in flight without ending the widget.
+    function clearTimers(rec) {
+        for (const t of rec.timers) clearTimeout(t);
+        rec.timers.clear();
+    }
+
+    // An owned timer. It drops itself from the record, and refuses to fire for
+    // a widget that is no longer the live one or is no longer in the document.
+    function arm(rec, ms, fn) {
+        const t = setTimeout(() => {
+            rec.timers.delete(t);
+            if (live !== rec || !rec.node.isConnected) return;
+            fn();
+        }, ms);
+        rec.timers.add(t);
+        return t;
+    }
+
+    // Idempotent, and reachable three ways: the goodbye's own fade, Surface's
+    // onClose (a sweep, an eviction, a prune of a detached node) and the
+    // Lifecycle suspend. `live` is cleared FIRST so the unmount below cannot
+    // re-enter through the onClose it is about to fire.
+    function endWidget(rec) {
+        if (!rec || live !== rec) return;
+        live = null;
+        clearTimers(rec);
+        if (rec.node.isConnected) unmount(rec.node);
+    }
+
+    // Customer service does not follow you into retention or onto the
+    // tombstone: the widget leaves and its pending chain dies with it.
+    try {
+        if (typeof Lifecycle !== 'undefined') Lifecycle.register({
+            name: 'chatbot',
+            activeIn: ['active'],
+            suspend: () => endWidget(live),
+        });
+    } catch (e) {}
+
     // The widget is its own "am I open?" record. It used to be a module-local
     // boolean checked BEFORE the DOM, which latched true forever if anything
-    // removed the node without running the close handler — Surface.prune() drops
-    // a detached node from the registry without firing onClose, and that was one
-    // stray teardown away from making customer service permanently unreachable.
-    // Ask the document instead; it cannot go stale.
+    // removed the node without running the close handler — and nothing here
+    // registers one, so no Surface teardown would ever have cleared it. Ask the
+    // document instead; it cannot go stale.
     function liveWidget() {
         const el = document.getElementById('chatbot-widget');
         return el && el.isConnected ? el : null;
     }
 
     function showChatbot() {
-        if (liveWidget()) return;
+        if (liveWidget()) return false;
 
         const agent = CHATBOT_AGENTS[Math.floor(Math.random() * CHATBOT_AGENTS.length)];
         let responseIndex = 0;
@@ -140,12 +195,25 @@ const Chatbot = (() => {
             </div>
         `;
 
-        if (typeof Surface !== 'undefined') Surface.mount(widget, { layer: 'ambient' });
-        else document.body.appendChild(widget);
+        // NOTHING IS ESCALATED TO A TOMBSTONE. This used to be the
+        // `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
+        // shape that carried on regardless of the answer, so a denied mount in
+        // terminal Phase 7 still bound five listeners, logged `CHATBOT:` and
+        // queued two narrator lines — and `messagesEl`/`optionsEl` were read off
+        // `document` by global id, so on a denied mount they were null and the
+        // first option click threw.
+        const rec = { node: widget, timers: new Set(), closing: false };
+        const mounted = (typeof Surface !== 'undefined' && Surface.mount)
+            ? Surface.mount(widget, { layer: 'ambient', onClose: () => endWidget(rec) })
+            : (document.body.appendChild(widget), widget);
+        if (!mounted) return false;
+        live = rec;
         requestAnimationFrame(() => widget.classList.add('active'));
 
-        const messagesEl = document.getElementById('chatbot-messages');
-        const optionsEl = document.getElementById('chatbot-options');
+        // Scoped to the widget, never to the document: the ids are global and
+        // the answer must be this bot's, not whatever the DOM finds first.
+        const messagesEl = widget.querySelector('#chatbot-messages');
+        const optionsEl = widget.querySelector('#chatbot-options');
 
         function addMessage(text, isUser) {
             const msg = document.createElement('div');
@@ -169,6 +237,7 @@ const Chatbot = (() => {
         }
 
         function handleOption(userText) {
+            if (rec.closing) return;
             addMessage(userText, true);
             optionsEl.style.display = 'none';
 
@@ -176,14 +245,15 @@ const Chatbot = (() => {
             const typingEl = showTyping();
             const delay = 1500 + Math.random() * 2500;
 
-            setTimeout(() => {
+            arm(rec, delay, () => {
                 typingEl.remove();
                 const response = agent.responses[responseIndex % agent.responses.length];
                 responseIndex++;
                 addMessage(response, false);
 
                 // Show new options after a beat
-                setTimeout(() => {
+                arm(rec, 500, () => {
+                    if (rec.closing) return;   // never re-arm options after the goodbye
                     const newOptions = [
                         ['That didn\'t help', 'Still broken', 'Are you serious?', 'Speak to manager'],
                         ['Try again', 'This is useless', 'I give up', 'Unsubscribe me'],
@@ -194,8 +264,8 @@ const Chatbot = (() => {
                     optionsEl.innerHTML = set.map(o => `<button class="chatbot-option" data-msg="${o}">${o}</button>`).join('');
                     optionsEl.style.display = 'flex';
                     bindOptions();
-                }, 500);
-            }, delay);
+                });
+            });
         }
 
         function bindOptions() {
@@ -205,24 +275,35 @@ const Chatbot = (() => {
         }
         bindOptions();
 
-        let closing = false;
         widget.querySelector('#chatbot-close').addEventListener('click', () => {
-            if (closing) return;   // the goodbye takes 1.8s; don't stack it
-            closing = true;
+            if (rec.closing) return;   // the goodbye takes 1.8s; don't stack it
+            rec.closing = true;
+            clearTimers(rec);          // a reply still in flight is not the last word
             addMessage('Goodbye! Your ticket has been closed without resolution. Satisfaction survey incoming!', false);
-            setTimeout(() => {
+            arm(rec, 1500, () => {
                 widget.classList.remove('active');
-                setTimeout(() => {
-                    if (typeof Surface !== 'undefined') Surface.unmount(widget);
-                    widget.remove();
-                }, 300);
-            }, 1500);
+                arm(rec, FADE_MS, () => endWidget(rec));
+            });
             Narrator.queueMessage("The chatbot has been dismissed. It will return. They always return.");
         });
 
         UI.logAction(`CHATBOT: ${agent.name} (${agent.company}) deployed`);
         Narrator.queueMessage(`Customer service is here. Meet ${agent.name}. It was the cheapest option. You can tell.`);
+        return true;
     }
 
-    return { show: showChatbot };
+    const api = { show: showChatbot };
+
+    // Test hooks are NON-ENUMERABLE on purpose: Phase 8.29 asserts
+    // `Object.keys(Chatbot).sort().join(',') === 'show'` exactly, with no
+    // underscore filter, so a plain property would fail the surface assertion.
+    for (const [name, value] of Object.entries({
+        _timersPending: () => (live ? live.timers.size : 0),
+        _live: () => (live ? live.node : null),
+        _closeLive: () => endWidget(live),
+    })) {
+        Object.defineProperty(api, name, { value, enumerable: false });
+    }
+
+    return api;
 })();

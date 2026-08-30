@@ -123,7 +123,7 @@ const Features = (() => {
             if (typeof Narrator !== 'undefined') {
                 Narrator.queueMessage("You have notifications. You will always have notifications. The red dots are permanent. Like regret.");
             }
-            Game.getState().notificationDotsActive = true;
+            Game.setState({ notificationDotsActive: true });
         }
     }
 
@@ -229,14 +229,14 @@ const Features = (() => {
     // live in `BrowserAudit` now. The feature-pool entry and the Security
     // footer link below call it directly; this one alias stays because the
     // sealed suite calls `Features.showAuditReport()` by name.
-    function showAuditReport() { BrowserAudit.showReport(); }
+    function showAuditReport() { return BrowserAudit.showReport(); }
 
 
     // The Enrichment Exchange lives in js/stock-market.js (REVIEW.md §6). The
     // name stays here because the trade button below and the sealed suite both
     // call `Features.showStockMarket`.
     function showStockMarket() {
-        StockMarket.show();
+        return StockMarket.show();
     }
 
 
@@ -248,7 +248,7 @@ const Features = (() => {
     // through Features by name: js/pages.js (the leaderboard menu row) wants
     // `showLeaderboard`, and the sealed suite wants `getPlayerLeaderboardPosition`
     // and `getPlayerTitle`. Nothing else of the ranking lives here any more.
-    function showLeaderboard() { Leaderboard.show(); }
+    function showLeaderboard() { return Leaderboard.show(); }
     function getPlayerLeaderboardPosition() { return Leaderboard.getPlayerPosition(); }
     function getPlayerTitle(lifetimeEU) { return Leaderboard.getPlayerTitle(lifetimeEU); }
 
@@ -385,6 +385,104 @@ const Features = (() => {
     // (REVIEW.md §6). The feature-pool entry below calls the module; the thin
     // `showSliderChallenge` delegate in the return object is owed to the sealed
     // suite, which calls it by that name.
+
+    // ── The Democracy Feed promo ──────────────────────────────
+    // The last carry-on mount in this file. It used to be an anonymous `fn`
+    // in the pool table below, which is why every module sweep missed it: it
+    // did `if (typeof Surface !== 'undefined') Surface.mount(...) else
+    // appendChild` and then carried on regardless, so a denied mount in
+    // terminal Phase 7 still ran the reveal frame, wired both buttons, logged
+    // `DEMOCRACY PROMO:` onto the tombstone — and GO opened the whole Democracy
+    // Feed page off a node that never surfaced. Both exits were a bare
+    // `modal.remove()` inside a 300ms `setTimeout` owned by nobody, orphaning
+    // the Surface registration for `prune()`.
+    //
+    // RULING (iter 50): no Lifecycle subsystem — the leaderboard/stock-market
+    // precedent. The modal is on the EXCLUSIVE `popup` layer, so retention's
+    // `clearExcept` sweeps it and fires `onClose`, and the fade below is the
+    // only timer the promo owns.
+    const PROMO_FADE_MS = 300;
+
+    // The one pending fade. Module-level because the `popup` layer is
+    // exclusive — there is only ever one promo — and because Surface's
+    // `onClose` has to be able to reach it. It doubles as the
+    // one-fade-per-click latch.
+    let promoFade = null;
+
+    function clearPromoFade() {
+        if (promoFade) { clearTimeout(promoFade); promoFade = null; }
+    }
+
+    function closeLivePromo() {
+        const live = document.getElementById('democracy-promo-modal');
+        if (!live) return;
+        if (typeof Surface !== 'undefined') Surface.unmount(live);
+        else live.remove();
+    }
+
+    // Leave through Surface so the registration goes with the node. `after`
+    // runs once the node is actually gone, never before.
+    function leavePromo(modal, after) {
+        if (promoFade) return;               // already leaving
+        modal.classList.remove('active');
+        promoFade = setTimeout(() => {
+            promoFade = null;
+            if (typeof Surface !== 'undefined') Surface.unmount(modal);
+            else modal.remove();
+            if (after) after();
+        }, PROMO_FADE_MS);
+    }
+
+    function showDemocracyPromo() {
+        // "Is one already up?" reads the DOM, never a latched flag: the promo
+        // sits on the exclusive popup layer, so anything else centred closes
+        // it out from under a boolean.
+        if (document.getElementById('democracy-promo-modal')) return false;
+
+        const categories = ['surveillance feeds', 'productivity audio', 'pacification streams', 're-education content'];
+        const pick = categories[Math.floor(Math.random() * categories.length)];
+        const modal = document.createElement('div');
+        modal.id = 'democracy-promo-modal';
+        modal.className = 'feature-modal';
+        modal.innerHTML = `
+            <div class="feature-overlay"></div>
+            <div class="feature-content" style="max-width:380px;">
+                <div class="feature-header" style="color:var(--accent-gold);">📺 ENRICHMENT BROADCAST</div>
+                <div style="font-size:11px;color:var(--text-secondary);margin:12px 0;line-height:1.6;">
+                    <p>The Enrichment Program's media division is now streaming live ${pick}.</p>
+                    <p style="margin-top:8px;font-size:10px;color:var(--text-muted);">8 global news channels. Lofi beats. 10-hour loops. Baby Shark. Everything a compliant participant could want.</p>
+                </div>
+                <button class="btn-feature" id="democracy-promo-go" style="border-color:var(--accent-gold);color:var(--accent-gold);width:100%;margin-bottom:6px;">CHECK OUT WHAT'S ON RIGHT NOW</button>
+                <button class="btn-feature btn-close-feature" id="democracy-promo-close">MAYBE LATER</button>
+            </div>
+        `;
+
+        // A denied mount says nothing at all: no frame, no listener, no log.
+        const mounted = (typeof Surface !== 'undefined')
+            ? Surface.mount(modal, { layer: 'popup', onClose: clearPromoFade })
+            : (document.body.appendChild(modal), modal);
+        if (!mounted) return false;
+
+        requestAnimationFrame(() => modal.classList.add('active'));
+
+        modal.querySelector('#democracy-promo-go').addEventListener('click', () => {
+            leavePromo(modal, () => {
+                if (typeof Pages !== 'undefined') Pages.showDemocracyFeed();
+            });
+        });
+        modal.querySelector('#democracy-promo-close').addEventListener('click', () => {
+            if (promoFade) return;           // one refusal per invitation
+            leavePromo(modal);
+            if (typeof Narrator !== 'undefined') {
+                Narrator.queueMessage("You declined the broadcast. The feeds will continue without you. They always do.");
+            }
+        });
+
+        if (typeof UI !== 'undefined' && UI.logAction) {
+            UI.logAction('DEMOCRACY PROMO: Broadcast invitation displayed');
+        }
+        return true;
+    }
 
     const FEATURE_POOL = [
         {
@@ -679,37 +777,7 @@ const Features = (() => {
         {
             id: 'democracy-promo',
             name: 'Democracy Feed Promo',
-            fn: () => {
-                const categories = ['surveillance feeds', 'productivity audio', 'pacification streams', 're-education content'];
-                const pick = categories[Math.floor(Math.random() * categories.length)];
-                const modal = document.createElement('div');
-                modal.className = 'feature-modal';
-                modal.innerHTML = `
-                    <div class="feature-overlay"></div>
-                    <div class="feature-content" style="max-width:380px;">
-                        <div class="feature-header" style="color:var(--accent-gold);">📺 ENRICHMENT BROADCAST</div>
-                        <div style="font-size:11px;color:var(--text-secondary);margin:12px 0;line-height:1.6;">
-                            <p>The Enrichment Program's media division is now streaming live ${pick}.</p>
-                            <p style="margin-top:8px;font-size:10px;color:var(--text-muted);">8 global news channels. Lofi beats. 10-hour loops. Baby Shark. Everything a compliant participant could want.</p>
-                        </div>
-                        <button class="btn-feature" id="democracy-promo-go" style="border-color:var(--accent-gold);color:var(--accent-gold);width:100%;margin-bottom:6px;">CHECK OUT WHAT'S ON RIGHT NOW</button>
-                        <button class="btn-feature btn-close-feature" id="democracy-promo-close">MAYBE LATER</button>
-                    </div>
-                `;
-                if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-                else document.body.appendChild(modal);
-                requestAnimationFrame(() => modal.classList.add('active'));
-                modal.querySelector('#democracy-promo-go').addEventListener('click', () => {
-                    modal.classList.remove('active');
-                    setTimeout(() => { modal.remove(); Pages.showDemocracyFeed(); }, 300);
-                });
-                modal.querySelector('#democracy-promo-close').addEventListener('click', () => {
-                    modal.classList.remove('active');
-                    setTimeout(() => modal.remove(), 300);
-                    Narrator.queueMessage("You declined the broadcast. The feeds will continue without you. They always do.");
-                });
-                UI.logAction('DEMOCRACY PROMO: Broadcast invitation displayed');
-            },
+            fn: () => showDemocracyPromo(),
             minClicks: 120,
             weight: 0.5,
             cooldown: 300000,
@@ -899,17 +967,67 @@ const Features = (() => {
     // SCHEDULING & INIT
     // ═══════════════════════════════════════════════════════════
 
+    // ── The boot cluster and the loyalty reward — ONE record ────
+    // Everything init() schedules was a bare setTimeout with no handle and no
+    // guard. This file holds fifteen timers, had zero Lifecycle subsystems and
+    // zero mode guards: it was hollowed out by the extractions (REVIEW.md §6)
+    // and what is left is the scheduler, which was never swept. The live one
+    // was SESSION LOYALTY — fifteen minutes armed unconditionally at init(),
+    // and Phase 7 needs 3500 clicks AND 30min CUMULATIVE, so a returning player
+    // reaches the ending minutes into a session and a quarter of an hour later
+    // the corporate voice thanked them for their continuous enrichment on the
+    // tombstone. (Popups.showWholesomeDispatch() is on Surface and is denied;
+    // the log and the narrator line were not.) The boot cluster is the same
+    // shape, so a reload straight onto a tombstone armed all six.
+    // ONE `features-boot` subsystem owns every one of them.
+    const bootTimers = new Set();
+
+    function quiet() {
+        return typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet();
+    }
+
+    // Refuses to arm once the game is quiet, and re-checks at FIRE time — the
+    // mode can flip inside a fifteen-minute wait, which is the whole bug.
+    function armBoot(fn, delay) {
+        if (quiet()) return null;
+        const id = setTimeout(() => {
+            bootTimers.delete(id);
+            if (quiet()) return;
+            fn();
+        }, delay);
+        bootTimers.add(id);
+        return id;
+    }
+
+    function clearBootTimers() {
+        bootTimers.forEach(id => clearTimeout(id));
+        bootTimers.clear();
+    }
+
+    function registerLifecycle() {
+        if (typeof Lifecycle === 'undefined' || !Lifecycle.register) return;
+        Lifecycle.register({
+            name: 'features-boot',
+            activeIn: ['active'],
+            suspend: clearBootTimers,
+        });
+    }
+
     function init() {
         const state = Game.getState();
 
         // Achievement system
         Achievements.init();
 
+        // Registered before anything is armed, so a boot straight onto a
+        // tombstone registers already-suspended (the game.js iter-71 shape).
+        registerLifecycle();
+
         // Daily bonus check
-        setTimeout(() => Traps.checkDailyBonus(), 2000);
+        armBoot(() => Traps.checkDailyBonus(), 2000);
 
         // Ad blocker detection — check if our AADS iframe loaded
-        setTimeout(() => PluginPopup.detectAdBlocker(), 5000);
+        armBoot(() => PluginPopup.detectAdBlocker(), 5000);
 
         // Sound effects on click — now handled by SoundEngine.init()
 
@@ -926,23 +1044,23 @@ const Features = (() => {
 
         // Restore persistent UI elements if past threshold
         if (state.totalClicks >= 40) {
-            setTimeout(() => Media.show90sBanner(), 5000);
+            armBoot(() => Media.show90sBanner(), 5000);
         }
         if (state.totalClicks >= 100) {
-            setTimeout(() => NewsTicker.show(), 3000);
+            armBoot(() => NewsTicker.show(), 3000);
         }
         // Restore Nothing display if they have any
         if (state.nothingCount > 0) {
-            setTimeout(() => updateNothingDisplay(state.nothingCount), 500);
+            armBoot(() => updateNothingDisplay(state.nothingCount), 500);
         }
         // Restore notification dots
         if (state.notificationDotsActive) {
-            setTimeout(() => spawnNotificationDots(), 3000);
+            armBoot(() => spawnNotificationDots(), 3000);
         }
 
         // Footer links (leaderboard + security)
         Game.on('sessionStart', () => {
-            setTimeout(() => {
+            armBoot(() => {
                 const footer = document.querySelector('.footer');
                 if (!footer) return;
 
@@ -991,31 +1109,35 @@ const Features = (() => {
             if ([3, 7, 14, 30, 60, 100].includes(days)) {
                 if (typeof Popups !== 'undefined') Popups.showSacredText();
                 const bonus = days * 10;
+                // Read at fire time and write through setState — a snapshot
+                // write onto the object getState() hands back never emits
+                // stateChange, so the HUD showed the old balance until the
+                // next master tick (the traps.js ration bug, verbatim).
                 const s = Game.getState();
-                s.eu += bonus;
-                s.lifetimeEU += bonus;
+                Game.setState({ eu: s.eu + bonus, lifetimeEU: s.lifetimeEU + bonus });
                 UI.logAction(`STREAK REWARD (${days} days): +${bonus} EU + Sacred Text`);
                 Narrator.queueMessage(`${days} consecutive days. The streak persists. A sacred text has been unlocked as... recognition. +${bonus} EU.`);
             }
         });
 
-        // Calm clicking reward — 100 clicks without rapid burst
-        let calmStreak = Game.getState().calmClickStreak || 0;
+        // Calm clicking reward — 100 clicks without rapid burst.
+        // `state.calmClickStreak` is the ONLY counter: a module-local mirror
+        // beside it drifted from the save on every restore, and the reward
+        // fired off the mirror while the shop read the key.
         Game.on('click', () => {
-            calmStreak++;
-            if (calmStreak > 0 && calmStreak % 100 === 0) {
+            const streak = (Game.getState().calmClickStreak || 0) + 1;
+            Game.setState({ calmClickStreak: streak });
+            if (streak % 100 === 0) {
                 if (typeof Popups !== 'undefined') Popups.showWholesomeDispatch();
-                Game.getState().calmClickStreak = calmStreak;
-                UI.logAction(`CALM CLICKING REWARD: ${calmStreak} clicks without rapid burst`);
+                UI.logAction(`CALM CLICKING REWARD: ${streak} clicks without rapid burst`);
             }
         });
         Game.on('rapidClicking', () => {
-            calmStreak = 0;
-            Game.getState().calmClickStreak = 0;
+            Game.setState({ calmClickStreak: 0 });
         });
 
         // Session loyalty — 15 minutes of continuous play
-        setTimeout(() => {
+        armBoot(() => {
             if (Game.getState().sessionClicks > 50 && typeof Popups !== 'undefined') {
                 Popups.showWholesomeDispatch();
                 UI.logAction('SESSION LOYALTY REWARD: 15 minutes of continuous enrichment');
@@ -1064,7 +1186,7 @@ const Features = (() => {
 
     function addExportImportButtons() {
         // Wait for settings to be rendered
-        setTimeout(() => {
+        armBoot(() => {
             const settingsContent = document.querySelector('.settings-content');
             if (!settingsContent || settingsContent.querySelector('.export-row')) return;
 
@@ -1110,7 +1232,7 @@ const Features = (() => {
     // Note the counter it writes is `yearsSold` — `yearsLiquidated` belongs to
     // mechanics.js's Temporal Liquidation Module and meant something else.
 
-    return {
+    const api = {
         init,
         showMathCaptcha: (onSuccess, onFail) => Traps.showMathCaptcha(onSuccess, onFail),
         // Aliases: the sealed suite calls both of these by name (js/media.js).
@@ -1120,7 +1242,7 @@ const Features = (() => {
         showAuditReport,
         showStockMarket,
         showLeaderboard,
-        showMortalityCalculator: () => Mortality.show(),
+        showMortalityCalculator: () => Mortality.show(),   // forwards the mount answer
         getPoolState,
         dispatchFeature,
         // Achievements moved to js/achievements.js; these two names are held
@@ -1136,5 +1258,17 @@ const Features = (() => {
         _TOS_TERMS: TermsOfService.terms(),
         _TOS_VERSIONS: TermsOfService.versions(),
         _getDailyMessage: (days) => Traps.getDailyMessage(days),
+        _showDemocracyPromo: () => showDemocracyPromo(),
+        _promoPending: () => (promoFade ? 1 : 0),
+        _closePromo: () => { closeLivePromo(); clearPromoFade(); },
     };
+
+    // Boot-timer test hooks. NON-ENUMERABLE (the house shape) — they are not
+    // part of the public API. The older underscore names above predate the
+    // convention and stay where they are; the suite reads them by name.
+    Object.defineProperty(api, '_bootPending', { value: () => bootTimers.size });
+    Object.defineProperty(api, '_armBoot', { value: armBoot });
+    Object.defineProperty(api, '_suspendBoot', { value: clearBootTimers });
+
+    return api;
 })();

@@ -5,14 +5,56 @@
 //   overlay, Matrix rain, 90s mode. This file is the junk drawer of
 //   a chaotic mind. I generated the Matrix rain event. I'm not proud.
 //   I'm not ashamed. I'm complicit."
-
+//
+// SURFACE CONTRACT (iter 44). Four mounts were the
+// `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that carried
+// on regardless, and `CHAOS EVENT:` was logged NINE lines above one of them —
+// so a suppressed event still announced itself, defaced the body and ran its
+// whole setup against nodes that never surfaced. One live record now owns the
+// event: the container, the floating close button, the countdown, the reveal
+// and the auto-end. Every exit is `Surface.unmount`, every timer is cancelled
+// through `onClose` and by the `chaos-poller` Lifecycle subsystem, and
+// **no event starts once `Game.isQuiet()`** — chaos is sabotage, and sabotage
+// stops in Phase 7 (the poller was already activeIn:['active']; the feature
+// pool's `triggerRandom` was the way in that ignored it).
 const Chaos = (() => {
 
-    let chaosActive = false;
     let chaosCount = 0;
     let lastChaosTime = 0;
 
-    // ── Chaos Events ─────────────────────────────────────────
+    const AUTO_END_MS = 10000;
+
+    // ── The live event ───────────────────────────────────────
+    // ONE record per run: the container, the floating close button and the
+    // three timers that used to be owned by nobody (the countdown interval,
+    // the close-button reveal and the auto-end). `live` is also the latch —
+    // there is no separate `chaosActive` boolean to fall out of step with it.
+    let live = null;
+
+    function isQuiet() {
+        return typeof Game !== 'undefined' && typeof Game.isQuiet === 'function' && Game.isQuiet();
+    }
+
+    function mount(node, opts) {
+        if (typeof Surface !== 'undefined' && Surface.mount) return Surface.mount(node, opts);
+        if (opts && opts.prepend) document.body.insertBefore(node, document.body.firstChild);
+        else document.body.appendChild(node);
+        return node;
+    }
+
+    function unmount(node) {
+        if (!node) return;
+        if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(node);
+        else if (node.parentNode) node.remove();
+    }
+
+    function clearTimers(rec) {
+        if (!rec) return;
+        if (rec.timer) { clearInterval(rec.timer); rec.timer = null; }
+        if (rec.reveal) { clearTimeout(rec.reveal); rec.reveal = null; }
+        if (rec.autoEnd) { clearTimeout(rec.autoEnd); rec.autoEnd = null; }
+    }
+
     const EVENTS = [
         {
             id: 'subwaySurfers',
@@ -83,14 +125,15 @@ const Chaos = (() => {
                     </div>
                     <marquee direction="right" scrollamount="3">🌟 Sign my guestbook!! 🌟 Last updated: ${new Date().toLocaleDateString()} 🌟 Made with ❤️ and HTML 1.0 🌟</marquee>
                 `;
-                if (typeof Surface !== 'undefined') Surface.mount(banner, { layer: 'chaos', id: 'chaos-90s-banner', prepend: true });
-                else document.body.insertBefore(banner, document.body.firstChild);
+                // A denied banner is a denied event: the caller stands the
+                // whole thing down rather than leaving the body in GeoCities.
+                if (!mount(banner, { layer: 'chaos', id: 'chaos-90s-banner', prepend: true, onClose: () => endChaos() })) return false;
             },
             cleanup() {
                 document.body.classList.remove('chaos-90s');
                 document.body.removeAttribute('data-chaos');
                 const banner = document.getElementById('chaos-90s-banner');
-                if (banner) banner.remove();
+                if (banner) unmount(banner);
             },
         },
         {
@@ -123,8 +166,11 @@ const Chaos = (() => {
                 canvas.className = 'chaos-matrix-canvas';
                 canvas.width = window.innerWidth;
                 canvas.height = window.innerHeight;
-                if (typeof Surface !== 'undefined') Surface.mount(canvas, { layer: 'chaos', id: 'chaos-matrix', onClose: (n) => { if (n._interval) clearInterval(n._interval); } });
-                else document.body.appendChild(canvas);
+                if (!mount(canvas, {
+                    layer: 'chaos',
+                    id: 'chaos-matrix',
+                    onClose: (n) => { if (n._interval) { clearInterval(n._interval); n._interval = null; } endChaos(); },
+                })) return false;
 
                 const ctx = canvas.getContext('2d');
                 const chars = 'ENRICHMENT0123456789COMPLIANCE';
@@ -133,6 +179,7 @@ const Chaos = (() => {
                 const drops = Array(columns).fill(1);
 
                 canvas._interval = setInterval(() => {
+                    if (!canvas.isConnected) { clearInterval(canvas._interval); canvas._interval = null; return; }
                     ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
                     ctx.fillRect(0, 0, canvas.width, canvas.height);
                     ctx.fillStyle = '#0f0';
@@ -151,8 +198,8 @@ const Chaos = (() => {
             cleanup() {
                 const canvas = document.getElementById('chaos-matrix');
                 if (canvas) {
-                    if (canvas._interval) clearInterval(canvas._interval);
-                    canvas.remove();
+                    if (canvas._interval) { clearInterval(canvas._interval); canvas._interval = null; }
+                    unmount(canvas);
                 }
             },
         },
@@ -195,10 +242,9 @@ const Chaos = (() => {
             },
         },
     ];
-
     // ── Chaos Trigger Logic ──────────────────────────────────
     function checkChaos() {
-        if (chaosActive) return;
+        if (live) return;
 
         const state = Game.getState();
         const phase = state.narratorPhase;
@@ -231,26 +277,43 @@ const Chaos = (() => {
         triggerChaos(selected);
     }
 
+    const EMBED_EVENTS = new Set(['subwaySurfers', 'cspan', 'joeRogan']);
+
+    // Returns true only if the event actually started. Nothing is disrupted,
+    // announced or tallied otherwise: the log, the state bump, the narrator
+    // line and every timer sit BELOW the mounts they depend on.
     function triggerChaos(event) {
-        chaosActive = true;
+        if (live || !event) return false;
+        if (isQuiet()) return false;   // sabotage stops in Phase 7
+
+        const rec = { event, container: null, closeBtn: null, timer: null, reveal: null, autoEnd: null };
+
+        // Create chaos container for embed-type events
+        let container = null;
+        if (EMBED_EVENTS.has(event.id)) {
+            container = document.createElement('div');
+            container.className = 'chaos-overlay';
+            container.id = 'chaos-overlay';
+            if (!mount(container, { layer: 'chaos', id: 'chaos-overlay', onClose: () => endChaos() })) return false;
+            rec.container = container;
+        }
+
+        // `live` is set before execute() so a node mounted in there can hang
+        // its own teardown off endChaos.
+        live = rec;
+        if (event.execute(container) === false) {   // a nested mount was denied
+            live = null;
+            clearTimers(rec);
+            if (event.cleanup) event.cleanup();
+            unmount(rec.container);
+            return false;
+        }
+
         lastChaosTime = Date.now();
         chaosCount++;
 
         UI.logAction(`CHAOS EVENT: ${event.name} (${event.id})`);
         Game.setState({ chaosEventsExperienced: (Game.getState().chaosEventsExperienced || 0) + 1 });
-
-        // Create chaos container for embed-type events
-        let container = null;
-        if (event.id === 'subwaySurfers' || event.id === 'cspan' || event.id === 'joeRogan') {
-            container = document.createElement('div');
-            container.className = 'chaos-overlay';
-            container.id = 'chaos-overlay';
-            if (typeof Surface !== 'undefined') Surface.mount(container, { layer: 'chaos', id: 'chaos-overlay' });
-            else document.body.appendChild(container);
-        }
-
-        // Execute the chaos event
-        event.execute(container);
 
         // Source attribution
         if (event.source && typeof Transmissions !== 'undefined') {
@@ -260,17 +323,22 @@ const Chaos = (() => {
             }
         }
 
-        // Countdown timer
+        // Countdown timer — scoped to its own container, never a global id,
+        // and it stands down the moment the event it belongs to is over.
         let remaining = Math.ceil(event.duration / 1000);
-        const timerEl = document.getElementById('chaos-timer');
-        const timerInterval = setInterval(() => {
+        const timerEl = container ? container.querySelector('.chaos-timer') : null;
+        rec.timer = setInterval(() => {
+            if (live !== rec) { clearTimers(rec); return; }
             remaining--;
-            if (timerEl) timerEl.textContent = `${remaining}s remaining`;
-            if (remaining <= 0) clearInterval(timerInterval);
+            if (timerEl && timerEl.isConnected) timerEl.textContent = `${remaining}s remaining`;
+            if (remaining <= 0 && rec.timer) { clearInterval(rec.timer); rec.timer = null; }
         }, 1000);
 
         // Show close button after forced watch
-        setTimeout(() => {
+        rec.reveal = setTimeout(() => {
+            rec.reveal = null;
+            if (live !== rec) return;
+
             const closeBtn = document.createElement('button');
             closeBtn.className = 'chaos-close';
             closeBtn.textContent = '✕ RETURN TO ENRICHMENT';
@@ -288,46 +356,52 @@ const Chaos = (() => {
                     dodges++;
                     return;
                 }
-                endChaos(event, container);
-                clearInterval(timerInterval);
+                endChaos();
             });
 
-            // Always append to body with fixed positioning (never inside container — gets buried)
+            // Always its own window with fixed positioning (never inside the
+            // container — it gets buried).
             closeBtn.id = 'chaos-close-btn';
-            if (typeof Surface !== 'undefined') Surface.mount(closeBtn, { layer: 'chaos', id: 'chaos-close-btn' });
-            else document.body.appendChild(closeBtn);
+            if (!mount(closeBtn, { layer: 'chaos', id: 'chaos-close-btn' })) { endChaos(); return; }
+            rec.closeBtn = closeBtn;
 
             // Auto-end after extra 10 seconds
-            setTimeout(() => {
-                endChaos(event, container);
-                clearInterval(timerInterval);
-            }, 10000);
+            rec.autoEnd = setTimeout(() => {
+                rec.autoEnd = null;
+                if (live === rec) endChaos();
+            }, AUTO_END_MS);
         }, event.duration);
+
+        return true;
     }
 
-    function endChaos(event, container) {
-        if (!chaosActive) return;
-        chaosActive = false;
+    // Idempotent, and reachable three ways: the close button, the auto-end,
+    // and Surface's `onClose` on any of the event's nodes. `live` is cleared
+    // FIRST so an unmount inside cleanup() cannot re-enter.
+    function endChaos() {
+        const rec = live;
+        if (!rec) return false;
+        live = null;
 
-        if (event.cleanup) event.cleanup();
+        clearTimers(rec);
+        if (rec.event.cleanup) rec.event.cleanup();
+        unmount(rec.container);
+        unmount(rec.closeBtn);
 
-        if (container) container.remove();
-
-        const floatingClose = document.getElementById('chaos-close-btn');
-        if (floatingClose) floatingClose.remove();
-
-        UI.logAction(`CHAOS EVENT ENDED: ${event.name}`);
+        // Re-read the terminal guard before speaking: this is reachable from a
+        // prune, and an event torn down on the way into Phase 7 says nothing.
+        if (!isQuiet()) UI.logAction(`CHAOS EVENT ENDED: ${rec.event.name}`);
+        return true;
     }
 
     // ── Trigger a random eligible chaos event (called from feature pool) ──
     function triggerRandom() {
-        if (chaosActive) return false;
+        if (live) return false;
         const state = Game.getState();
         const eligible = EVENTS.filter(e => state.totalClicks >= e.minClicks);
         if (eligible.length === 0) return false;
         const selected = eligible[Math.floor(Math.random() * eligible.length)];
-        triggerChaos(selected);
-        return true;
+        return triggerChaos(selected);
     }
 
     // ── Backup poller ────────────────────────────────────────
@@ -338,7 +412,7 @@ const Chaos = (() => {
     function startPoller() {
         if (pollerId) return;
         pollerId = setInterval(() => {
-            if (!chaosActive && Game.getState().narratorPhase >= Game.PHASE.DEPENDENCE && Math.random() < 0.005) {
+            if (!live && Game.getState().narratorPhase >= Game.PHASE.DEPENDENCE && Math.random() < 0.005) {
                 checkChaos();
             }
         }, 30000);
@@ -358,17 +432,30 @@ const Chaos = (() => {
                 name: 'chaos-poller',
                 activeIn: ['active'],
                 resume: startPoller,
-                suspend: stopPoller,
+                // A chaos event in flight when the mode changes stands down
+                // with it — the body filter and the 90s markup do not belong
+                // on a tombstone, and its three timers die with it.
+                suspend: () => { stopPoller(); endChaos(); },
             });
         } else {
             startPoller();
         }
     }
 
-    return {
+    const api = {
         init,
         EVENTS,
         triggerChaos,
         triggerRandom,
     };
+
+    for (const [name, value] of Object.entries({
+        _live: () => live !== null,
+        _timersPending: () => (live ? [live.timer, live.reveal, live.autoEnd].filter(Boolean).length : 0),
+        _endLive: () => endChaos(),
+    })) {
+        Object.defineProperty(api, name, { value, enumerable: false });
+    }
+
+    return api;
 })();

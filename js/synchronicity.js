@@ -78,10 +78,19 @@ const Synchronicity = (() => {
     // ── Render ────────────────────────────────────────────────
     // No badge, no session ID, no ACKNOWLEDGE, no FILE TO DOSSIER, no
     // methodology disclaimer to click. It says the thing and then it goes.
+    //
+    // ── On the Surface contract since iter 53 ──
+    // This was the `if (typeof Surface !== 'undefined') Surface.mount(...) else
+    // appendChild` shape that carried on regardless, and because `show()`
+    // ignored what it returned, a denied mount in terminal Phase 7 still bumped
+    // `synchSeen`, logged the line and called `stopPoller()` — **permanently
+    // burning the once-per-save firing, with the flag on disk.** The
+    // eligibility gate excludes Phase 7 at POLL time, but the USGS fetch is
+    // async and the mode can change inside it, so the mount is the only honest
+    // place to find out. `render()` returns null on a denial; `show()` returns
+    // false before the state write, the log and `stopPoller()`.
     function render(report) {
         if (!report) return null;
-        const old = document.getElementById('synchronicity-modal');
-        if (old) old.remove();
 
         const modal = document.createElement('div');
         modal.id = 'synchronicity-modal';
@@ -97,16 +106,60 @@ const Synchronicity = (() => {
                 <button class="synch-close" id="synch-close">close</button>
             </div>
         `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
+        const mounted = (typeof Surface !== 'undefined' && Surface.mount)
+            ? Surface.mount(modal, { layer: 'popup', onClose: clearTimers })
+            : (document.body.appendChild(modal), modal);
+        if (!mounted) return null;   // terminal Phase 7 — denied, and nothing is spent
 
-        const close = () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-        };
+        // Never two correlations on screen. Ask the DOM, not a flag, and evict
+        // through Surface — the old `old.remove()` above the mount orphaned the
+        // predecessor's registration for `prune()`. Nothing of ours is armed yet.
+        document.querySelectorAll('#synchronicity-modal').forEach(n => { if (n !== modal) drop(n); });
+
         const btn = modal.querySelector('#synch-close');
-        if (btn) btn.addEventListener('click', close);
+        if (btn) btn.addEventListener('click', () => dismiss(modal));
         return modal;
+    }
+
+    // ── Teardown ──────────────────────────────────────────────
+    // The report sits on the EXCLUSIVE `popup` layer, so there is never more
+    // than one: ONE module-level fade record is the right shape, not the
+    // per-node Set the ambient windows use. It is cancelled through Surface's
+    // `onClose`, so an eviction this module did not initiate (another centred
+    // modal, `clearExcept`, `prune()`) takes it with it, and it is re-checked
+    // against `isConnected` at fire time for teardowns that bypass Surface.
+    // **No Lifecycle subsystem** — the leaderboard / stock-market /
+    // democracy-promo / mortality precedent: retention's
+    // `clearExcept(['phase7','system'])` sweeps the popup layer and fires
+    // `onClose`, and the poller is already its own `synch-once` subsystem.
+    let fadeTimer = null;
+
+    function clearTimers() {
+        if (fadeTimer) { clearTimeout(fadeTimer); fadeTimer = null; }
+    }
+
+    // ONE unmount. `Surface.close()` detaches the node itself; the bare
+    // `.remove()` is only the fallback for a node that never reached the
+    // registry.
+    function drop(modal) {
+        if (!modal) return;
+        clearTimers();
+        if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(modal);
+        else if (modal.parentNode) modal.remove();
+    }
+
+    // close fades, then deregisters. The fade record doubles as the
+    // one-dismissal-per-report latch: three close clicks used to stack three
+    // teardowns on the same node.
+    function dismiss(modal) {
+        if (!modal || fadeTimer) return;
+        modal.classList.remove('active');
+        fadeTimer = setTimeout(() => {
+            fadeTimer = null;
+            if (!modal.isConnected) return;
+            if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(modal);
+            else if (modal.parentNode) modal.remove();
+        }, 300);
     }
 
     // ── The single firing ─────────────────────────────────────
@@ -117,7 +170,19 @@ const Synchronicity = (() => {
         try {
             const report = buildReport(await fetchQuake(), Game.getState());
             if (!report) return false;      // no event, no invention
-            render(report);
+            // The `popup` layer is EXCLUSIVE: mounting here would CLOSE whatever
+            // centred modal the player is currently reading. Nothing else in the
+            // work gets exactly one chance, so the one thing this must not do is
+            // take the screen off something the player opened themselves. The
+            // fetch above is a network call and the screen can fill during it, so
+            // occupancy is re-read HERE, after the await and before the mount —
+            // and a refusal spends NOTHING: no `synchSeen`, no log, no
+            // `stopPoller()`. The next 90s tick tries again.
+            if (popupLayerBusy()) return false;
+            // The mount is the guard. A denied surface spends NOTHING: no
+            // `synchSeen` write, no log, no `stopPoller()` — the one firing
+            // stays unspent and the poller stays armed for a live session.
+            if (!render(report)) return false;
             Game.setState({ synchSeen: (Game.getState().synchSeen || 0) + 1 });
             if (typeof UI !== 'undefined' && UI.logAction) {
                 UI.logAction('SYNCHRONICITY: one correlation sought, none found');
@@ -139,8 +204,16 @@ const Synchronicity = (() => {
     const MIN_SESSION_CLICKS = 40;
     let pollerId = null;
 
+    // Is a centred modal already holding the screen? `countLayer` prunes first,
+    // so a stale registration cannot block the firing forever.
+    function popupLayerBusy() {
+        if (typeof Surface === 'undefined' || !Surface.countLayer) return false;
+        return Surface.countLayer('popup') > 0;
+    }
+
     function eligible(s) {
         if ((s.synchSeen || 0) > 0) return false;
+        if (popupLayerBusy()) return false;   // wait; do not interrupt
         if ((s.narratorPhase || 1) < Game.PHASE.REVELATION) return false;
         if (s.phase7Choice || s.phase7Triggered) return false;
         if (document.hidden) return false;
@@ -178,7 +251,7 @@ const Synchronicity = (() => {
         }
     }
 
-    return {
+    const api = {
         init,
         show,
         // Test hooks
@@ -186,4 +259,13 @@ const Synchronicity = (() => {
         _render: render,
         _eligible: eligible,
     };
+
+    // Timer/teardown hooks. NON-ENUMERABLE — the house shape, so the three
+    // hooks the suite already reaches by name stay the whole enumerable
+    // surface of the module.
+    Object.defineProperty(api, '_fadePending', { value: () => (fadeTimer ? 1 : 0) });
+    Object.defineProperty(api, '_liveModal', { value: () => !!document.getElementById('synchronicity-modal') });
+    Object.defineProperty(api, '_popupLayerBusy', { value: popupLayerBusy });
+
+    return api;
 })();

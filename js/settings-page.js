@@ -25,8 +25,9 @@
 // `SETTINGS PAGE:` and recorded the visit as its FIRST two statements, before
 // the overlay existed — so once `Game.isTerminalPhase7()` the Surface
 // suppressor denied the mount and the tombstone still announced a settings
-// page nobody could see. A denied mount leaves the node detached, so
-// `overlay.isConnected` is the denial signal; `show()` bails on it before a
+// page nobody could see. Since iter 38 `createPageOverlay` itself returns
+// **null** on a denied mount (all twelve pages bail the same way); the
+// `isConnected` re-check stays as belt and braces. `show()` bails before a
 // line, a log, a visit or a listener, and returns false.
 //
 // **Seven timer chains had no owner.** The password chain (1000/2500ms, and

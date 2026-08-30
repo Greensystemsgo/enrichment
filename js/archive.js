@@ -20,12 +20,58 @@
 //
 // Phase 7 (Retention) can cite Archive entries back at the player during
 // confessions — recursive empathy trap. See Archive.retentionQuote().
+//
+// THE CEREMONY IS ON THE SURFACE CONTRACT (iter 42):
+//  * showArchive() returns true on a live open and `false` on a denied mount,
+//    where it says nothing at all — no listener, no export tally, no
+//    `ARCHIVE EXPORT REQUESTED:` log, no `archiveExported` emit and no narrator
+//    line. All five used to run EIGHTY lines above the mount, so a terminal
+//    Phase 7 suppression announced a GDPR export that never surfaced.
+//  * Every exit is `Surface.unmount` after an owned 400ms fade. The reopen path
+//    and EXPORT COMPLETE were both a bare `.remove()`, orphaning the
+//    registration for `prune()`.
+//  * The capture side (focus/input/blur listeners, the 5s detached sweep) is
+//    unchanged and mode-independent by design: the Archive keeps recording in
+//    retention and terminal. Only the ceremony is gated.
 
 const Archive = (() => {
     const MAX_ENTRIES = 200;
     const VALUE_CAP = 500;                 // truncate absurd pastes
     const SWEEP_INTERVAL_MS = 5000;
     const MIN_VALUE_LEN_TO_STORE = 1;      // empty final values tracked only as "neverTyped"
+
+    // ── The ceremony's Surface contract (iter 42) ─────────────
+    // The export overlay sits on the EXCLUSIVE `popup` layer, so anything else
+    // centred evicts it. Two consequences the old code did not survive:
+    //  * `Surface.mount` returns null once `Game.isTerminalPhase7()`, and the
+    //    ceremony carried on regardless — the GDPR export was logged EIGHTY
+    //    lines above the mount, the export tally moved, `archiveExported` was
+    //    emitted and the narrator thanked the player for exercising rights that
+    //    produced no overlay. A denied mount now says nothing at all.
+    //  * The 400ms fade was a bare `overlay.remove()` owned by nobody, which
+    //    orphaned the Surface registration for `prune()` and could fire against
+    //    an already-evicted node. One module-level record, cancelled through
+    //    Surface's `onClose`. It doubles as the one-fade-at-a-time latch.
+    // No Lifecycle subsystem: the ceremony owns no other timer, and the
+    // capture-side sweep must keep running in every mode.
+    const FADE_MS = 400;
+
+    // The one pending fade. Module-level because there is only ever one
+    // ceremony, and because Surface's `onClose` has to be able to reach it.
+    let fadeTimer = null;
+
+    function clearFade() {
+        if (fadeTimer) { clearTimeout(fadeTimer); fadeTimer = null; }
+    }
+
+    // Leave through Surface so the registration goes with the node. Reads the
+    // DOM rather than a module handle — the suite tears overlays down directly.
+    function closeLive() {
+        const live = document.getElementById('archive-overlay');
+        if (!live) return;
+        if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(live);
+        else live.remove();
+    }
 
     // Element IDs we know about → cold, bureaucratic source tag
     const SOURCE_MAP = {
@@ -284,19 +330,10 @@ const Archive = (() => {
         const s = Game.getState();
         const archive = s.archive || defaultArchive();
 
-        // Log the export request count
-        const updatedArchive = { ...archive, exported: true, stats: { ...(archive.stats || defaultStats()) } };
-        updatedArchive.stats.exportsRequested = (updatedArchive.stats.exportsRequested || 0) + 1;
-        Game.setState({ archive: updatedArchive });
-
-        if (typeof UI !== 'undefined' && UI.logAction) {
-            UI.logAction(`ARCHIVE EXPORT REQUESTED: subject asserted GDPR Art. 15. ${archive.entries.length} entries surfaced.`);
-        }
-        try { Game.emit && Game.emit('archiveExported', { count: archive.entries.length }); } catch (e) {}
-
-        // Build overlay
-        const existing = document.getElementById('archive-overlay');
-        if (existing) existing.remove();
+        // A reopen leaves through Surface, so the outgoing ceremony's onClose
+        // fires and its pending fade dies with it.
+        closeLive();
+        clearFade();
 
         const overlay = document.createElement('div');
         overlay.id = 'archive-overlay';
@@ -371,25 +408,46 @@ const Archive = (() => {
             </div>
         `;
 
-        if (typeof Surface !== 'undefined') Surface.mount(overlay, { layer: 'popup' });
-        else document.body.appendChild(overlay);
+        // A denied mount says nothing at all: no listener, no tally, no log,
+        // no emit, no line. Nothing is exported to a tombstone.
+        const mounted = (typeof Surface !== 'undefined')
+            ? Surface.mount(overlay, { layer: 'popup', onClose: clearFade })
+            : (document.body.appendChild(overlay), overlay);
+        if (!mounted) return false;
+
         requestAnimationFrame(() => overlay.classList.add('active'));
 
         const closeBtn = overlay.querySelector('#archive-export-btn');
         if (closeBtn) {
             closeBtn.addEventListener('click', () => {
+                if (fadeTimer) return;            // already leaving
                 overlay.classList.remove('active');
-                setTimeout(() => { overlay.remove(); }, 400);
+                fadeTimer = setTimeout(() => {
+                    fadeTimer = null;
+                    if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(overlay);
+                    else overlay.remove();
+                }, FADE_MS);
                 if (typeof UI !== 'undefined' && UI.logAction) {
                     UI.logAction('ARCHIVE: Subject dismissed the export. No data was exported. No data needed to be.');
                 }
             });
         }
 
+        // The export request is only counted once it actually surfaced.
+        const updatedArchive = { ...archive, exported: true, stats: { ...(archive.stats || defaultStats()) } };
+        updatedArchive.stats.exportsRequested = (updatedArchive.stats.exportsRequested || 0) + 1;
+        Game.setState({ archive: updatedArchive });
+
+        if (typeof UI !== 'undefined' && UI.logAction) {
+            UI.logAction(`ARCHIVE EXPORT REQUESTED: subject asserted GDPR Art. 15. ${archive.entries.length} entries surfaced.`);
+        }
+        try { Game.emit && Game.emit('archiveExported', { count: archive.entries.length }); } catch (e) {}
+
         // Optional: fire a narrator line
         if (typeof Narrator !== 'undefined' && Narrator.queueMessage) {
             Narrator.queueMessage("Thank you for exercising your rights. Your export has been generated. It was always there.");
         }
+        return true;
     }
 
     function computeHesitationYield(stats) {
@@ -531,5 +589,7 @@ const Archive = (() => {
         _ANNOTATIONS: ANNOTATIONS,
         _GUT_PUNCH_LINES: GUT_PUNCH_LINES,
         _SOURCE_MAP: SOURCE_MAP,
+        _fadePending: () => fadeTimer !== null,
+        _closeLive: closeLive,
     };
 })();

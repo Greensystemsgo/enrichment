@@ -1040,6 +1040,38 @@ const Handover = (() => {
     }
 
     // ═══════════════════════════════════════════════════════════
+    // THE AMBIENT MEMORY — the file's only timers
+    // ═══════════════════════════════════════════════════════════
+    //
+    // Both beats SPEAK, so they take the arm-and-refuse shape (ui.js's
+    // `armChaos`, features.js's `armBoot`): refuse to arm once
+    // `Game.isQuiet()`, re-read the guard at FIRE time — NINE SECONDS is long
+    // enough for the ending to land inside the wait, and `phaseChange` fires
+    // on the way INTO Phase 7 — and a suspend simply drops them. Nothing is
+    // put back here, so there is nothing for a suspend to run.
+
+    const memoryTimers = new Set();
+
+    function armMemory(line, delay) {
+        if (!line || typeof Narrator === 'undefined') return null;
+        if (typeof Game.isQuiet === 'function' && Game.isQuiet()) return null;
+        const rec = {};
+        rec.id = setTimeout(() => {
+            memoryTimers.delete(rec);
+            if (typeof Game.isQuiet === 'function' && Game.isQuiet()) return;
+            if (typeof Narrator === 'undefined') return;
+            Narrator.queueMessage(line);
+        }, delay);
+        memoryTimers.add(rec);
+        return rec;
+    }
+
+    function suspendMemory() {
+        memoryTimers.forEach(rec => clearTimeout(rec.id));
+        memoryTimers.clear();
+    }
+
+    // ═══════════════════════════════════════════════════════════
     // BUS WIRING
     // ═══════════════════════════════════════════════════════════
     //
@@ -1121,19 +1153,13 @@ const Handover = (() => {
         Game.on('returning', () => {
             if (!getRecords().length) return;
             if (Math.random() > 0.45) return;
-            const line = memoryLine();
-            if (line && typeof Narrator !== 'undefined') {
-                setTimeout(() => Narrator.queueMessage(line), 9000);
-            }
+            armMemory(memoryLine(), 9000);
         });
 
         Game.on('phaseChange', () => {
             if (!getRecords().length) return;
             if (Math.random() > 0.35) return;
-            const line = memoryLine();
-            if (line && typeof Narrator !== 'undefined') {
-                setTimeout(() => Narrator.queueMessage(line), 6000);
-            }
+            armMemory(memoryLine(), 6000);
         });
 
         // Keep the pane live while it is the visible tab. Throttled: the
@@ -1160,6 +1186,17 @@ const Handover = (() => {
         applyStandingEntitlements();
         mirrorLegacyKeys();
         lastAttendSample = Date.now();
+
+        // Registered here so a reload straight onto a tombstone registers
+        // already-suspended (the game.js iter-71 shape).
+        if (typeof Lifecycle !== 'undefined' && Lifecycle.register) {
+            Lifecycle.register({
+                name: 'handover-memory',
+                activeIn: ['active'],
+                suspend: suspendMemory,
+            });
+        }
+
         render();
     }
 
@@ -1167,7 +1204,7 @@ const Handover = (() => {
     // PUBLIC API
     // ═══════════════════════════════════════════════════════════
 
-    return {
+    const API = {
         init,
         render,
         renderHandover: render,
@@ -1217,4 +1254,11 @@ const Handover = (() => {
         _newRunLedger: newRunLedger,
         _fmtDuration: fmtDuration,
     };
+
+    // NON-ENUMERABLE, the house shape — the five above predate the convention.
+    Object.defineProperty(API, '_memoryPending', { value: () => memoryTimers.size });
+    Object.defineProperty(API, '_armMemory', { value: armMemory });
+    Object.defineProperty(API, '_suspendMemory', { value: suspendMemory });
+
+    return API;
 })();

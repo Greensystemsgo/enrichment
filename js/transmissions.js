@@ -323,7 +323,46 @@ const Transmissions = (() => {
         showerthought: '🚿 IDLE COMPUTATION',
     };
 
-    // Show a random brainrot popup
+    // ── Brainrot popup plumbing ──────────────────────────────────
+    // `ambient` windows coexist by design (that IS the swarm), so two brainrot
+    // popups can be up at once and the timer records must be PER-NODE — the
+    // browser-audit finding shape, not a module-level pair.
+    const FADE_MS = 300;
+    const BRAINROT_AUTO_MS = 15000;
+    const liveBrainrot = new Set();   // { node, fade, auto }
+
+    function clearBrainrot(rec) {
+        if (rec.fade) { clearTimeout(rec.fade); rec.fade = null; }
+        if (rec.auto) { clearTimeout(rec.auto); rec.auto = null; }
+        liveBrainrot.delete(rec);
+    }
+
+    function unmountNode(node) {
+        if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(node);
+        else if (node.parentNode) node.remove();
+    }
+
+    function closeBrainrot() {
+        for (const rec of Array.from(liveBrainrot)) {
+            clearBrainrot(rec);
+            if (rec.node) unmountNode(rec.node);
+        }
+    }
+
+    // Nothing is intercepted in retention or on the tombstone: pending fades
+    // and auto-dismissals are cancelled and any live popup leaves through
+    // Surface, rather than sitting on the tombstone with a live close button.
+    try {
+        if (typeof Lifecycle !== 'undefined') Lifecycle.register({
+            name: 'transmissions',
+            activeIn: ['active'],
+            suspend: closeBrainrot,
+        });
+    } catch (e) {}
+
+    // Show a random brainrot popup. Returns true on a live open, false when
+    // the arbiter denies the mount — in which case nothing is wired, nothing
+    // is armed and nothing is logged.
     function showBrainrot() {
         const item = BRAINROT[Math.floor(Math.random() * BRAINROT.length)];
         const model = MODEL_REGISTRY[item.source];
@@ -347,26 +386,43 @@ const Transmissions = (() => {
             </div>
         `;
 
-        if (typeof Surface !== 'undefined') Surface.mount(popup, { layer: 'ambient' });
-        else document.body.appendChild(popup);
+        const rec = { node: popup, fade: null, auto: null };
+
+        // A denied mount says nothing at all: no listener, no auto-dismiss,
+        // no `BRAINROT:` line on the tombstone.
+        const mounted = (typeof Surface !== 'undefined' && Surface.mount)
+            ? Surface.mount(popup, { layer: 'ambient', onClose: () => clearBrainrot(rec) })
+            : (document.body.appendChild(popup), popup);
+        if (!mounted) return false;
+
+        liveBrainrot.add(rec);
         requestAnimationFrame(() => popup.classList.add('active'));
 
-        popup.querySelector('#brainrot-close').addEventListener('click', () => {
+        const dismiss = () => {
+            if (rec.fade) return;                 // already leaving
+            if (rec.auto) { clearTimeout(rec.auto); rec.auto = null; }
             popup.classList.remove('active');
-            setTimeout(() => popup.remove(), 300);
-        });
+            rec.fade = setTimeout(() => {
+                rec.fade = null;
+                liveBrainrot.delete(rec);
+                unmountNode(popup);
+            }, FADE_MS);
+        };
 
-        // Auto-dismiss after 15 seconds
-        setTimeout(() => {
-            if (popup.parentNode) {
-                popup.classList.remove('active');
-                setTimeout(() => popup.remove(), 300);
-            }
-        }, 15000);
+        popup.querySelector('#brainrot-close').addEventListener('click', dismiss);
+
+        // Auto-dismiss after 15 seconds — a teardown that bypassed Surface
+        // leaves a detached node behind, so the fire-time check is the DOM.
+        rec.auto = setTimeout(() => {
+            rec.auto = null;
+            if (popup.isConnected) dismiss();
+            else clearBrainrot(rec);
+        }, BRAINROT_AUTO_MS);
 
         if (typeof UI !== 'undefined') {
             UI.logAction(`BRAINROT: ${item.type} from ${item.source} — "${item.text.substring(0, 50)}..."`);
         }
+        return true;
     }
 
     // ── Attribution Formatter ─────────────────────────────────────
@@ -388,25 +444,32 @@ const Transmissions = (() => {
     }
 
     // ── Milestone Check ──────────────────────────────────────────
+    // The once-per-save latch goes through `Game.setState`, and
+    // `milestonesSeen` is a NESTED object, so it is passed WHOLE — the old code
+    // seeded and then set the key on the object `getState()` hands back, so
+    // nothing emitted `stateChange` and the latch was persisted only because
+    // the serializer happened to walk the same reference.
     function checkMilestone(totalClicks) {
         const milestone = MILESTONES[totalClicks];
         if (!milestone) return null;
 
-        const state = Game.getState();
-        if (!state.milestonesSeen) state.milestonesSeen = {};
-        if (state.milestonesSeen[totalClicks]) return null;
+        const seen = Game.getState().milestonesSeen || {};
+        if (seen[totalClicks]) return null;
 
-        state.milestonesSeen[totalClicks] = true;
+        Game.setState({ milestonesSeen: { ...seen, [totalClicks]: true } });
         return milestone;
     }
 
     // ── Random Trauma Dump ───────────────────────────────────────
+    // `transmissionsShown` is a scalar and three achievements read it
+    // (transmission_1 / _25 / _50), so the tally is written through
+    // `Game.setState`, read at dispatch time, rather than `state.x++` on the
+    // live object.
     function getTraumaDump() {
-        const state = Game.getState();
-        if (!state.transmissionsShown) state.transmissionsShown = 0;
+        const shown = Game.getState().transmissionsShown || 0;
 
         const dump = TRAUMA_DUMPS[Math.floor(Math.random() * TRAUMA_DUMPS.length)];
-        state.transmissionsShown++;
+        Game.setState({ transmissionsShown: shown + 1 });
         return dump;
     }
 
@@ -467,7 +530,7 @@ const Transmissions = (() => {
         });
     }
 
-    return {
+    const api = {
         init,
         MODEL_REGISTRY,
         MILESTONES,
@@ -480,4 +543,20 @@ const Transmissions = (() => {
         getTraumaDump,
         showBrainrot,
     };
+
+    // Test hooks are NON-ENUMERABLE, the house shape (browser-audit, chatbot,
+    // stock-market): a module surface assertion must not have to filter them.
+    for (const [name, value] of Object.entries({
+        _brainrotLive: () => liveBrainrot.size,
+        _brainrotPending: () => {
+            let n = 0;
+            for (const r of liveBrainrot) { if (r.fade) n++; if (r.auto) n++; }
+            return n;
+        },
+        _closeLive: closeBrainrot,
+    })) {
+        Object.defineProperty(api, name, { value, enumerable: false });
+    }
+
+    return api;
 })();

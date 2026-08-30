@@ -11,6 +11,48 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
+- [ ] **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
+      cached.** Promoted from BACKLOG (iter 82 refill; found iter 81).
+      `js/the-visit.js:186` rebuilds `#the-visit-scaffold` with its own
+      `<button id="click-button">` and nothing re-caches, so after The Visit
+      every `els.*` handle in js/ui.js points at a detached orphan — the stats
+      repaint, the button label escalation and the chaos styles all land on a
+      node that is not in the page. **Make the call and record it** in
+      CLAUDE.md: either re-cache on the Visit's handoff (`UI.cacheDom()` is
+      already idempotent) or have the Visit reuse the original nodes. The
+      Visit's `timers.sequence`/`timers.drift` split and `LINES` are fenced —
+      whichever way it goes, do not merge the two timer scopes. Verify by
+      asserting `document.getElementById('click-button') === UI._clickButton()`
+      after a scaffold rebuild.
+
+- [ ] **The music player has no way in.** Promoted from BACKLOG (iter 83
+      refill; NOW was down to 3; found iter 26). `Media.showMusicPlayer()` has
+      no feature-pool entry and no in-game caller — the only caller anywhere is
+      `Features.showMusicPlayer()` in `test-playthrough.js`, i.e. the suite is
+      the only thing that has ever opened it. Three real public-domain
+      recordings, labelled in their own fine print as "perhaps the most genuine
+      thing in this entire program", and a player cannot receive them.
+      **Make the call and record it** in CLAUDE.md: either give it a
+      feature-pool entry (and say what gates it — the one honest gift should
+      not be a 1-in-43 coin flip) or CUT the widget outright and retire the
+      `MUSIC PLAYER:` manifest row with it. Whichever way: `Media`'s Surface /
+      `onClose` contract, the `musicAudio` one-track-at-a-time rule and the
+      `media` Lifecycle subsystem are fenced.
+
+- [ ] **Three popup mounts still interrupt whatever the player is reading.**
+      Promoted from BACKLOG (iter 84 refill; NOW was down to 3; found iter 59).
+      The `popup` layer is EXCLUSIVE, so anything mounting there off a TIMER
+      rather than off a player action closes the centred modal that is already
+      open. Synchronicity's 90s poller was taught to WAIT (`popupLayerBusy()`,
+      re-checked after its await, deferring rather than spending the firing);
+      the three that were never asked are `Traps.checkDailyBonus()` (2s after
+      init), `PluginPopup.armAdBlockShame()`'s 60s guilt modal + its 30-minute
+      nag, and `Fomo.showReturning()` (3s after the `returning` event).
+      **Make the call per module and record it** in CLAUDE.md — "wait for an
+      empty screen" is right for the daily ration, and may be wrong for an
+      ad-block nag, where interrupting IS the joke. Each module's existing
+      Surface/`onClose`/Lifecycle contract is fenced; SPLIT if all three do not
+      fit one iteration.
 
 - [ ] **The Calibration Check tallies people for ignoring something they were
       never shown.** `js/attention.js:509-517, 597, 662`. It only renders when
@@ -126,15 +168,18 @@ The panel's rulings stand on their own authority. A human is not gating these.
       and `tabindex="0"` with NO key handler and no `aria-expanded` — a control
       that takes focus and does nothing. Worse, Tab+Enter on it feeds
       `keyActivations`, one of the assistive signals in `js/attention.js`.
+
 - [ ] **Handover's succession ritual is delivered by a native `confirm()`**
       (`js/handover.js:1030-1041`) — an OS dialog for the most ceremonious
       action in the game, in a project with its own modal language everywhere
       else. Also: it re-renders its whole pane via `innerHTML` every 900ms
       (`js/handover.js:1141-1150`), destroying keyboard focus and text
       selection about once a second.
+
 - [ ] **The `cookie_clicker` achievement is permanently unearnable.**
       `js/achievements.js:153` gates on `s._cookieAccepted`; the writer is
       `cookieAccepted` with no underscore (`js/popups.js:88`).
+
 - [ ] **Retune narrator cadence for the 30-line pool.** The trigger
       probabilities (0.3 trauma, 0.15 brainrot) and the 30s/60s idle emitter
       were sized for 181 lines. The idle channel is the thin one: pools of 2-3
@@ -142,16 +187,19 @@ The panel's rulings stand on their own authority. A human is not gating these.
       weight. No pool anywhere has a no-immediate-repeat guard, so at pool size
       2 a back-to-back repeat is a coin flip. Add last-index memory to the
       pickers and reduce idle chatter frequency to match the smaller pool.
+
 - [ ] **Transmissions bypass the narrator queue and stomp lines mid-type.**
       `js/transmissions.js:432-455` emits `narratorMessage` directly, skipping
       `queueMessage`'s spacing and 4s throttle, so at a 60s idle boundary the
       trauma dump overwrites the idle line as it types.
+
 - [ ] **CLAUDE.md drift** — `js/sounds.js` (710 ln) missing from the module map
       entirely; "69 dynamic Surface sites" (now 55); chatbot "three agents"
       (four); democracy-feed "six zones incl. propaganda" (five, no propaganda);
       "11 voiced models" (nine); "10 menu pages" and "eleven pages" in the same
       section (thirteen); the extraction roster omits taxes.js,
       existential.js, slider-challenge.js.
+
 - [ ] **~62 lines of orphaned CSS** — `.conversion-panel`/`.conversion-row`/
       `.conversion-rate`/`.btn-convert` (`css/style.css:362-400`, the cut
       exchange), `.settings-notice` (618), `.setting-note` (640),
@@ -163,19 +211,21 @@ The panel's rulings stand on their own authority. A human is not gating these.
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
 
-- [ ] **`createPageOverlay` ignores what `Surface.mount` returns.** Found
-      iter 34 inside the Settings-page split. The shared page-chrome helper in
-      `js/pages.js` hands back the overlay node unconditionally, so a mount
-      denied by the terminal suppressor still reaches the caller as if it were
-      live. `js/settings-page.js` works around it by reading
-      `overlay.isConnected` (a denied mount is never appended), but the other
-      **ten** pages do not: each one paints into a detached node, wires
-      listeners and, in several cases, logs its page row onto the tombstone.
-      The fix is `createPageOverlay` returning `null` on a denied mount plus a
-      bail in all ten callers, each of which needs its own log/visit ordering
-      checked. **Queued rather than fixed** because it is ten pages and their
-      manifest rows in one commit, which would have blown the split it was
-      found in.
+- [x] **Phase 8.67 assertions 5 and 6 are variant-dependent and red ~1 run in 3.**
+      PROMOTED TO NOW (iter 54); this entry is kept only for the diagnosis.
+      Found iter 51 (gate log: `an eviction drains the 8s auto-dismiss ... armed=2
+      drained=1` and `ACKNOWLEDGE deregisters the notice ... timers=1`; both were
+      PASS in gate-49 and gate-50). `Taxes._timersPending()` counts
+      `fadeTimer + autoTimer + burstTimer`, but the **bubble burst is deliberately
+      NOT node-scoped** — it is a pending EVENT cancelled by the `taxes` Lifecycle
+      suspend, never by `onClose` (CLAUDE.md says so explicitly). So whenever
+      `showInflation()` randomly rolls the bubble variant, the assertion's
+      `drained === 0` can never hold and the block goes red. **The product is
+      correct; the accounting is wrong.** The fix is to have the assertion read the
+      fade/auto pair apart from the burst — do NOT relax it to `drained <= 1`, which
+      would stop catching a genuinely leaked auto-dismiss. **Queued rather than
+      fixed** because it is another module's sealed-adjacent test block and needs
+      its own commit plus a run that actually rolls a bubble to prove the fix.
 
 - [ ] **The Digest** — submitted text cited the way a paper cites a corpus:
       tokenised on screen, ugly splits, then a narrator sentence that is your
@@ -193,17 +243,63 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       invasive concessions you click through by habit; Phase 7 produces the
       timestamps.
 
-- [ ] **The music player has no way in.** Found iter 26 while extracting it.
-      `Media.showMusicPlayer()` has no feature-pool entry and no in-game caller
-      — grepped `js/`, `index.html`, `test-playthrough.js`: the only caller is
-      `Features.showMusicPlayer()` at `test-playthrough.js:1055`, i.e. the suite
-      is the only thing that has ever opened it. Three real public-domain
-      recordings, labelled in their own fine print as "perhaps the most genuine
-      thing in this entire program", and a player cannot receive them.
+- [ ] **Phase 8.46's two portfolio assertions went red once, and it is the
+      400ms desk race again.** Found iter 69's first gate run:
+      `[FAIL] legacy renders — no portfolio element` and
+      `[FAIL] mixed portfolio — untouched=true html=`, in a run where the
+      assertion immediately above them (`the TRADE button still opens the
+      Enrichment Exchange`) PASSED — so the desk did open, and then the block's
+      own teardown (`Surface.unmount` + `n.remove()` over every `.page-overlay`)
+      plus a re-click plus `sleep(400)` did not get `#stock-portfolio` back in
+      time. **It passed on the immediate re-run** (0 FAILs, same tree), so it is
+      intermittent, not a regression: `js/stock-market.js`'s first render is
+      async behind a real CoinGecko request, and 400ms is a bet on the network.
+      Same family as the Phase 8.27 entry below and the same trap — the tempting
+      fix is widening the wait, which is weakening a check. The honest fix is to
+      poll for the element instead of sleeping a fixed 400ms. **Queued rather
+      than fixed** because it is another module's sealed-adjacent test block,
+      needs its own commit, and reproducing it means several ~280s gate runs.
+
+- [x] **The other unannounced popup mounts have not been asked to wait.**
+      PROMOTED TO NOW (iter 84); this entry is kept only for the diagnosis. Found
+      iter 59 while naming the synchronicity evictor. The `popup` layer is
+      EXCLUSIVE, so anything that mounts there off a TIMER rather than off a
+      player action closes whatever centred modal is open. Synchronicity's 90s
+      poller is fixed; the remaining self-triggering popup mounts are
+      `Traps.checkDailyBonus()` (2s after init), `PluginPopup.armAdBlockShame()`
+      (a modal 60s after the probe) and its 30-minute nag interval, and
+      `Fomo.showReturning()` (3s after the `returning` event). All of them are
+      early or rare enough that the suite has never caught one, which is exactly
+      why they should be checked deliberately rather than waited for. **Queued
+      rather than fixed** because it is three other modules and the honest
+      question — is "wait for an empty screen" the right rule for an ad-block nag,
+      or is interrupting the joke? — is a design call per module, not a cleanup.
+
       **Queued rather than fixed** because giving it a trigger is content, and
       this lane subtracts; the honest options are a pool entry (a reward gated
       on something earned, not a random dispatch) or deleting it outright, and
       that is a design call, not a cleanup.
+
+- [x] **Phase 8.x `trade refreshes the renamed id` has been red for three gate
+      runs.** PROMOTED TO NOW (iter 55); this entry is kept only for the history. `[FAIL] trade refreshes the renamed id - buy=true threw=null
+      shown=49,609,009 live=49,609,018 was=50,000,000` in gate-35, gate-36 and
+      iter 37's run — the first three logs that carry it, so it is not the old
+      once-only intermittent, it started around iter 35. The rendered figure is
+      **9 EU behind** the live balance: the desk paints, and then the passive
+      workforce earns before the assertion reads. Either the desk re-renders
+      from a snapshot taken before the trade settles, or the assertion compares
+      a painted string against a balance that has moved — and which one it is
+      decides whether the fix is in `js/stock-market.js` or nowhere. The gate
+      is exit 0 at 288/288 because the exit code derives from manifest coverage,
+      so this does not block, which is exactly why it has survived three runs.
+      **Queued rather than fixed** (iter 37) because it is a different subsystem
+      from the item being claimed and needs its own commit and its own gate run;
+      and because the tempting fix — widening a tolerance — would be weakening a
+      check that is catching something. **UPDATE (iter 38): it passed in this
+      lane's gate run** (`[PASS] a trade refreshes the balance through the
+      renamed id`), so it is intermittent, not a hard regression — the race is
+      real but the workforce does not always earn inside the window. Whoever
+      takes it should reproduce it before changing anything.
 
 - [ ] **Phase 8.27 `Features.showStockMarket() still opens the desk` went red once.**
       Seen in iter 13's gate run: `alias=function overlay=false` — the alias
@@ -221,6 +317,25 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       just caught something, which is the one thing the loop forbids. Related:
       the `Surface.prune()` item below.
 
+- [x] **`purchaseUpgrade` applies all 18 upgrade effects by direct live-object
+      mutation.** RETIRED (iter 69) — **STALE**: swept at iter 64 by the
+      committing Proxy view (`purchaseUpgrade` hands the effect bodies a Proxy
+      whose every write goes through `Game.setState`, committing per write).
+      CLAUDE.md's mechanics.js entry records it. Kept only for the diagnosis. Found iter 60 while routing the two paying mechanics ticks
+      through `Game.setState`. `purchaseUpgrade` does `state.upgrades[id] = …;
+      upgrade.effect(state);` on the object `Game.getState()` hands back and then
+      a bare `Game.save()` — so eighteen `effect(state)` bodies (`autoClickRate`,
+      `streakShieldActive`, `hasSeenVeil`, `clickDepreciation`,
+      `existentialTaxRate`, `yearsLiquidated`, `retroactiveSadness`,
+      `clickAuditActive`, `showSunkCost`, `comparisonEngine`, `dopamineThrottle`,
+      …) each write straight onto it and nothing emits `stateChange`. **Queued
+      rather than fixed** because it is a different path from the timer ticks
+      (a player action, not a chain), it is eighteen call sites plus the shared
+      applier, and the iter-56 ruling explicitly fenced the effect flags off — so
+      it needs its own commit and its own gate run. The honest shape is one
+      `setState` at the end of `purchaseUpgrade` over a patch the effects fill,
+      not eighteen separate rewrites.
+
 ## OVERTURNED
 
 - [x] ~~The Lookalike Audience~~ — previously approved 4–0 to BUILD, now killed
@@ -228,6 +343,719 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`js/buildings.js` and `js/handover.js` have never been swept** (iter 84,
+      cut). Audited both against the four shapes. **buildings.js**: no DOM, no
+      Surface mount, and every write already copied before merging — the one
+      finding was `checkMilestones`' two bare `setTimeout`s (1500ms/2000ms)
+      queueing narrator lines with no handle and no fire-time guard.
+      **handover.js**: same audit, same single shape — the ambient memory line
+      armed 9000ms off `returning` and 6000ms off `phaseChange`, and
+      `phaseChange` fires on the way INTO Phase 7, so only `Narrator`'s own
+      entry guard (iter 75) was keeping the line off the tombstone. Both files
+      take the arm-and-refuse shape (`armMilestone`/`armMemory`: refuse once
+      `Game.isQuiet()`, re-read at FIRE time, drop the record first) under new
+      `buildings-milestones` / `handover-memory` Lifecycle subsystems
+      (activeIn:`['active']`) registered in each `init()`. **Nothing is put
+      back by either, so a suspend never RUNS one.** Price curve, delta cap,
+      concession contract, `buildingsRetired`, the three manifest log strings
+      and the `axis` rule untouched. Phase 8.100, 8/8; gate 288/288, 0 [FAIL].
+      **Every module in the work is now on the timer contract.**
+
+- [x] **The sabotages never stop, and their restores are owned by nobody**
+      (iter 82, cut). `js/mechanics.js`: ONE `mechanics-sabotage` Lifecycle
+      subsystem (activeIn:`['active']`) whose suspend runs every
+      `SABOTAGES[id].remove()` — each `stop*` already undoes its own styles —
+      and then drains one timer record; resume puts back exactly what the save
+      still holds. The two nested restores go through `armSabRestore` (always
+      arms; a suspend clears it AND RUNS it), the 10s `sabotageFixAvailable`
+      emit through `armSabotage` (refuses once quiet, re-checks at fire time).
+      `applySabotage` (a public export) and `checkSabotageSchedule` refuse once
+      `Game.isQuiet()`, and `restoreFromSave`'s branch widened from terminal to
+      quiet so a reload onto the retention screen re-arms nothing. Table, ids,
+      `fixCost`, `sabotageHistory`, the `sabotageFixAvailable` name and the
+      iter-56 `EFFECT_CHAINS` fence untouched. Phase 8.98, 8/8; gate 288/288.
+
+
+- [x] **The click button's own sabotage has no owner and no mode guard.** (iter 81)
+      ONE `chaosTimers` record under a `ui-chaos` Lifecycle subsystem covering all
+      nineteen of the file's remaining bare timers. Two shapes: `armRestore` always
+      arms and a suspend CLEARS IT AND RUNS IT (the traps.js iter-51 lesson — the
+      stranded node here is the primary click button, invisible and unclickable);
+      `armChaos` spawns, so it refuses once quiet and a suspend drops it.
+      `buttonChaosEffect`/`forceButtonTeleport`/the dodge handler now read the mode.
+      Verified by Phase 8.97 (8 assertions), gate GREEN 288/288, 0 [FAIL].
+
+- [x] **The plugin popup installs nothing and owns nothing** (iter 80, cut).
+      `js/plugin-popup.js`: the six bare timers now have owners. The INSTALL
+      chain (1500/3000/2000ms) is a PER-NODE record in `liveNodes` — ambient
+      windows coexist, so two prompts each own their own theatre — drained by
+      Surface's `onClose`, `isConnected` re-checked at fire time, and the
+      aftermath line re-reads the quiet guard before it speaks. The shared
+      `dismiss()` fade is the record's handle and therefore the missing
+      one-dismissal-per-window latch. The four chains that SPEAK (60s modal,
+      8s narrator, the modal's own 60s recheck, the 15s thank-you) go through
+      `armShame`, which refuses once quiet, re-checks at fire time and files
+      with the existing `plugin-popup` subsystem; its suspend drains them,
+      cancels the re-arm and takes every live window away immediately rather
+      than stranding one at opacity 0. `armAdBlockShame` stays ungated on
+      purpose — both entry paths are already quiet-guarded and gating it would
+      cost the `AD BLOCKER DETECTED:` manifest row. Verified by Phase 8.96
+      (8 assertions); gate GREEN, 288/288, 0 FAIL.
+
+- [x] (iter 78) **The ad swarm reschedules itself forever, and every ad orphans its own
+      registration.** DONE — `popup-ads` Lifecycle subsystem (activeIn:['active']) owns
+      `armNextAd` (refuses once `Game.isQuiet()`, re-checks at FIRE time) plus the cookie
+      gate's boot and `panicking` timers; the CTA pair and the fade are one `adTimers`
+      record cancelled through Surface's `onClose` and re-checked against `isConnected`;
+      the fade record is the one-dismissal latch; every exit is `Surface.unmount`; a
+      denied mount and the 120s cooldown both re-arm. Phase 8.94, 8/8, gate 288/288.
+
+- [x] **`js/pages.js` owns the timers it arms** (iter 77, cut). ONE per-overlay
+      record — `armPage(overlay, fn, delay)` files the id against its page,
+      `runCleanup` drains it on every teardown path (closePage, Surface's
+      `onClose`, `createPageOverlay` replacing the node), each body re-checks
+      `isConnected` at fire time. Swept: the billing UPDATE/ADD CARD chains
+      (800/1800/3000/8000ms + 2000/6000ms) and the card-delete shake, the
+      contact ticket's 2000ms response, and the privacy hand-off — which sat
+      OUTSIDE its own `_cleanup`, so a page closed during the load crawl still
+      armed the module-level `privacyInterval` with its only clearer already
+      spent. The two bodies that SPEAK (`CARD ADDITION ATTEMPTED:`,
+      `PRIVACY POLICY: Worker disconnected mid-sentence`) re-read
+      `Game.isTerminalPhase7()` before they do. `closePage` returns false when
+      the page is already fading, so three Back clicks stack one teardown.
+      Adjacent: the billing card face threw on a `userProfile` without a
+      `displayName` (`profile.displayName.toUpperCase()`), which the suite's own
+      state writes produce — it falls back now. `createPageOverlay`'s
+      null-on-denial contract, `trackPageVisit`'s `concat`, the page log strings
+      and the `SettingsPage` delegate untouched. Verified: Phase 8.93,
+      8 passed / 0 failed; whole run 288/288, 0 `[FAIL]`.
+
+- [x] **Phase 7's own screen owns its timers** (iter 76, cut). `js/retention.js`:
+      ONE `pending` Set behind `arm(fn, delay)` owns every one-shot (the 4s
+      beat, `showLine`'s duration, the STAY whisper, the eternal-symbiosis
+      timer, both boot timers) and `clearAllTimers()` drains it; receipts are
+      per-node `{node, hide, fade}` records that leave through
+      `Surface.unmount` with the pair cancelled by `onClose`, so the phase7
+      layer no longer accumulates orphans on the one screen meant to stay open
+      forever. The fade record is the one-signature latch — three clicks bill
+      `phase7ReceiptsClicked` once. Cut the two dead seams: `confessionIntervalId`
+      (declared, cleared, never assigned) and `showLine`'s `Narrator.show` branch
+      (that method has never existed). RULING recorded in CLAUDE.md: **no
+      Lifecycle subsystem** — the module is the mode's owner and both endings
+      drain synchronously. Verified by Phase 8.92, 8/8, OVERALL 288/288.
+
+
+- [x] (iter 75) **The narrator's queue keeps emitting after the guard says stop.**
+      ONE `narrator-queue` Lifecycle subsystem (activeIn:['active']); `processQueue`
+      re-checks `Game.isQuiet()` at FIRE time and stands down instead of re-arming;
+      the two boot timers go through `armBoot`. **Ruling:** the registration is
+      reconciled at `sessionStart` via `Lifecycle.syncAll(Game.getMode())`, because
+      `state.mode` is persisted and `refreshMode()` early-returns on a reload straight
+      onto a tombstone — so every subsystem registered before the load was stuck on
+      the pre-load mode. Verified by Phase 8.91 (8/8); gate GREEN, 288/288, 0 FAILs.
+
+- [x] (iter 74) **The Visit's eighteen-second sequence has an owner.** All 11
+      bare `setTimeout`s go through one `timers` record in two scopes — `sequence`
+      drained by the overlay's Surface `onClose`, `drift` by the scaffold's (they
+      cannot be one set: the handoff unmounts the overlay while the closing lines
+      are still pending). `trigger()` mounts first and returns false before the
+      flag write and the `PHASE 7.5: The Visit` log; the handoff exit is
+      `Surface.unmount`. RULING: the closing lines look `#narrator-text` up LIVE
+      and the last two YIELD to any text the Visit did not write, so a confession
+      is never stomped. `LINES`/`sealChoices()` untouched. Phase 8.90, 9/9.
+
+- [x] (iter 73) **`features.js` init() schedules six unowned timers, and one of them
+      speaks.** Refill (iter 70 — NOW was down to 3). `js/features.js` holds 15
+      timers, **zero** Lifecycle subsystems and **zero** mode guards; it was
+      hollowed out by the extractions (REVIEW.md §6) and what is left is the
+      scheduler, which was never swept. The live one is the SESSION LOYALTY
+      reward (`js/features.js:1090`): a bare 15-minute `setTimeout` armed at
+      `init()` with no handle and no guard, whose body logs
+      `SESSION LOYALTY REWARD: 15 minutes of continuous enrichment` and queues a
+      narrator line. Phase 7 needs 3500 clicks AND 30min **cumulative**, so a
+      returning player reaches the ending minutes into a session — and a quarter
+      hour later the corporate voice thanks them for their continuous enrichment
+      on the tombstone. (`Popups.showWholesomeDispatch()` is on Surface and is
+      denied; the log and the line are not.) The boot cluster is the same shape:
+      2s `Traps.checkDailyBonus`, 5s `PluginPopup.detectAdBlocker`, 5s
+      `Media.show90sBanner`, 3s `NewsTicker.show`, 3s `spawnNotificationDots`
+      (which logs `NOTIFICATION DOTS:` and narrates) — all armed unconditionally
+      at boot, so a reload straight onto a tombstone arms all six. Give
+      `js/features.js` ONE `features-boot` Lifecycle subsystem in the house shape
+      (activeIn:`['active']`) whose suspend clears every pending record, make
+      each body re-check `Game.isQuiet()` at fire time, and refuse to arm the
+      boot cluster when the mode is already quiet. **Do not touch
+      `dispatchFeature`'s cooldown/rate logic, the feature-pool table, the
+      `Game.on('click'…)` wiring, or the log strings** — `SESSION LOYALTY
+      REWARD:`, `CLICK MILESTONE:`, `CALM CLICKING REWARD:` and
+      `NOTIFICATION DOTS:` are manifest-adjacent and move verbatim.
+
+- [x] (iter 72) **The typewriter finishes its sentence on the tombstone.** Refill (iter 69
+      — NOW was down to 3). `js/ui.js` owns 21 timers, **zero** Lifecycle
+      subsystems and exactly one mode guard, and that one guard is the reason the
+      gap is invisible: `showNarratorMessage` (`js/ui.js:61`) returns early once
+      `Game.isQuiet()`, so it looks handled — but the guard is only on ENTRY. The
+      30ms typewriter `setInterval` armed at `js/ui.js:75` is cleared by exactly
+      one thing: the NEXT call to `showNarratorMessage`. Those calls are
+      suppressed in quiet mode. So a line that is mid-type when the mode flips
+      (WALK AWAY, STAY, Phase 7 entry) keeps appending one character every 30ms
+      into `#narrator-text` — and `js/retention.js:148` writes that SAME node
+      directly for its confessions, so the ambient line the guard exists to
+      suppress stomps the confession character by character anyway, and on the
+      tombstone it types out the last thing the corporate voice had to say. The
+      1000ms `glitch` class removal at `js/ui.js:66` is the same unowned shape
+      (a suspend mid-flight leaves `.glitch` on the box for the life of the
+      page). Give `js/ui.js` ONE `ui-narrator` Lifecycle subsystem (the house
+      shape, activeIn:`['active']`) whose suspend clears the typewriter, drops
+      `.typing`, finishes the text to its full value rather than leaving it
+      truncated, and clears the glitch record; make both timers records that
+      re-check `isConnected` at fire time. **Do not touch the attribution bar,
+      the veil text or `Game.isQuiet()`'s position at the top of the function** —
+      the entry guard is correct, it is just not the whole contract.
+      **DONE (iter 72)** — ONE `ui-narrator` Lifecycle subsystem; suspend clears the
+      typewriter + the glitch record, drops `.typing`/`.glitch` and finishes the line to
+      its full value unless a confession already took the node. Phase 8.88, 8/8, gate
+      GREEN 279s, 288/288.
+
+
+- [x] (iter 71) **The auto-clicker and the idle timer outlive the ending.** Refill
+      (iter 68 — NOW was down to 3). `js/game.js` is core, so it has never been
+      swept the way the feature modules were, and two of its own chains have no
+      owner and no mode guard. `updateAutoClicker()` (`js/game.js:841`) arms an
+      interval at `1000 / state.autoClickRate` that does `state.eu++;
+      state.lifetimeEU++; updateInvestmentScore(); emit('autoClick', …)` — and
+      NOTHING ever stops it. The master tick is a `core-tick` Lifecycle subsystem
+      suspended in terminal, so after WALK AWAY the tombstone has no clock — but
+      the auto-clicker keeps paying, up to `autoClickRate` EU a second, forever,
+      and `js/ui.js:1424` (`Game.on('autoClick', scheduleUpdateStats)`) keeps
+      repainting the stats off it. `startIdleTimer()` (`js/game.js:830`) is the
+      same shape: a 30s/60s `emit('idle', …)` chain that `js/narrator.js:674`
+      turns into `throttledMessage('idle')` — the narrator asking where you went,
+      on the screen that exists because you left. Give game.js's two chains ONE
+      Lifecycle subsystem in the house shape (activeIn:`['active','retention']`,
+      matching `core-tick`) whose suspend clears both and whose resume re-arms
+      only what the state actually calls for (`autoClickRate > 0`), and make both
+      arming functions refuse once `Game.isQuiet()` is terminal. **Do not touch
+      `state.autoClickRate` itself, `updateAutoClicker`'s public export
+      (`js/mechanics.js:26`/`:1305` and `startSession` all call it), or the
+      `autoClick`/`idle` event names** — three modules listen on them.
+      DONE: one `core-chains` Lifecycle subsystem (activeIn active+retention,
+      matching `core-tick`); both arming functions refuse once
+      `isTerminalPhase7()`; the interval re-checks at fire time; hooks
+      non-enumerable. Phase 8.87, 8/8. Gate 288/288, 0 FAIL.
+
+
+- [x] **The two STATIC toggle modals read the answer** (iter 70, cut).
+      `showRewardModal` (`js/ui.js`) and the shop button (`js/collectibles.js`)
+      both bail on a denied `Surface.show` before the 30-particle burst, the
+      `REWARD ASSESSMENT:` log, the 3s reveal and the grid repaint. The reveal,
+      the reroll's 2s re-reveal and the near-miss line are ONE module-level
+      record cancelled through Surface's `onClose` (the `popup` layer is
+      exclusive) and re-checked at fire time — an eviction used to keep talking
+      about a prize nobody could see. **Two more found inside the item and
+      fixed here:** (1) `Surface.hide()` fell through to `close()`'s
+      `removeChild` for a node not in the registry, so the first DISMISS after
+      an eviction tore `#reward-modal` out of index.html **for the life of the
+      page** — hide() is show()'s counterpart and now un-toggles, never
+      detaches; (2) WALK AWAY wipes the body, so `showRewardModal`/`rewardOpen`
+      refuse an orphaned node. Verified by Phase 8.86 (8 assertions).
+
+
+- [x] **`js/sounds.js` nags the tombstone from the title bar.** Refill (iter 66
+      — NOW was down to 3). The module is not in CLAUDE.md's structure list and
+      has never been swept: it owns four `setInterval` chains and has no
+      Lifecycle subsystem and no `Game.isQuiet()` guard anywhere. `sendNotification`
+      DOES check `Game.isTerminalPhase7()` (~ln 580), which is exactly why the gap
+      next to it is invisible: `startTitleCycle()` (~ln 528) does not. Hide the tab
+      after an ending and a 2s interval writes `we noticed you left` /
+      `was it something we said` / `please` / `...` into `document.title` forever —
+      the retention voice, still asking, after the player has walked away and the
+      page is a tombstone. The ambient drone's drift + cutout intervals
+      (~ln 466/473) are the same shape: `startAmbient` is re-armed on every
+      `phaseChange` and nothing stands it down for retention/terminal. Give the
+      module ONE `sounds` Lifecycle subsystem (the house shape) whose suspend
+      calls `stopAmbient()` + `stopTitleCycle()`, make `startTitleCycle`/
+      `startAmbient` refuse to arm once `Game.isQuiet()`, and leave `updateTitle()`
+      free to restore a base title. **Do not touch `PHASE_TITLES`,
+      `HIDDEN_MESSAGES`, `flashTitle` or any `play*` cue** — the sounds are the
+      joke and are triggered by player action, not by a timer.
+      **DONE (iter 69).** One `sounds` Lifecycle subsystem (activeIn:['active'])
+      whose suspend runs `stopAmbient()` + `stopTitleCycle()` and puts
+      `getBaseTitle()` back by hand (stopTitleCycle's own `updateTitle()` is a
+      no-op while the tab is hidden, which is exactly when the nag is up); both
+      `startTitleCycle` and `startAmbient` refuse to arm once `Game.isQuiet()`,
+      and `startAmbient` still stands the live drone down first. `PHASE_TITLES`,
+      `HIDDEN_MESSAGES`, `flashTitle` and every `play*` cue untouched. Six
+      NON-ENUMERABLE hooks; Phase 8.85, 7/7. **The global is `SoundEngine`.**
+
+
+- [x] **`js/narrator.js` latches one-shot lines by pushing into the live
+      state array.** Refill (iter 65 — NOW was down to 3). Found by re-running
+      the iter-63 scan with the INLINE binding shape the first pass missed
+      (`Game.getState().k.push(...)`, no intermediate `const`): `js/narrator.js:542`
+      does `Game.getState().narratorMessagesShown.push(msg.text)` and
+      `js/narrator.js:517` reads that same array back as the one-shot guard. It is
+      the only remaining hit of that shape in `js/`. The push lands on the object
+      `getState()` hands back, so nothing emits `stateChange` and the array is
+      persisted only because the serializer happens to walk the same reference —
+      and the write happens inside `pickMessage`, a PURE-looking selector called
+      from the render path, so a listener that re-enters mid-selection sees a
+      latch the merge never sanctioned. `narratorMessagesShown` is a nested array
+      (`js/game.js:68`), so it goes through `Game.setState` WHOLE (concat, do not
+      splice in place). Keep the one-shot contract exactly: a line latches when it
+      is CHOSEN, not when it is rendered, and `includes(msg.text)` stays the guard.
+      **DONE (iter 68)** — `shownOneShots()`/`latchOneShot()` route the latch
+      through `Game.setState` with `concat`; the unreachable `eligible[0]`
+      fallback latches too. Verified by Phase 8.84 (7 assertions).
+
+
+- [x] **`js/transmissions.js` and `js/mechanics.js` write three small keys by
+      live-object mutation.** Found by the iter-63 scan, queued rather than
+      fixed because they are two different modules and neither is on the path
+      the iter-63 item claimed. `js/transmissions.js:452/462` seeds
+      `state.milestonesSeen` and `state.transmissionsShown` on the object
+      `getState()` hands back; `js/mechanics.js:610` does
+      `state.sabotageHistory.push({id, time})`. All three are nested objects, so
+      they go through `setState` whole. Low visibility (nothing paints off them),
+      which is why they are here and not in NOW.
+      DONE (iter 67). Five sites, not three — the claimed line in
+      `applySabotage` was one of a PAIR (`state.sabotages[id] = true`), and
+      `fixSabotage`'s `delete state.sabotages[id]` and `doReroll`'s
+      `state.rerollsUsed++` are the same shape in the same file. All five go
+      through `Game.setState` now, nested containers passed whole (spread /
+      `concat`), scalars read at write time. Six achievements read those keys.
+      Verified by Phase 8.83 (7 assertions).
+
+
+- [x] **`js/mechanics.js` upgrade effects commit through `Game.setState`**
+      (iter 64, cut). `purchaseUpgrade` handed `Game.getState()` to all 18
+      `effect(state)` bodies, so every flag they write landed on the live object
+      with nothing emitting `stateChange` — on a PLAYER-ACTION path, so the HUD,
+      the shop and the owned list sat on the old numbers until the next master
+      tick. The bodies are handed a **committing view** now (a Proxy: reads fall
+      through to the live state, every write goes through `Game.setState`), and
+      it commits per write rather than once at the end because `autoClicker`
+      calls `Game.updateAutoClicker()` in the same breath and that re-times the
+      interval off the LIVE rate — nothing else ever calls it again, so a
+      deferred commit would have left the old rate armed until reload. The
+      nested `upgrades` tally is passed whole instead of incremented in place.
+      Effect flag names, `EFFECT_CHAINS`, `clearEffectTimer` and the spend path
+      untouched. Phase 8.80, 7/7.
+
+- [x] **`js/collectibles.js` tallies through `Game.setState`** (iter 63, cut).
+      `buy()` pushed into the live `state.collectibles` and bumped
+      `totalCollectiblesBought` on the object `getState()` hands back — after
+      `spendEU` had moved the balance underneath that snapshot — and both death
+      paths in `tickDegradation` wrote `totalCollectiblesDead` the same way, so
+      nothing emitted `stateChange`. The tick now copies every item, decays the
+      copies and writes the whole array back through ONE `setState`, with the
+      narrator lines and `collectibleDied` emits held until after that write; a
+      tick with nothing to decay writes nothing. EU side, death causes, comment
+      pools and event names untouched. `_tickDegradation` is a non-enumerable
+      test hook. Phase 8.79, 7/7.
+
+
+- [x] **Sweep the suite for the stale-paint assertion shape** (iter 62, cut).
+      7 sites found, 7 fixed; 0 left. The shape: a value captured on one side of
+      an `await` and compared against a balance read on the other, where the 1s
+      master tick earns passive CPS inside the wait. `js/stock-market.js`'s BUY
+      (`spent % 500 === 0`), the mortality colliding-key sale and the one-sale-
+      per-visit refusal, both tax assertions (`after === 1250000 - bill` and
+      `paid === spent`), the slider payout's 1000-EU baseline taken before a
+      1150ms preview, and the traps' terminal-silence equality. Every handler
+      involved is synchronous, so each fix moves the paired read into the
+      click's OWN turn — **no tolerance widened, no wait lengthened, no wait
+      removed**, and the sleeps stay where they were for the DOM checks that
+      still need them. The two sites iter 58 already fixed (Phase 8.52's painted
+      `#stock-balance-eu` pair) were re-checked and are correct. Scanners kept in
+      the journal entry so the next sweep is a grep, not a re-derivation.
+
+- [x] **`js/features.js` pays the streak reward by direct live-object mutation**
+      (iter 61, cut). The `streakContinue` handler's `s.eu += bonus` /
+      `s.lifetimeEU += bonus`, the `notificationDotsActive` write and both
+      `calmClickStreak` writes now go through `Game.setState`, read at fire
+      time. The module-local `calmStreak` mirror is DELETED — `state.calmClickStreak`
+      is the only counter, so a save restore can no longer disagree with the
+      reward. Reward content and the `STREAK REWARD` / `CALM CLICKING REWARD`
+      log strings untouched. New Phase 8.78 block, 7 assertions, all green;
+      manifest ceiling unchanged at 288.
+
+- [x] (iter 60) **`js/mechanics.js` pays and bills by direct live-object mutation.** Refill
+      (iter 57 — NOW was down to 3), from JOURNAL iter 56 follow-up (2), which
+      recorded it deliberately unfixed so a lifecycle change would not become an
+      economy change. The wu wei tick writes `state.eu` / `state.lifetimeEU` and
+      the Temporal Liquidation tick writes `state.yearsLiquidated` straight onto
+      the object `Game.getState()` hands back, then leans on the serializer to
+      persist it — the house rule everywhere else in the work is `Game.setState`,
+      **read at fire time**, precisely because a value captured before a timer
+      fires rolls back whatever the passive workforce earned in between (the
+      taxes.js / Protocol Plus / slider-challenge shape). Both chains now run
+      under the `mechanics-effects` subsystem, so the windows are bounded, but a
+      snapshot payout is still a snapshot payout. Route both through
+      `Game.setState`, re-reading the live balance in the tick, and check the HUD
+      actually moves (a direct write leaves the display stale until the next
+      tick, which is how the traps.js ration bug read). **Do not touch the effect
+      flags, the chain table or `clearEffectTimer`** — that ground was settled in
+      iter 56.
+      **DONE (iter 60).** Both ticks read at fire time and write through
+      `Game.setState`; both were hoisted to module-level functions so the payout
+      is drivable. Phase 8.77, 7 assertions, all green. The
+      `upgrade.effect(state)` table is a different path and was left alone —
+      filed to BACKLOG.
+
+
+- [x] (iter 59) **The intermittent popup-eviction class: Phase 8.53 and Phase 8.27
+      both go red ~1 run in 3.** Evictor NAMED before anything changed, with a
+      deterministic repro: `js/synchronicity.js`'s once-per-save firing mounts on
+      the EXCLUSIVE `popup` layer from a 90s poller, at a moment set by a USGS
+      network call — so it closes whatever centred modal the suite (or the player)
+      just opened. Repro with the TOS up: `before=true fired=true after=false`.
+      It is a real product bug, not test flake: the one thing in the work that
+      gets exactly one chance was taking the screen off something the player
+      opened themselves. Fixed by making it WAIT — `popupLayerBusy()` in
+      `eligible()` and again inside `show()` after the await and before the mount
+      — and a refusal spends nothing, so the firing defers to the next tick rather
+      than burning. No wait widened, no check relaxed. Phase 8.73 8 -> 10
+      assertions; gate GREEN 271s, 288/288, 0 `[FAIL]` in the whole run.
+
+- [x] (iter 57) **Phase 8.67 assertions 5 and 6 counted a non-node-scoped timer.**
+      `_timersPending()` folded the 30s bubble burst in with the notice's own fade
+      and auto-dismiss, so whenever `showInflation()` rolled the BUBBLE variant
+      `drained === 0` could not hold and the block went red ~1 run in 3. Split the
+      ACCOUNTING, not the product: `_nodeTimersPending()` (fade + auto) and
+      `_burstPending()` alongside the unchanged total, and assertions 5/6 now FORCE
+      the bubble variant (`Math.random = () => 0.9`) so the hard path runs every run
+      instead of one in three. Assertion 5 also asserts the burst SURVIVES the
+      eviction — that is the design, not a leak. Nothing was relaxed.
+      Gate GREEN 275s, Phase 8.67 7/7, 0 `[FAIL]` in the whole run, 288/288.
+
+
+- [x] **`js/mechanics.js` — six `effectTimers` chains have no Lifecycle owner.**
+      DONE iter 56. ONE `mechanics-effects` subsystem (activeIn:['active']) now owns
+      `gaslight`, `comparison`, `analytics`, `sunkCost`, `wuWei` and `yearsLiquidated`
+      through the `EFFECT_CHAINS` table: suspend runs every `clearEffectTimer`, resume
+      re-arms only the chains whose upgrade is owned. The NODES were left alone as ruled
+      (the comparison toast, `#analytics-eye`, `#sunk-cost-bar` stay documented Surface
+      exceptions) and `clearEffectTimer` was left alone as ruled. Two things found inside
+      the item and fixed with it: the gaslight flash's 5s restore was an UNOWNED timer that
+      repainted a balance captured five seconds earlier (a suspend inside the window left
+      the fake number up for good — it is `gaslightRestore` now, reads live at fire time,
+      and suspend restores it), and `startWuWeiEngine` added a `playerClicked` listener on
+      EVERY call, which a resume path would have multiplied. Phase 8.76, 7/7.
+
+- [x] **Audit `js/forced-break.js` — `mountModal()` discards its own mount.**
+      DONE iter 55. The lock is taken AFTER the mount now: `mountModal()` returns
+      false on a denial, all five variants bail on it before a listener or a
+      timer, and `show()` returns false before the narrator line and the
+      `FORCED BREAK:` log. The 100ms focus, the completion unlock, the 300ms
+      fade, the cooling period's 1s interval and the hold task's 100ms interval
+      are ONE module-level `timers` record drained by `onClose` and by the
+      watchdog, each re-checking `isConnected` at fire time; the watchdog stays a
+      watchdog. `done` is a separate latch from the lock. Both `FORCED BREAK:`
+      and `PATIENCE CALIBRATION:` ARE manifest rows (grepped) and moved verbatim.
+      Phase 8.75, 7/7; Phase 8.32 still 7/7.
+
+
+- [x] **Audit `js/terms-of-service.js` — the gauntlet ignores its own mount.** (iter 54)
+      `show()` returns false and says nothing on a denied mount; the 300ms fade and the
+      500ms `tos-shake` are one owned module-level pair drained by `onClose`; one unmount
+      on the accept exit; `#tos-modal` gives it a DOM "is one already up?" check.
+      `TOS ACCEPTED:` IS a manifest row (test-playthrough.js:60) — verified, moved
+      verbatim. RULING: no Lifecycle subsystem. Phase 8.74, 7/7.
+
+
+- [x] (iter 53) **`js/synchronicity.js` is on the Surface contract.** `render()`
+      returns **null** on a denial and `show()` returns **false** before the
+      `synchSeen` write, the `SYNCHRONICITY:` log and `stopPoller()` — a denied
+      mount used to permanently burn the once-per-save firing with the flag on
+      disk. One module-level 300ms fade (the `popup` layer is exclusive),
+      cancelled through `onClose`, `isConnected`-checked at fire time, doubling
+      as the one-dismissal-per-report latch; both bare `.remove()` exits (the
+      reopen eviction above the mount, and the close timeout owned by nobody)
+      are `Surface.unmount`. **RULING: no additional Lifecycle subsystem** — the
+      leaderboard / stock-market / democracy-promo / mortality precedent; the
+      poller is already the `synch-once` subsystem. `SYNCHRONICITY:` is **NOT**
+      a manifest row (checked against all 175 `pattern:` values); it moved
+      verbatim anyway. Test hooks `_fadePending`/`_liveModal` non-enumerable.
+      Verified by Phase 8.73 (8 assertions, 8/8).
+
+- [x] (iter 52) **`js/mortality.js` is on the Surface contract.** `show()` returns
+      false and says nothing on a denied mount (the `MORTALITY CALCULATOR:` log
+      was the function's first statement, above the mount); the 100ms focus timer
+      and a new 300ms fade are ONE module-level pair cancelled through `onClose`;
+      the double `Surface.unmount(modal); modal.remove();` exit is one unmount.
+      RULING: no Lifecycle subsystem. Phase 8.72, 7/7.
+
+- [x] **Audit the Open Source Guilt banner in `js/mechanics.js`** (iter 51,
+      cut). It was off Surface entirely, so the terminal suppressor never saw an
+      INTERACTIVE banner (a `.guilt-dismiss` button that logs) and the 60-120s
+      tick kept raising new ones onto the tombstone. Now an `ambient` window:
+      `raiseGuiltBanner()` returns false before a node, a listener, a timer or a
+      log, and a denied mount does not re-arm the tick. Ambient windows coexist,
+      so the 10ms reveal / 400ms fade / 15s auto-dismiss are ONE PER-NODE record
+      in a `liveGuilt` Set (browser-audit shape), drained by `onClose` and
+      re-checked against `isConnected`; every exit is `Surface.unmount`, and the
+      fade record is the one-dismissal-per-banner latch. New `open-source-guilt`
+      Lifecycle subsystem (activeIn:['active']) stands the guilt down into
+      retention. `GUILT:` is **not** a manifest row (the queue was right to say
+      "grep it") — moved verbatim anyway. Phase 8.71, 7/7.
+
+- [x] **Audit `js/transmissions.js` — the brainrot popup is on the Surface
+      contract** (iter 49, cut). `showBrainrot()` was the carry-on-regardless
+      mount: a denial in terminal still wired `#brainrot-close`, armed a 15s
+      auto-dismiss and logged `BRAINROT:` onto the tombstone. It returns
+      true/false and bails before a listener, a timer or a line; the fade and
+      the auto-dismiss are PER-NODE records (`ambient` popups coexist),
+      cancelled through `onClose` and by a `transmissions` Lifecycle subsystem;
+      both bare `popup.remove()` exits are `Surface.unmount` after the fade, and
+      three close clicks stack one fade. Phase 8.69, 7/7; suite 288/288.
+
+- [x] **Audit `js/taxes.js` — the fiscal desk is on the Surface contract**
+      (iter 47, cut). `present()` returned nothing, so both entry points carried
+      on regardless of a denied mount, and the devaluation events called
+      `Game.setState` BEFORE the modal — a suppressed mount in terminal took
+      15–40% of the balance in silence. Mount first, return false before a state
+      change, a line, a log or a listener; the 300ms fade and the 8s
+      auto-dismiss are one owned pair cancelled through `onClose`; the 30s
+      bubble burst never stacks and is cancelled by a `taxes` Lifecycle
+      subsystem. Phase 8.67, 7/7; suite 288/288.
+
+- [x] **Audit `js/chatbot.js` — customer service is on the Surface
+      contract.** (iter 46) `show()` returns **false** and says nothing at all
+      on a denied mount: it was the `if (typeof Surface !== 'undefined')
+      Surface.mount(...) else appendChild` shape, so a denied mount in terminal
+      still bound five listeners, logged `CHATBOT:` and queued two narrator
+      lines onto the tombstone — and `messagesEl`/`optionsEl` were read off
+      `document` by global id, so on a denied mount they were `null` and the
+      first option click threw (they are scoped to the widget now, proven with
+      a decoy earlier in document order). **The reply chain had no owner** — a
+      1.5–4s beat nested with a 500ms option re-arm, so an evicted widget kept
+      writing into a detached node and a reply in flight could put the options
+      back AFTER the goodbye; every timer, the goodbye's 1500ms + 300ms
+      included, is a record on ONE live widget, cancelled through Surface's
+      `onClose`, by a `chatbot` Lifecycle subsystem (activeIn:['active']) and by
+      the close button before it speaks, re-checked against `isConnected` at
+      fire time. `endWidget()` is idempotent and clears `live` FIRST so the
+      unmount cannot re-enter through the `onClose` it is about to fire. The
+      goodbye's `Surface.unmount(widget); widget.remove();` is one unmount. The
+      DOM-based "am I open?" check was kept. Test hooks are non-enumerable —
+      Phase 8.29 asserts `Object.keys(Chatbot)` is exactly `show`. **The queue
+      entry was right this time:** `CHATBOT:` IS a manifest row (line 51).
+      Phase 8.66, 7 assertions, all green.
+
+- [x] **Audit `js/popups.js` — the six fact modals are on the Surface
+      contract.** (iter 45) `renderCategoryModal` read what `Surface.mount`
+      returns: it returns **false** before a node, a debt ticker, a listener, a
+      `<CATEGORY> FACT:` log, an acknowledgement or an EU bonus, and the six
+      `show*` functions return the promise so a denial is observable. **The
+      national-debt `setInterval` had no owner** — cleared ONLY by the
+      acknowledge handler, so a modal evicted off the exclusive `popup` layer
+      incremented the debt five times a second into a detached node for the rest
+      of the page's life; it and the 300ms fade are one module-level pair
+      cancelled through Surface's `onClose`, re-checked against `isConnected` at
+      fire time. Every exit is `Surface.unmount` (the reopen path and the
+      acknowledge fade were both bare `.remove()`), and the wholesome bonus goes
+      through `Game.setState` read at click time instead of `state.eu += bonus`
+      on the live object. **RULING: no Lifecycle subsystem** — the modal is on
+      the `popup` layer, which retention's `clearExcept(['phase7','system'])`
+      sweeps (firing `onClose`), and the module owns no other timer.
+      **Correction:** `FACT ACKNOWLEDGED` is NOT a manifest row (the queue entry
+      claimed it was); only the six `… FACT:` labels are. Moved verbatim anyway.
+      Verified by Phase 8.65, 7/7.
+
+- [x] **Audit `js/chaos.js` — the six chaos events are on the Surface
+      contract.** (iter 44) All four mounts read what `Surface.mount` returns
+      and the whole setup sits BELOW them: `triggerChaos()` returns `false`
+      before a log, a state bump, a narrator line, a timer or a body style —
+      `CHAOS EVENT:` used to be logged NINE lines above the container mount, so
+      a suppressed event announced itself, defaced the body and ran its entire
+      setup against nodes that never surfaced. **RULING: no chaos event starts
+      once `Game.isQuiet()`.** Chaos is sabotage and sabotage stops in Phase 7;
+      the poller was already `activeIn:['active']`, but the feature pool's
+      `triggerRandom` was a way in that ignored the mode, and two events
+      (`colorShift`, `invertedControls`) have no node at all, so Surface could
+      never have denied them. ONE live record replaces the `chaosActive`
+      boolean and owns the container, the floating close button, the countdown
+      interval, the close-button reveal and the 10s auto-end — all three timers
+      were owned by nobody, so an evicted event kept counting down into a
+      detached node and logged `CHAOS EVENT ENDED:` against it. Every exit is
+      `Surface.unmount` (four bare `.remove()` calls orphaned the registration
+      for `prune()`), `endChaos()` is idempotent and reachable from the close
+      button, the auto-end and every node's `onClose`, the countdown is scoped
+      to its own container instead of the global `#chaos-timer`, the matrix rain
+      bails the frame its canvas leaves the DOM, and the Lifecycle subsystem's
+      suspend now stands a live event down instead of only stopping the poller.
+      `endChaos` re-reads the terminal guard before it speaks. **Correction to
+      the queue entry:** `CHAOS EVENT ENDED:` is NOT a manifest row (only
+      `CHAOS EVENT:` is — `grep -n "pattern: 'CHAOS" test-playthrough.js`);
+      moved verbatim regardless. Phase 8.64, 7 assertions, all green.
+
+- [x] **Audit `js/browser-audit.js` — the pentest report is on the Surface
+      contract.** (iter 43) Both mounts read what `Surface.mount` returns:
+      `showReport()` resolves **false** and `showFinding()` returns **false**
+      before a listener, a log or a narrator line — a denied report used to wire
+      `#audit-close` and announce `SECURITY AUDIT:` with a line behind it, and a
+      denied finding armed a 12s auto-dismiss against a node that never
+      surfaced. The report keeps ONE module-level fade record (one node on the
+      exclusive `popup` layer; it doubles as the one-fade-per-click latch, so
+      three ACKNOWLEDGE clicks stack one teardown); a finding's fade AND its
+      auto-dismiss are **per-node**, because `ambient` popups coexist by design
+      and a module-level record would let one popup cancel another's. Everything
+      is cancelled through Surface's `onClose` and by a `browser-audit`
+      Lifecycle subsystem (activeIn:['active']); every exit is `Surface.unmount`
+      after the fade; the auto-dismiss re-checks `isConnected` at fire time.
+      **RULING (iter 43) — the test hooks are NON-ENUMERABLE.** The sealed suite
+      asserts `Object.keys(BrowserAudit).sort().join(',') === 'run,showFinding,
+      showReport'` EXACTLY, with none of the `k[0] !== '_'` filtering the
+      leaderboard block does, so `_fadePending`/`_findingsPending`/`_closeLive`
+      are attached with `Object.defineProperty(..., { enumerable: false })`.
+      Adding them to the returned literal would have turned a green sealed
+      assertion red; weakening the assertion was not an option. Verified:
+      Phase 8.63 7/7, playthrough 288/288, 0 `[FAIL]`.
+
+- [x] **Audit `js/archive.js` — the export ceremony is off the Surface contract.**
+      DONE iter 42. All three marks fixed in the established shape: the ceremony
+      returns `false` and says nothing at all on a denied mount (no listener, no
+      export tally, no `ARCHIVE EXPORT REQUESTED:`, no `archiveExported` emit,
+      no narrator line — all five ran above the mount); every exit is
+      `Surface.unmount` after an owned 400ms fade, cancelled through `onClose`,
+      which doubles as the one-dismissal latch; the reopen path leaves through
+      `closeLive()`. **RULING: no Lifecycle subsystem** — the ceremony owns no
+      other timer, and the capture side (focus/input/blur + the 5s sweep) must
+      keep recording in retention and terminal, so gating the module would be
+      wrong. **Correction to this entry:** `ARCHIVE EXPORT REQUESTED:` and
+      `ARCHIVE:` are NOT manifest rows — the suite matches neither (grep for
+      `ARCHIVE` over test-playthrough.js returns nothing outside the new block).
+      Moved verbatim anyway. Phase 8.62, 7/7.
+
+- [x] **The three minigame overlays are on the Surface contract** (iter 41,
+      cut). All three marks in `js/minigames.js` fixed: `launchRandom`/
+      `launchQuiz`/`launchCYOA` ignored what `Surface.mount` returned and went
+      on to wire listeners, log `MINIGAME:` / `INTERROGATION: Quiz launched` /
+      `CYOA: Historical Archive launched` and narrate — the CYOA's
+      declassification line was queued BEFORE the mount — so all three announced
+      themselves onto the tombstone; each returns `false` and says nothing at all
+      now, `true` on a live open. Every exit is `Surface.unmount` after the fade
+      (all three were a bare `overlay.remove()` inside a 300ms `setTimeout`),
+      one owned fade per overlay, cancelled through `onClose`. The betrayal
+      `requestAnimationFrame` chain was owned by nobody — one module-level
+      record now, cancelled through `onClose` and by a `minigames` Lifecycle
+      subsystem (activeIn:['active']), re-checking `isConnected` at fire time.
+      Found and fixed inside the item: the three latches
+      (`activeGame`/`quizActive`/`cyoaActive`) were taken ABOVE the mount and
+      released only by their own dismiss handlers, so an eviction off the
+      exclusive `popup` layer left one set forever and nothing could launch
+      again; `lastQuizDate` was written above the mount, so a denied mount burned
+      the day's interrogation; the quiz reward and the CYOA's `minigamesPlayed`
+      tally both went through direct mutation on the live object (the reward with
+      a hand-rolled `Game.emit('stateChange')`), so neither reached the save.
+      Verified by a new Phase 8.61 block, 7/7.
+
+- [x] **The ranking is on the Surface contract** (iter 40, cut). Three marks in
+      `js/leaderboard.js`, all fixed: `show()` ignored what `Surface.mount`
+      returned and went on to wire the close listener, log `LEADERBOARD: Subject
+      viewed ranking …` and narrate the player's rank onto the tombstone — it
+      returns `false` and says nothing at all now, `true` on a live open, and the
+      rank arithmetic stays silent and runs either way; ACCEPT RANKING was a bare
+      `modal.remove()` inside a 300ms `setTimeout` and the reopen path
+      `.remove()`d the old node by global id, both orphaning the registration for
+      `prune()` — every exit is `Surface.unmount` after the fade; and the fade
+      timer was owned by nobody, so it fired against an evicted node — it is ONE
+      module-level record cancelled through Surface's `onClose`, and three CLOSE
+      clicks stack one fade. Done inside the item: `UI.logAction`/
+      `Narrator.queueMessage` are guarded like every other module's, and the
+      `Features.showLeaderboard` delegate forwards the return value instead of
+      swallowing it. **Ruling:** the ranking owns no other timer and no state of
+      its own, so it gets NO Lifecycle subsystem — retention's `clearExcept`
+      sweeps the `popup` layer and the suppressor denies anything after it.
+      Phase 8.60, 7 assertions, 7/7.
+
+- [x] **`js/cohort.js` is on the Surface contract** (iter 39, cut). `showPage()`
+      ignored what `Surface.mount` returned, so a mount denied by the terminal
+      suppressor still wired both buttons and logged `COHORT: Subject filed
+      under Cluster …` — and it had already moved `cohortViewCount` two
+      statements earlier, before the node existed. It returns `false` before a
+      listener, a log or a tally now, and `true` on a live open; the
+      classification itself is silent arithmetic and runs either way. The
+      reopen path (`old.remove()`) and CLOSE (a bare `modal.remove()` inside a
+      300ms `setTimeout`) both orphaned the registration for `prune()` — every
+      exit is `Surface.unmount` after the fade, with the fade owned and
+      cancelled through `onClose`. RE-RUN's 250ms reopen was owned by nobody: an
+      evicted report re-opened itself on top of whatever evicted it, and a
+      second click stacked a second reopen and a second `cohortRerunCount`. One
+      module-level record now, cancelled through `onClose` and by a `cohort`
+      Lifecycle subsystem (activeIn:['active']). Both buttons are looked up on
+      the modal, not on `document`. Phase 8.59, 7 assertions, 7/7.
+
+- [x] **`createPageOverlay` is on the Surface contract** (iter 38, cut). It
+      handed back the overlay node unconditionally, so once
+      `Game.isTerminalPhase7()` the Surface suppressor denied the mount and ten
+      pages painted into a detached node, wired listeners and logged their page
+      row onto the tombstone. It returns `null` now, and all **twelve** entry
+      points (the eleven pages plus `handleLogout`) create the overlay FIRST and
+      bail before a line, a log, a visit or a listener — returning `false`, or
+      `true` on a live open. Moving `trackPageVisit`/`UI.logAction` after the
+      mount was the load-bearing half: they were the first statements of most of
+      these functions. Done inside the item: a page's `overlay._cleanup` now runs
+      on the Surface-driven path too (at most once, whichever teardown gets there
+      first), because it previously fired only through `closePage` and through
+      `createPageOverlay` replacing the node — so an eviction off the exclusive
+      `popup` layer left the logout page's sixteen-second status crawl writing
+      `LOGOUT DENIED` into a node nobody could see; that interval and its verdict
+      timer are one `_cleanup` record with `isConnected` re-checked at fire time.
+      `securityPageViews` moved off a direct mutation onto `Game.setState`.
+      Phase 8.58, 7 assertions, 7/7.
+
+- [x] **The Eternal Season is on the Surface contract** (iter 37, cut). Four
+      marks in `js/battlepass.js`, all fixed: `show()` ignored what
+      `Surface.mount` returned and went on to wire three listeners, grant XP,
+      narrate and log `BATTLE PASS: Eternal Season Pass opened` onto the
+      tombstone — it returns false and says nothing at all now; the 1s
+      countdown polled the DOM for its own node and the nested
+      premium-payment chain was owned by nobody, so an evicted modal kept
+      writing into a detached node and logged the payment error and the
+      arbitrary season reset against it — both are module-level records
+      cancelled through `onClose` and by a `battlepass` Lifecycle subsystem,
+      with `isConnected` re-checked at fire time; the reopen path and ENDURE
+      FREE TIER were both a bare `.remove()` — every exit is
+      `Surface.unmount` after the fade; and the level, the XP, the season and
+      the per-click XP in `init()` were direct mutations on the live object —
+      all four go through `Game.setState`, read at write time. Done inside the
+      item: one payment chain at a time (a click used to stack a fresh one) and
+      one signature per claim (a level used to pay a card, a log and a line per
+      click). Phase 8.57, 7 assertions. All log strings unchanged.
+
+- [x] **The gacha wheel is on the Surface contract** (iter 36, cut). Four marks
+      in `js/gacha.js`, all fixed: `show()` ignored what `Surface.mount`
+      returned and went on to build the strip, wire both handlers, narrate and
+      log `GACHA: Loot Acquisition Terminal opened` onto the tombstone — it
+      returns false and says nothing at all now; the 4.2s reveal was owned by
+      nobody, so an evicted modal kept spinning, logged `GACHA SPIN:` and
+      awarded the drop into a detached node — it is one module-level record
+      cancelled through `onClose` and by a `gacha` Lifecycle subsystem, with
+      `isConnected` re-checked at fire time; the reopen path and WALK AWAY were
+      both a bare `.remove()` — every exit is `Surface.unmount` after the fade;
+      and `gachaPity`/`gachaSpins` were direct mutations on the live object with
+      a hand-rolled `stateChange` — both go through `Game.setState`, read at
+      click and award time. The pending record IS the one-signature latch, so
+      re-enabling the button by hand cannot bill a second spin. Phase 8.56,
+      7 assertions. Both log strings unchanged.
+
+- [x] **`Surface.prune()` fires `onClose`** (iter 35, cut). `prune()` deleted a
+      detached/de-activated entry from the registry in silence, stranding the one
+      handle each window has on state outside its node — the media music stop, the
+      slider countdown, the subscription meter, the save-export chain, the traps
+      despawn, the forced break's lock on the click button. It condemns, deletes,
+      then fires. **The double-fire the item feared was already impossible and now
+      is by contract:** `close()` deleted the entry before running the hook, so a
+      prune after an unmount finds nothing — that ordering is now shared by both
+      paths through one `release()` and stated in the header. All 24 registered
+      hooks audited for idempotence and for being fired at an ALREADY-DETACHED
+      node; every one was safe (guarded `clearTimeout`, `hold()`'s at-most-once
+      release, `parentNode` checks, `released` latches). Three comments in
+      js/plugin-popup.js, js/chatbot.js and js/stock-market.js that documented the
+      old behaviour were corrected. Phase 8.55, 6 assertions.
 
 - [x] (iter 34) **Split `js/pages.js` — extracted the Settings page.**
       `js/pages.js` 1,900 -> 1,621 ln; `showSettingsPage`,
@@ -763,6 +1591,97 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       kept as a second sentence. No new state key (once-ness rides
       `phase7VoicesHeard`); Kimi K2.6's credit rewritten to match what shipped.
       Ruling in REVIEW.md §2.
+
+- [x] **Phase 8.52 `trade refreshes the renamed id` — the desk was never wrong,
+      the clock was** (iter 58, cut). Reproduced first, as the entry demanded:
+      widening the assertion's wait past one master tick makes it fail every
+      time (`shown 49,714,459` vs `live 49,819,418`, a delta of exactly one
+      second of CPS). `executeTrade` paints `#stock-balance-eu` SYNCHRONOUSLY
+      from the live balance inside the click handler, and nothing else ever
+      repaints it — the 30s price poller does the cards and the portfolio only —
+      so the painted string and the live balance agree at exactly one instant
+      and the assertion was reading `live` 100ms later. Both reads are in the
+      same synchronous turn now; no tolerance was widened and no wait was
+      lengthened. RULING recorded at the paint site and in CLAUDE.md: **the
+      "Available:" figure is a TRADE-TIME SNAPSHOT** and stays one — do not
+      subscribe it to `currencyUpdate` — and a second assertion pins that
+      contract (a tick lands, the live balance moves 777,777 EU, the label does
+      not) so nobody re-arms the race by making the label live. It holds the
+      node by reference, so the popup-eviction class cannot turn it red.
+      Phase 8.52 5/5 -> 6/6.
+
+- [x] **Audit `js/stock-market.js` — the desk is on the Surface contract**
+      (iter 48, cut). `show()` returns true/false and bails on a denied mount
+      before the reveal frame, the `#stock-back` listener, the CoinGecko fetch,
+      the 30s poller and the `STOCK MARKET OPENED` log — and a denial no longer
+      latches `stockMarketOpen` true for the session. Back exits through
+      `Surface.unmount` after an owned 300ms fade (it was a bare
+      `overlay.remove()`), the fade is one module-level record cancelled through
+      `onClose` alongside the poller, and the async render and the poller
+      re-check `isConnected`. Ruling recorded in the file header and CLAUDE.md:
+      **no Lifecycle subsystem** — the leaderboard precedent. Phase 8.68, 7/7.
+
+- [x] **Audit the `democracy-promo` modal in `js/features.js`** (iter 50, cut).
+      The last carry-on mount in the file, hiding as an anonymous `fn` in the
+      feature-pool table. Now `showDemocracyPromo()`: returns false and says
+      nothing at all on a denied mount (no reveal frame, no listeners, no
+      `DEMOCRACY PROMO:` log — manifest row 56, verbatim), so GO can no longer
+      open the Democracy Feed page off a node that never surfaced. Both bare
+      `modal.remove()` exits are `Surface.unmount` after ONE module-level fade
+      record (exclusive `popup` layer) cancelled through `onClose`, which is
+      also the one-fade-per-click latch; GO's page open is the fade's `after`
+      hook. New `#democracy-promo-modal` id so "is one up?" reads the DOM.
+      RULING: no Lifecycle subsystem (leaderboard/stock-market precedent).
+      Phase 8.70, 7/7.
+
+- [x] **The CYOA finale pays +50 EU by direct live-object mutation** (iter 65,
+      cut). The tile-12 handler read `Game.getState()`, did `state.eu += 50;
+      state.lifetimeEU += 50;` on it, and then called
+      `Game.setState({cyoaCompleted:true})` for a DIFFERENT key — so the payout
+      rode on an unrelated write and on a snapshot taken twelve tiles earlier.
+      Balance read at CLICK time; payout and latch in ONE `setState`. The
+      `cyoaCompleted` one-payout-per-save latch and every `CYOA:` log string are
+      verbatim. New Phase 8.81 block, 7 assertions, all green; the seventh pins
+      the `+50 EU` printed on the tile to the amount billed. Gate GREEN, 288/288,
+      0 `[FAIL]` across the whole run.
+
+- [x] (iter 66) **`js/pages.js` copies before it writes.** Both avatar
+      handlers and `trackPageVisit` mutated the object/array `getState()` hands
+      back and then passed it to `setState`, so the merge sanctioned a value the
+      pre-merge state already had. Spread the profile at both sites, `concat` the
+      visit array; `AVATAR CHANGED:` / `AVATAR UPLOADED:` and the `all_pages`
+      contract verbatim; a repeat visit still writes nothing. Phase 8.82,
+      7 assertions, 0 collisions against all 175 manifest patterns.
+
+- [x] **Escrowed EU pays out onto the tombstone** (iter 83, cut).
+      `js/game.js`'s last bare timer: the Click Audit sabotage withheld a
+      click's EU behind a handle-less 10000ms `setTimeout` that wrote
+      `state.eu`/`state.lifetimeEU` straight onto the live object and emitted
+      `escrowRelease`, so WALK AWAY landing inside those ten seconds floated
+      `RELEASED: +N EU` onto the wiped body and played the cue on the
+      tombstone. ONE `escrowPending` record owned by the existing `core-chains`
+      subsystem. **RULING: a suspend SETTLES, it does not drop** — the EU is
+      the player's, withheld not forfeited — and it settles **silently**: the
+      write goes through `Game.setState` read at FIRE time and `escrowRelease`
+      fires only on the path the player watched. `armEscrow` refuses on a
+      tombstone and pays at once; the 10s body re-checks `isTerminalPhase7()`;
+      `settleEscrow` drops the record before it pays, so a double suspend pays
+      once. `computeClickValue`, `clickVal.escrowed`, both event names and the
+      `suspiciousActivity` entry untouched. Phase 8.99, 8/8; gate 288/288.
+
+- [x] **The achievement toast queue has no owner** (iter 79, cut).
+      `js/achievements.js`: ONE per-toast `{node, hide, fade}` record and one
+      idempotent `dismissToast()` that clears the record first and owns the
+      drain, so the click path can no longer leave a 7000ms chain pending for a
+      later unlock to fork a second concurrent drain. An `achievements`
+      Lifecycle subsystem (activeIn:`['active','retention']`) drains the queue,
+      dismisses the live toast and clears `init()`'s 2000ms first scan, so
+      entries queued when WALK AWAY (or STAY) lands never paint onto the wiped
+      page; `canSurface()` derives directly from `Game.isTerminalPhase7()` so
+      registration order cannot matter, and both timer bodies re-check
+      `liveToast === rec` and `isConnected` at fire time. The table, the ids,
+      `ACHIEVEMENT UNLOCKED:`, the `achievementUnlocked` payload and iter 3's
+      single post-scan `setState` untouched. Phase 8.95, 8/8; gate 288/288.
 
 - [x] **Delete Dead Internet Chat** (cut lane). `js/chat.js` (576 ln, 16
       personas) deleted whole, plus its script tag, its `DeadInternetChat.init()`

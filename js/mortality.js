@@ -27,6 +27,26 @@
 // sales, and importing it would credit them with years they never sold. The
 // `liquidator` achievement reads both, so nobody loses it.
 //
+// ── On the Surface contract since iter 52 ──
+// `show()` returns true/false and says NOTHING at all on a denied mount. It
+// was the `if (typeof Surface !== 'undefined') Surface.mount(...) else
+// appendChild` shape that carried on regardless, with the `MORTALITY
+// CALCULATOR:` log as the FIRST statement of the function — above the mount —
+// so a terminal Phase 7 suppression announced the appraisal onto the
+// tombstone, wired three listeners and armed a focus timer against a node that
+// never surfaced, and LIQUIDATE could then pay 100 EU and log the sale off it.
+// The 100ms focus timer and the 300ms fade are ONE module-level pair (the
+// `popup` layer is exclusive — one appraisal at a time by construction),
+// cancelled through Surface's `onClose` and re-checked against `isConnected` at
+// fire time; the fade record doubles as the one-dismissal-per-appraisal latch.
+// CLOSE was `Surface.unmount(modal); modal.remove();`, the chatbot-goodbye
+// double exit (iter 46) — `Surface.close()` detaches the node itself, so there
+// is one unmount now and the bare `.remove()` survives only as the fallback for
+// a node that never reached the registry. **RULING (iter 52): no Lifecycle
+// subsystem** (the leaderboard / stock-market / democracy-promo precedent) —
+// retention's `clearExcept(['phase7','system'])` sweeps the popup layer and
+// fires `onClose`, and the module owns no other timer.
+//
 // One sale per visit is module-local (`soldThisVisit`) and therefore actually
 // per visit. It was `state._liquidatedThisSession`, which was never in
 // defaultState and never cleared, so it persisted in the save blob forever:
@@ -61,22 +81,60 @@ const Mortality = (() => {
         Game.registerDroppedKeys(['_liquidatedThisSession']);
     }
 
+    // ── Timers. The appraisal is on the EXCLUSIVE `popup` layer, so there is
+    // never more than one of these on screen: ONE module-level record is the
+    // right shape here, not the per-node Set the ambient windows use. Both are
+    // drained by Surface's `onClose`, so an eviction the module did not
+    // initiate (another centred modal, `clearExcept`, `prune()`) takes them
+    // with it. RULING (iter 52): no Lifecycle subsystem — the leaderboard /
+    // stock-market / democracy-promo precedent. Retention's
+    // `clearExcept(['phase7','system'])` sweeps the popup layer and fires
+    // `onClose`, and the module owns no timer that outlives its node.
+    let focusTimer = null;
+    let fadeTimer = null;
+
+    function clearTimers() {
+        if (focusTimer) { clearTimeout(focusTimer); focusTimer = null; }
+        if (fadeTimer) { clearTimeout(fadeTimer); fadeTimer = null; }
+    }
+
     function liveModal() {
         return document.getElementById('mortality-modal');
     }
 
-    function closeModal(modal) {
+    // ONE unmount. `Surface.close()` detaches the node itself, so the old
+    // `Surface.unmount(modal); modal.remove();` was the chatbot-goodbye shape
+    // (iter 46) — the second call is only the fallback for a node that never
+    // reached the registry.
+    function dropModal(modal) {
         if (!modal) return;
-        if (typeof Surface !== 'undefined') Surface.unmount(modal);
-        modal.remove();
+        clearTimers();
+        if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(modal);
+        else if (modal.parentNode) modal.remove();
     }
 
-    function showMortalityCalculator() {
-        UI.logAction('MORTALITY CALCULATOR: Human capital appraisal initiated');
-        // Never two appraisals. Ask the DOM, not a flag — this modal is on the
-        // exclusive popup layer, so anything else centred evicts it silently.
-        closeModal(liveModal());
+    // CLOSE fades, then deregisters. The fade record is also the
+    // one-dismissal-per-appraisal latch: three CLOSE clicks used to run three
+    // teardowns on the same node.
+    function dismissModal(modal) {
+        if (!modal || fadeTimer) return;
+        modal.classList.remove('active');
+        fadeTimer = setTimeout(() => {
+            fadeTimer = null;
+            if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(modal);
+            else if (modal.parentNode) modal.remove();
+        }, 300);
+    }
 
+    // Returns true if the appraisal actually opened, false if the surface was
+    // denied. NOTHING happens on a denial: the `MORTALITY CALCULATOR:` log used
+    // to be the FIRST statement of this function, above the mount, so a
+    // terminal Phase 7 suppression announced the appraisal onto the tombstone,
+    // wired #mortality-submit / #mortality-close / the Enter key, and left a
+    // 100ms focus timer running against a node nobody could see — and APPRAISE
+    // then wrote `mortalityAge` while LIQUIDATE narrated, paid 100 EU and
+    // logged the sale off a node that never surfaced.
+    function showMortalityCalculator() {
         const state = Game.getState();
         const storedAge = state.mortalityAge;
         const isReturning = storedAge !== null && storedAge !== undefined;
@@ -110,10 +168,19 @@ const Mortality = (() => {
                 </div>
             </div>
         `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
+        const mounted = (typeof Surface !== 'undefined' && Surface.mount)
+            ? Surface.mount(modal, { layer: 'popup', onClose: clearTimers })
+            : (document.body.appendChild(modal), modal);
+        if (!mounted) return false;   // terminal Phase 7 — denied, and it stays denied
 
-        modal.querySelector('#mortality-close')?.addEventListener('click', () => closeModal(modal));
+        // Never two appraisals. Ask the DOM, not a flag — the exclusive popup
+        // layer already closed any registered predecessor, this catches a node
+        // that reached the DOM some other way. Nothing of ours is armed yet.
+        document.querySelectorAll('#mortality-modal').forEach(n => { if (n !== modal) dropModal(n); });
+
+        UI.logAction('MORTALITY CALCULATOR: Human capital appraisal initiated');
+
+        modal.querySelector('#mortality-close')?.addEventListener('click', () => dismissModal(modal));
 
         const errorEl = modal.querySelector('#mortality-error');
         const fail = (msg) => {
@@ -164,8 +231,14 @@ const Mortality = (() => {
             if (e.key === 'Enter') modal.querySelector('#mortality-submit').click();
         });
 
-        // Focus the input
-        setTimeout(() => modal.querySelector('#mortality-age')?.focus(), 100);
+        // Focus the input. Owned — an evicted modal used to be handed the
+        // caret 100ms after it left the DOM.
+        focusTimer = setTimeout(() => {
+            focusTimer = null;
+            if (modal.isConnected) modal.querySelector('#mortality-age')?.focus();
+        }, 100);
+
+        return true;
     }
 
     // Bind the sale once, then render. renderResults() runs again after every
@@ -267,5 +340,12 @@ const Mortality = (() => {
         }
     }
 
-    return { show: showMortalityCalculator };
+    const api = { show: showMortalityCalculator };
+
+    // Test hooks. NON-ENUMERABLE — the house shape, so a future
+    // `Object.keys(Mortality)` assertion sees exactly `show`.
+    Object.defineProperty(api, '_timersPending', { value: () => (focusTimer ? 1 : 0) + (fadeTimer ? 1 : 0) });
+    Object.defineProperty(api, '_closeLive', { value: () => !!liveModal() });
+
+    return api;
 })();

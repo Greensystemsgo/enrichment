@@ -618,6 +618,58 @@ const Game = (() => {
         return { gross, net, taxAmount, escrowed, displayDelay };
     }
 
+    // ── Click Escrow ─────────────────────────────────────────
+    //
+    // The `suspiciousActivity` / Click Audit sabotage withholds a click's EU
+    // for ten seconds. It was the last bare timer in this file: a handle-less
+    // setTimeout that wrote straight onto `state` and emitted 'escrowRelease',
+    // so ten seconds was long enough for WALK AWAY to land inside it and
+    // js/ui.js floated "RELEASED: +N EU" onto the wiped body while
+    // js/sounds.js played the release cue over the tombstone.
+    //
+    // Escrow is a SABOTAGE payout, so it stops when the sabotage does (the
+    // iter-44 chaos ruling). RULING (iter 83): a suspend SETTLES the
+    // outstanding releases, it does not drop them — the EU is the player's,
+    // earned by their click and merely withheld, and confiscating it at the
+    // exact moment the game ends is the sabotage keeping the money. It settles
+    // SILENTLY: the balance is made whole through setState, and
+    // 'escrowRelease' is NOT emitted, because the floating text and the cue
+    // are two of the things the ending must not be able to say.
+    const escrowPending = new Set();
+
+    // `announce` is the difference between a release the player watched happen
+    // and a book-balancing on the way out. The balance is read at FIRE time —
+    // ten seconds of passive workforce must not be rolled back by a snapshot
+    // taken when the click happened.
+    function settleEscrow(rec, announce) {
+        if (!escrowPending.has(rec)) return;
+        escrowPending.delete(rec);
+        if (rec.timer) clearTimeout(rec.timer);
+        rec.timer = null;
+        setState({ eu: state.eu + rec.amount, lifetimeEU: state.lifetimeEU + rec.amount });
+        if (announce) emit('escrowRelease', { amount: rec.amount });
+    }
+
+    function armEscrow(amount) {
+        if (isTerminalPhase7()) {
+            // Nothing is withheld from a tombstone. Pay it and say nothing.
+            setState({ eu: state.eu + amount, lifetimeEU: state.lifetimeEU + amount });
+            return;
+        }
+        const rec = { amount, timer: null };
+        escrowPending.add(rec);
+        rec.timer = setTimeout(() => {
+            rec.timer = null;
+            // Re-checked at fire time: a teardown that bypassed the subsystem
+            // must still settle quietly rather than announce onto the ending.
+            settleEscrow(rec, !isTerminalPhase7());
+        }, 10000);
+    }
+
+    function suspendEscrow() {
+        for (const rec of Array.from(escrowPending)) settleEscrow(rec, false);
+    }
+
     // ── Click Handling ─────────────────────────────────────────
     function click() {
         const now = Date.now();
@@ -632,11 +684,7 @@ const Game = (() => {
         if (clickVal.escrowed) {
             // EU held in escrow — released after 10s
             emit('escrowHeld', { amount: clickVal.gross });
-            setTimeout(() => {
-                state.eu += clickVal.gross;
-                state.lifetimeEU += clickVal.gross;
-                emit('escrowRelease', { amount: clickVal.gross });
-            }, 10000);
+            armEscrow(clickVal.gross);
         } else {
             state.eu += clickVal.net;
             state.lifetimeEU += clickVal.net;
@@ -825,30 +873,78 @@ const Game = (() => {
     }
 
     // ── Idle Detection ─────────────────────────────────────────
-    function resetIdleTimer() {
+    //
+    // The idle chain emits 'idle', which js/narrator.js turns into the
+    // "where did you go?" line. On the tombstone that line is the one thing
+    // the ending must not be able to say — the screen exists BECAUSE they
+    // left. Nothing arms it once the game is over, and the core-chains
+    // lifecycle subsystem takes a live one away on the way in.
+    function stopIdleTimer() {
         if (idleTimer) clearTimeout(idleTimer);
+        idleTimer = null;
+    }
+
+    function resetIdleTimer() {
+        stopIdleTimer();
+        if (isTerminalPhase7()) return;
         idleTimer = setTimeout(() => {
+            idleTimer = null;
+            if (isTerminalPhase7()) return;
             state.idleWarnings++;
             emit('idle', { duration: 30, warnings: state.idleWarnings });
             // Set up escalating idle warnings
             idleTimer = setTimeout(() => {
+                idleTimer = null;
+                if (isTerminalPhase7()) return;
                 emit('idle', { duration: 60, warnings: state.idleWarnings });
             }, 30000);
         }, 30000);
     }
 
     // ── Auto-Clicker System ────────────────────────────────────
-    function updateAutoClicker() {
+    //
+    // The master clock is a lifecycle subsystem and stops on the terminal
+    // screens; this interval was not, and nothing ever cleared it — so the
+    // tombstone kept paying up to `autoClickRate` EU a second forever, with
+    // js/ui.js repainting the stats off every 'autoClick'.
+    function stopAutoClicker() {
         if (autoClickInterval) clearInterval(autoClickInterval);
+        autoClickInterval = null;
+    }
+
+    function updateAutoClicker() {
+        stopAutoClicker();
+        if (isTerminalPhase7()) return;
         if (state.autoClickRate > 0) {
             const msPerClick = 1000 / state.autoClickRate;
             autoClickInterval = setInterval(() => {
+                // Re-checked at fire time: a teardown that bypasses the
+                // subsystem must not leave the tombstone earning.
+                if (isTerminalPhase7()) { stopAutoClicker(); return; }
                 state.eu++;
                 state.lifetimeEU++;
                 updateInvestmentScore();
                 emit('autoClick', { eu: state.eu, rate: state.autoClickRate });
             }, msPerClick);
         }
+    }
+
+    // Both of game.js's own self-arming chains, under ONE subsystem in the
+    // house shape — the same modes as core-tick (index.html), because they
+    // are the same kind of clock. Resume re-arms only what the state calls
+    // for: updateAutoClicker() is a no-op at autoClickRate 0.
+    let coreChainsRegistered = false;
+    function registerCoreChains() {
+        if (coreChainsRegistered || typeof Lifecycle === 'undefined') return;
+        coreChainsRegistered = true;
+        Lifecycle.register({
+            name: 'core-chains',
+            activeIn: ['active', 'retention'],
+            resume: () => { updateAutoClicker(); resetIdleTimer(); },
+            // Nothing to re-arm for escrow: it arms off a click, never off a
+            // resume. The suspend settles whatever is still outstanding.
+            suspend: () => { stopAutoClicker(); stopIdleTimer(); suspendEscrow(); },
+        });
     }
 
     // ── Session Management ─────────────────────────────────────
@@ -888,6 +984,11 @@ const Game = (() => {
 
         // Start idle detection
         resetIdleTimer();
+
+        // Both chains above are lifecycle-owned. Registered after
+        // refreshMode() so it reconciles against the loaded mode — a reload
+        // straight onto a tombstone registers already-suspended.
+        registerCoreChains();
 
         if (!terminal) {
             if (hadSave) {
@@ -994,7 +1095,7 @@ const Game = (() => {
     }
 
     // ── Public API ─────────────────────────────────────────────
-    return {
+    const api = {
         on,
         off,
         emit,
@@ -1032,4 +1133,16 @@ const Game = (() => {
         defaultState,
         formatNumber,
     };
+
+    // Test hooks. NON-ENUMERABLE (the house shape) — they are not part of the
+    // public API and must not show up in `Object.keys(Game)`.
+    Object.defineProperty(api, '_autoClickLive', { value: () => autoClickInterval !== null });
+    Object.defineProperty(api, '_idleLive', { value: () => idleTimer !== null });
+    Object.defineProperty(api, '_suspendCoreChains', { value: () => { stopAutoClicker(); stopIdleTimer(); suspendEscrow(); } });
+    Object.defineProperty(api, '_escrowPending', { value: () => escrowPending.size });
+    Object.defineProperty(api, '_armEscrow', { value: (amount) => armEscrow(amount) });
+    Object.defineProperty(api, '_suspendEscrow', { value: () => suspendEscrow() });
+    Object.defineProperty(api, '_resumeCoreChains', { value: () => { updateAutoClicker(); resetIdleTimer(); } });
+
+    return api;
 })();

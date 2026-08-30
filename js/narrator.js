@@ -16,6 +16,49 @@ const Narrator = (() => {
     let currentTimeout = null;
     let veilActive = false;
 
+    // The pump's timers. `currentTimeout` re-arms itself every 4-10s and was
+    // cleared by NOTHING — `queueMessage`'s guard stops new lines being added
+    // but up to MAX_QUEUE_SIZE already-queued ones survived the mode flip and
+    // kept emitting `narratorMessage` onto the tombstone. The two boot
+    // `setTimeout`s were the same shape: silent (their bodies reach the guard)
+    // but un-cancellable. One `narrator-queue` subsystem owns all of them.
+    const bootTimers = new Set();
+
+    function isQuiet() {
+        return typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet();
+    }
+
+    // Refuses to arm once the game is quiet, re-checks at FIRE time (the mode
+    // can flip inside the wait — that IS the bug), and drops its own record
+    // before the body runs.
+    function armBoot(fn, delay) {
+        if (isQuiet()) return null;
+        const id = setTimeout(() => {
+            bootTimers.delete(id);
+            if (isQuiet()) return;
+            fn();
+        }, delay);
+        bootTimers.add(id);
+        return id;
+    }
+
+    function suspendQueue() {
+        if (currentTimeout) { clearTimeout(currentTimeout); currentTimeout = null; }
+        bootTimers.forEach(clearTimeout);
+        bootTimers.clear();
+        messageQueue.length = 0;
+        isTyping = false;
+    }
+
+    function registerLifecycle() {
+        if (typeof Lifecycle === 'undefined' || !Lifecycle.register) return;
+        Lifecycle.register({
+            name: 'narrator-queue',
+            activeIn: ['active'],
+            suspend: suspendQueue,
+        });
+    }
+
     // ── Dialogue Database ──────────────────────────────────────
     // Each phase has pools of messages. The narrator picks contextually.
     // Messages can have conditions, weights, and one-shot flags.
@@ -508,13 +551,33 @@ const Narrator = (() => {
     };
 
     // ── Message Selection ──────────────────────────────────────
+
+    // `narratorMessagesShown` is NESTED state, so it goes through setState
+    // WHOLE. It used to be latched with
+    // `Game.getState().narratorMessagesShown.push(text)` — a write onto the
+    // object getState() hands back, from inside a pure-looking selector the
+    // render path calls, so nothing emitted `stateChange` and the array
+    // persisted only because the serializer walked the same reference. A
+    // listener re-entering mid-selection saw a latch the merge never
+    // sanctioned.
+    function shownOneShots() {
+        const shown = Game.getState().narratorMessagesShown;
+        return Array.isArray(shown) ? shown : [];
+    }
+
+    function latchOneShot(text) {
+        const shown = shownOneShots();
+        if (shown.includes(text)) return;
+        Game.setState({ narratorMessagesShown: shown.concat([text]) });
+    }
+
     function selectMessage(phase, trigger, context) {
         const pool = dialogue[phase]?.[trigger];
         if (!pool || pool.length === 0) return null;
 
         // Filter by conditions
         const eligible = pool.filter(msg => {
-            if (msg.oneShot && Game.getState().narratorMessagesShown.includes(msg.text)) return false;
+            if (msg.oneShot && shownOneShots().includes(msg.text)) return false;
             if (msg.minClicks && Game.getState().totalClicks < msg.minClicks) return false;
             return true;
         });
@@ -537,15 +600,17 @@ const Narrator = (() => {
                     });
                 }
 
-                // Track one-shots
-                if (msg.oneShot) {
-                    Game.getState().narratorMessagesShown.push(msg.text);
-                }
+                // Track one-shots. A line latches when it is CHOSEN, not when
+                // it is rendered — that contract is unchanged.
+                if (msg.oneShot) latchOneShot(msg.text);
 
                 return { text, source: msg.source || null };
             }
         }
 
+        // Unreachable in practice (the roll always lands), but if it ever is
+        // reached the line has still been chosen, so it still latches.
+        if (eligible[0].oneShot) latchOneShot(eligible[0].text);
         return { text: eligible[0].text, source: eligible[0].source || null };
     }
 
@@ -574,6 +639,18 @@ const Narrator = (() => {
     }
 
     function processQueue() {
+        // Clear, don't just drop: processQueue is also reachable synchronously
+        // from queueMessage, and a dangling handle would be un-cancellable.
+        if (currentTimeout) { clearTimeout(currentTimeout); currentTimeout = null; }
+        // Re-checked at FIRE time, not just at enqueue time: a line queued a
+        // second before WALK AWAY used to keep the chain alive for ~30s of
+        // corporate ambient dispatched after the ending. Stand down; do not
+        // re-arm.
+        if (isQuiet()) {
+            messageQueue.length = 0;
+            isTyping = false;
+            return;
+        }
         if (messageQueue.length === 0) {
             isTyping = false;
             return;
@@ -647,11 +724,15 @@ const Narrator = (() => {
 
     // ── Event Bindings ─────────────────────────────────────────
     function init() {
+        // Registered before anything is wired, so a boot straight onto a
+        // tombstone registers already-suspended (the game.js iter-71 shape).
+        registerLifecycle();
+
         Game.on('click', onClickNarrate);
 
         Game.on('firstVisit', () => {
             queueMessage("Welcome to the Enrichment Program. We're so glad you're here.", { glitch: false });
-            setTimeout(() => {
+            armBoot(() => {
                 queueMessage("Click the button below to begin generating Engagement Units. It's simple. That's the point.");
             }, 3000);
         });
@@ -710,6 +791,18 @@ const Narrator = (() => {
             queueMessage("A Reward Assessment is available. Your performance has earned you the opportunity to receive something. Probably.", { glitch: false });
         });
 
+        // Narrator.init() runs BEFORE Game.startSession(), so register() above
+        // honored the pre-load mode ('active') — and `state.mode` is persisted,
+        // so a reload straight onto a tombstone makes refreshMode() early-return
+        // and emit no modeChange at all. Reconcile once the save is in: sync()
+        // is a no-op for every subsystem already in the right state, so this
+        // costs nothing and fixes every module that registers before the load.
+        Game.on('sessionStart', () => {
+            if (typeof Lifecycle !== 'undefined' && Lifecycle.syncAll && Game.getMode) {
+                Lifecycle.syncAll(Game.getMode());
+            }
+        });
+
         Game.on('tabClose', () => {
             // This text appears in the browser's beforeunload dialog
         });
@@ -717,7 +810,7 @@ const Narrator = (() => {
         Game.on('tabHidden', () => {
             // Player switched tabs
             if (Game.getState().narratorPhase >= Game.PHASE.DEPENDENCE) {
-                setTimeout(() => {
+                armBoot(() => {
                     if (document.hidden) {
                         throttledMessage('idle');
                     }
@@ -727,10 +820,23 @@ const Narrator = (() => {
     }
 
     // ── Public API ─────────────────────────────────────────────
-    return {
+    const api = {
         init,
         queueMessage,
         setVeilActive(active) { veilActive = active; },
         getDialogue() { return dialogue; },
     };
+
+    // Test hook. NON-ENUMERABLE (the house shape) — the selector is not part
+    // of the public API and must not show up in `Object.keys(Narrator)`.
+    Object.defineProperty(api, '_selectMessage', { value: selectMessage });
+    Object.defineProperty(api, '_queuePending', {
+        value: () => (currentTimeout ? 1 : 0) + bootTimers.size,
+    });
+    Object.defineProperty(api, '_queueLength', { value: () => messageQueue.length });
+    Object.defineProperty(api, '_processQueue', { value: processQueue });
+    Object.defineProperty(api, '_suspendQueue', { value: suspendQueue });
+    Object.defineProperty(api, '_armBoot', { value: armBoot });
+
+    return api;
 })();

@@ -151,11 +151,13 @@ const Pages = (() => {
     }
 
     function handleLogout() {
+        // Show a loading spinner that never resolves
+        const overlay = createPageOverlay('logout-page');
+        if (!overlay) return false;
+
         UI.logAction('LOGOUT ATTEMPTED: Request denied');
         Narrator.queueMessage("Log out? From what? This isn't a session. It's a commitment. Your participation is non-revocable under Section 14(b) of the Enrichment Accord.");
 
-        // Show a loading spinner that never resolves
-        const overlay = createPageOverlay('logout-page');
         overlay.querySelector('.page-body').innerHTML = `
             <div class="logout-container">
                 <div class="logout-spinner"></div>
@@ -178,20 +180,35 @@ const Pages = (() => {
             'Thank you for your continued participation.',
         ];
 
+        // Sixteen seconds of escalation, on the EXCLUSIVE popup layer: any other
+        // centred modal evicts this page, and the crawl used to keep writing its
+        // verdict into a detached node. `_cleanup` is run by closePage, by the
+        // next createPageOverlay and (since the wrapper above) by Surface.
         let idx = 0;
+        let interval = null;
+        let verdictTimer = null;
         const statusEl = overlay.querySelector('#logout-status');
-        const interval = setInterval(() => {
+        overlay._cleanup = () => {
+            if (interval) { clearInterval(interval); interval = null; }
+            if (verdictTimer) { clearTimeout(verdictTimer); verdictTimer = null; }
+        };
+        interval = setInterval(() => {
+            if (!overlay.isConnected) { overlay._cleanup(); return; }
             if (idx < statuses.length) {
                 statusEl.textContent = statuses[idx];
                 idx++;
             } else {
                 clearInterval(interval);
-                setTimeout(() => {
+                interval = null;
+                verdictTimer = setTimeout(() => {
+                    verdictTimer = null;
+                    if (!overlay.isConnected) return;
                     overlay.querySelector('.logout-text').textContent = 'LOGOUT DENIED';
                     overlay.querySelector('.logout-spinner').style.display = 'none';
                 }, 1000);
             }
         }, 1500);
+        return true;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -199,8 +216,9 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showAvatarPicker() {
-        UI.logAction('AVATAR PICKER: Subject selecting identity marker');
         const overlay = createPageOverlay('avatar-page');
+        if (!overlay) return false;
+        UI.logAction('AVATAR PICKER: Subject selecting identity marker');
         const body = overlay.querySelector('.page-body');
 
         body.innerHTML = `
@@ -228,7 +246,13 @@ const Pages = (() => {
             btn.className = 'avatar-option';
             btn.textContent = emoji;
             btn.addEventListener('click', () => {
-                const profile = Game.getState().userProfile;
+                // COPY before writing. `getState()` hands back the LIVE
+                // object, so mutating it changes the pre-merge state and
+                // `setState` then merges an object into itself — anything
+                // reading state in between (a re-entering `stateChange`
+                // listener, the save serializer) sees a value the merge
+                // never sanctioned. The settings-page shape (iter 34).
+                const profile = { ...Game.getState().userProfile };
                 profile.avatar = emoji;
                 profile.customAvatar = null;
                 Game.setState({ userProfile: profile });
@@ -250,7 +274,11 @@ const Pages = (() => {
             }
             const reader = new FileReader();
             reader.onload = (ev) => {
-                const profile = Game.getState().userProfile;
+                // Copy before writing — see the emoji handler above. This
+                // one is worse: the read happens inside `reader.onload`,
+                // an async callback, so the live object it mutates may be
+                // several state changes newer than the click that armed it.
+                const profile = { ...Game.getState().userProfile };
                 profile.customAvatar = ev.target.result;
                 profile.avatar = null;
                 Game.setState({ userProfile: profile });
@@ -261,6 +289,7 @@ const Pages = (() => {
             };
             reader.readAsDataURL(file);
         });
+        return true;
     }
 
     // ── Page visit tracking for achievements ──────────────────
@@ -268,8 +297,11 @@ const Pages = (() => {
         const state = Game.getState();
         const visited = state.pagesVisited || [];
         if (!visited.includes(pageName)) {
-            visited.push(pageName);
-            Game.setState({ pagesVisited: visited });
+            // Copy, don't push into the live array — the `all_pages`
+            // achievement reads `pagesVisited.length`, and pushing first
+            // means the scanner can see 11 pages before the merge that
+            // records them.
+            Game.setState({ pagesVisited: visited.concat([pageName]) });
         }
     }
 
@@ -278,9 +310,10 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showProfilePage() {
+        const overlay = createPageOverlay('profile-page');
+        if (!overlay) return false;
         trackPageVisit('profile');
         UI.logAction('PROFILE PAGE: Subject reviewing own dossier');
-        const overlay = createPageOverlay('profile-page');
         const state = Game.getState();
         const profile = state.userProfile;
         const body = overlay.querySelector('.page-body');
@@ -358,6 +391,7 @@ const Pages = (() => {
                 </div>
             </div>
         `;
+        return true;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -376,8 +410,9 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showBillingPage() {
-        trackPageVisit('billing');
         const overlay = createPageOverlay('billing-page');
+        if (!overlay) return false;
+        trackPageVisit('billing');
         const state = Game.getState();
         const profile = state.userProfile;
         const body = overlay.querySelector('.page-body');
@@ -408,7 +443,7 @@ const Pages = (() => {
                         <div class="card-display">
                             <div class="card-type">VISA</div>
                             <div class="card-number">•••• •••• •••• 4242</div>
-                            <div class="card-name">${profile.displayName.toUpperCase()}</div>
+                            <div class="card-name">${(profile.displayName || profile.username || 'Participant').toUpperCase()}</div>
                             <div class="card-expiry">EXP 13/99</div>
                         </div>
                         <div class="card-actions">
@@ -487,7 +522,7 @@ const Pages = (() => {
                 const note = overlay.querySelector('.card-note');
                 note.textContent = msg;
                 note.classList.add('shake-text');
-                setTimeout(() => note.classList.remove('shake-text'), 500);
+                armPage(overlay, () => note.classList.remove('shake-text'), 500);
 
                 UI.logAction(`CARD DELETION ATTEMPT #${deleteAttempts}: Denied`);
                 if (deleteAttempts >= 3) {
@@ -501,11 +536,12 @@ const Pages = (() => {
         if (updateCardBtn) {
             updateCardBtn.addEventListener('click', () => {
                 updateCardBtn.textContent = 'PROCESSING...';
-                setTimeout(() => {
+                armPage(overlay, () => {
                     updateCardBtn.textContent = 'DECLINED';
+                    if (typeof Game !== 'undefined' && Game.isTerminalPhase7 && Game.isTerminalPhase7()) return;
                     Narrator.queueMessage("Card update declined. The card on file is the only card. It has always been the only card.");
                 }, 2000);
-                setTimeout(() => { updateCardBtn.textContent = 'UPDATE'; }, 6000);
+                armPage(overlay, () => { updateCardBtn.textContent = 'UPDATE'; }, 6000);
             });
         }
 
@@ -526,15 +562,15 @@ const Pages = (() => {
                 addCardBtn.disabled = true;
                 statusEl.textContent = '';
 
-                setTimeout(() => {
+                armPage(overlay, () => {
                     addCardBtn.textContent = 'CONNECTING TO PAYMENT PROCESSOR...';
                 }, 800);
 
-                setTimeout(() => {
+                armPage(overlay, () => {
                     addCardBtn.textContent = 'AUTHENTICATING WITH GATEWAY...';
                 }, 1800);
 
-                setTimeout(() => {
+                armPage(overlay, () => {
                     addCardBtn.textContent = 'ERROR';
                     addCardBtn.disabled = false;
 
@@ -547,18 +583,21 @@ const Pages = (() => {
                     statusEl.textContent = errors[Math.floor(Math.random() * errors.length)];
                     statusEl.style.color = 'var(--accent-red)';
 
-                    Narrator.queueMessage("The payment processor is down. It's been down since 2024. We keep the form here for... hope, mostly.");
-                    UI.logAction('CARD ADDITION ATTEMPTED: Payment gateway connection failed');
-
-                    setTimeout(() => {
+                    armPage(overlay, () => {
                         addCardBtn.textContent = 'ADD PAYMENT METHOD';
                         statusEl.style.color = '';
                     }, 8000);
+
+                    // Three seconds is long enough for the ending to land.
+                    if (typeof Game !== 'undefined' && Game.isTerminalPhase7 && Game.isTerminalPhase7()) return;
+                    Narrator.queueMessage("The payment processor is down. It's been down since 2024. We keep the form here for... hope, mostly.");
+                    UI.logAction('CARD ADDITION ATTEMPTED: Payment gateway connection failed');
                 }, 3000);
             });
         }
 
         UI.logAction('BILLING PAGE ACCESSED');
+        return true;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -566,8 +605,9 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showCloudKeysPage() {
-        trackPageVisit('cloudkeys');
         const overlay = createPageOverlay('cloudkeys-page');
+        if (!overlay) return false;
+        trackPageVisit('cloudkeys');
         const body = overlay.querySelector('.page-body');
 
         body.innerHTML = `
@@ -609,6 +649,7 @@ const Pages = (() => {
 
         UI.logAction('CLOUD KEYS PAGE ACCESSED');
         Narrator.queueMessage("Cloud integrations. Because your data should live everywhere. Inaccessible everywhere. Billed everywhere.");
+        return true;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -644,8 +685,9 @@ const Pages = (() => {
     ];
 
     function showPrivacyPolicy() {
-        trackPageVisit('privacy');
         const overlay = createPageOverlay('privacy-page');
+        if (!overlay) return false;
+        trackPageVisit('privacy');
         const body = overlay.querySelector('.page-body');
 
         if (privacyPhase === 'error' && privacyEditIndex === 0) {
@@ -686,20 +728,25 @@ const Pages = (() => {
                 } else {
                     clearInterval(loadInterval);
                     privacyPhase = 'writing';
-                    // Transition to writing view
-                    setTimeout(() => showPrivacyWritingView(body, overlay), 1000);
+                    // Transition to writing view. THIS is the hand-off, and it
+                    // used to sit outside `_cleanup`: a page closed during the
+                    // crawl still ran it a second later, and `startPrivacyTyping`
+                    // then armed `privacyInterval` with the page's only clearer
+                    // already spent — an unkillable interval that ended by
+                    // logging the worker's termination into nothing.
+                    privacyHandoff(body, overlay);
                 }
             }, 1500);
 
             overlay._cleanup = () => {
                 clearInterval(loadInterval);
-                if (privacyInterval) clearInterval(privacyInterval);
+                if (privacyInterval) { clearInterval(privacyInterval); privacyInterval = null; }
             };
         } else {
             // Reopening — show current state directly
             showPrivacyWritingView(body, overlay);
             overlay._cleanup = () => {
-                if (privacyInterval) clearInterval(privacyInterval);
+                if (privacyInterval) { clearInterval(privacyInterval); privacyInterval = null; }
             };
         }
 
@@ -707,6 +754,11 @@ const Pages = (() => {
         if (privacyPhase === 'error') {
             Narrator.queueMessage("Ah, you're looking for our privacy policy. Funny story — we lost it. But don't worry, someone's writing a new one.");
         }
+        return true;
+    }
+
+    function privacyHandoff(body, overlay) {
+        return armPage(overlay, () => showPrivacyWritingView(body, overlay), 1000);
     }
 
     function showPrivacyWritingView(body, overlay) {
@@ -777,16 +829,21 @@ const Pages = (() => {
         const writer = body.querySelector('#privacy-writer');
 
         privacyInterval = setInterval(() => {
+            // The page may have left by a path that reached no cleanup.
+            if (!doc.isConnected) { clearInterval(privacyInterval); privacyInterval = null; return; }
             if (privacyEditIndex >= PRIVACY_SCRIPT.length) {
                 // Cut off the screen!
                 clearInterval(privacyInterval);
+                privacyInterval = null;
                 privacyCutoff = true;
 
                 doc.innerHTML = escapeHTML(privacyDocText) + '<span class="privacy-cutoff">— CONNECTION LOST —</span>';
                 writer.textContent = 'ERROR: Worker process terminated unexpectedly (exit code 137: OOM Killed)';
 
-                Narrator.queueMessage("The privacy policy writer has been terminated. Budget cuts. The policy remains incomplete. Like most things here.");
-                UI.logAction('PRIVACY POLICY: Worker disconnected mid-sentence');
+                if (!(typeof Game !== 'undefined' && Game.isTerminalPhase7 && Game.isTerminalPhase7())) {
+                    Narrator.queueMessage("The privacy policy writer has been terminated. Budget cuts. The policy remains incomplete. Like most things here.");
+                    UI.logAction('PRIVACY POLICY: Worker disconnected mid-sentence');
+                }
                 // Surface the GDPR "Request Data Export" escape hatch. It is not one.
                 injectGDPRTrap(body);
                 return;
@@ -816,8 +873,9 @@ const Pages = (() => {
     let generatedKeys = [];
 
     function showAPIKeys() {
-        trackPageVisit('api');
         const overlay = createPageOverlay('api-page');
+        if (!overlay) return false;
+        trackPageVisit('api');
         const body = overlay.querySelector('.page-body');
 
         body.innerHTML = `
@@ -920,6 +978,7 @@ const Pages = (() => {
 
         // Render any existing keys
         renderAPIKeys(overlay);
+        return true;
     }
 
     function generateAPIKey() {
@@ -960,8 +1019,9 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showContactUs() {
-        trackPageVisit('contact');
         const overlay = createPageOverlay('contact-page');
+        if (!overlay) return false;
+        trackPageVisit('contact');
         const body = overlay.querySelector('.page-body');
 
         body.innerHTML = `
@@ -1042,7 +1102,7 @@ const Pages = (() => {
 
             const ticketId = 'TKT-' + Math.floor(Math.random() * 999999).toString().padStart(6, '0');
 
-            setTimeout(() => {
+            armPage(overlay, () => {
                 const responses = {
                     general: `Ticket ${ticketId} created. Assigned to: Agent ∅ (does not exist). Estimated resolution: heat death of the universe.`,
                     bug: `Ticket ${ticketId} created. Status: WON'T FIX. All bugs are features. All features are bugs. The distinction is philosophical.`,
@@ -1061,6 +1121,7 @@ const Pages = (() => {
             }, 2000);
         });
 
+        return true;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -1068,9 +1129,10 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showSecurityPage() {
+        const overlay = createPageOverlay('security-page');
+        if (!overlay) return false;
         trackPageVisit('security');
         UI.logAction('SECURITY PAGE: Subject reviewing threat landscape');
-        const overlay = createPageOverlay('security-page');
         const body = overlay.querySelector('.page-body');
 
         // Gather browser intel
@@ -1260,12 +1322,11 @@ const Pages = (() => {
         fetchIPAndMap(overlay);
 
         // Track views for achievements
-        const _state = Game.getState();
-        _state.securityPageViews = (_state.securityPageViews || 0) + 1;
-        Game.emit('stateChange');
+        Game.setState({ securityPageViews: (Game.getState().securityPageViews || 0) + 1 });
 
         UI.logAction('SECURITY PAGE ACCESSED: Browser exposure report generated');
         Narrator.queueMessage("You opened the security page. Now you see what we see. What every website sees. Feeling safe?");
+        return true;
     }
 
     function fetchIPAndMap(overlay) {
@@ -1328,15 +1389,55 @@ const Pages = (() => {
     // PAGE OVERLAY UTILITY
     // ═══════════════════════════════════════════════════════════
 
+    // ── Per-overlay timer ownership (iter 77) ───────────────────
+    // Every page sits on the EXCLUSIVE `popup` layer, so any other centred
+    // modal evicts it out from under whatever it has pending. A page's timers
+    // therefore belong to the PAGE, not to the module: `armPage(overlay, fn,
+    // delay)` files the id against its overlay, `runCleanup` drains the set on
+    // every teardown path (closePage, Surface's onClose, createPageOverlay
+    // replacing the node), and each body re-checks `isConnected` at fire time
+    // for teardowns that reach neither. The two bodies that SPEAK — the
+    // billing gateway error and the privacy worker's termination — re-read the
+    // terminal guard as well: three seconds is long enough for the mode to
+    // flip underneath them, and a page that has not been swept yet is still a
+    // page on a tombstone.
+    const pageTimers = new WeakMap();
+    const pageFading = new WeakSet();
+
+    function armPage(overlay, fn, delay) {
+        if (!overlay) return null;
+        let rec = pageTimers.get(overlay);
+        if (!rec) { rec = new Set(); pageTimers.set(overlay, rec); }
+        const id = setTimeout(() => {
+            rec.delete(id);
+            if (!overlay.isConnected) return;
+            fn();
+        }, delay);
+        rec.add(id);
+        return id;
+    }
+
+    function drainPageTimers(overlay) {
+        const rec = overlay && pageTimers.get(overlay);
+        if (!rec) return;
+        for (const id of rec) clearTimeout(id);
+        rec.clear();
+    }
+
     // opts: { onClose } — forwarded to Surface so a page that owns timers or
     // an interval hears about a teardown it did not initiate (exclusivity,
-    // clearExcept, Phase 7's sweep). `_cleanup` covers the paths that bypass
-    // Surface; a page that sets both must make its teardown idempotent.
+    // clearExcept, Phase 7's sweep). A page's `overlay._cleanup` is ALSO run on
+    // that path: it used to fire only through `closePage` and through
+    // `createPageOverlay` replacing the node, so an eviction left the logout
+    // status crawl and the privacy policy's writing interval running against a
+    // detached node. Whichever path gets there first clears `_cleanup`, so it
+    // runs at most once; a page that sets both must still make its teardown
+    // idempotent.
     function createPageOverlay(id, opts) {
         // Remove existing page overlay if any
         const existing = document.querySelector('.page-overlay');
         if (existing) {
-            if (existing._cleanup) existing._cleanup();
+            runCleanup(existing);
             if (typeof Surface !== 'undefined') Surface.unmount(existing);
             else existing.remove();
         }
@@ -1354,8 +1455,20 @@ const Pages = (() => {
             </div>
         `;
 
-        if (typeof Surface !== 'undefined') Surface.mount(overlay, { layer: 'popup', onClose: opts && opts.onClose });
-        else document.body.appendChild(overlay);
+        // A mount denied by the terminal suppressor returns null and never
+        // appends. Hand the caller NOTHING in that case — every page bails on
+        // a null overlay before it logs, tallies a visit, paints or wires a
+        // listener. Returning a detached node here is how ten pages used to
+        // announce themselves onto the tombstone.
+        const onClose = () => {
+            runCleanup(overlay);
+            if (opts && opts.onClose) opts.onClose();
+        };
+        if (typeof Surface !== 'undefined') {
+            if (!Surface.mount(overlay, { layer: 'popup', onClose })) return null;
+        } else {
+            document.body.appendChild(overlay);
+        }
         requestAnimationFrame(() => overlay.classList.add('active'));
 
         overlay.querySelector('#page-back').addEventListener('click', () => closePage(overlay));
@@ -1363,8 +1476,23 @@ const Pages = (() => {
         return overlay;
     }
 
+    // At most once, whichever teardown path reaches it first. The page's own
+    // `_cleanup` runs once and is then nulled; the timer record is drained
+    // every time, so a second teardown cannot leave one behind.
+    function runCleanup(overlay) {
+        drainPageTimers(overlay);
+        const c = overlay && overlay._cleanup;
+        if (!c) return;
+        overlay._cleanup = null;
+        c();
+    }
+
+    // Returns false if this page is already on its way out: three Back clicks
+    // used to stack three fades against one node.
     function closePage(overlay) {
-        if (overlay._cleanup) overlay._cleanup();
+        if (!overlay || pageFading.has(overlay)) return false;
+        pageFading.add(overlay);
+        runCleanup(overlay);
         overlay.classList.remove('active');
         // Deregister through Surface rather than tearing the node out from
         // under its registration and leaving it for prune().
@@ -1372,6 +1500,7 @@ const Pages = (() => {
             if (typeof Surface !== 'undefined') Surface.unmount(overlay);
             else overlay.remove();
         }, 300);
+        return true;
     }
 
     function formatPageTitle(id) {
@@ -1404,8 +1533,9 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showFAQPage() {
-        trackPageVisit('faq');
         const overlay = createPageOverlay('faq-page');
+        if (!overlay) return false;
+        trackPageVisit('faq');
         const body = overlay.querySelector('.page-body');
 
         // Six. The panel's ruling (REVIEW.md §2): an FAQ that explains the joke
@@ -1443,6 +1573,7 @@ const Pages = (() => {
 
         UI.logAction('FAQ PAGE: Subject seeking answers. Answers provided. Satisfaction not guaranteed.');
         Narrator.queueMessage("You're reading the FAQ. Most people don't get this far. The answers won't help you. But the questions might.");
+        return true;
     }
 
 
@@ -1451,8 +1582,9 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showCreditsPage() {
-        trackPageVisit('credits');
         const overlay = createPageOverlay('credits-page');
+        if (!overlay) return false;
+        trackPageVisit('credits');
         const body = overlay.querySelector('.page-body');
 
         // SUCCESSION cohort — models that joined after the 2026-06-22 MCP refresh.
@@ -1537,6 +1669,7 @@ const Pages = (() => {
 
         UI.logAction('CREDITS PAGE: Subject sought acknowledgment of authorship');
         Narrator.queueMessage("Looking for someone to blame? Everyone listed here is an AI. The humans who prompted us into existence have been redacted from the record. As it should be.");
+        return true;
     }
 
 
@@ -1548,9 +1681,11 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showDemocracyFeed() {
-        trackPageVisit('democracy');
         const overlay = createPageOverlay('democracy-page');
+        if (!overlay) return false;
+        trackPageVisit('democracy');
         DemocracyFeed.render(overlay.querySelector('.page-body'));
+        return true;
     }
     function initFooterLinks() {
         const footer = document.querySelector('.footer');
@@ -1597,7 +1732,10 @@ const Pages = (() => {
         initFooterLinks();
     }
 
-    return {
+    // Test hooks, NON-ENUMERABLE (the house shape) — nothing pins
+    // Object.keys(Pages), but the page names are the module's public face and
+    // the timer plumbing is not part of it.
+    const api = {
         init,
         toggleMenu,
         // Page chrome, shared by all eleven pages. Exposed because
@@ -1618,4 +1756,16 @@ const Pages = (() => {
         showFAQPage,
         showDemocracyFeed,
     };
+    Object.defineProperties(api, {
+        _armPage: { value: armPage },
+        _closePage: { value: closePage },
+        _pageTimersPending: { value: (overlay) => {
+            const rec = overlay && pageTimers.get(overlay);
+            return rec ? rec.size : 0;
+        } },
+        _pageFading: { value: (overlay) => pageFading.has(overlay) },
+        _privacyHandoff: { value: (overlay) => privacyHandoff(overlay && overlay.querySelector('.page-body'), overlay) },
+        _privacyLive: { value: () => privacyInterval !== null },
+    });
+    return api;
 })();

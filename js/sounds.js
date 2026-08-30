@@ -362,8 +362,15 @@ const SoundEngine = (() => {
         }
     }
 
+    // The drone and the title cycle belong to the ACTIVE game. Phase 7's whole
+    // premise is that the noise stops, so neither arms once the mode is quiet.
+    function isQuiet() {
+        return typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet();
+    }
+
     function startAmbient(phase) {
         stopAmbient();
+        if (isQuiet()) return;
         try {
             const c = getContext();
 
@@ -527,6 +534,7 @@ const SoundEngine = (() => {
 
     function startTitleCycle() {
         if (titleCycleInterval) return;
+        if (isQuiet()) return;
         const messages = getHiddenMessages();
         let idx = 0;
 
@@ -685,8 +693,37 @@ const SoundEngine = (() => {
         setupExpandedNotifications();
     }
 
+    // The drone drifts and the tab title nags on their own timers, and nothing
+    // in the save clears either on the phase change — so after WALK AWAY the
+    // tombstone kept a 2s interval writing `please` / `...` into document.title
+    // forever, in the retention voice, at the one player who had left. One
+    // subsystem stands both down; resume re-arms only what the tab actually
+    // calls for (the drone waits for a gesture, as it always has).
+    function suspendSounds() {
+        stopAmbient();
+        stopTitleCycle();
+        // stopTitleCycle()'s updateTitle() is a no-op while the tab is hidden,
+        // which is exactly when the nag is on screen. Put the base title back
+        // regardless.
+        try { document.title = getBaseTitle(); } catch (e) {}
+    }
+
+    function resumeSounds() {
+        if (isTabHidden) startTitleCycle();
+        else updateTitle();
+    }
+
+    try {
+        if (typeof Lifecycle !== 'undefined') Lifecycle.register({
+            name: 'sounds',
+            activeIn: ['active'],
+            suspend: suspendSounds,
+            resume: resumeSounds,
+        });
+    } catch (e) {}
+
     // ── Public API ───────────────────────────────────────────
-    return {
+    const api = {
         init,
         getContext,
         playClick,
@@ -707,4 +744,17 @@ const SoundEngine = (() => {
         updateTitle,
         sendNotification,
     };
+
+    // Test hooks — NON-ENUMERABLE (the house shape): the suite asserts the
+    // public surface, and these must not show up in Object.keys(Sounds).
+    Object.defineProperty(api, '_titleLive', { value: () => titleCycleInterval !== null });
+    Object.defineProperty(api, '_ambientPending', {
+        value: () => (ambientDriftInterval ? 1 : 0) + (ambientCutoutInterval ? 1 : 0),
+    });
+    Object.defineProperty(api, '_suspendSounds', { value: suspendSounds });
+    Object.defineProperty(api, '_resumeSounds', { value: resumeSounds });
+    Object.defineProperty(api, '_startTitleCycle', { value: startTitleCycle });
+    Object.defineProperty(api, '_setTabHidden', { value: (v) => { isTabHidden = !!v; } });
+
+    return api;
 })();

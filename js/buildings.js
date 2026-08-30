@@ -1199,23 +1199,46 @@ const Buildings = (() => {
     // MILESTONES — narrator reactions + ticker headlines
     // ═══════════════════════════════════════════════════════════
 
+    // ── The milestone beats ──
+    // These SPEAK, so they take the arm-and-refuse shape (ui.js's `armChaos`,
+    // features.js's `armBoot`): the timer refuses to arm once `Game.isQuiet()`,
+    // re-reads the guard at FIRE time — two seconds is enough for the ending to
+    // land inside the wait — and a suspend simply DROPS it. Nothing is being put
+    // back here, so there is nothing for a suspend to run.
+    const milestoneTimers = new Set();
+
+    function armMilestone(line, delay) {
+        if (typeof Narrator === 'undefined') return null;
+        if (typeof Game.isQuiet === 'function' && Game.isQuiet()) return null;
+        const rec = {};
+        rec.id = setTimeout(() => {
+            milestoneTimers.delete(rec);
+            if (typeof Game.isQuiet === 'function' && Game.isQuiet()) return;
+            if (typeof Narrator === 'undefined') return;
+            Narrator.queueMessage(line);
+        }, delay);
+        milestoneTimers.add(rec);
+        return rec;
+    }
+
+    function suspendMilestones() {
+        milestoneTimers.forEach(rec => clearTimeout(rec.id));
+        milestoneTimers.clear();
+    }
+
     function checkMilestones(id, oldCount, newCount) {
         // Building-specific milestones
         const buildingMilestones = MILESTONES[id] || {};
         for (const threshold of Object.keys(buildingMilestones).map(Number).sort((a, b) => a - b)) {
             if (oldCount < threshold && newCount >= threshold) {
-                if (typeof Narrator !== 'undefined') {
-                    setTimeout(() => Narrator.queueMessage(buildingMilestones[threshold]), 1500);
-                }
+                armMilestone(buildingMilestones[threshold], 1500);
             }
         }
 
         // Generic milestones
         for (const threshold of Object.keys(GENERIC_MILESTONES).map(Number)) {
             if (oldCount < threshold && newCount >= threshold) {
-                if (typeof Narrator !== 'undefined') {
-                    setTimeout(() => Narrator.queueMessage(GENERIC_MILESTONES[threshold]), 2000);
-                }
+                armMilestone(GENERIC_MILESTONES[threshold], 2000);
             }
         }
 
@@ -1290,6 +1313,16 @@ const Buildings = (() => {
     function init() {
         recompute();
 
+        // The file's only timers. Registered here so a reload straight onto a
+        // tombstone registers already-suspended.
+        if (typeof Lifecycle !== 'undefined' && Lifecycle.register) {
+            Lifecycle.register({
+                name: 'buildings-milestones',
+                activeIn: ['active'],
+                suspend: suspendMilestones,
+            });
+        }
+
         // index.html runs the module inits BEFORE Game.startSession(), which is
         // what calls load(). So the CPS computed above is derived from
         // defaultState(), not from the player's save. Wave 0 added `saveReady`
@@ -1306,7 +1339,7 @@ const Buildings = (() => {
     // PUBLIC API
     // ═══════════════════════════════════════════════════════════
 
-    return {
+    const API = {
         init,
         recompute,
         BUILDINGS,
@@ -1346,4 +1379,11 @@ const Buildings = (() => {
         GCA_NARRATOR_POSITIVE,
         GCA_NARRATOR_NEGATIVE,
     };
+
+    // Test hooks. NON-ENUMERABLE — the house shape.
+    Object.defineProperty(API, '_milestonesPending', { value: () => milestoneTimers.size });
+    Object.defineProperty(API, '_armMilestone', { value: armMilestone });
+    Object.defineProperty(API, '_suspendMilestones', { value: suspendMilestones });
+
+    return API;
 })();

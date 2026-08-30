@@ -366,6 +366,73 @@ const Mechanics = (() => {
         },
     };
 
+    // ── Sabotage Timer Ownership ───────────────────────────────
+    // The panel ruled the sabotage stops in Phase 7 (the iter-44 chaos ruling,
+    // and Retention's own copy says so). It did not: `state.sabotages` is a
+    // save key nothing clears on the phase change, the five self-arming chains
+    // below were cleared ONLY by `fixSabotage` — i.e. by the player paying —
+    // and the two nested restores plus `applySabotage`'s 10s fix offer were
+    // owned by nobody at all. ONE record, one `mechanics-sabotage` subsystem.
+    //
+    // Two shapes, and the difference is load-bearing (the traps.js iter-51
+    // lesson, restated by ui.js at iter 81): a RESTORE puts something back — a
+    // corrupted label, a mangled font — so it ALWAYS arms and a suspend CLEARS
+    // IT AND RUNS IT, because dropping the timer without undoing its effect
+    // strands the node in its sabotaged state forever. Anything that SPEAKS or
+    // SPAWNS refuses once the mode is quiet, re-checks at fire time (ten
+    // seconds is long enough for the ending to land inside it) and a suspend
+    // simply drops it.
+    const sabotageTimers = new Set();
+
+    function sabotageQuiet() {
+        return typeof Game !== 'undefined' && typeof Game.isQuiet === 'function' && Game.isQuiet();
+    }
+
+    function armSabRestore(fn, delay) {
+        const rec = { id: null, undo: fn };
+        rec.id = setTimeout(() => {
+            sabotageTimers.delete(rec);
+            fn();
+        }, delay);
+        sabotageTimers.add(rec);
+        return rec;
+    }
+
+    function armSabotage(fn, delay) {
+        if (sabotageQuiet()) return null;
+        const rec = { id: null, undo: null };
+        rec.id = setTimeout(() => {
+            sabotageTimers.delete(rec);
+            if (sabotageQuiet()) return;
+            fn();
+        }, delay);
+        sabotageTimers.add(rec);
+        return rec;
+    }
+
+    // Stand every sabotage down without forgetting it: each `remove()` clears
+    // its own chain AND undoes its styles, so the screen comes back clean and
+    // `resumeSabotages()` can put back exactly what the save still says is on.
+    // (`clearAllSabotages()` is the harder version — it also wipes the state —
+    // and stays the entry point retention.js calls at Phase 7.)
+    function suspendSabotage() {
+        Object.keys(SABOTAGES).forEach(id => { try { SABOTAGES[id].remove(); } catch (e) {} });
+        const recs = Array.from(sabotageTimers);
+        sabotageTimers.clear();
+        recs.forEach((rec) => {
+            clearTimeout(rec.id);
+            if (rec.undo) { try { rec.undo(); } catch (e) {} }
+        });
+    }
+
+    function resumeSabotages() {
+        if (typeof Game === 'undefined' || sabotageQuiet()) return;
+        const live = Game.getState().sabotages || {};
+        Object.keys(live).forEach(id => {
+            if (SABOTAGES[id]) { try { SABOTAGES[id].apply(); } catch (e) {} }
+        });
+    }
+
     // ── Sabotage Implementation ────────────────────────────────
     let pixelDriftInterval = null;
     let textCorruptionInterval = null;
@@ -428,7 +495,7 @@ const Mechanics = (() => {
                         }
                     }
                     el.textContent = corrupted;
-                    setTimeout(() => { el.textContent = text; }, 500);
+                    armSabRestore(() => { el.textContent = text; }, 500);
                 }
             });
         }, 2000);
@@ -461,7 +528,7 @@ const Mechanics = (() => {
             if (el) {
                 el.style.fontFamily = chaotFonts[Math.floor(Math.random() * chaotFonts.length)];
                 fontChaosTouched.push(el);
-                setTimeout(() => { el.style.fontFamily = ''; }, 3000);
+                armSabRestore(() => { el.style.fontFamily = ''; }, 3000);
             }
         }, 1500);
     }
@@ -576,6 +643,9 @@ const Mechanics = (() => {
     // Phase 1: NOTHING. Clean, pleasant experience.
     // Phase 2+: progressively more aggressive sabotage.
     function checkSabotageSchedule() {
+        // The sabotage stops when the endgame takes the screen — retention as
+        // well as terminal. Nothing new is scheduled once the mode is quiet.
+        if (sabotageQuiet()) return;
         const state = Game.getState();
         const phase = state.narratorPhase;
         const active = state.sabotages || {};
@@ -604,16 +674,28 @@ const Mechanics = (() => {
     function applySabotage(id) {
         const sabotage = SABOTAGES[id];
         if (!sabotage) return;
+        // Public export — three call sites, so the refusal lives in the
+        // function, not at them.
+        if (sabotageQuiet()) return;
 
+        // `sabotages` and `sabotageHistory` are both NESTED, so both go through
+        // `Game.setState` WHOLE — the old code set the flag and pushed the row
+        // onto the objects `getState()` hands back, so nothing emitted
+        // `stateChange` and the `sabotaged` achievement (which reads
+        // `sabotageHistory.length`) could be scanned against a history the
+        // merge had not recorded.
         const state = Game.getState();
-        state.sabotages[id] = true;
-        state.sabotageHistory.push({ id, time: Date.now() });
+        Game.setState({
+            sabotages: { ...state.sabotages, [id]: true },
+            sabotageHistory: (state.sabotageHistory || []).concat([{ id, time: Date.now() }]),
+        });
 
         sabotage.apply();
         Narrator.queueMessage(sabotage.applyNarrator);
 
-        // After a beat, offer the fix
-        setTimeout(() => {
+        // After a beat, offer the fix — but not onto a screen where the
+        // ending has already made the sabotage moot.
+        armSabotage(() => {
             Game.emit('sabotageFixAvailable', {
                 id,
                 cost: sabotage.fixCost,
@@ -635,7 +717,11 @@ const Mechanics = (() => {
         }
 
         sabotage.remove();
-        delete state.sabotages[id];
+        // Re-read: `spendEU` has moved the balance underneath the snapshot, and
+        // `sabotages` is nested, so the clear is a copy without the key.
+        const live = { ...Game.getState().sabotages };
+        delete live[id];
+        Game.setState({ sabotages: live });
         Narrator.queueMessage(sabotage.fixNarrator);
         Game.emit('sabotageFixed', { id });
         return true;
@@ -684,8 +770,8 @@ const Mechanics = (() => {
         const cost = Math.max(0, Math.floor(Number(costEU) || 0));
         if (!Number.isFinite(state.eu) || state.eu < cost) return null;
 
-        Game.setState({ eu: state.eu - cost });
-        state.rerollsUsed++;
+        // One write: the debit and the tally that `reroll_1`/`reroll_10` read.
+        Game.setState({ eu: state.eu - cost, rerollsUsed: (state.rerollsUsed || 0) + 1 });
 
         const reward = generateReward();
         Game.emit('rerollResult', { reward, cost });
@@ -695,6 +781,37 @@ const Mechanics = (() => {
     function claimReward(reward) {
         reward.effect();
         Game.emit('rewardClaimed', { reward });
+    }
+
+    // ── The committing view ────────────────────────────────────
+    // All 18 `effect(state)` bodies write their flags straight onto the object
+    // they are handed, and they used to be handed `Game.getState()` — so every
+    // one of those writes landed on the live object with NOTHING emitting
+    // `stateChange`. The HUD, the upgrade shop and the owned list sat on the
+    // old numbers until the next master tick, and this is a PLAYER-ACTION
+    // path: the stale paint is visible the moment you click BUY.
+    //
+    // The bodies are handed this view instead. Reads fall through to the live
+    // state; every write goes through the one `Game.setState`. It commits PER
+    // WRITE rather than once at the end because a body can read back what it
+    // just wrote in the same breath — `autoClicker` calls
+    // `Game.updateAutoClicker()`, which re-times the interval off the LIVE
+    // `state.autoClickRate` synchronously, and nothing else ever calls it
+    // again, so a deferred commit would leave the old rate armed until reload.
+    // At most two keys are written per upgrade, so that is at most two emits.
+    //
+    // The effect FLAG NAMES are fenced (iter 56): this changes how they are
+    // written, never what they are called. A body that writes into a NESTED
+    // object must still pass it whole, exactly as everywhere else — the view
+    // sees the property read, not the mutation underneath it.
+    function committingView() {
+        return new Proxy(Game.getState(), {
+            set(target, key, value) {
+                if (typeof key === 'symbol') return Reflect.set(target, key, value);
+                Game.setState({ [key]: value });
+                return true;
+            },
+        });
     }
 
     // ── Upgrade Purchase ───────────────────────────────────────
@@ -724,8 +841,13 @@ const Mechanics = (() => {
             return false;
         }
 
-        state.upgrades[upgradeId] = (state.upgrades[upgradeId] || 0) + 1;
-        upgrade.effect(state);
+        // `upgrades` is a nested object, so it goes through setState whole
+        // (the shallow-merge rule) rather than being incremented in place on
+        // the object getState() hands back.
+        Game.setState({
+            upgrades: { ...state.upgrades, [upgradeId]: (state.upgrades[upgradeId] || 0) + 1 },
+        });
+        upgrade.effect(committingView());
 
         Narrator.queueMessage(upgrade.narratorComment);
         Game.emit('upgradePurchased', { upgrade });
@@ -793,6 +915,20 @@ const Mechanics = (() => {
         }
     }
 
+    // The lie is undone by reading the LIVE balance, never the one captured when
+    // the flash began — five seconds of passive workforce used to be painted
+    // away by the restore, and a suspend inside that window left the fake number
+    // on screen for the rest of the page's life.
+    function restoreGaslightDisplay() {
+        const euEl = document.getElementById('eu-display');
+        if (!euEl) return;
+        const tickerEU = document.querySelector('#ticker-eu .ticker-val');
+        const real = (Game.getState().eu || 0).toLocaleString();
+        euEl.textContent = real;
+        if (tickerEU) tickerEU.textContent = real;
+        euEl.classList.remove('gaslight-flash');
+    }
+
     // -- Gaslight Mode: briefly show wrong EU number every 20-40s --
     function startGaslightMode() {
         clearEffectTimer('gaslight');
@@ -802,16 +938,15 @@ const Mechanics = (() => {
             const euEl = document.getElementById('eu-display');
             const tickerEU = document.querySelector('#ticker-eu .ticker-val');
             if (euEl) {
-                const real = state.eu;
                 const offset = Math.floor((Math.random() - 0.5) * 6) || 1;
-                const fake = Math.max(0, real + offset);
-                euEl.textContent = fake.toLocaleString();
-                if (tickerEU) tickerEU.textContent = fake.toLocaleString();
+                const fake = Math.max(0, state.eu + offset).toLocaleString();
+                euEl.textContent = fake;
+                if (tickerEU) tickerEU.textContent = fake;
                 euEl.classList.add('gaslight-flash');
-                setTimeout(() => {
-                    euEl.textContent = state.eu.toLocaleString();
-                    if (tickerEU) tickerEU.textContent = state.eu.toLocaleString();
-                    euEl.classList.remove('gaslight-flash');
+                clearEffectTimer('gaslightRestore');
+                effectTimers.gaslightRestore = setTimeout(() => {
+                    effectTimers.gaslightRestore = null;
+                    restoreGaslightDisplay();
                 }, 5000);
             }
             effectTimers.gaslight = setTimeout(tick, 20000 + Math.random() * 20000);
@@ -843,39 +978,125 @@ const Mechanics = (() => {
     }
 
     // -- Open Source Guilt: periodic guilt banners --
+    // The banner is INTERACTIVE — a dismiss button that logs — so it belongs to
+    // the arbiter. Off Surface the terminal suppressor never saw it: a banner
+    // raised in the minute before Phase 7 sat on the tombstone with a live
+    // button, and the 60-120s tick kept raising new ones (the effect flag is
+    // never cleared by the phase change). `ambient` is the right layer:
+    // .guilt-banner is position:fixed with its own z-index and Surface appends
+    // to body either way, so nothing moves — and ambient windows COEXIST by
+    // design, which is why every timer here is a PER-NODE record (the
+    // browser-audit finding shape, iter 43) and never a module-level one.
+    const liveGuilt = new Set();   // { node, reveal, auto, fade }
+
+    function clearGuiltRecord(rec) {
+        if (rec.reveal) { clearTimeout(rec.reveal); rec.reveal = null; }
+        if (rec.auto) { clearTimeout(rec.auto); rec.auto = null; }
+        if (rec.fade) { clearTimeout(rec.fade); rec.fade = null; }
+        liveGuilt.delete(rec);
+    }
+
+    function unmountGuilt(node) {
+        if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(node);
+        else if (node.parentNode) node.remove();
+    }
+
+    // Every banner in flight, gone. Idempotent; used by the Lifecycle suspend
+    // so the guilt does not follow the player into retention.
+    function releaseGuiltBanners() {
+        [...liveGuilt].forEach(rec => {
+            const node = rec.node;
+            clearGuiltRecord(rec);
+            unmountGuilt(node);
+        });
+    }
+
+    const GUILT_MESSAGES = [
+        "This game is free. You haven't donated. Just saying.",
+        "Open source means someone made this for free. You're welcome. Star the repo?",
+        "Free software. Free guilt. Could you at least share it?",
+        "The developer of this game has not eaten today. (Probably false. But maybe not.)",
+        "This took 200+ hours. Your engagement is appreciated. Your contribution is... pending.",
+    ];
+
+    // Raise ONE banner. Returns false — before a node is kept, a listener is
+    // wired, a timer is armed or anything is logged — if the arbiter denies it.
+    function raiseGuiltBanner() {
+        const msg = GUILT_MESSAGES[Math.floor(Math.random() * GUILT_MESSAGES.length)];
+        const banner = document.createElement('div');
+        banner.className = 'guilt-banner';
+        banner.innerHTML = `<span class="guilt-icon">💸</span> ${msg} <button class="guilt-dismiss">I feel nothing</button>`;
+
+        const rec = { node: banner, reveal: null, auto: null, fade: null };
+
+        const mounted = (typeof Surface !== 'undefined')
+            ? Surface.mount(banner, { layer: 'ambient', onClose: () => clearGuiltRecord(rec) })
+            : (document.body.appendChild(banner), banner);
+        if (!mounted) return false;
+
+        liveGuilt.add(rec);
+
+        rec.reveal = setTimeout(() => {
+            rec.reveal = null;
+            if (banner.isConnected) banner.classList.add('visible');
+        }, 10);
+
+        const dismiss = () => {
+            if (rec.fade) return;                  // already leaving
+            if (rec.reveal) { clearTimeout(rec.reveal); rec.reveal = null; }
+            if (rec.auto) { clearTimeout(rec.auto); rec.auto = null; }
+            banner.classList.remove('visible');
+            rec.fade = setTimeout(() => {
+                rec.fade = null;
+                liveGuilt.delete(rec);
+                unmountGuilt(banner);
+            }, 400);
+        };
+
+        banner.querySelector('.guilt-dismiss').addEventListener('click', () => {
+            if (rec.fade) return;                  // one dismissal per banner
+            dismiss();
+            UI.logAction('GUILT: Dismissed. The guilt remains.');
+        });
+
+        // Auto-dismiss after 15s. A teardown that bypassed Surface leaves a
+        // detached node, so the fire-time check is the DOM.
+        rec.auto = setTimeout(() => {
+            rec.auto = null;
+            if (banner.isConnected) dismiss();
+            else clearGuiltRecord(rec);
+        }, 15000);
+
+        return true;
+    }
+
     function startOpenSourceGuilt() {
         clearEffectTimer('guilt');
-        const messages = [
-            "This game is free. You haven't donated. Just saying.",
-            "Open source means someone made this for free. You're welcome. Star the repo?",
-            "Free software. Free guilt. Could you at least share it?",
-            "The developer of this game has not eaten today. (Probably false. But maybe not.)",
-            "This took 200+ hours. Your engagement is appreciated. Your contribution is... pending.",
-        ];
         const tick = () => {
-            const state = Game.getState();
-            if (!state.openSourceGuilt) return;
-            const msg = messages[Math.floor(Math.random() * messages.length)];
-            const banner = document.createElement('div');
-            banner.className = 'guilt-banner';
-            banner.innerHTML = `<span class="guilt-icon">💸</span> ${msg} <button class="guilt-dismiss">I feel nothing</button>`;
-            document.body.appendChild(banner);
-            setTimeout(() => banner.classList.add('visible'), 10);
-            banner.querySelector('.guilt-dismiss').addEventListener('click', () => {
-                banner.classList.remove('visible');
-                setTimeout(() => banner.remove(), 400);
-                UI.logAction('GUILT: Dismissed. The guilt remains.');
-            });
-            // Auto-dismiss after 15s
-            setTimeout(() => {
-                if (banner.parentNode) {
-                    banner.classList.remove('visible');
-                    setTimeout(() => { if (banner.parentNode) banner.remove(); }, 400);
-                }
-            }, 15000);
+            if (!Game.getState().openSourceGuilt) return;
+            // A denied mount does not re-arm — Lifecycle brings the guilt back
+            // if the mode ever returns to active.
+            if (!raiseGuiltBanner()) return;
             effectTimers.guilt = setTimeout(tick, 60000 + Math.random() * 60000);
         };
         effectTimers.guilt = setTimeout(tick, 60000 + Math.random() * 60000);
+    }
+
+    // The guilt stands down on the way into retention — the effect flag lives in
+    // the save and nothing else ever clears it, so without this the tick woke up
+    // forever and only Surface's denial kept the banners off the tombstone.
+    if (typeof Lifecycle !== 'undefined') {
+        Lifecycle.register({
+            name: 'open-source-guilt',
+            activeIn: ['active'],
+            resume: () => {
+                if (typeof Game !== 'undefined' && Game.getState().openSourceGuilt) startOpenSourceGuilt();
+            },
+            suspend: () => {
+                clearEffectTimer('guilt');
+                releaseGuiltBanners();
+            },
+        });
     }
 
     // -- Quiet Analytics: creepy eye + periodic log entries --
@@ -933,49 +1154,135 @@ const Mechanics = (() => {
     // -- Wu Wei Engine: passive EU when not clicking, pauses on click --
     let wuWeiActive = false;
     let wuWeiTimeout = null;
+    let wuWeiBound = false;
+
+    // Pause on click, idle again after 5s of quiet. Bound ONCE: startWuWeiEngine
+    // runs on every save restore and on every Lifecycle resume, and each call
+    // used to add another `playerClicked` listener that nothing ever removed.
+    function pauseWuWei() {
+        if (typeof Game.isQuiet === 'function' && Game.isQuiet()) return;
+        if (wuWeiTimeout) clearTimeout(wuWeiTimeout);
+        wuWeiActive = false;
+        wuWeiTimeout = setTimeout(() => {
+            wuWeiTimeout = null;
+            wuWeiActive = true;
+        }, 5000);
+    }
+
+    // Both ticks below are module-level rather than closures inside their
+    // starters so the payout can be driven directly and asserted (Phase 8.77).
+    // They still reschedule themselves; the `mechanics-effects` subsystem owns
+    // the handles either way.
+
+    // Tick: generate EU while idle.
+    function wuWeiTick() {
+        const state = Game.getState();
+        if (!state.wuWeiEngine) return;
+        if (wuWeiActive) {
+            const level = state.upgrades.wuWeiEngine || 1;
+            const gain = Math.floor(0.5 * level);
+            if (gain > 0) {
+                // Paid through setState, read at FIRE time. This used to write
+                // `state.eu` straight onto the object getState() hands back and
+                // lean on the serializer: nothing emitted stateChange, so the HUD
+                // showed the old balance until the next master tick (the traps.js
+                // ration bug, verbatim), and the payout was a snapshot write that
+                // rolled back whatever the passive workforce earned in between.
+                const live = Game.getState();
+                Game.setState({
+                    eu: (Number(live.eu) || 0) + gain,
+                    lifetimeEU: (Number(live.lifetimeEU) || 0) + gain,
+                });
+                Game.emit('wuWeiGain', { amount: gain });
+            }
+        }
+        effectTimers.wuWei = setTimeout(wuWeiTick, 2000);
+    }
 
     function startWuWeiEngine() {
         clearEffectTimer('wuWei');
-        // Resume after 5s of no clicking
-        const resumeWuWei = () => {
-            if (wuWeiTimeout) clearTimeout(wuWeiTimeout);
-            wuWeiActive = false;
-            wuWeiTimeout = setTimeout(() => {
-                wuWeiActive = true;
-            }, 5000);
-        };
-        // Pause on click
-        Game.on('playerClicked', resumeWuWei);
+        if (!wuWeiBound) {
+            Game.on('playerClicked', pauseWuWei);
+            wuWeiBound = true;
+        }
         // Start immediately idle
         wuWeiActive = true;
-        // Tick: generate EU while idle
-        const tick = () => {
-            const state = Game.getState();
-            if (!state.wuWeiEngine) return;
-            if (wuWeiActive) {
-                const level = state.upgrades.wuWeiEngine || 1;
-                const gain = Math.floor(0.5 * level);
-                if (gain > 0) {
-                    state.eu += gain;
-                    state.lifetimeEU += gain;
-                    Game.emit('wuWeiGain', { amount: gain });
-                }
-            }
-            effectTimers.wuWei = setTimeout(tick, 2000);
-        };
-        effectTimers.wuWei = setTimeout(tick, 5000);
+        effectTimers.wuWei = setTimeout(wuWeiTick, 5000);
     }
 
     // -- Years Liquidated Timer: keep counter updating --
+    function yearsLiquidatedTick() {
+        const state = Game.getState();
+        if (!state.showYearsLiquidated) return;
+        // Same house rule: read at fire time, write through setState so the
+        // counter's readers hear about it instead of waiting for a master tick.
+        Game.setState({
+            yearsLiquidated: parseFloat(((state.totalSessionTime || 0) / 31536000).toFixed(6)),
+        });
+        effectTimers.yearsLiquidated = setTimeout(yearsLiquidatedTick, 10000);
+    }
+
     function startYearsLiquidatedTimer() {
         clearEffectTimer('yearsLiquidated');
-        const tick = () => {
-            const state = Game.getState();
-            if (!state.showYearsLiquidated) return;
-            state.yearsLiquidated = parseFloat(((state.totalSessionTime || 0) / 31536000).toFixed(6));
-            effectTimers.yearsLiquidated = setTimeout(tick, 10000);
-        };
-        effectTimers.yearsLiquidated = setTimeout(tick, 10000);
+        effectTimers.yearsLiquidated = setTimeout(yearsLiquidatedTick, 10000);
+    }
+
+    // ── The six effect chains stand down together ───────────────
+    // Every one of them is self-rescheduling, and every one of them used to wake
+    // up on the tombstone: the effect flags live in the save and NOTHING clears
+    // them on the phase change, so `gaslight` kept repainting a fake balance,
+    // `comparison` kept raising toasts, `analytics` kept LOGGING, `sunkCost`
+    // kept counting the time wasted and `wuWei` kept paying EU into a game that
+    // is over. Three of them own documented Surface exceptions (the comparison
+    // toast, `#analytics-eye`, `#sunk-cost-bar`) so the NODES stay where they
+    // are — but a timer that fires on a tombstone is not the same ruling.
+    // ONE subsystem owns all six; resume re-arms only the chains whose upgrade
+    // is actually owned. (`guilt` has its own subsystem, above — it owns
+    // Surface windows as well as a timer.)
+    const EFFECT_CHAINS = [
+        { flag: 'gaslightMode', start: startGaslightMode, keys: ['gaslight', 'gaslightRestore'] },
+        { flag: 'comparisonEngine', start: startComparisonEngine, keys: ['comparison'] },
+        { flag: 'quietAnalytics', start: startQuietAnalytics, keys: ['analytics'] },
+        { flag: 'showSunkCost', start: startSunkCostDisplay, keys: ['sunkCost'] },
+        { flag: 'wuWeiEngine', start: startWuWeiEngine, keys: ['wuWei'] },
+        { flag: 'showYearsLiquidated', start: startYearsLiquidatedTimer, keys: ['yearsLiquidated'] },
+    ];
+
+    function effectTimersPending() {
+        let n = 0;
+        EFFECT_CHAINS.forEach(c => c.keys.forEach(k => { if (effectTimers[k]) n++; }));
+        return n + (wuWeiTimeout ? 1 : 0);
+    }
+
+    function suspendEffectChains() {
+        EFFECT_CHAINS.forEach(c => c.keys.forEach(clearEffectTimer));
+        if (wuWeiTimeout) { clearTimeout(wuWeiTimeout); wuWeiTimeout = null; }
+        wuWeiActive = false;
+        restoreGaslightDisplay();
+    }
+
+    function resumeEffectChains() {
+        if (typeof Game === 'undefined') return;
+        const state = Game.getState();
+        EFFECT_CHAINS.forEach(c => { if (state[c.flag]) c.start(); });
+    }
+
+    if (typeof Lifecycle !== 'undefined') {
+        Lifecycle.register({
+            name: 'mechanics-sabotage',
+            activeIn: ['active'],
+            resume: resumeSabotages,
+            suspend: suspendSabotage,
+        });
+    }
+
+    if (typeof Lifecycle !== 'undefined') {
+        Lifecycle.register({
+            name: 'mechanics-effects',
+            activeIn: ['active'],
+            resume: resumeEffectChains,
+            suspend: suspendEffectChains,
+        });
     }
 
     // ── Investment Score Display ────────────────────────────────
@@ -1012,7 +1319,7 @@ const Mechanics = (() => {
     // (body classes + timers) and forget them so they don't restore on reload
     // and bleed onto the tombstone / stay screen.
     function clearAllSabotages() {
-        Object.keys(SABOTAGES).forEach(id => { try { SABOTAGES[id].remove(); } catch (e) {} });
+        suspendSabotage();
         // Defensive: strip the body effect classes directly in case state drifted.
         ['sabotage-drift', 'sabotage-dodge', 'sabotage-desat', 'sabotage-corrupt',
          'sabotage-tilt', 'sabotage-fontchaos', 'sabotage-zscramble']
@@ -1058,7 +1365,7 @@ const Mechanics = (() => {
 
             // Sabotages — but NOT in a terminal state, where the screen must
             // stay clean (no desaturation/drift on the tomb).
-            if (terminal()) {
+            if (sabotageQuiet()) {
                 clearAllSabotages();
             } else {
                 Object.keys(state.sabotages || {}).forEach(id => {
@@ -1099,7 +1406,7 @@ const Mechanics = (() => {
         if ((Game.getState().sessionCount || 0) > 0) restoreFromSave();
     }
 
-    return {
+    const api = {
         init,
         UPGRADES,
         SABOTAGES,
@@ -1115,4 +1422,32 @@ const Mechanics = (() => {
         getInvestmentBreakdown,
         getButtonLabel,
     };
+
+    // Test hooks, NON-ENUMERABLE (the house shape): the guilt banner's per-node
+    // timer records are the only way to prove a teardown drained them, and no
+    // caller may reach them through the public API.
+    Object.entries({
+        _guiltLive: () => liveGuilt.size,
+        _guiltPending: () => [...liveGuilt].reduce(
+            (n, r) => n + (r.reveal ? 1 : 0) + (r.auto ? 1 : 0) + (r.fade ? 1 : 0), 0),
+        _raiseGuilt: raiseGuiltBanner,
+        _releaseGuilt: releaseGuiltBanners,
+        _effectsPending: effectTimersPending,
+        _resumeEffects: resumeEffectChains,
+        _suspendEffects: suspendEffectChains,
+        _wuWeiTick: wuWeiTick,
+        _yearsLiquidatedTick: yearsLiquidatedTick,
+        _wuWeiIdle: (v) => { if (v !== undefined) wuWeiActive = !!v; return wuWeiActive; },
+        _sabotagePending: () => sabotageTimers.size,
+        _sabotageLive: () => (pixelDriftInterval ? 1 : 0) + (textCorruptionInterval ? 1 : 0)
+            + (fontChaosInterval ? 1 : 0) + (zScrambleInterval ? 1 : 0) + (humDetuneInterval ? 1 : 0),
+        _suspendSabotage: suspendSabotage,
+        _resumeSabotages: resumeSabotages,
+        _armSabRestore: armSabRestore,
+        _armSabotage: armSabotage,
+    }).forEach(([name, value]) => {
+        Object.defineProperty(api, name, { value, enumerable: false });
+    });
+
+    return api;
 })();

@@ -10,6 +10,31 @@
 // ║  actually ships. We're only being honest about the props.    ║
 // ╚══════════════════════════════════════════════════════════════╝
 
+//
+// ── The cluster report is on the Surface contract (iter 39, cut) ──
+// Three marks, the shape the gacha/battlepass/pages audits kept finding:
+//
+//  * Nothing is filed onto a tombstone. `showPage()` called `Surface.mount`
+//    and ignored what it returned, then wired both buttons and logged
+//    `COHORT: Subject filed under Cluster …` — and it had already moved
+//    `cohortViewCount` two statements earlier. A mount denied by the terminal
+//    suppressor now returns `false` before a listener, a log OR a tally; the
+//    classification itself is silent arithmetic and is computed either way.
+//  * Every exit is `Surface.unmount` after the fade. The reopen path
+//    (`old.remove()`) and CLOSE (a bare `modal.remove()` inside a 300ms
+//    `setTimeout`) both tore the node out from under its registration and
+//    left it for `prune()`; the fade timer is owned and cancelled through
+//    Surface's `onClose`.
+//  * The RE-RUN does not outlive its modal. Its 250ms reopen was a bare
+//    `setTimeout` owned by nobody, so a report evicted off the exclusive
+//    `popup` layer re-opened itself 250ms later on top of whatever had
+//    evicted it — and a second click stacked a second reopen and a second
+//    `cohortRerunCount`. It is ONE module-level record, cancelled through
+//    `onClose` and by a `cohort` Lifecycle subsystem (activeIn:['active']).
+//
+// Both buttons are looked up on the modal, not on `document`. `COHORT:` is a
+// manifest row and is unchanged.
+//
 const Cohort = (() => {
     const CLICK_RHYTHM_CAP = 200;
     const SESSION_LENGTH_CAP = 50;
@@ -240,14 +265,30 @@ const Cohort = (() => {
         return Math.min(99.7, base).toFixed(1);
     }
 
+    // ── Surface plumbing ──────────────────────────────────────
+    const FADE_MS = 300;
+    const RERUN_MS = 250;
+
+    // The one pending re-run. Module-level because there is only ever one
+    // report, and because Lifecycle has to be able to reach it.
+    let rerunTimer = null;
+
+    function clearRerun() {
+        if (rerunTimer) { clearTimeout(rerunTimer); rerunTimer = null; }
+    }
+
+    // Leave through Surface so the registration goes with the node.
+    function closeLive() {
+        const live = document.getElementById('cohort-modal');
+        if (!live) return;
+        if (typeof Surface !== 'undefined') Surface.unmount(live);
+        else live.remove();
+    }
+
     // ── Page / modal render ───────────────────────────────────
     function showPage() {
         const state = Game.getState();
         const cohort = assignCohort(state);
-        Game.setState({
-            cohortAssignment: cohort.id,
-            cohortViewCount: (state.cohortViewCount || 0) + 1,
-        });
 
         const buckets = state.cohortClicksPerHour || {};
         const dwell = state.cohortTabDwellMs || {};
@@ -258,8 +299,10 @@ const Cohort = (() => {
         const totalClicks = totalTrackedClicks(buckets);
         const conf = confidenceFor(state, cohort);
 
-        const old = document.getElementById('cohort-modal');
-        if (old) old.remove();
+        // A reopen leaves through Surface, so the outgoing report's onClose
+        // fires and its pending re-run dies with it.
+        closeLive();
+        clearRerun();
 
         const modal = document.createElement('div');
         modal.id = 'cohort-modal';
@@ -300,25 +343,49 @@ const Cohort = (() => {
                 </div>
             </div>
         `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
+        // A denied mount says nothing at all: no listener, no log, no tally.
+        let fade = null;
+        const mounted = (typeof Surface !== 'undefined')
+            ? Surface.mount(modal, {
+                layer: 'popup',
+                onClose: () => {
+                    if (fade) { clearTimeout(fade); fade = null; }
+                    clearRerun();
+                },
+            })
+            : (document.body.appendChild(modal), modal);
+        if (!mounted) return false;
+
+        Game.setState({
+            cohortAssignment: cohort.id,
+            cohortViewCount: (Game.getState().cohortViewCount || 0) + 1,
+        });
 
         const close = () => {
+            if (fade) return;                 // already leaving
             modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
+            fade = setTimeout(() => {
+                fade = null;
+                if (typeof Surface !== 'undefined') Surface.unmount(modal);
+                else modal.remove();
+            }, FADE_MS);
         };
 
-        document.getElementById('cohort-close').addEventListener('click', close);
-        document.getElementById('cohort-rerun').addEventListener('click', () => {
-            const s = Game.getState();
-            Game.setState({ cohortRerunCount: (s.cohortRerunCount || 0) + 1 });
+        modal.querySelector('#cohort-close').addEventListener('click', close);
+        modal.querySelector('#cohort-rerun').addEventListener('click', () => {
+            if (rerunTimer) return;           // one re-run at a time
+            Game.setState({ cohortRerunCount: (Game.getState().cohortRerunCount || 0) + 1 });
             close();
-            setTimeout(showPage, 250);
+            rerunTimer = setTimeout(() => {
+                rerunTimer = null;
+                showPage();
+            }, RERUN_MS);
         });
 
         if (typeof UI !== 'undefined' && UI.logAction) {
             UI.logAction(`COHORT: Subject filed under Cluster ${cohort.id} (${conf}% confidence)`);
         }
+        return true;
     }
 
     // ── Init ───────────────────────────────────────────────────
@@ -345,11 +412,23 @@ const Cohort = (() => {
         });
     }
 
+    // Retention and the tombstone do not file cohorts: the pending re-run is
+    // cancelled and any live report leaves through Surface.
+    try {
+        if (typeof Lifecycle !== 'undefined') Lifecycle.register({
+            name: 'cohort',
+            activeIn: ['active'],
+            suspend: () => { closeLive(); clearRerun(); },
+        });
+    } catch (e) {}
+
     return {
         init,
         showPage,
         _assignCohort: assignCohort,
         _getCohorts: () => COHORTS.slice(),
         _trackTabSwitch: trackTabSwitch,
+        // Test hook (js/cohort.js is verified by Phase 8.59).
+        _rerunPending: () => rerunTimer !== null,
     };
 })();

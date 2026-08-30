@@ -38,8 +38,25 @@
 // have stopped. If `Game.isQuiet()` at crash time the event is abandoned
 // whole: no state change, no narrator line, no log.
 //
-// Every teardown deregisters through `Surface.unmount` so the registry does
-// not accumulate orphans.
+// ── Nothing is assessed on a tombstone ──
+// `present()` used to be the `if (typeof Surface !== 'undefined') Surface.mount()
+// else appendChild` shape and returned nothing, so both entry points carried on
+// regardless of a denied mount: the assessment wired `#tax-pay` against a node
+// that never surfaced (and `TAXES PAID:` was one click away from the tombstone),
+// and the devaluation events were worse — they called `Game.setState` BEFORE the
+// modal, so a suppressed mount took 15-40% of the balance in total silence, which
+// is exactly the failure the bubble-burst guard below exists to prevent. It now
+// returns true/false; both `showSeason()` and `showInflation()` mount FIRST and
+// return `false` before a state change, a narrator line, a log or a listener.
+//
+// Every teardown deregisters through `Surface.unmount` so the registry does not
+// accumulate orphans, and every timer has an owner. The 300ms fade, the 8s
+// auto-dismiss and the 30s bubble burst were all bare `setTimeout`s: this module
+// is one-popup-at-a-time by construction (the `popup` layer is exclusive), so the
+// node timers are one module-level pair cancelled through Surface's `onClose`,
+// and the burst — which is a pending EVENT, not a node — is cancelled by a
+// `taxes` Lifecycle subsystem (activeIn:['active']) and never stacks: a second
+// bubble replaces the first rather than arming a second crash.
 
 const Taxes = (function () {
     'use strict';
@@ -65,20 +82,80 @@ const Taxes = (function () {
         { name: "Existential Dread Surcharge", rate: 0.02 },
     ];
 
-    // Every window in this module tears down the same way.
+    // The one popup this module has up, and its two timers. One record is
+    // enough: the `popup` layer is exclusive, so an assessment and a
+    // devaluation notice can never be on screen together.
+    let live = null;
+    let fadeTimer = null;
+    let autoTimer = null;
+    let burstTimer = null;
+
+    function clearNodeTimers() {
+        if (fadeTimer) { clearTimeout(fadeTimer); fadeTimer = null; }
+        if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+    }
+
+    // Every window in this module tears down the same way. The fade is owned so
+    // it cannot fire against a node something else already evicted.
     function dismiss(modal) {
         if (!modal) return;
+        if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+        if (fadeTimer) return; // one fade per node — three clicks stack one
         modal.classList.remove('active');
-        setTimeout(() => {
+        fadeTimer = setTimeout(() => {
+            fadeTimer = null;
+            if (live === modal) live = null;
             if (typeof Surface !== 'undefined') Surface.unmount(modal);
             else if (modal.parentNode) modal.remove();
         }, 300);
     }
 
-    function present(modal) {
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
+    // Stand the live popup down without waiting for a fade — the Lifecycle
+    // suspend and the test hook. `live` is cleared FIRST so the unmount cannot
+    // re-enter through the `onClose` it is about to fire.
+    function closeLive() {
+        const node = live;
+        live = null;
+        clearNodeTimers();
+        if (!node) return;
+        if (typeof Surface !== 'undefined') Surface.unmount(node);
+        if (node.isConnected) node.remove();
     }
+
+    // Returns true on a live mount, false on a denial. Callers must bail on
+    // false BEFORE a state change, a line, a log or a listener.
+    function present(modal) {
+        if (typeof Surface === 'undefined') {
+            document.body.appendChild(modal);
+            live = modal;
+            return true;
+        }
+        const mounted = Surface.mount(modal, {
+            layer: 'popup',
+            onClose: () => {
+                if (live !== modal) return;
+                live = null;
+                clearNodeTimers();
+            },
+        });
+        if (!mounted) return false;
+        live = modal;
+        return true;
+    }
+
+    // Everything this module has in flight: the popup and the pending crash.
+    function standDown() {
+        if (burstTimer) { clearTimeout(burstTimer); burstTimer = null; }
+        closeLive();
+    }
+
+    try {
+        if (typeof Lifecycle !== 'undefined') Lifecycle.register({
+            name: 'taxes',
+            activeIn: ['active'],
+            suspend: standDown,
+        });
+    } catch (e) {}
 
     // ── TAX SEASON ─────────────────────────────────────────────
 
@@ -126,7 +203,7 @@ const Taxes = (function () {
                 </div>
             </div>
         `;
-        present(modal);
+        if (!present(modal)) return false;
 
         // The bill is what was quoted. The balance it comes out of is the one
         // the player has NOW — see the header.
@@ -151,6 +228,7 @@ const Taxes = (function () {
             Narrator.queueMessage(responses[Math.floor(Math.random() * responses.length)]);
             UI.logAction(`TAXES PAID: EU -${actualEU} (rate: ${(effectiveRate * 100).toFixed(1)}%)`);
         });
+        return true;
     }
 
     // ── CURRENCY INFLATION EVENTS ──────────────────────────────
@@ -165,7 +243,7 @@ const Taxes = (function () {
             { key: 'eu', name: 'Engagement Units', icon: '📊' },
         ].filter(c => state[c.key] > 10); // Don't crash a market the player isn't in
 
-        if (currencies.length === 0) return;
+        if (currencies.length === 0) return false;
 
         const target = currencies[Math.floor(Math.random() * currencies.length)];
         const variant = Math.random();
@@ -174,69 +252,77 @@ const Taxes = (function () {
             // CRASH — immediate loss
             const lossRate = 0.15 + Math.random() * 0.25; // 15-40%
             const loss = Math.floor(state[target.key] * lossRate);
-            const newVal = state[target.key] - loss;
-            Game.setState({ [target.key]: newVal });
-
-            showInflationModal(
+            // The notice comes FIRST: if the surface is denied, the money does
+            // not move at all. A silent 15-40% haircut is the one thing this
+            // event may never be.
+            if (!showInflationModal(
                 '📉 MARKET CRASH',
                 `${target.name} have experienced a catastrophic correction.`,
                 `${target.icon} ${target.name}: -${loss.toLocaleString()} (${(lossRate * 100).toFixed(0)}%)`,
                 'var(--accent-red)'
-            );
+            )) return false;
+
+            Game.setState({ [target.key]: state[target.key] - loss });
             Narrator.queueMessage("The market corrects itself. It always corrects downward. Funny how that works.");
             UI.logAction(`MARKET CRASH: ${target.name} -${loss} (${(lossRate * 100).toFixed(0)}%)`);
+            return true;
 
         } else if (variant < 0.8) {
             // HYPERINFLATION — your currency is worth less
             const lossRate = 0.15 + Math.random() * 0.25;
             const loss = Math.floor(state[target.key] * lossRate);
-            const newVal = state[target.key] - loss;
-            Game.setState({ [target.key]: newVal });
-
-            showInflationModal(
+            if (!showInflationModal(
                 '💸 HYPERINFLATION EVENT',
                 `${target.name} purchasing power has collapsed. The Enrichment Central Bank expresses mild concern.`,
                 `${target.icon} ${target.name}: -${loss.toLocaleString()} (${(lossRate * 100).toFixed(0)}% devalued)`,
                 '#ff8c00'
-            );
+            )) return false;
+
+            Game.setState({ [target.key]: state[target.key] - loss });
             Narrator.queueMessage("Inflation. Your numbers are the same size but worth less. Like most things in life.");
             UI.logAction(`HYPERINFLATION: ${target.name} -${loss} (${(lossRate * 100).toFixed(0)}%)`);
+            return true;
 
         } else {
             // BUBBLE — brief gain, then harder crash
             const gainRate = 0.1 + Math.random() * 0.2;
             const gain = Math.floor(state[target.key] * gainRate);
-            Game.setState({ [target.key]: state[target.key] + gain });
 
-            showInflationModal(
+            if (!showInflationModal(
                 '🎈 MARKET BUBBLE',
                 `${target.name} are surging! Experts call it "totally sustainable."`,
                 `${target.icon} ${target.name}: +${gain.toLocaleString()} (${(gainRate * 100).toFixed(0)}% SURGE)`,
                 'var(--accent-green)'
-            );
+            )) return false;
+
+            Game.setState({ [target.key]: state[target.key] + gain });
             Narrator.queueMessage("A bubble! Your currency is up! Enjoy it. Bubbles are famous for lasting forever.");
             UI.logAction(`MARKET BUBBLE: ${target.name} +${gain} (crash incoming in 30s)`);
 
             // Crash after 30 seconds — lose the gain plus more. Unless the game
             // has gone quiet in the meantime, in which case the burst is
             // abandoned entirely rather than charged in silence (see header).
-            setTimeout(() => {
+            if (burstTimer) clearTimeout(burstTimer); // never two crashes pending
+            burstTimer = setTimeout(() => {
+                burstTimer = null;
                 if (typeof Game.isQuiet === 'function' && Game.isQuiet()) return;
 
                 const current = Game.getState();
                 const crashRate = 0.25 + Math.random() * 0.15; // 25-40%
                 const crashLoss = Math.floor(current[target.key] * crashRate);
-                Game.setState({ [target.key]: Math.max(0, current[target.key] - crashLoss) });
 
-                showInflationModal(
+                if (!showInflationModal(
                     '💥 BUBBLE BURST',
                     `The ${target.name} bubble has popped. Experts express surprise. Again.`,
                     `${target.icon} ${target.name}: -${crashLoss.toLocaleString()} (${(crashRate * 100).toFixed(0)}% CRASH)`,
                     'var(--accent-red)'
-                );
+                )) return;
+
+                Game.setState({ [target.key]: Math.max(0, current[target.key] - crashLoss) });
                 Narrator.queueMessage("Pop. The bubble popped. I tried to warn you. Actually, I didn't. That would have been responsible.");
                 UI.logAction(`BUBBLE BURST: ${target.name} -${crashLoss} (${(crashRate * 100).toFixed(0)}%)`);
             }, 30000);
+            return true;
         }
     }
 
@@ -252,14 +338,38 @@ const Taxes = (function () {
                 <button class="btn-feature" id="inflation-ack">ACKNOWLEDGE LOSS</button>
             </div>
         `;
-        present(modal);
+        if (!present(modal)) return false;
+
         modal.querySelector('#inflation-ack').addEventListener('click', () => dismiss(modal));
-        // Auto-dismiss after 8 seconds
-        setTimeout(() => { if (modal.parentNode) dismiss(modal); }, 8000);
+        // Auto-dismiss after 8 seconds — owned, and re-checked at fire time so
+        // it cannot reach past whatever evicted the notice.
+        autoTimer = setTimeout(() => {
+            autoTimer = null;
+            if (live === modal && modal.isConnected) dismiss(modal);
+        }, 8000);
+        return true;
     }
 
-    return {
+    const api = {
         showSeason: showTaxSeason,
         showInflation: showInflationEvent,
     };
+
+    // Test hooks, non-enumerable so a surface assertion counting the module's
+    // keys never sees them (the house convention since js/browser-audit.js).
+    for (const [name, value] of Object.entries({
+        // Everything in flight. The two counts are read APART because the
+        // 30s bubble burst is deliberately not node-scoped: an eviction
+        // drains a notice's own fade/auto and must leave a pending crash
+        // alone, so a single total can never be 0 after a bubble.
+        _timersPending: () => (fadeTimer ? 1 : 0) + (autoTimer ? 1 : 0) + (burstTimer ? 1 : 0),
+        _nodeTimersPending: () => (fadeTimer ? 1 : 0) + (autoTimer ? 1 : 0),
+        _burstPending: () => (burstTimer ? 1 : 0),
+        _live: () => live,
+        _closeLive: standDown,
+    })) {
+        Object.defineProperty(api, name, { value, enumerable: false });
+    }
+
+    return api;
 })();

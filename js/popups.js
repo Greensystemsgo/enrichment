@@ -63,7 +63,11 @@ const Popups = (() => {
 
         // Show after a delay — let them settle in first
         const delay = state.sessionCount <= 1 ? 15000 : 8000;
-        setTimeout(() => {
+        if (cookieBootTimer) clearTimeout(cookieBootTimer);
+        if (isQuiet()) return;
+        cookieBootTimer = setTimeout(() => {
+            cookieBootTimer = null;
+            if (isQuiet() || !cookieEl || !cookieEl.isConnected) return;
             if (!cookieAccepted) {
                 cookieEl.classList.add('active');
                 UI.logAction('COOKIE CONSENT: Displayed to subject');
@@ -98,7 +102,7 @@ const Popups = (() => {
             Game.save();
 
             // Trigger the popup ad a bit after cookie dismissal
-            setTimeout(showPopupAd, 30000 + Math.random() * 30000);
+            armNextAd(30000 + Math.random() * 30000);
         });
     }
 
@@ -133,7 +137,11 @@ const Popups = (() => {
         // Escalating panic animation
         if (cookieDodgeCount > 5) {
             cookieEl.classList.add('panicking');
-            setTimeout(() => cookieEl.classList.remove('panicking'), 600);
+            if (cookiePanicTimer) clearTimeout(cookiePanicTimer);
+            cookiePanicTimer = setTimeout(() => {
+                cookiePanicTimer = null;
+                if (cookieEl) cookieEl.classList.remove('panicking');
+            }, 600);
         }
 
         // Update chase counter
@@ -201,6 +209,63 @@ const Popups = (() => {
     let adCloseAttempts = 0;
     let adShown = false;
 
+    // ── Ad timers ──────────────────────────────────────────────
+    // The ad is `ambient`, and ambient windows COEXIST by design, so routine
+    // exclusivity never sweeps one — the iter-45 fact-modal ruling (it is on
+    // the exclusive `popup` layer, so `clearExcept` takes it) does not reach
+    // here. `showPopupAd` is one-at-a-time by construction (`adShown`), so the
+    // live ad's timers are one module-level record; the reschedule handle is
+    // separate because it outlives every node.
+    const AD_FADE_MS = 300;
+    let adNextTimer = null;          // head of the self-rescheduling chain
+    let adTimers = null;             // { cta, ctaResult, fade } for the live ad
+    // The cookie gate is a documented boot-time Surface exception, but its two
+    // timers still need owners.
+    let cookieBootTimer = null;
+    let cookiePanicTimer = null;
+
+    function isQuiet() {
+        return typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet();
+    }
+
+    function clearAdTimers() {
+        if (!adTimers) return;
+        for (const k of Object.keys(adTimers)) {
+            if (adTimers[k]) clearTimeout(adTimers[k]);
+        }
+        adTimers = null;
+    }
+
+    function stopAdSchedule() {
+        if (adNextTimer) { clearTimeout(adNextTimer); adNextTimer = null; }
+    }
+
+    // Arming the next ad is the whole chain. It was armed in three places with
+    // no handle on any of them, so after WALK AWAY the loop kept waking every
+    // 2-5 minutes for the life of the page. Refuses once the mode is quiet, and
+    // re-checks at FIRE time — five minutes is long enough for the ending to
+    // land inside the wait.
+    function armNextAd(delay) {
+        stopAdSchedule();
+        if (isQuiet()) return;
+        adNextTimer = setTimeout(() => {
+            adNextTimer = null;
+            if (isQuiet()) return;
+            showPopupAd();
+        }, delay);
+    }
+
+    // Idempotent. Clears the record and drops `adEl` BEFORE the unmount, so the
+    // `onClose` it is about to fire cannot re-enter.
+    function releaseAd(node) {
+        const live = node || adEl;
+        if (!live) { clearAdTimers(); return; }
+        if (adEl === live) { adEl = null; adShown = false; }
+        clearAdTimers();
+        if (typeof Surface !== 'undefined') Surface.unmount(live);
+        else if (live.parentNode) live.remove();
+    }
+
     const AD_VARIANTS = [
         {
             headline: "TIRED OF FREE WILL?",
@@ -243,7 +308,12 @@ const Popups = (() => {
         if (adShown) return;
 
         const state = Game.getState();
-        if (state.adDismissed && Date.now() - state.adDismissedTime < 120000) return;
+        if (state.adDismissed && Date.now() - state.adDismissedTime < 120000) {
+            // Still inside the cooldown. Retry rather than letting the chain
+            // die here — the only re-arm used to live in `dismissAd`.
+            armNextAd(60000);
+            return;
+        }
 
         adShown = true;
         adCloseAttempts = 0;
@@ -272,13 +342,22 @@ const Popups = (() => {
             </div>
         `;
 
+        const node = adEl;
         const mounted = (typeof Surface !== 'undefined')
-            ? Surface.mount(adEl, { layer: 'ambient' })
+            ? Surface.mount(adEl, { layer: 'ambient', onClose: () => releaseAd(node) })
             : (document.body.appendChild(adEl), adEl);
         // If the mount was suppressed (e.g. terminal screen), don't leave
         // adShown stuck true with an orphaned node — that permanently kills the
         // ad loop. Reset and bail so it can resume later.
-        if (!mounted) { adShown = false; adEl = null; return; }
+        if (!mounted) {
+            adShown = false; adEl = null; clearAdTimers();
+            // A denial does not end the chain — it just does not get an ad.
+            // `armNextAd` refuses while the mode is quiet, so a tombstone stays
+            // quiet and a live game gets its next one on schedule.
+            armNextAd(120000 + Math.random() * 180000);
+            return;
+        }
+        adTimers = {};
 
         // Animate in
         requestAnimationFrame(() => {
@@ -335,11 +414,18 @@ const Popups = (() => {
             ctaBtn.disabled = true;
             UI.logAction(`AD CTA CLICKED: "${variant.cta}"`);
 
-            setTimeout(() => {
+            if (!adTimers) adTimers = {};
+            if (adTimers.cta) clearTimeout(adTimers.cta);
+            adTimers.cta = setTimeout(() => {
+                if (adTimers) adTimers.cta = null;
+                if (!node.isConnected) return;
                 ctaBtn.textContent = 'PROCESSING';
             }, 500);
 
-            setTimeout(() => {
+            if (adTimers.ctaResult) clearTimeout(adTimers.ctaResult);
+            adTimers.ctaResult = setTimeout(() => {
+                if (adTimers) adTimers.ctaResult = null;
+                if (!node.isConnected) return;
                 Narrator.queueMessage(variant.ctaResult);
                 dismissAd();
             }, 2000);
@@ -350,19 +436,24 @@ const Popups = (() => {
     }
 
     function dismissAd() {
-        if (adEl) {
-            adEl.classList.remove('active');
-            setTimeout(() => {
-                adEl.remove();
-                adEl = null;
-            }, 300);
-            adShown = false;
-            Game.setState({ adDismissed: true, adDismissedTime: Date.now() });
-            UI.logAction('AD DISMISSED');
+        if (!adEl) return;
+        // The fade record IS the one-dismissal-per-ad latch: the close button,
+        // the CTA's 2000ms body and a hand teardown could all land on the same
+        // node and each used to stack a fade, a tally and a log line.
+        if (adTimers && adTimers.fade) return;
+        const live = adEl;
+        live.classList.remove('active');
+        if (!adTimers) adTimers = {};
+        adTimers.fade = setTimeout(() => {
+            if (adTimers) adTimers.fade = null;
+            releaseAd(live);
+        }, AD_FADE_MS);
+        adShown = false;
+        Game.setState({ adDismissed: true, adDismissedTime: Date.now() });
+        UI.logAction('AD DISMISSED');
 
-            // Schedule next ad
-            setTimeout(showPopupAd, 120000 + Math.random() * 180000);
-        }
+        // Schedule next ad
+        armNextAd(120000 + Math.random() * 180000);
     }
 
     function makeDraggable(el) {
@@ -426,6 +517,35 @@ const Popups = (() => {
 
     let factModalEl = null;
     let factsAcknowledged = 0;
+
+    // ── Fact modal: timers, and the one way out ────────────────
+    // The fact modal sits on the EXCLUSIVE popup layer and `factModalEl` is
+    // module-level — one at a time by construction — so its two timers are one
+    // module-level pair that Surface's `onClose` can reach. Both used to be
+    // owned by nobody: the national-debt ticker was cleared ONLY by the
+    // acknowledge handler, so a modal evicted off the exclusive layer kept
+    // incrementing the debt five times a second into a detached node for the
+    // rest of the page's life, and the 300ms fade could fire against a node
+    // something else had already torn down.
+    const FACT_FADE_MS = 300;
+    let factFadeTimer = null;
+    let factDebtInterval = null;
+
+    function clearFactTimers() {
+        if (factFadeTimer) { clearTimeout(factFadeTimer); factFadeTimer = null; }
+        if (factDebtInterval) { clearInterval(factDebtInterval); factDebtInterval = null; }
+    }
+
+    // Leave through Surface so the registration goes with the node — a bare
+    // `.remove()` left the entry behind for `prune()` to reap later.
+    function closeFactModal() {
+        const live = factModalEl;
+        factModalEl = null;
+        clearFactTimers();
+        if (!live) return;
+        if (typeof Surface !== 'undefined') Surface.unmount(live);
+        else if (live.parentNode) live.remove();
+    }
 
     // ── CATEGORY 1: Depressing Reality (existing punishment) ──
     const depressingFetchers = [
@@ -924,19 +1044,17 @@ const Popups = (() => {
     }
 
     // ── Category-aware modal renderer ──
+    // Returns true if a fact reached the player, false if the mount was denied.
     function renderCategoryModal(fact, categoryKey) {
         const meta = CATEGORY_META[categoryKey] || CATEGORY_META.depressing;
-
-        // Remove existing modal if any
-        if (factModalEl) factModalEl.remove();
 
         const imageHtml = fact.imageUrl
             ? `<div class="fact-image"><img src="${fact.imageUrl}" alt="${fact.category}" style="max-width:100%;max-height:200px;border-radius:4px;margin-bottom:12px;" onerror="this.parentElement.style.display='none'"></div>`
             : '';
 
-        factModalEl = document.createElement('div');
-        factModalEl.className = `fact-modal ${meta.cssClass}`;
-        factModalEl.innerHTML = `
+        const modal = document.createElement('div');
+        modal.className = `fact-modal ${meta.cssClass}`;
+        modal.innerHTML = `
             <div class="fact-overlay"></div>
             <div class="fact-content">
                 <div class="fact-badge">${fact.live ? meta.badge : meta.badgeFallback}</div>
@@ -951,19 +1069,33 @@ const Popups = (() => {
             </div>
         `;
 
-        if (typeof Surface !== 'undefined') Surface.mount(factModalEl, { layer: 'popup' });
-        else document.body.appendChild(factModalEl);
+        // A denied mount (terminal Phase 7) is told nothing: no ticker, no
+        // listener, no `<CATEGORY> FACT:` log, no acknowledgement, no bonus.
+        // The old code carried on regardless and announced the fact — and then
+        // an acknowledgement and an EU payout — onto the tombstone.
+        const mounted = (typeof Surface !== 'undefined')
+            ? Surface.mount(modal, { layer: 'popup', onClose: clearFactTimers })
+            : (document.body.appendChild(modal), modal);
+        if (!mounted) return false;
+
+        // On the Surface path the exclusive popup layer has already evicted any
+        // live fact modal and fired its `onClose`; without Surface, drop the old
+        // one by hand. Either way the timers below belong to the new node.
+        if (factModalEl && factModalEl !== modal) closeFactModal();
+        clearFactTimers();
+        factModalEl = modal;
 
         requestAnimationFrame(() => {
-            factModalEl.classList.add('active');
+            modal.classList.add('active');
         });
 
-        // Tickable facts (e.g., national debt counter)
-        let debtInterval = null;
+        // Tickable facts (e.g., national debt counter). Scoped to its own node
+        // and re-checked at fire time, for teardowns that bypass Surface.
         if (fact._tickable && fact._rawDebt) {
             let rawDebt = fact._rawDebt;
-            const valueEl = factModalEl.querySelector('.fact-value');
-            debtInterval = setInterval(() => {
+            const valueEl = modal.querySelector('.fact-value');
+            factDebtInterval = setInterval(() => {
+                if (!modal.isConnected) { clearFactTimers(); return; }
                 if (document.hidden) return;
                 rawDebt += 1650;
                 if (valueEl) {
@@ -977,87 +1109,122 @@ const Popups = (() => {
         // Capture THIS modal in the closure. `factModalEl` is module-level and
         // is nulled 300ms after the first acknowledge; a second click on the
         // (now detached) button used to throw on `null.classList` / `null.remove`.
-        const thisModal = factModalEl;
         let acknowledged = false;
-        const ackBtn = thisModal.querySelector('#fact-acknowledge');
+        const ackBtn = modal.querySelector('#fact-acknowledge');
         ackBtn.addEventListener('click', () => {
-            if (acknowledged) return;
+            if (acknowledged) return;      // one signature per fact
             acknowledged = true;
             factsAcknowledged++;
-            if (debtInterval) clearInterval(debtInterval);
-            thisModal.classList.remove('active');
-            setTimeout(() => {
-                thisModal.remove();
-                if (factModalEl === thisModal) factModalEl = null;
-            }, 300);
+            clearFactTimers();             // stops the debt ticker
+            modal.classList.remove('active');
+            factFadeTimer = setTimeout(() => {
+                factFadeTimer = null;
+                if (factModalEl === modal) factModalEl = null;
+                if (typeof Surface !== 'undefined') Surface.unmount(modal);
+                else if (modal.parentNode) modal.remove();
+            }, FACT_FADE_MS);
 
             UI.logAction(`FACT ACKNOWLEDGED (#${factsAcknowledged}): Subject confirmed awareness of ${fact.category}`);
 
-            // EU bonus for wholesome rewards
+            // EU bonus for wholesome rewards. Read at click time and written
+            // through setState — the old code did `state.eu += bonus` on the
+            // live object with a hand-rolled `stateChange`, so the payout never
+            // reached the save and any concurrent write rolled it away.
             if (meta.euBonus > 0) {
                 const bonus = Math.floor(5 + Math.random() * (meta.euBonus - 5));
-                const state = Game.getState();
-                state.eu += bonus;
-                state.lifetimeEU += bonus;
-                state.rewardsReceived = (state.rewardsReceived || 0) + 1;
-                Game.emit('stateChange', state);
+                const s = Game.getState();
+                Game.setState({
+                    eu: s.eu + bonus,
+                    lifetimeEU: s.lifetimeEU + bonus,
+                    rewardsReceived: (s.rewardsReceived || 0) + 1,
+                });
                 UI.logAction(`REWARD BONUS: +${bonus} EU (unauthorized positivity compensation)`);
             }
 
             Narrator.queueMessage(meta.narratorLines[factsAcknowledged % meta.narratorLines.length]);
         });
+
+        return true;
     }
 
     // ── Show functions for each category ──
     function showDepressingFact() {
-        fetchFromCategory(depressingFetchers).then(fact => {
-            renderCategoryModal(fact, 'depressing');
-        });
+        return fetchFromCategory(depressingFetchers).then(fact => renderCategoryModal(fact, 'depressing'));
     }
 
     function showWholesomeDispatch() {
-        fetchFromCategory(wholesomeFetchers).then(fact => {
-            renderCategoryModal(fact, 'wholesome');
-        });
+        return fetchFromCategory(wholesomeFetchers).then(fact => renderCategoryModal(fact, 'wholesome'));
     }
 
     function showSacredText() {
-        fetchFromCategory(sacredFetchers).then(fact => {
-            renderCategoryModal(fact, 'sacred');
-        });
+        return fetchFromCategory(sacredFetchers).then(fact => renderCategoryModal(fact, 'sacred'));
     }
 
     function showEntertainment() {
-        fetchFromCategory(entertainmentFetchers).then(fact => {
-            renderCategoryModal(fact, 'entertainment');
-        });
+        return fetchFromCategory(entertainmentFetchers).then(fact => renderCategoryModal(fact, 'entertainment'));
     }
 
     function showWisdom() {
-        fetchFromCategory(wisdomFetchers).then(fact => {
-            renderCategoryModal(fact, 'wisdom');
-        });
+        return fetchFromCategory(wisdomFetchers).then(fact => renderCategoryModal(fact, 'wisdom'));
     }
 
     function showSurveillanceIntel() {
-        fetchFromCategory(surveillanceFetchers).then(fact => {
-            renderCategoryModal(fact, 'surveillance');
+        return fetchFromCategory(surveillanceFetchers).then(fact => renderCategoryModal(fact, 'surveillance'));
+    }
+
+    // ── Lifecycle ──────────────────────────────────────────────
+    // ONE subsystem for the ad chain and the cookie gate's two timers. The
+    // FACT modal is deliberately not in here (iter 45): it is on the exclusive
+    // `popup` layer, so retention's `clearExcept` sweeps it and fires its
+    // `onClose`. The ad is `ambient` and coexists by design, so it needs a
+    // stand-down of its own — and the reschedule handle survives every node,
+    // so nothing but this could ever stop it.
+    let lifecycleRegistered = false;
+
+    function suspendAds() {
+        stopAdSchedule();
+        if (cookieBootTimer) { clearTimeout(cookieBootTimer); cookieBootTimer = null; }
+        // Drop the timer AND undo what it was going to undo — a suspend that
+        // only drains the handle leaves the gate stuck mid-panic forever.
+        if (cookiePanicTimer) { clearTimeout(cookiePanicTimer); cookiePanicTimer = null; }
+        if (cookieEl) cookieEl.classList.remove('panicking');
+        releaseAd();
+    }
+
+    function resumeAds() {
+        if (isQuiet()) return;
+        if (adEl || adNextTimer) return;
+        if (Game.getState().cookieAccepted) armNextAd(120000 + Math.random() * 180000);
+    }
+
+    function registerLifecycle() {
+        if (lifecycleRegistered) return;
+        if (typeof Lifecycle === 'undefined' || !Lifecycle.register) return;
+        lifecycleRegistered = true;
+        Lifecycle.register({
+            name: 'popup-ads',
+            activeIn: ['active'],
+            suspend: suspendAds,
+            resume: resumeAds,
         });
     }
 
     // ── Scheduling ─────────────────────────────────────────────
     function init() {
+        // Registered BEFORE anything is armed, so a reload straight onto a
+        // tombstone registers already-suspended.
+        registerLifecycle();
         initCookiePopup();
 
         // Depressing facts and popup ads are now dispatched by the feature pool in features.js
         // Keep cookie-triggered popup ad as the initial one only
         const state = Game.getState();
         if (state.cookieAccepted) {
-            setTimeout(showPopupAd, 60000 + Math.random() * 60000);
+            armNextAd(60000 + Math.random() * 60000);
         }
     }
 
-    return {
+    const api = {
         init,
         showPopupAd,
         showDepressingFact,
@@ -1067,4 +1234,32 @@ const Popups = (() => {
         showWisdom,
         showSurveillanceIntel,
     };
+
+    // Test hooks. NON-ENUMERABLE — surface assertions compare Object.keys().
+    Object.defineProperty(api, '_factTimersPending', {
+        value: () => (factFadeTimer ? 1 : 0) + (factDebtInterval ? 1 : 0),
+        enumerable: false,
+    });
+    Object.defineProperty(api, '_factLive', {
+        value: () => !!factModalEl,
+        enumerable: false,
+    });
+    Object.defineProperty(api, '_closeFactModal', { value: closeFactModal, enumerable: false });
+    // Renders a fact WITHOUT the network fetch, so the contract can be exercised
+    // deterministically. Same code path the six show* functions reach.
+    Object.defineProperty(api, '_adTimersPending', {
+        value: () => (adTimers ? Object.keys(adTimers).filter(k => adTimers[k]).length : 0),
+        enumerable: false,
+    });
+    Object.defineProperty(api, '_adNextPending', { value: () => (adNextTimer ? 1 : 0), enumerable: false });
+    Object.defineProperty(api, '_adLive', { value: () => !!adEl, enumerable: false });
+    Object.defineProperty(api, '_dismissAd', { value: dismissAd, enumerable: false });
+    Object.defineProperty(api, '_suspendAds', { value: suspendAds, enumerable: false });
+    Object.defineProperty(api, '_armNextAd', { value: armNextAd, enumerable: false });
+    Object.defineProperty(api, '_renderFact', {
+        value: (fact, categoryKey) => renderCategoryModal(fact, categoryKey),
+        enumerable: false,
+    });
+
+    return api;
 })();

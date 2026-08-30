@@ -19,6 +19,25 @@
 // The `TOS ACCEPTED:` log string (manifest row) and the `#tos-accept` /
 // `#tos-decline` / `#tos-warning` selectors are load-bearing and moved verbatim.
 //
+// On the Surface contract since iter 54: `show()` returns **false** and says
+// nothing at all on a denied mount. The mount return was DISCARDED, so a
+// terminal Phase 7 suppression still wired `#tos-accept` / `#tos-decline` on a
+// node that never surfaced — and ACCEPT then billed `tosAcceptances` (shared
+// state), narrated and logged `TOS ACCEPTED:` onto the tombstone. The `popup`
+// layer is exclusive, so the 300ms accept fade and the Decline button's 500ms
+// `tos-shake` are ONE module-level pair, cancelled through Surface's `onClose`
+// and re-checked against `isConnected` at fire time; the fade record doubles as
+// the one-teardown-per-document latch. The accept exit was
+// `Surface.unmount(modal); modal.remove();` — the chatbot-goodbye double exit
+// (iter 46): `Surface.close()` detaches the node itself, so there is ONE
+// unmount and the bare `.remove()` survives only as the fallback for a node
+// that never reached the registry. "Is one already up?" reads the DOM, after
+// the mount — there was no such check at all.
+// RULING (iter 54): no Lifecycle subsystem — the leaderboard / stock-market /
+// democracy-promo / mortality / synchronicity precedent. Retention's
+// `clearExcept(['phase7','system'])` sweeps the popup layer and fires
+// `onClose`, and the module owns no timer that outlives its node.
+//
 // The acceptance tally lives in Game state as `tosAcceptances` and is READ FROM
 // OUTSIDE this module (js/achievements.js's two ToS achievements, js/armory.js's
 // full-compliance gate), so it is written through Game.setState — never mirrored
@@ -150,6 +169,44 @@ const TermsOfService = (() => {
         },
     ];
 
+    // ── Owned timers. Both were `setTimeout` handles nobody held: the 300ms
+    // accept fade and the 500ms shake that strips `tos-shake` off I ACCEPT.
+    // One document at a time (the popup layer is exclusive), so one pair.
+    let fadeTimer = null;
+    let shakeTimer = null;
+
+    function clearTimers() {
+        if (fadeTimer) { clearTimeout(fadeTimer); fadeTimer = null; }
+        if (shakeTimer) { clearTimeout(shakeTimer); shakeTimer = null; }
+    }
+
+    function liveModal() {
+        return document.getElementById('tos-modal');
+    }
+
+    // ONE unmount. `Surface.close()` detaches the node itself; the bare
+    // `.remove()` is only the fallback for a node that never registered.
+    function dropModal(modal) {
+        if (!modal) return;
+        clearTimers();
+        if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(modal);
+        else if (modal.parentNode) modal.remove();
+    }
+
+    // Fade, then deregister. The fade record is also the latch — nothing may
+    // schedule a second teardown of the same node.
+    function dismissModal(modal) {
+        if (!modal || fadeTimer) return;
+        modal.classList.remove('active');
+        fadeTimer = setTimeout(() => {
+            fadeTimer = null;
+            if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(modal);
+            else if (modal.parentNode) modal.remove();
+        }, 300);
+    }
+
+    // Returns true if a signable document actually reached the screen, false if
+    // the surface was denied. Nothing happens on a denial.
     function showTermsOfService() {
         const acceptCount = Game.getState().tosAcceptances || 0;
         // Serve a random ToS version (house or a model-drafted one), so it's a
@@ -163,6 +220,7 @@ const TermsOfService = (() => {
             : '';
 
         const modal = document.createElement('div');
+        modal.id = 'tos-modal';
         modal.className = 'feature-modal active';
         modal.innerHTML = `
             <div class="feature-overlay"></div>
@@ -186,8 +244,15 @@ const TermsOfService = (() => {
                 <div id="tos-warning" style="font-size:9px;color:var(--accent-red);margin-top:8px;text-align:center;display:none;"></div>
             </div>
         `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
+        const mounted = (typeof Surface !== 'undefined' && Surface.mount)
+            ? Surface.mount(modal, { layer: 'popup', onClose: clearTimers })
+            : (document.body.appendChild(modal), modal);
+        if (!mounted) return false;   // terminal Phase 7 — denied, and it stays denied
+
+        // Never two agreements. Ask the DOM, not a flag — the exclusive popup
+        // layer already closed any registered predecessor; this catches a node
+        // that reached the DOM some other way. Nothing of ours is armed yet.
+        document.querySelectorAll('#tos-modal').forEach(n => { if (n !== modal) dropModal(n); });
 
         let declineAttempts = 0;
         let signed = false;   // one signature per document, however fast you click
@@ -209,7 +274,11 @@ const TermsOfService = (() => {
             // Shake the accept button
             const acceptBtn = modal.querySelector('#tos-accept');
             acceptBtn.classList.add('tos-shake');
-            setTimeout(() => acceptBtn.classList.remove('tos-shake'), 500);
+            if (shakeTimer) clearTimeout(shakeTimer);
+            shakeTimer = setTimeout(() => {
+                shakeTimer = null;
+                if (acceptBtn.isConnected) acceptBtn.classList.remove('tos-shake');
+            }, 500);
             Narrator.queueMessage(line);
         });
 
@@ -219,11 +288,7 @@ const TermsOfService = (() => {
             // Re-read: the modal may have been open a long while, and the tally
             // is shared state that achievements.js and armory.js read.
             Game.setState({ tosAcceptances: (Game.getState().tosAcceptances || 0) + 1 });
-            modal.classList.remove('active');
-            setTimeout(() => {
-                if (typeof Surface !== 'undefined') Surface.unmount(modal);
-                modal.remove();
-            }, 300);
+            dismissModal(modal);
             const responses = [
                 "Wise choice. Not that you had one.",
                 "Accepted. Your compliance rating has improved by 0.001%.",
@@ -233,11 +298,20 @@ const TermsOfService = (() => {
             Narrator.queueMessage(responses[Math.floor(Math.random() * responses.length)]);
             UI.logAction(`TOS ACCEPTED: v${(acceptCount + 2).toFixed(1)} (${numTerms} terms, ${declineAttempts} decline attempts)`);
         });
+
+        return true;
     }
 
-    return {
+    const api = {
         show: showTermsOfService,
         terms: () => TOS_TERMS,
         versions: () => TOS_VERSIONS,
     };
+
+    // Test hooks. NON-ENUMERABLE — the house shape, so the suite's
+    // `Object.keys(TermsOfService) === 'show,terms,versions'` assertion holds.
+    Object.defineProperty(api, '_timersPending', { value: () => (fadeTimer ? 1 : 0) + (shakeTimer ? 1 : 0) });
+    Object.defineProperty(api, '_closeLive', { value: () => !!liveModal() });
+
+    return api;
 })();

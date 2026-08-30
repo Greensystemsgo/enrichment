@@ -1253,10 +1253,10 @@ async function main() {
 
         // 11. Calm Clicking Reward — set the calmClickStreak and emit clicks
         try {
-            const s = Game.getState();
-            s.calmClickStreak = 99;
-            // The calm click counter is a local variable in the IIFE.
-            // Inject the log directly since we can't access the closure variable.
+            // The counter is `state.calmClickStreak` now (no closure mirror);
+            // Phase 8.78 drives the real handler. Seed + inject here so the
+            // manifest row lands without opening a wholesome dispatch mid-run.
+            Game.setState({ calmClickStreak: 99 });
             UI.logAction('CALM CLICKING REWARD: 100 clicks without rapid burst');
         } catch(e) {}
     });
@@ -2744,8 +2744,8 @@ async function main() {
         try {
             // NOT `Game.setState({ st: 100 })` any more: `st` is deny-listed
             // (Wave 2C) and re-injecting it here puts a retired key back on live
-            // state. js/gacha.js was not repriced with the rest of the economy
-            // and still reads `s.st` for its 5-ST spin cost — see the report.
+            // state. The wheel is priced in EU (21 EU/spin) and spends through
+            // `Currencies.spendEU`; its Surface contract is Phase 8.56.
             Game.setState({ eu: 100000 });
             Gacha.show();
             await new Promise(r => setTimeout(r, 500));
@@ -6507,9 +6507,13 @@ async function main() {
             const beforeBuys = (Game.getState().tradeStats || {}).totalBuys || 0;
             const doge = overlay && overlay.querySelector('[data-action="buy"][data-sym="DOGE"]');
             if (doge) doge.click();
+            // `executeTrade` settles synchronously, so the balance is read in
+            // the SAME turn as the click. Across an await the 1s master tick
+            // lands sometimes and the passive workforce earns, which turns
+            // `spent % 500 === 0` into a coin flip (iter 58's finding).
+            const spent = before - Number(Game.getState().eu);
             await new Promise(r => setTimeout(r, 200));
             const st = Game.getState();
-            const spent = before - Number(st.eu);
             const held = st.virtualPortfolio && st.virtualPortfolio.DOGE ? st.virtualPortfolio.DOGE.shares : 0;
             const buys = (st.tradeStats || {}).totalBuys || 0;
             if (spent > 0 && spent % 500 === 0 && held > 0 && buys > beforeBuys)
@@ -6566,7 +6570,10 @@ async function main() {
 
         // ── Three public names, and the pool itself left features.js ──
         try {
-            const surface = Object.keys(Leaderboard).sort().join(',');
+            // Underscore-prefixed keys are test hooks by house convention (see
+            // Cohort._rerunPending, Gacha._spinPending) and are not part of the
+            // public surface this assertion pins; the three PUBLIC names are.
+            const surface = Object.keys(Leaderboard).filter(k => k[0] !== '_').sort().join(',');
             const featuresClean = typeof Features.generateLeaderboardSnapshot === 'undefined'
                 && typeof Features.LEADERBOARD_POOL === 'undefined'
                 && typeof Features.safeTotalCPS === 'undefined';
@@ -7243,12 +7250,15 @@ async function main() {
             const m = await appraise(40);
             const euBefore = Game.getState().eu;
             m.querySelector('#mortality-liquidate').click();
+            // Same turn as the click: the handler is synchronous and the
+            // master tick must not be allowed to add to the 100 EU.
+            const euAfterSale = Game.getState().eu;
             await sleep(60);
             const s1 = Game.getState();
             // now let the OTHER owner of the old key write its own meaning
             Game.setState({ yearsLiquidated: 0.000123 });
             const s2 = Game.getState();
-            const paid = s1.eu - euBefore === 100;
+            const paid = euAfterSale - euBefore === 100;
             const survives = s2.yearsSold === 1;
             const separate = s2.yearsLiquidated !== s2.yearsSold;
             const shows = m.textContent.includes('37 years');   // 78 - 40 - 1
@@ -7278,8 +7288,10 @@ async function main() {
             const disabled = btn.disabled;
             btn.disabled = false;                 // force the handler to run anyway
             btn.click(); btn.click();
-            await sleep(60);
+            // Both reads in the click's own turn — an exact-equality claim
+            // across an await is a coin flip on the 1s master tick.
             const soldAfter = Game.getState().yearsSold, euAfter = Game.getState().eu;
+            await sleep(60);
             await wipe();
             if (disabled && soldAfter === soldBefore && euAfter === euBefore)
                 pass('the second visit-sale is refused: the button is disabled and the handler pays nothing even when forced');
@@ -7473,8 +7485,10 @@ async function main() {
                 // Passive production while the audit sits on screen.
                 Game.setState({ eu: 1000000 + 250000 });
                 btn.click();
-                await sleep(60);
+                // The pay handler is synchronous: read in its own turn, or a
+                // master tick inside the wait adds CPS to the expected figure.
                 const after = Game.getState().eu;
+                await sleep(60);
                 if (after === 1250000 - bill)
                     pass(`bill (${bill}) subtracted from the balance at click time, not the open-time snapshot`);
                 else
@@ -7493,9 +7507,12 @@ async function main() {
                 fail('assessment bills once', 'no #tax-pay');
             } else {
                 btn.click(); btn.click(); btn.click();
-                await sleep(60);
+                // Same turn as the clicks: `paid === spent` compares a tally
+                // against a balance delta, and a tick inside a wait moves one
+                // of them without moving the other.
                 const paid = Game.getState().totalTaxesPaid || 0;
                 const spent = 500000 - Game.getState().eu;
+                await sleep(60);
                 if (paid > 0 && paid === spent)
                     pass(`three clicks bill once (totalTaxesPaid=${paid}, EU spent=${spent})`);
                 else
@@ -9551,12 +9568,16 @@ async function main() {
                 range.dispatchEvent(new Event('input'));
                 // The passive workforce earns while the player aims. A snapshot
                 // payout would roll this away.
-                Game.setState({ eu: Game.getState().eu + 7777 });
+                // The baseline is the balance as it stands NOW, not the 1000
+                // set before the 1150ms preview — the master tick earns inside
+                // that wait, and `gained` would carry the tick's CPS with it.
+                const baseline = Game.getState().eu + 7777;
+                Game.setState({ eu: baseline });
                 modal.querySelector('#slider-lock').click();
                 const after = Game.getState().eu;
-                const gained = after - 8777;
+                const gained = after - baseline;
                 if (gained >= 10 && gained < 1000) pass('winning adds to the balance at award time, it does not restore the balance at open time');
-                else fail('live payout', `after=${after} gained=${gained}`);
+                else fail('live payout', `after=${after} gained=${gained} baseline=${baseline}`);
             } catch (e) { fail('live payout', e.message); }
 
             // ── The verdict auto-closes through Surface ──
@@ -10384,13 +10405,17 @@ async function main() {
                     Traps.showMathCaptcha(() => { continued = true; }, () => {}),
                     Traps.checkDailyBonus(),
                 ];
+                // All three refusals are synchronous, so the balance claim is
+                // settled in the same turn as the calls; only the DOM check
+                // needs the wait.
+                const euAfter = Game.getState().eu;
                 await sleep(60);
                 const nodes = (document.getElementById('evil-button') ? 1 : 0)
                     + document.querySelectorAll('.captcha-modal, .daily-bonus-modal').length;
                 const grew = needles.some((n, i) => countLog(n) > before[i]);
                 const refused = opened.every(o => o === false);
                 const daySpent = Game.getState().lastDailyBonus !== null;
-                if (refused && nodes === 0 && !grew && Game.getState().eu === euBefore && !daySpent && continued) {
+                if (refused && nodes === 0 && !grew && euAfter === euBefore && !daySpent && continued) {
                     pass('on the tombstone: no button, no verification, no ration and no line on the log');
                 } else {
                     fail('terminal silence for the traps', `opened=${opened.join()} nodes=${nodes} grew=${grew} daySpent=${daySpent} continued=${continued}`);
@@ -10547,6 +10572,20 @@ async function main() {
             // executeTrade() re-reads the balance element by id after every
             // trade; against the old string that is a TypeError on null and the
             // desk stops updating mid-trade.
+            //
+            // BOTH READS HAPPEN IN THE SAME SYNCHRONOUS TURN — do not put a
+            // wait back between the click and the comparison. The desk's
+            // "Available:" figure is a TRADE-TIME SNAPSHOT by design: nothing
+            // subscribes it to the balance and the 30s price poller repaints
+            // only the cards and the portfolio, so the painted string and the
+            // live balance agree at exactly one instant, the moment the click
+            // handler returns. `executeTrade` paints synchronously, so that
+            // instant is here. Reading `live` after a sleep compared a correct
+            // paint against a balance the 1s master tick had since moved, which
+            // is the whole of the intermittent this assertion carried from
+            // gate-35 on — reproduced iter 58 by widening the wait past one
+            // tick: shown 49,714,459 vs live 49,819,418, a delta of exactly one
+            // second of CPS. The desk was never wrong; the clock was.
             try {
                 const overlay = overlayOf() || await openDesk();
                 await sleep(600); // prices land (network, with a local fallback)
@@ -10556,21 +10595,48 @@ async function main() {
                 const wasShown = shown();
                 let threw = null;
                 if (buy) { try { buy.click(); } catch (e) { threw = e.message; } }
-                await sleep(100);
+                // Both halves of this matter. Dropping the sleep (lane) shrinks
+                // the window the tick can drift through; the tolerance (main)
+                // removes the race outright, because a tick can still land
+                // between the click and the read. What is under test is that the
+                // renamed id resolves and the trade repainted through it — not
+                // that the workforce held still while we looked.
                 const live = Game.getState().eu;
-                // Not string equality: the workforce is still producing, so the
-                // live balance drifts a few EU between the repaint and this read.
-                // What is under test is that the renamed id still resolves and
-                // the trade repainted through it — not that the tick held still.
+                const painted = shown();
                 const num = t => Number(String(t).replace(/[^0-9.-]/g, '')) || 0;
-                const drift = Math.abs(num(shown()) - live);
+                const drift = Math.abs(num(painted) - live);
                 const tolerance = Math.max(50, Math.ceil(live * 0.0001));
-                if (buy && !threw && el() && shown() !== wasShown && drift <= tolerance) {
+                if (buy && !threw && el() && painted !== wasShown && drift <= tolerance) {
                     pass('a trade refreshes the balance through the renamed id');
                 } else {
-                    fail('trade refreshes the renamed id', `buy=${!!buy} threw=${threw} shown=${shown()} live=${live} drift=${drift} tol=${tolerance} was=${wasShown}`);
+                    fail('trade refreshes the renamed id', `buy=${!!buy} threw=${threw} shown=${painted} live=${live} drift=${drift} tol=${tolerance} was=${wasShown}`);
                 }
             } catch (e) { fail('trade refreshes the renamed id', e.message); }
+
+            // ── And the snapshot is a snapshot: the desk does not repaint on
+            // its own. This is the other half of the ruling above, asserted so
+            // nobody "fixes" the staleness by subscribing the label to the
+            // balance and quietly re-arms the race. A tick lands (1s), the live
+            // balance moves, and the painted figure stays exactly where the
+            // trade left it.
+            try {
+                const overlay = overlayOf() || await openDesk();
+                // Held by reference, not re-queried: if something evicts the
+                // desk inside the wait, a detached label still answers the
+                // question being asked (does anything repaint it?), so this
+                // assertion cannot be turned red by the popup-eviction class.
+                const node = overlay.querySelector('#stock-balance-eu');
+                const before = node ? node.textContent : '';
+                Game.setState({ eu: Game.getState().eu + 777777 });
+                await sleep(1300); // past one master tick
+                const after = node ? node.textContent : '';
+                const live = Game.getState().eu.toLocaleString();
+                if (before && after === before && live !== after) {
+                    pass('the Available figure is a trade-time snapshot, not a live subscription');
+                } else {
+                    fail('Available is a trade-time snapshot', `before=${before} after=${after} live=${live}`);
+                }
+            } catch (e) { fail('Available is a trade-time snapshot', e.message); }
 
             // ── And the source carries neither name ──
             try {
@@ -10958,6 +11024,7653 @@ async function main() {
     });
     console.log(`    Settings page tests: ${settingsResults.filter(r => r.ok).length} passed, ${settingsResults.filter(r => !r.ok).length} failed out of ${settingsResults.length}`);
     for (const r of settingsResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.55: prune() closes, it does not just forget
+    // ════════════════════════════════════════════════════════
+    // A window's onClose is its only handle on state that lives outside its
+    // node — a timer, an interval, a document listener, the forced break's
+    // lock on the click button. prune() used to delete a dead entry from the
+    // registry in silence, so every one of those leaked whenever the node left
+    // the DOM by a path that bypassed Surface. It fires the hook now, exactly
+    // once, on every path.
+    console.log('\n  Phase 8.55: Surface reap contract...');
+    const reapResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        // Probe windows go on 'ambient', which coexists by design — mounting
+        // one must not evict another, or the counts measure exclusivity.
+        const probe = (calls, tag) => {
+            const node = document.createElement('div');
+            node.setAttribute('data-reap-probe', tag);
+            node.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;';
+            const mounted = Surface.mount(node, {
+                layer: 'ambient',
+                onClose: () => { calls.n++; },
+            });
+            return mounted ? node : null;
+        };
+
+        // The suppressor denies every probe on a tombstone, and the feature
+        // dispatcher fires centred modals throughout a long assertion — which
+        // would evict the forced break off the exclusive popup layer and leave
+        // assertion 6 measuring the wrong teardown. Both are restored below.
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        Surface.setExclusiveLayers([]);
+        Game.setState({ phase7Choice: null, phase7Triggered: false });
+        if (Game.refreshMode) Game.refreshMode();
+
+        try {
+            // 1. Bare .remove() then prune() runs onClose exactly once — and a
+            //    second sweep does not run it again.
+            try {
+                const calls = { n: 0 };
+                const node = probe(calls, 'bare');
+                if (!node) throw new Error('probe mount denied');
+                node.remove();
+                const during = calls.n;
+                Surface._prune();
+                const after = calls.n;
+                Surface._prune();
+                const twice = calls.n;
+                if (during === 0 && after === 1 && twice === 1) {
+                    pass('a node torn out behind Surface is closed once by the reap');
+                } else {
+                    fail('a node torn out behind Surface is closed once by the reap',
+                        `beforeReap=${during} afterReap=${after} afterSecondReap=${twice}`);
+                }
+            } catch (e) { fail('a node torn out behind Surface is closed once by the reap', e.message); }
+
+            // 2. unmount() then prune() must not fire the hook twice — the
+            //    registry entry is deleted before the hook runs, everywhere.
+            try {
+                const calls = { n: 0 };
+                const node = probe(calls, 'unmount');
+                if (!node) throw new Error('probe mount denied');
+                Surface.unmount(node);
+                const afterUnmount = calls.n;
+                Surface._prune();
+                const afterReap = calls.n;
+                if (afterUnmount === 1 && afterReap === 1) {
+                    pass('unmounting and then reaping does not close a window twice');
+                } else {
+                    fail('unmounting and then reaping does not close a window twice',
+                        `afterUnmount=${afterUnmount} afterReap=${afterReap}`);
+                }
+            } catch (e) { fail('unmounting and then reaping does not close a window twice', e.message); }
+
+            // 3. The reap is not only reachable through _prune(): every counting
+            //    and arbitration entry point sweeps, and each must close.
+            try {
+                const calls = { n: 0 };
+                const node = probe(calls, 'count');
+                if (!node) throw new Error('probe mount denied');
+                node.remove();
+                Surface.count();
+                if (calls.n === 1) {
+                    pass('a reap reached through count() still closes the window');
+                } else {
+                    fail('a reap reached through count() still closes the window', `calls=${calls.n}`);
+                }
+            } catch (e) { fail('a reap reached through count() still closes the window', e.message); }
+
+            // 4. A hook that throws must not strand the rest of the sweep.
+            try {
+                const calls = { n: 0 };
+                const bad = document.createElement('div');
+                bad.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;';
+                const badMounted = Surface.mount(bad, {
+                    layer: 'ambient',
+                    onClose: () => { throw new Error('probe hook failure'); },
+                });
+                const good = probe(calls, 'after-throw');
+                if (!badMounted || !good) throw new Error('probe mount denied');
+                bad.remove();
+                good.remove();
+                Surface._prune();
+                const registryClean = !Surface._registry.has(bad) && !Surface._registry.has(good);
+                if (calls.n === 1 && registryClean) {
+                    pass('a hook that throws does not strand the rest of the sweep');
+                } else {
+                    fail('a hook that throws does not strand the rest of the sweep',
+                        `calls=${calls.n} registryClean=${registryClean}`);
+                }
+            } catch (e) { fail('a hook that throws does not strand the rest of the sweep', e.message); }
+
+            // 5. A hook that mounts another window mid-sweep is safe: the entry
+            //    it was condemned from is already gone, so the nested register()
+            //    -> prune() cannot meet it, and the new window survives.
+            try {
+                const reentrant = document.createElement('div');
+                reentrant.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;';
+                let spawned = null;
+                const mounted = Surface.mount(reentrant, {
+                    layer: 'ambient',
+                    onClose: () => {
+                        spawned = document.createElement('div');
+                        spawned.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;';
+                        Surface.mount(spawned, { layer: 'ambient' });
+                    },
+                });
+                if (!mounted) throw new Error('probe mount denied');
+                reentrant.remove();
+                Surface._prune();
+                const ok = !!spawned && Surface._registry.has(spawned) && !Surface._registry.has(reentrant);
+                if (spawned) Surface.unmount(spawned);
+                if (ok) {
+                    pass('a hook may open a window while the reap is running');
+                } else {
+                    fail('a hook may open a window while the reap is running', `spawned=${!!spawned}`);
+                }
+            } catch (e) { fail('a hook may open a window while the reap is running', e.message); }
+
+            // 6. The real thing the leak cost: the forced break's lock on the
+            //    click button. Its watchdog only looks every 500ms, so a release
+            //    inside 100ms of the reap can only have come from the hook.
+            try {
+                const btn = document.getElementById('click-button');
+                const origText = btn.textContent;
+                ForcedBreak.show();
+                await sleep(80);
+                const modal = document.getElementById('forced-break-modal');
+                if (!modal) throw new Error('no break modal');
+                const lockedText = btn.textContent;
+                const lockedEvents = btn.style.pointerEvents;
+                modal.remove();
+                Surface._prune();
+                await sleep(60);
+                const freed = btn.style.pointerEvents === '' && btn.textContent !== '🔒 LOCKED';
+                if (lockedText === '🔒 LOCKED' && lockedEvents === 'none' && freed) {
+                    pass('reaping a forced break gives the click button back');
+                } else {
+                    fail('reaping a forced break gives the click button back',
+                        `lockedText=${lockedText} lockedEvents=${lockedEvents} freed=${freed}`);
+                }
+                if (btn.textContent === '🔒 LOCKED') {
+                    btn.textContent = origText;
+                    btn.style.pointerEvents = '';
+                    btn.style.opacity = '';
+                }
+            } catch (e) { fail('reaping a forced break gives the click button back', e.message); }
+
+        } finally {
+            Surface.setExclusiveLayers(savedExclusive);
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            for (const el of document.querySelectorAll('[data-reap-probe]')) {
+                try { Surface.unmount(el); } catch (e) {}
+                if (el.isConnected) el.remove();
+            }
+            const leftover = document.getElementById('forced-break-modal');
+            if (leftover) { try { Surface.unmount(leftover); } catch (e) {} if (leftover.isConnected) leftover.remove(); }
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`WINDOW REAP TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Surface reap tests: ${reapResults.filter(r => r.ok).length} passed, ${reapResults.filter(r => !r.ok).length} failed out of ${reapResults.length}`);
+    for (const r of reapResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.56: The gacha wheel is on the Surface contract
+    // ════════════════════════════════════════════════════════
+    // js/gacha.js ignored what Surface.mount returned (a denied mount still
+    // narrated and logged the terminal onto the tombstone), tore its modal out
+    // with a bare .remove(), left the 4.2s reveal owned by nobody (an evicted
+    // modal kept spinning and awarded the drop into a detached node), and
+    // wrote gachaPity/gachaSpins by direct mutation on the live state object.
+    console.log('\n  Phase 8.56: Gacha surface contract...');
+    const gachaContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        if (typeof Gacha === 'undefined' || !Gacha._spinPending) {
+            fail('module exposes the spin probe', 'Gacha._spinPending missing');
+            return results;
+        }
+
+        const registered = (node) => Surface._registry.has(node);
+        const liveModal = () => document.getElementById('gacha-modal');
+
+        // The feature dispatcher fires centred modals throughout a long
+        // assertion; on the exclusive popup layer that would evict the wheel
+        // mid-spin and the block would measure the wrong teardown.
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const savedEU = before.eu;
+        const savedPity = before.gachaPity;
+        const savedSpins = before.gachaSpins;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+
+        try {
+            // 1. Nothing is announced onto a tombstone.
+            try {
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                logged = [];
+                const opened = Gacha.show();
+                const said = logged.filter(m => m.indexOf('GACHA:') === 0).length;
+                const node = liveModal();
+                if (opened === false && !node && said === 0) {
+                    pass('a denied mount opens no terminal and logs nothing');
+                } else {
+                    fail('a denied mount opens no terminal and logs nothing',
+                        `returned=${opened} node=${!!node} gachaLogs=${said}`);
+                }
+                if (node) { Surface.unmount(node); if (node.isConnected) node.remove(); }
+            } catch (e) { fail('a denied mount opens no terminal and logs nothing', e.message); }
+
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+
+            // 2. In active mode it opens AND it is a registered window.
+            try {
+                Game.setState({ eu: 100000 });
+                logged = [];
+                const opened = Gacha.show();
+                await sleep(60);
+                const node = liveModal();
+                const known = node ? registered(node) : false;
+                const said = logged.filter(m => m.indexOf('GACHA:') === 0).length;
+                if (opened === true && node && known && said === 1) {
+                    pass('the wheel opens as a registered Surface window');
+                } else {
+                    fail('the wheel opens as a registered Surface window',
+                        `returned=${opened} node=${!!node} registered=${known} gachaLogs=${said}`);
+                }
+            } catch (e) { fail('the wheel opens as a registered Surface window', e.message); }
+
+            // 3. The pending reveal dies with the window — no award, no log,
+            //    no write, against a node the player can no longer see.
+            try {
+                const node = liveModal();
+                if (!node) throw new Error('no modal open');
+                document.getElementById('gacha-spin').click();
+                const pendingWhileOpen = Gacha._spinPending();
+                logged = [];
+                Surface.unmount(node);
+                const pendingAfterClose = Gacha._spinPending();
+                if (pendingWhileOpen === true && pendingAfterClose === false) {
+                    pass('unmounting the wheel cancels the pending reveal');
+                } else {
+                    fail('unmounting the wheel cancels the pending reveal',
+                        `whileOpen=${pendingWhileOpen} afterClose=${pendingAfterClose}`);
+                }
+            } catch (e) { fail('unmounting the wheel cancels the pending reveal', e.message); }
+
+            // 4. One signature per spin: a second click bills nothing and
+            //    stacks no second reveal.
+            try {
+                Game.setState({ eu: 100000 });
+                Gacha.show();
+                await sleep(60);
+                const spinBtn = document.getElementById('gacha-spin');
+                const euBefore = Game.getState().eu;
+                spinBtn.click();
+                spinBtn.disabled = false;   // the latch must not be the button
+                spinBtn.click();
+                const euAfter = Game.getState().eu;
+                const spent = Math.round(euBefore - euAfter);
+                if (spent === 21) pass('a double click bills one spin');
+                else fail('a double click bills one spin', `spent=${spent} EU`);
+            } catch (e) { fail('a double click bills one spin', e.message); }
+
+            // 5. The counters go through Game.setState, not a direct write to
+            //    the object getState() hands back.
+            try {
+                const origSet = Game.setState;
+                const keys = new Set();
+                Game.setState = function (patch) {
+                    if (patch) for (const k of Object.keys(patch)) keys.add(k);
+                    return origSet.apply(this, arguments);
+                };
+                try {
+                    await sleep(4500);   // the 4.2s reveal from assertion 4
+                } finally {
+                    Game.setState = origSet;
+                }
+                const spun = logged.filter(m => m.indexOf('GACHA SPIN:') === 0).length;
+                // gachaSpins is written at click time (assertion 4), before this
+                // probe was installed; the reveal is what writes gachaPity.
+                if (keys.has('gachaPity') && spun >= 1) {
+                    pass('the pity counter is written through setState at award time');
+                } else {
+                    fail('the pity counter is written through setState at award time',
+                        `keys=${[...keys].join(',')} spinLogs=${spun}`);
+                }
+            } catch (e) { fail('the pity counter is written through setState at award time', e.message); }
+
+            // 6. WALK AWAY deregisters through Surface instead of tearing the
+            //    node out and leaving the registration for prune().
+            try {
+                const node = liveModal();
+                if (!node) throw new Error('no modal open');
+                document.getElementById('gacha-close').click();
+                await sleep(450);
+                const stillThere = node.isConnected;
+                const stillKnown = registered(node);
+                if (!stillThere && !stillKnown) {
+                    pass('WALK AWAY deregisters the window');
+                } else {
+                    fail('WALK AWAY deregisters the window',
+                        `connected=${stillThere} registered=${stillKnown}`);
+                }
+            } catch (e) { fail('WALK AWAY deregisters the window', e.message); }
+
+            // 7. Retention and the tombstone do not run a loot terminal.
+            try {
+                Game.setState({ eu: 100000 });
+                Gacha.show();
+                await sleep(60);
+                const node = liveModal();
+                const mod = Lifecycle._mods && Lifecycle._mods.find
+                    ? Lifecycle._mods.find(m => m.name === 'gacha')
+                    : null;
+                if (!mod) throw new Error('no gacha Lifecycle subsystem');
+                mod.suspend();
+                const gone = !node || !node.isConnected;
+                const pending = Gacha._spinPending();
+                if (gone && pending === false) {
+                    pass('suspending the subsystem takes the wheel away');
+                } else {
+                    fail('suspending the subsystem takes the wheel away',
+                        `gone=${gone} pending=${pending}`);
+                }
+            } catch (e) { fail('suspending the subsystem takes the wheel away', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            const leftover = document.getElementById('gacha-modal');
+            if (leftover) { try { Surface.unmount(leftover); } catch (e) {} if (leftover.isConnected) leftover.remove(); }
+            Game.setState({
+                phase7Choice: savedChoice, phase7Triggered: savedTriggered,
+                eu: savedEU, gachaPity: savedPity, gachaSpins: savedSpins,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`GACHA CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Gacha contract tests: ${gachaContractResults.filter(r => r.ok).length} passed, ${gachaContractResults.filter(r => !r.ok).length} failed out of ${gachaContractResults.length}`);
+    for (const r of gachaContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.57: The Eternal Season is on the Surface contract
+    // ════════════════════════════════════════════════════════
+    // js/battlepass.js ignored what Surface.mount returned (a denied mount
+    // still granted XP, narrated and logged the season onto the tombstone),
+    // tore its modal out with a bare .remove(), left the 1s countdown and the
+    // nested premium-payment chain owned by nobody (an evicted modal kept
+    // writing and logging into a detached node), stacked a fresh payment
+    // chain per click, and wrote battlePassLevel/XP/Season by direct mutation
+    // on the live state object.
+    console.log('\n  Phase 8.57: Battle Pass surface contract...');
+    const bpContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        if (typeof BattlePass === 'undefined' || !BattlePass._payPending) {
+            fail('module exposes the timer probes', 'BattlePass._payPending missing');
+            return results;
+        }
+
+        const registered = (node) => Surface._registry.has(node);
+        const liveModal = () => document.getElementById('battlepass-modal');
+
+        // The feature dispatcher fires centred modals throughout a long
+        // assertion; on the exclusive popup layer that would evict the pass
+        // mid-chain and the block would measure the wrong teardown.
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const savedLevel = before.battlePassLevel;
+        const savedXP = before.battlePassXP;
+        const savedSeason = before.battlePassSeason;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+
+        try {
+            // 1. Nothing is sold to a tombstone.
+            try {
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                logged = [];
+                const opened = BattlePass.show();
+                const said = logged.filter(m => m.indexOf('BATTLE PASS') === 0).length;
+                const node = liveModal();
+                const ticking = BattlePass._countdownRunning();
+                if (opened === false && !node && said === 0 && ticking === false) {
+                    pass('a denied mount opens no season and logs nothing');
+                } else {
+                    fail('a denied mount opens no season and logs nothing',
+                        `returned=${opened} node=${!!node} bpLogs=${said} countdown=${ticking}`);
+                }
+                if (node) { Surface.unmount(node); if (node.isConnected) node.remove(); }
+            } catch (e) { fail('a denied mount opens no season and logs nothing', e.message); }
+
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+
+            // 2. In active mode it opens AND it is a registered window, and
+            //    the XP grant goes through Game.setState rather than a direct
+            //    write to the object getState() hands back.
+            try {
+                Game.setState({ battlePassLevel: 3, battlePassXP: 0, battlePassSeason: 0 });
+                const origSet = Game.setState;
+                const keys = new Set();
+                Game.setState = function (patch) {
+                    if (patch) for (const k of Object.keys(patch)) keys.add(k);
+                    return origSet.apply(this, arguments);
+                };
+                logged = [];
+                let opened;
+                try { opened = BattlePass.show(); } finally { Game.setState = origSet; }
+                await sleep(60);
+                const node = liveModal();
+                const known = node ? registered(node) : false;
+                const said = logged.filter(m => m === 'BATTLE PASS: Eternal Season Pass opened').length;
+                const wrote = keys.has('battlePassXP');
+                if (opened === true && node && known && said === 1 && wrote) {
+                    pass('the season opens as a registered window and grants XP through setState');
+                } else {
+                    fail('the season opens as a registered window and grants XP through setState',
+                        `returned=${opened} node=${!!node} registered=${known} openLogs=${said} setStateKeys=${[...keys].join(',')}`);
+                }
+            } catch (e) { fail('the season opens as a registered window and grants XP through setState', e.message); }
+
+            // 3. One signature per claim: a second click cannot stack a second
+            //    reward card, a second log and a second narrator line.
+            try {
+                const claimBtn = document.getElementById('bp-claim');
+                if (!claimBtn) throw new Error('no claim button');
+                logged = [];
+                claimBtn.click();
+                claimBtn.disabled = false;   // the latch must not be the button
+                claimBtn.click();
+                const claims = logged.filter(m => m.indexOf('BATTLE PASS CLAIMED:') === 0).length;
+                const cards = document.querySelectorAll('#battlepass-modal .bp-claim-result').length;
+                if (claims === 1 && cards === 1) pass('a double click claims one reward');
+                else fail('a double click claims one reward', `logs=${claims} cards=${cards}`);
+            } catch (e) { fail('a double click claims one reward', e.message); }
+
+            // 4. One payment chain at a time, and it dies with its window: no
+            //    error message, no log, against a node the player cannot see.
+            try {
+                const upBtn = document.getElementById('bp-upgrade');
+                if (!upBtn) throw new Error('no upgrade button');
+                upBtn.click();
+                const pendingAfterOne = BattlePass._payPending();
+                upBtn.disabled = false;      // the latch must not be the button
+                upBtn.click();
+                logged = [];
+                const node = liveModal();
+                Surface.unmount(node);
+                const pendingAfterClose = BattlePass._payPending();
+                await sleep(4500);           // the 2-4s error step would have fired
+                const errs = logged.filter(m => m.indexOf('BATTLE PASS: Payment') === 0).length;
+                if (pendingAfterOne === true && pendingAfterClose === false && errs === 0) {
+                    pass('unmounting the pass cancels the payment chain');
+                } else {
+                    fail('unmounting the pass cancels the payment chain',
+                        `pending=${pendingAfterOne} afterClose=${pendingAfterClose} errorLogs=${errs}`);
+                }
+            } catch (e) { fail('unmounting the pass cancels the payment chain', e.message); }
+
+            // 5. The countdown does not outlive its modal.
+            try {
+                BattlePass.show();
+                await sleep(60);
+                const runningWhileOpen = BattlePass._countdownRunning();
+                const node = liveModal();
+                Surface.unmount(node);
+                const runningAfterClose = BattlePass._countdownRunning();
+                if (runningWhileOpen === true && runningAfterClose === false) {
+                    pass('unmounting the pass stops the season clock');
+                } else {
+                    fail('unmounting the pass stops the season clock',
+                        `whileOpen=${runningWhileOpen} afterClose=${runningAfterClose}`);
+                }
+            } catch (e) { fail('unmounting the pass stops the season clock', e.message); }
+
+            // 6. ENDURE FREE TIER deregisters through Surface instead of
+            //    tearing the node out and leaving the registration for prune().
+            try {
+                BattlePass.show();
+                await sleep(60);
+                const node = liveModal();
+                if (!node) throw new Error('no modal open');
+                document.getElementById('bp-close').click();
+                await sleep(450);
+                const stillThere = node.isConnected;
+                const stillKnown = registered(node);
+                if (!stillThere && !stillKnown) {
+                    pass('ENDURE FREE TIER deregisters the window');
+                } else {
+                    fail('ENDURE FREE TIER deregisters the window',
+                        `connected=${stillThere} registered=${stillKnown}`);
+                }
+            } catch (e) { fail('ENDURE FREE TIER deregisters the window', e.message); }
+
+            // 7. Retention and the tombstone do not run a season.
+            try {
+                BattlePass.show();
+                await sleep(60);
+                const node = liveModal();
+                const mod = Lifecycle._mods && Lifecycle._mods.find
+                    ? Lifecycle._mods.find(m => m.name === 'battlepass')
+                    : null;
+                if (!mod) throw new Error('no battlepass Lifecycle subsystem');
+                mod.suspend();
+                const gone = !node || !node.isConnected;
+                const ticking = BattlePass._countdownRunning();
+                if (gone && ticking === false) {
+                    pass('suspending the subsystem takes the season away');
+                } else {
+                    fail('suspending the subsystem takes the season away',
+                        `gone=${gone} countdown=${ticking}`);
+                }
+            } catch (e) { fail('suspending the subsystem takes the season away', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            const leftover = document.getElementById('battlepass-modal');
+            if (leftover) { try { Surface.unmount(leftover); } catch (e) {} if (leftover.isConnected) leftover.remove(); }
+            Game.setState({
+                phase7Choice: savedChoice, phase7Triggered: savedTriggered,
+                battlePassLevel: savedLevel, battlePassXP: savedXP,
+                battlePassSeason: savedSeason,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`SEASON CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Battle Pass contract tests: ${bpContractResults.filter(r => r.ok).length} passed, ${bpContractResults.filter(r => !r.ok).length} failed out of ${bpContractResults.length}`);
+    for (const r of bpContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.58: the page chrome is on the Surface contract ──
+    // createPageOverlay handed back the overlay node unconditionally, so a
+    // mount denied by the terminal suppressor still reached the caller as if
+    // it were live: ten pages painted into a detached node, wired listeners
+    // and logged their page row onto the tombstone. It returns null now and
+    // every page bails on it. Also: a page's `_cleanup` only ever ran through
+    // closePage and through createPageOverlay replacing the node, so an
+    // eviction off the exclusive popup layer left the logout status crawl
+    // writing its verdict into a node nobody could see.
+    console.log('\n  Phase 8.58: page overlay surface contract...');
+    const pageContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const savedVisits = (before.pagesVisited || []).slice();
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+        const sweep = () => {
+            const n = document.querySelector('.page-overlay');
+            if (n) { try { Surface.unmount(n); } catch (e) {} if (n.isConnected) n.remove(); }
+        };
+
+        try {
+            // 1. A live mount hands back a registered node and reports true.
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false });
+                if (Game.refreshMode) Game.refreshMode();
+                sweep();
+                const ret = Pages.showCreditsPage();
+                const node = document.getElementById('credits-page');
+                if (ret === true && node && node.isConnected && registered(node)) {
+                    pass('a live page mounts, registers and reports true');
+                } else {
+                    fail('a live page mounts, registers and reports true',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'}`);
+                }
+                sweep();
+            } catch (e) { fail('a live page mounts, registers and reports true', e.message); }
+
+            // 2. Back deregisters through Surface instead of orphaning the node.
+            try {
+                sweep();
+                Pages.showFAQPage();
+                const node = document.getElementById('faq-page');
+                node.querySelector('#page-back').click();
+                await sleep(420);
+                if (!registered(node) && !node.isConnected) {
+                    pass('closing a page deregisters the window');
+                } else {
+                    fail('closing a page deregisters the window',
+                        `registered=${registered(node)} connected=${node.isConnected}`);
+                }
+            } catch (e) { fail('closing a page deregisters the window', e.message); }
+
+            // 3. The overlay factory returns NOTHING on a denied mount.
+            try {
+                sweep();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const overlay = Pages.createPageOverlay('faq-page');
+                const stray = document.getElementById('faq-page');
+                if (overlay === null && !stray) {
+                    pass('a denied mount hands the caller nothing');
+                } else {
+                    fail('a denied mount hands the caller nothing',
+                        `overlay=${overlay === null ? 'null' : typeof overlay} stray=${!!stray}`);
+                }
+            } catch (e) { fail('a denied mount hands the caller nothing', e.message); }
+
+            // 4. Every exported page bails before a line, a log or a visit.
+            //    (Still terminal from assertion 3.)
+            try {
+                const entries = [
+                    ['showProfilePage', 'PROFILE PAGE:'],
+                    ['showBillingPage', 'BILLING PAGE ACCESSED'],
+                    ['showCloudKeysPage', 'CLOUD KEYS PAGE ACCESSED'],
+                    ['showPrivacyPolicy', 'PRIVACY POLICY ACCESSED'],
+                    ['showAPIKeys', null],
+                    ['showContactUs', null],
+                    ['showSecurityPage', 'SECURITY PAGE:'],
+                    ['showFAQPage', 'FAQ PAGE:'],
+                    ['showCreditsPage', 'CREDITS PAGE:'],
+                    ['showDemocracyFeed', null],
+                    ['showSettingsPage', 'SETTINGS PAGE:'],
+                ];
+                const bad = [];
+                for (const [fn, marker] of entries) {
+                    logged = [];
+                    const ret = Pages[fn]();
+                    if (ret !== false) bad.push(`${fn}=>${ret}`);
+                    if (document.querySelector('.page-overlay')) bad.push(`${fn}:node`);
+                    if (marker && logged.some(l => l.includes(marker))) bad.push(`${fn}:logged`);
+                }
+                if (bad.length === 0) pass('no page announces itself on the tombstone');
+                else fail('no page announces itself on the tombstone', bad.join(' '));
+            } catch (e) { fail('no page announces itself on the tombstone', e.message); }
+
+            // 5. A denied page does not tally a visit either.
+            try {
+                Game.setState({ pagesVisited: [] });
+                Pages.showCreditsPage();
+                Pages.showFAQPage();
+                const after = (Game.getState().pagesVisited || []).length;
+                if (after === 0) pass('a denied page records no visit');
+                else fail('a denied page records no visit', `pagesVisited=${after}`);
+            } catch (e) { fail('a denied page records no visit', e.message); }
+
+            // 6. The logout crawl hears about a teardown it did not initiate.
+            //    Sixteen seconds of escalation on the exclusive popup layer;
+            //    _cleanup used to fire only through closePage.
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false, pagesVisited: [] });
+                if (Game.refreshMode) Game.refreshMode();
+                sweep();
+                // handleLogout is not exported; the dropdown is its only door.
+                const item = document.querySelector('.dropdown-item[data-action="logout"]');
+                if (!item) throw new Error('no logout entry point in the DOM');
+                item.click();
+                await sleep(80);
+                const node = document.getElementById('logout-page');
+                if (!node) throw new Error('logout page did not open');
+                const hadCleanup = typeof node._cleanup === 'function';
+                Surface.unmount(node);
+                const ran = node._cleanup === null;
+                if (hadCleanup && ran) pass('a Surface teardown runs the page cleanup');
+                else fail('a Surface teardown runs the page cleanup', `had=${hadCleanup} ran=${ran}`);
+                sweep();
+            } catch (e) { fail('a Surface teardown runs the page cleanup', e.message); }
+
+            // 7. Replacing a page also runs the outgoing page's cleanup, once.
+            try {
+                sweep();
+                let runs = 0;
+                const first = Pages.createPageOverlay('profile-page');
+                if (!first) throw new Error('mount denied while active');
+                first._cleanup = () => { runs++; };
+                Pages.showFAQPage();
+                await sleep(20);
+                const second = document.getElementById('faq-page');
+                if (second) { second.querySelector('#page-back').click(); await sleep(420); }
+                if (runs === 1 && first._cleanup === null) pass('replacing a page cleans it up exactly once');
+                else fail('replacing a page cleans it up exactly once', `runs=${runs} cleanup=${first._cleanup}`);
+                sweep();
+            } catch (e) { fail('replacing a page cleans it up exactly once', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            sweep();
+            Game.setState({
+                phase7Choice: savedChoice, phase7Triggered: savedTriggered,
+                pagesVisited: savedVisits,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`PAGE CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Page contract tests: ${pageContractResults.filter(r => r.ok).length} passed, ${pageContractResults.filter(r => !r.ok).length} failed out of ${pageContractResults.length}`);
+    for (const r of pageContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.59: the cluster report is on the Surface contract ──
+    // showPage() ignored what Surface.mount returned, so a mount denied by
+    // the terminal suppressor still wired both buttons, tallied a view and
+    // logged `COHORT: Subject filed under Cluster …` onto the tombstone. The
+    // reopen path and CLOSE both tore the node out with a bare .remove(), and
+    // RE-RUN's 250ms reopen was owned by nobody — an evicted report re-opened
+    // itself on top of whatever had evicted it, and a second click stacked a
+    // second reopen and a second cohortRerunCount.
+    console.log('\n  Phase 8.59: cohort report surface contract...');
+    const cohortContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const savedViews = before.cohortViewCount;
+        const savedReruns = before.cohortRerunCount;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+        const sweep = () => {
+            const n = document.getElementById('cohort-modal');
+            if (n) { try { Surface.unmount(n); } catch (e) {} if (n.isConnected) n.remove(); }
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live mount registers, reports true and files the subject.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Cohort.showPage();
+                const node = document.getElementById('cohort-modal');
+                const said = logged.some(l => l.includes('COHORT: Subject filed under Cluster'));
+                if (ret === true && node && registered(node) && said) {
+                    pass('a live report mounts, registers and reports true');
+                } else {
+                    fail('a live report mounts, registers and reports true',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said}`);
+                }
+            } catch (e) { fail('a live report mounts, registers and reports true', e.message); }
+
+            // 2. CLOSE deregisters through Surface instead of orphaning the node.
+            try {
+                sweep();
+                Cohort.showPage();
+                const node = document.getElementById('cohort-modal');
+                node.querySelector('#cohort-close').click();
+                await sleep(420);
+                if (!registered(node) && !node.isConnected) {
+                    pass('closing the report deregisters the window');
+                } else {
+                    fail('closing the report deregisters the window',
+                        `registered=${registered(node)} connected=${node.isConnected}`);
+                }
+            } catch (e) { fail('closing the report deregisters the window', e.message); }
+
+            // 3. A reopen deregisters the outgoing node rather than .remove()ing it.
+            try {
+                sweep();
+                Cohort.showPage();
+                const first = document.getElementById('cohort-modal');
+                Cohort.showPage();
+                const second = document.getElementById('cohort-modal');
+                if (second && second !== first && !registered(first) && !first.isConnected && registered(second)) {
+                    pass('a reopen deregisters the outgoing report');
+                } else {
+                    fail('a reopen deregisters the outgoing report',
+                        `same=${second === first} oldReg=${registered(first)} oldConn=${first.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('a reopen deregisters the outgoing report', e.message); }
+
+            // 4. ONE re-run at a time: a second click stacks nothing.
+            try {
+                sweep();
+                Game.setState({ cohortRerunCount: 0 });
+                Cohort.showPage();
+                const node = document.getElementById('cohort-modal');
+                const btn = node.querySelector('#cohort-rerun');
+                btn.click();
+                btn.click();
+                btn.click();
+                const pending = Cohort._rerunPending();
+                const count = Game.getState().cohortRerunCount;
+                if (pending === true && count === 1) pass('three RE-RUN clicks stack one re-run');
+                else fail('three RE-RUN clicks stack one re-run', `pending=${pending} count=${count}`);
+                await sleep(320);   // let the re-run land, then clear it
+                sweep();
+            } catch (e) { fail('three RE-RUN clicks stack one re-run', e.message); }
+
+            // 5. The pending re-run dies with its window.
+            try {
+                sweep();
+                Cohort.showPage();
+                const node = document.getElementById('cohort-modal');
+                node.querySelector('#cohort-rerun').click();
+                if (!Cohort._rerunPending()) throw new Error('no re-run was pending to cancel');
+                Surface.unmount(node);
+                const still = Cohort._rerunPending();
+                await sleep(320);
+                const reopened = !!document.getElementById('cohort-modal');
+                if (!still && !reopened) pass('an evicted report cancels its pending re-run');
+                else fail('an evicted report cancels its pending re-run', `pending=${still} reopened=${reopened}`);
+                sweep();
+            } catch (e) { fail('an evicted report cancels its pending re-run', e.message); }
+
+            // 6. Retention stands the report down (Lifecycle suspend).
+            try {
+                goActive();
+                sweep();
+                Cohort.showPage();
+                const node = document.getElementById('cohort-modal');
+                node.querySelector('#cohort-rerun').click();
+                goTerminal();
+                await sleep(320);
+                const live = !!document.getElementById('cohort-modal');
+                const pending = Cohort._rerunPending();
+                if (!live && !pending) pass('the tombstone stands the report down');
+                else fail('the tombstone stands the report down', `live=${live} pending=${pending}`);
+            } catch (e) { fail('the tombstone stands the report down', e.message); }
+
+            // 7. Nothing is filed onto the tombstone: no node, no log, no tally.
+            //    (Still terminal from assertion 6.)
+            try {
+                sweep();
+                Game.setState({ cohortViewCount: 0 });
+                logged = [];
+                const ret = Cohort.showPage();
+                const node = document.getElementById('cohort-modal');
+                const said = logged.some(l => l.includes('COHORT: Subject filed under Cluster'));
+                const views = Game.getState().cohortViewCount;
+                if (ret === false && !node && !said && views === 0) {
+                    pass('a denied report says nothing and tallies nothing');
+                } else {
+                    fail('a denied report says nothing and tallies nothing',
+                        `ret=${ret} node=${!!node} logged=${said} views=${views}`);
+                }
+            } catch (e) { fail('a denied report says nothing and tallies nothing', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            sweep();
+            Game.setState({
+                phase7Choice: savedChoice, phase7Triggered: savedTriggered,
+                cohortViewCount: savedViews, cohortRerunCount: savedReruns,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`COHORT CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Cohort contract tests: ${cohortContractResults.filter(r => r.ok).length} passed, ${cohortContractResults.filter(r => !r.ok).length} failed out of ${cohortContractResults.length}`);
+    for (const r of cohortContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.60: the ranking is on the Surface contract ──
+    // show() ignored what Surface.mount returned, so a mount denied by the
+    // terminal suppressor still wired the close listener, logged
+    // `LEADERBOARD: Subject viewed ranking …` and narrated onto the tombstone.
+    // CLOSE tore the node out with a bare modal.remove() inside a 300ms
+    // setTimeout and the reopen path .remove()d the old node by global id —
+    // both orphaned the Surface registration for prune(), and the fade timer
+    // was owned by nobody, so it fired against an evicted node.
+    console.log('\n  Phase 8.60: leaderboard surface contract...');
+    const lbContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+        const sweep = () => {
+            const n = document.getElementById('leaderboard-modal');
+            if (n) { try { Surface.unmount(n); } catch (e) {} if (n.isConnected) n.remove(); }
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live mount registers, reports true and files the ranking.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Leaderboard.show();
+                const node = document.getElementById('leaderboard-modal');
+                const said = logged.some(l => l.includes('Subject viewed ranking'));
+                if (ret === true && node && registered(node) && said) {
+                    pass('a live ranking mounts, registers and reports true');
+                } else {
+                    fail('a live ranking mounts, registers and reports true',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said}`);
+                }
+            } catch (e) { fail('a live ranking mounts, registers and reports true', e.message); }
+
+            // 2. ACCEPT RANKING deregisters through Surface instead of orphaning it.
+            try {
+                sweep();
+                Leaderboard.show();
+                const node = document.getElementById('leaderboard-modal');
+                node.querySelector('#lb-close').click();
+                await sleep(420);
+                if (!registered(node) && !node.isConnected) {
+                    pass('closing the ranking deregisters the window');
+                } else {
+                    fail('closing the ranking deregisters the window',
+                        `registered=${registered(node)} connected=${node.isConnected}`);
+                }
+            } catch (e) { fail('closing the ranking deregisters the window', e.message); }
+
+            // 3. A reopen deregisters the outgoing node rather than .remove()ing it.
+            try {
+                sweep();
+                Leaderboard.show();
+                const first = document.getElementById('leaderboard-modal');
+                Leaderboard.show();
+                const second = document.getElementById('leaderboard-modal');
+                if (second && second !== first && !registered(first) && !first.isConnected && registered(second)) {
+                    pass('a reopen deregisters the outgoing ranking');
+                } else {
+                    fail('a reopen deregisters the outgoing ranking',
+                        `same=${second === first} oldReg=${registered(first)} oldConn=${first.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('a reopen deregisters the outgoing ranking', e.message); }
+
+            // 4. ONE fade at a time: a second CLOSE click stacks nothing.
+            try {
+                sweep();
+                Leaderboard.show();
+                const node = document.getElementById('leaderboard-modal');
+                const btn = node.querySelector('#lb-close');
+                btn.click();
+                const first = Leaderboard._fadePending();
+                btn.click();
+                btn.click();
+                await sleep(420);
+                const gone = !node.isConnected && !registered(node) && !Leaderboard._fadePending();
+                if (first === true && gone) pass('three CLOSE clicks stack one fade');
+                else fail('three CLOSE clicks stack one fade',
+                    `pending=${first} conn=${node.isConnected} reg=${registered(node)} still=${Leaderboard._fadePending()}`);
+                sweep();
+            } catch (e) { fail('three CLOSE clicks stack one fade', e.message); }
+
+            // 5. The pending fade dies with its window.
+            try {
+                sweep();
+                Leaderboard.show();
+                const node = document.getElementById('leaderboard-modal');
+                node.querySelector('#lb-close').click();
+                if (!Leaderboard._fadePending()) throw new Error('no fade was pending to cancel');
+                Surface.unmount(node);
+                const still = Leaderboard._fadePending();
+                await sleep(420);
+                if (!still && !node.isConnected) pass('an evicted ranking cancels its pending fade');
+                else fail('an evicted ranking cancels its pending fade', `pending=${still} conn=${node.isConnected}`);
+                sweep();
+            } catch (e) { fail('an evicted ranking cancels its pending fade', e.message); }
+
+            // 6. The alias js/pages.js calls still opens the ranking and forwards.
+            try {
+                sweep();
+                const ret = Features.showLeaderboard();
+                const node = document.getElementById('leaderboard-modal');
+                if (ret === true && node && registered(node)) pass('the renamed alias still opens the ranking');
+                else fail('the renamed alias still opens the ranking', `ret=${ret} node=${!!node}`);
+                sweep();
+            } catch (e) { fail('the renamed alias still opens the ranking', e.message); }
+
+            // 7. Nothing is ranked onto the tombstone: no node, no log, no line.
+            try {
+                goTerminal();
+                sweep();
+                logged = [];
+                const ret = Leaderboard.show();
+                const node = document.getElementById('leaderboard-modal');
+                const said = logged.some(l => l.includes('Subject viewed ranking'));
+                if (ret === false && !node && !said) {
+                    pass('a denied ranking says nothing at all');
+                } else {
+                    fail('a denied ranking says nothing at all',
+                        `ret=${ret} node=${!!node} logged=${said}`);
+                }
+            } catch (e) { fail('a denied ranking says nothing at all', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`RANKING CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Leaderboard contract tests: ${lbContractResults.filter(r => r.ok).length} passed, ${lbContractResults.filter(r => !r.ok).length} failed out of ${lbContractResults.length}`);
+    for (const r of lbContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.61: the three minigame overlays are on the Surface contract ──
+    // All three ignored what Surface.mount returned, so a mount denied by the
+    // terminal suppressor still wired listeners, logged `MINIGAME:` /
+    // `INTERROGATION: Quiz launched` / `CYOA: Historical Archive launched`,
+    // narrated, and — for the quiz — burned the day's interrogation. All three
+    // tore the node out with a bare overlay.remove() inside a 300ms setTimeout,
+    // orphaning the Surface registration for prune(); the betrayal loop was
+    // owned by nobody, so an evicted game kept painting into a detached canvas
+    // and reached its betrayal there; and an eviction off the exclusive popup
+    // layer left `activeGame`/`quizActive`/`cyoaActive` set forever, so nothing
+    // could ever launch again.
+    console.log('\n  Phase 8.61: minigame surface contract...');
+    const mgContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const savedQuizDate = before.lastQuizDate;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+
+        const sweep = () => {
+            MiniGames._resetForTest();
+            ['minigame-overlay', 'quiz-overlay', 'cyoa-overlay'].forEach(id => {
+                const n = document.getElementById(id);
+                if (n) { try { Surface.unmount(n); } catch (e) {} if (n.isConnected) n.remove(); }
+            });
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const freshQuizDay = () => Game.setState({ lastQuizDate: null });
+
+        try {
+            // 1. A live game mounts, registers, reports true and runs its loop.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = MiniGames.launchRandom();
+                const node = document.getElementById('minigame-overlay');
+                const said = logged.some(l => l.includes('MINIGAME:'));
+                const looping = MiniGames._loopRunning();
+                if (ret === true && node && registered(node) && said && looping) {
+                    pass('a live minigame mounts, registers and runs its loop');
+                } else {
+                    fail('a live minigame mounts, registers and runs its loop',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said} loop=${looping}`);
+                }
+                sweep();
+            } catch (e) { fail('a live minigame mounts, registers and runs its loop', e.message); }
+
+            // 2. An evicted game stops its loop and releases the latch, so the
+            //    next launch works. It used to keep painting forever.
+            try {
+                sweep();
+                MiniGames.launchRandom();
+                const node = document.getElementById('minigame-overlay');
+                Surface.unmount(node);
+                const stillLooping = MiniGames._loopRunning();
+                const relaunched = MiniGames.launchRandom();
+                if (!stillLooping && relaunched === true) {
+                    pass('an evicted minigame stops its loop and frees the latch');
+                } else {
+                    fail('an evicted minigame stops its loop and frees the latch',
+                        `loop=${stillLooping} relaunch=${relaunched}`);
+                }
+                sweep();
+            } catch (e) { fail('an evicted minigame stops its loop and frees the latch', e.message); }
+
+            // 3. Aborting the interrogation deregisters through Surface.
+            try {
+                sweep();
+                freshQuizDay();
+                MiniGames.launchQuiz();
+                const node = document.getElementById('quiz-overlay');
+                node.querySelector('#quiz-back').click();
+                await sleep(420);
+                if (!registered(node) && !node.isConnected) {
+                    pass('aborting the interrogation deregisters the window');
+                } else {
+                    fail('aborting the interrogation deregisters the window',
+                        `registered=${registered(node)} connected=${node.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('aborting the interrogation deregisters the window', e.message); }
+
+            // 4. The pending fade dies with its window (CYOA).
+            try {
+                sweep();
+                MiniGames.launchCYOA();
+                const node = document.getElementById('cyoa-overlay');
+                node.querySelector('#cyoa-back').click();
+                if (!MiniGames._fadePending('cyoa-overlay')) throw new Error('no fade was pending to cancel');
+                Surface.unmount(node);
+                const still = MiniGames._fadePending('cyoa-overlay');
+                await sleep(420);
+                if (!still && !node.isConnected) pass('an evicted archive cancels its pending fade');
+                else fail('an evicted archive cancels its pending fade', `pending=${still} conn=${node.isConnected}`);
+                sweep();
+            } catch (e) { fail('an evicted archive cancels its pending fade', e.message); }
+
+            // 5. Three ABORT clicks stack one fade, not three.
+            try {
+                sweep();
+                MiniGames.launchCYOA();
+                const node = document.getElementById('cyoa-overlay');
+                const btn = node.querySelector('#cyoa-back');
+                btn.click();
+                const first = MiniGames._fadePending('cyoa-overlay');
+                btn.click();
+                btn.click();
+                await sleep(420);
+                const gone = !node.isConnected && !registered(node) && !MiniGames._fadePending('cyoa-overlay');
+                if (first === true && gone) pass('three ABORT clicks stack one fade');
+                else fail('three ABORT clicks stack one fade',
+                    `pending=${first} conn=${node.isConnected} reg=${registered(node)} still=${MiniGames._fadePending('cyoa-overlay')}`);
+                sweep();
+            } catch (e) { fail('three ABORT clicks stack one fade', e.message); }
+
+            // 6. Nothing is played onto the tombstone: no node, no log, no line.
+            try {
+                goTerminal();
+                sweep();
+                logged = [];
+                const g = MiniGames.launchRandom();
+                const c = MiniGames.launchCYOA();
+                const said = logged.some(l => l.includes('MINIGAME:') || l.includes('CYOA:'));
+                const nodes = document.getElementById('minigame-overlay') || document.getElementById('cyoa-overlay');
+                if (g === false && c === false && !nodes && !said) {
+                    pass('a denied minigame says nothing at all');
+                } else {
+                    fail('a denied minigame says nothing at all',
+                        `game=${g} cyoa=${c} node=${!!nodes} logged=${said}`);
+                }
+            } catch (e) { fail('a denied minigame says nothing at all', e.message); }
+
+            // 7. A denied interrogation does not spend the day.
+            try {
+                sweep();
+                freshQuizDay();
+                const ret = MiniGames.launchQuiz();
+                const spent = Game.getState().lastQuizDate;
+                if (ret === false && !spent) pass('a denied interrogation does not burn the day');
+                else fail('a denied interrogation does not burn the day', `ret=${ret} lastQuizDate=${spent}`);
+            } catch (e) { fail('a denied interrogation does not burn the day', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            goActive();
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered, lastQuizDate: savedQuizDate });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`MINIGAME CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    MiniGames contract tests: ${mgContractResults.filter(r => r.ok).length} passed, ${mgContractResults.filter(r => !r.ok).length} failed out of ${mgContractResults.length}`);
+    for (const r of mgContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.62: the export ceremony is on the Surface contract ──
+    // showArchive() logged `ARCHIVE EXPORT REQUESTED:`, bumped the export tally,
+    // emitted `archiveExported` and queued a narrator line thanking the player
+    // for exercising their rights EIGHTY lines above the mount — so a mount
+    // denied by the terminal suppressor announced a GDPR export that produced no
+    // overlay. Its reopen path `.remove()`d the old node by global id and CLOSE
+    // tore the node out with a bare overlay.remove() inside a 400ms setTimeout,
+    // both orphaning the Surface registration for prune(); the fade was owned by
+    // nobody, so an evicted ceremony's teardown outlived it.
+    console.log('\n  Phase 8.62: archive ceremony surface contract...');
+    const archContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        let emits = 0;
+        const countEmit = () => { emits++; };
+        Game.on('archiveExported', countEmit);
+        Surface.setExclusiveLayers([]);
+
+        const sweep = () => {
+            Archive._closeLive();
+            const n = document.getElementById('archive-overlay');
+            if (n) { try { Surface.unmount(n); } catch (e) {} if (n.isConnected) n.remove(); }
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live ceremony mounts, registers, reports true, speaks and counts.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const wasCount = ((Game.getState().archive || {}).stats || {}).exportsRequested || 0;
+                const ret = Archive.showArchive();
+                const node = document.getElementById('archive-overlay');
+                const said = logged.some(l => l.includes('EXPORT REQUESTED:'));
+                const nowCount = ((Game.getState().archive || {}).stats || {}).exportsRequested || 0;
+                if (ret === true && node && registered(node) && said && nowCount === wasCount + 1) {
+                    pass('a live ceremony mounts, registers and counts the request');
+                } else {
+                    fail('a live ceremony mounts, registers and counts the request',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said} count=${wasCount}->${nowCount}`);
+                }
+                sweep();
+            } catch (e) { fail('a live ceremony mounts, registers and counts the request', e.message); }
+
+            // 2. A reopen deregisters the outgoing node instead of orphaning it.
+            try {
+                sweep();
+                Archive.showArchive();
+                const first = document.getElementById('archive-overlay');
+                Archive.showArchive();
+                const second = document.getElementById('archive-overlay');
+                if (first !== second && !registered(first) && !first.isConnected && registered(second)) {
+                    pass('a reopen deregisters the outgoing ceremony');
+                } else {
+                    fail('a reopen deregisters the outgoing ceremony',
+                        `same=${first === second} oldReg=${registered(first)} oldConn=${first.isConnected} newReg=${registered(second)}`);
+                }
+                sweep();
+            } catch (e) { fail('a reopen deregisters the outgoing ceremony', e.message); }
+
+            // 3. EXPORT COMPLETE leaves through Surface, not a bare .remove().
+            try {
+                sweep();
+                Archive.showArchive();
+                const node = document.getElementById('archive-overlay');
+                node.querySelector('#archive-export-btn').click();
+                await sleep(520);
+                if (!registered(node) && !node.isConnected) {
+                    pass('dismissing the export deregisters the window');
+                } else {
+                    fail('dismissing the export deregisters the window',
+                        `registered=${registered(node)} connected=${node.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('dismissing the export deregisters the window', e.message); }
+
+            // 4. The pending fade dies with its window.
+            try {
+                sweep();
+                Archive.showArchive();
+                const node = document.getElementById('archive-overlay');
+                node.querySelector('#archive-export-btn').click();
+                if (!Archive._fadePending()) throw new Error('no fade was pending to cancel');
+                Surface.unmount(node);
+                const still = Archive._fadePending();
+                await sleep(520);
+                if (!still && !node.isConnected) pass('an evicted ceremony cancels its pending fade');
+                else fail('an evicted ceremony cancels its pending fade', `pending=${still} conn=${node.isConnected}`);
+                sweep();
+            } catch (e) { fail('an evicted ceremony cancels its pending fade', e.message); }
+
+            // 5. Three dismiss clicks stack one fade, not three.
+            try {
+                sweep();
+                Archive.showArchive();
+                const node = document.getElementById('archive-overlay');
+                const btn = node.querySelector('#archive-export-btn');
+                logged = [];
+                btn.click();
+                const first = Archive._fadePending();
+                btn.click();
+                btn.click();
+                const dismissals = logged.filter(l => l.includes('Subject dismissed the export')).length;
+                await sleep(520);
+                const gone = !node.isConnected && !registered(node) && !Archive._fadePending();
+                if (first === true && gone && dismissals === 1) pass('three dismiss clicks stack one fade');
+                else fail('three dismiss clicks stack one fade',
+                    `pending=${first} conn=${node.isConnected} reg=${registered(node)} logs=${dismissals}`);
+                sweep();
+            } catch (e) { fail('three dismiss clicks stack one fade', e.message); }
+
+            // 6. Nothing is exported onto the tombstone: no node, no log, no line.
+            try {
+                goTerminal();
+                sweep();
+                logged = [];
+                const ret = Archive.showArchive();
+                const node = document.getElementById('archive-overlay');
+                const said = logged.some(l => l.includes('EXPORT REQUESTED:'));
+                if (ret === false && !node && !said) {
+                    pass('a denied ceremony says nothing at all');
+                } else {
+                    fail('a denied ceremony says nothing at all', `ret=${ret} node=${!!node} logged=${said}`);
+                }
+            } catch (e) { fail('a denied ceremony says nothing at all', e.message); }
+
+            // 7. A denied ceremony neither counts the request nor emits.
+            try {
+                sweep();
+                const wasCount = ((Game.getState().archive || {}).stats || {}).exportsRequested || 0;
+                emits = 0;
+                const ret = Archive.showArchive();
+                const nowCount = ((Game.getState().archive || {}).stats || {}).exportsRequested || 0;
+                if (ret === false && nowCount === wasCount && emits === 0) {
+                    pass('a denied ceremony does not count the request');
+                } else {
+                    fail('a denied ceremony does not count the request',
+                        `ret=${ret} count=${wasCount}->${nowCount} emits=${emits}`);
+                }
+            } catch (e) { fail('a denied ceremony does not count the request', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            if (Game.off) Game.off('archiveExported', countEmit);
+            Surface.setExclusiveLayers(savedExclusive);
+            goActive();
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`CEREMONY CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Archive ceremony contract tests: ${archContractResults.filter(r => r.ok).length} passed, ${archContractResults.filter(r => !r.ok).length} failed out of ${archContractResults.length}`);
+    for (const r of archContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.63: the security audit is on the Surface contract ──
+    // Both mounts were the `if (typeof Surface !== 'undefined') Surface.mount()`
+    // shape that carries on regardless: a denied report still wired #audit-close
+    // and logged `SECURITY AUDIT:` with a narrator line behind it, and a denied
+    // finding armed a 12s auto-dismiss against a node that never surfaced. Both
+    // fades were unowned 300ms setTimeouts, so an evicted node's teardown
+    // outlived it and tore it out with a bare .remove() past the registration.
+    console.log('\n  Phase 8.63: browser audit surface contract...');
+    const auditContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+
+        const FINDING = { category: 'Test', severity: 'high', finding: 'A single finding, surfaced alone.' };
+        const sweep = () => {
+            BrowserAudit._closeLive();
+            document.querySelectorAll('#audit-modal, .audit-popup').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.isConnected) n.remove();
+            });
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live report mounts, registers, reports true and speaks.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = await BrowserAudit.showReport();
+                const node = document.getElementById('audit-modal');
+                const said = logged.some(l => l.includes('SECURITY AUDIT:'));
+                if (ret === true && node && registered(node) && said) {
+                    pass('a live report mounts, registers and logs its findings');
+                } else {
+                    fail('a live report mounts, registers and logs its findings',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said}`);
+                }
+                sweep();
+            } catch (e) { fail('a live report mounts, registers and logs its findings', e.message); }
+
+            // 2. ACKNOWLEDGE leaves through Surface, not a bare .remove().
+            try {
+                sweep();
+                await BrowserAudit.showReport();
+                const node = document.getElementById('audit-modal');
+                node.querySelector('#audit-close').click();
+                await sleep(420);
+                if (!registered(node) && !node.isConnected) {
+                    pass('acknowledging the audit deregisters the window');
+                } else {
+                    fail('acknowledging the audit deregisters the window',
+                        `registered=${registered(node)} connected=${node.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('acknowledging the audit deregisters the window', e.message); }
+
+            // 3. The pending fade dies with its window, and three clicks stack one.
+            try {
+                sweep();
+                await BrowserAudit.showReport();
+                const node = document.getElementById('audit-modal');
+                const btn = node.querySelector('#audit-close');
+                btn.click(); btn.click(); btn.click();
+                if (!BrowserAudit._fadePending()) throw new Error('no fade was pending to cancel');
+                Surface.unmount(node);
+                const still = BrowserAudit._fadePending();
+                await sleep(420);
+                if (!still && !node.isConnected) pass('an evicted report cancels its pending fade');
+                else fail('an evicted report cancels its pending fade', `pending=${still} conn=${node.isConnected}`);
+                sweep();
+            } catch (e) { fail('an evicted report cancels its pending fade', e.message); }
+
+            // 4. A finding popup registers, arms one auto-dismiss, and lets it go.
+            try {
+                sweep();
+                const ret = BrowserAudit.showFinding(FINDING);
+                const node = document.querySelector('.audit-popup');
+                const armed = BrowserAudit._findingsPending();
+                Surface.unmount(node);
+                const after = BrowserAudit._findingsPending();
+                if (ret === true && node && armed === 1 && after === 0) {
+                    pass('an evicted finding drops its auto-dismiss');
+                } else {
+                    fail('an evicted finding drops its auto-dismiss',
+                        `ret=${ret} node=${!!node} armed=${armed} after=${after}`);
+                }
+                sweep();
+            } catch (e) { fail('an evicted finding drops its auto-dismiss', e.message); }
+
+            // 5. Two ambient findings coexist and each owns its own timers.
+            try {
+                sweep();
+                BrowserAudit.showFinding(FINDING);
+                BrowserAudit.showFinding(FINDING);
+                const both = BrowserAudit._findingsPending();
+                const nodes = document.querySelectorAll('.audit-popup');
+                nodes[0].querySelector('.audit-popup-close').click();
+                await sleep(420);
+                const left = BrowserAudit._findingsPending();
+                const stillUp = document.querySelectorAll('.audit-popup').length;
+                if (both === 2 && left === 1 && stillUp === 1 && !registered(nodes[0])) {
+                    pass('two findings coexist and dismissing one leaves the other');
+                } else {
+                    fail('two findings coexist and dismissing one leaves the other',
+                        `both=${both} left=${left} up=${stillUp} oldReg=${registered(nodes[0])}`);
+                }
+                sweep();
+            } catch (e) { fail('two findings coexist and dismissing one leaves the other', e.message); }
+
+            // 6. Nothing is audited onto the tombstone: no node, no log, no line.
+            try {
+                goTerminal();
+                sweep();
+                logged = [];
+                const ret = await BrowserAudit.showReport();
+                const node = document.getElementById('audit-modal');
+                const said = logged.some(l => l.includes('SECURITY AUDIT:'));
+                if (ret === false && !node && !said) {
+                    pass('a denied report says nothing at all');
+                } else {
+                    fail('a denied report says nothing at all', `ret=${ret} node=${!!node} logged=${said}`);
+                }
+            } catch (e) { fail('a denied report says nothing at all', e.message); }
+
+            // 7. A denied finding arms no auto-dismiss.
+            try {
+                sweep();
+                const ret = BrowserAudit.showFinding(FINDING);
+                const node = document.querySelector('.audit-popup');
+                const armed = BrowserAudit._findingsPending();
+                if (ret === false && !node && armed === 0) {
+                    pass('a denied finding arms nothing');
+                } else {
+                    fail('a denied finding arms nothing', `ret=${ret} node=${!!node} armed=${armed}`);
+                }
+            } catch (e) { fail('a denied finding arms nothing', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            goActive();
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`AUDIT CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Browser audit contract tests: ${auditContractResults.filter(r => r.ok).length} passed, ${auditContractResults.filter(r => !r.ok).length} failed out of ${auditContractResults.length}`);
+    for (const r of auditContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.64: the chaos events are on the Surface contract ──
+    // Four mounts were the `if (typeof Surface !== 'undefined') Surface.mount()`
+    // shape that carried on regardless, and `CHAOS EVENT:` was logged NINE lines
+    // above one of them — so a suppressed event announced itself, defaced the
+    // body and ran its whole setup against nodes that never surfaced. The
+    // countdown, the close-button reveal and the auto-end were owned by nobody.
+    console.log('\n  Phase 8.64: chaos surface contract...');
+    const chaosContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+
+        const byId = (id) => Chaos.EVENTS.find(e => e.id === id);
+        const EMBED = byId('cspan');
+        const RETRO = byId('nineties');
+        const RAIN = byId('matrixRain');
+
+        const sweep = () => {
+            Chaos._endLive();
+            document.querySelectorAll('#chaos-overlay, #chaos-close-btn, #chaos-90s-banner, #chaos-matrix').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.isConnected) n.remove();
+            });
+            document.body.classList.remove('chaos-90s');
+            document.body.removeAttribute('data-chaos');
+            document.body.style.filter = '';
+            document.body.style.transform = '';
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live event mounts its container, registers it and announces itself.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Chaos.triggerChaos(EMBED);
+                const node = document.getElementById('chaos-overlay');
+                const said = logged.some(l => l.includes('CHAOS EVENT: '));
+                if (ret === true && node && registered(node) && said) {
+                    pass('a live disruption mounts, registers and announces itself');
+                } else {
+                    fail('a live disruption mounts, registers and announces itself',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said}`);
+                }
+                sweep();
+            } catch (e) { fail('a live disruption mounts, registers and announces itself', e.message); }
+
+            // 2. Ending the event deregisters the container, not a bare .remove().
+            try {
+                sweep();
+                Chaos.triggerChaos(EMBED);
+                const node = document.getElementById('chaos-overlay');
+                logged = [];
+                Chaos._endLive();
+                await sleep(60);
+                const ended = logged.some(l => l.includes('ENDED'));
+                if (!registered(node) && !node.isConnected && ended) {
+                    pass('ending a disruption deregisters its window');
+                } else {
+                    fail('ending a disruption deregisters its window',
+                        `registered=${registered(node)} connected=${node.isConnected} ended=${ended}`);
+                }
+                sweep();
+            } catch (e) { fail('ending a disruption deregisters its window', e.message); }
+
+            // 3. An evicted container ends the event and drops every timer.
+            try {
+                sweep();
+                Chaos.triggerChaos(EMBED);
+                const node = document.getElementById('chaos-overlay');
+                const armed = Chaos._timersPending();
+                Surface.unmount(node);
+                const stillLive = Chaos._live();
+                const left = Chaos._timersPending();
+                if (armed === 2 && stillLive === false && left === 0) {
+                    pass('an evicted disruption drops its countdown and its auto-end');
+                } else {
+                    fail('an evicted disruption drops its countdown and its auto-end',
+                        `armed=${armed} live=${stillLive} left=${left}`);
+                }
+                sweep();
+            } catch (e) { fail('an evicted disruption drops its countdown and its auto-end', e.message); }
+
+            // 4. The body-defacing event undefaces the body when its node goes.
+            try {
+                sweep();
+                Chaos.triggerChaos(RETRO);
+                const banner = document.getElementById('chaos-90s-banner');
+                const defaced = document.body.classList.contains('chaos-90s');
+                Surface.unmount(banner);
+                const stillLive = Chaos._live();
+                const stillDefaced = document.body.classList.contains('chaos-90s');
+                if (banner && defaced && stillLive === false && stillDefaced === false) {
+                    pass('an evicted retro banner takes the body styling with it');
+                } else {
+                    fail('an evicted retro banner takes the body styling with it',
+                        `banner=${!!banner} defaced=${defaced} live=${stillLive} stillDefaced=${stillDefaced}`);
+                }
+                sweep();
+            } catch (e) { fail('an evicted retro banner takes the body styling with it', e.message); }
+
+            // 5. One at a time: a second disruption is refused while one is live.
+            try {
+                sweep();
+                const first = Chaos.triggerChaos(EMBED);
+                const second = Chaos.triggerChaos(RETRO);
+                const defaced = document.body.classList.contains('chaos-90s');
+                Chaos._endLive();
+                const left = Chaos._timersPending();
+                if (first === true && second === false && defaced === false && left === 0) {
+                    pass('a second disruption is refused while one is live');
+                } else {
+                    fail('a second disruption is refused while one is live',
+                        `first=${first} second=${second} defaced=${defaced} left=${left}`);
+                }
+                sweep();
+            } catch (e) { fail('a second disruption is refused while one is live', e.message); }
+
+            // 6. The rain stops when its canvas does.
+            try {
+                sweep();
+                Chaos.triggerChaos(RAIN);
+                const canvas = document.getElementById('chaos-matrix');
+                const painting = !!(canvas && canvas._interval);
+                Surface.unmount(canvas);
+                const stopped = canvas && canvas._interval === null;
+                if (painting && stopped && Chaos._live() === false) {
+                    pass('an evicted canvas stops painting');
+                } else {
+                    fail('an evicted canvas stops painting',
+                        `painting=${painting} stopped=${stopped} live=${Chaos._live()}`);
+                }
+                sweep();
+            } catch (e) { fail('an evicted canvas stops painting', e.message); }
+
+            // 7. Nothing is disrupted on the tombstone: no node, no styling, no log.
+            try {
+                goTerminal();
+                sweep();
+                logged = [];
+                const ret = Chaos.triggerChaos(RETRO);
+                const banner = document.getElementById('chaos-90s-banner');
+                const defaced = document.body.classList.contains('chaos-90s');
+                const said = logged.some(l => l.includes('CHAOS EVENT: '));
+                if (ret === false && !banner && !defaced && !said) {
+                    pass('a denied disruption says nothing at all');
+                } else {
+                    fail('a denied disruption says nothing at all',
+                        `ret=${ret} banner=${!!banner} defaced=${defaced} logged=${said}`);
+                }
+            } catch (e) { fail('a denied disruption says nothing at all', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            goActive();
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`CHAOS CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Chaos contract tests: ${chaosContractResults.filter(r => r.ok).length} passed, ${chaosContractResults.filter(r => !r.ok).length} failed out of ${chaosContractResults.length}`);
+    for (const r of chaosContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.65: the six fact modals are on the Surface contract ──
+    // `renderCategoryModal` was the `if (typeof Surface !== 'undefined')
+    // Surface.mount()` shape that carried on regardless, so a denied mount in
+    // terminal still started the national-debt ticker, wired the acknowledge
+    // listener, logged `<CATEGORY> FACT:` and could pay an EU bonus onto the
+    // tombstone. The debt `setInterval` was cleared ONLY by that handler — an
+    // evicted modal incremented it five times a second, forever.
+    console.log('\n  Phase 8.65: fact modal surface contract...');
+    const factContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const FACT = { category: 'Test Category', value: 'a measured quantity', source: 'the suite', detail: 'detail' };
+        const DEBT = Object.assign({}, FACT, { _tickable: true, _rawDebt: 1000 });
+
+        const live = () => document.querySelector('.fact-modal');
+        const sweep = () => {
+            Popups._closeFactModal();
+            document.querySelectorAll('.fact-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.isConnected) n.remove();
+            });
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live fact mounts, registers and announces itself.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Popups._renderFact(FACT, 'depressing');
+                const node = live();
+                const said = logged.some(l => l.includes('DEPRESSING FACT: '));
+                if (ret === true && node && registered(node) && said) {
+                    pass('a live fact mounts, registers and announces itself');
+                } else {
+                    fail('a live fact mounts, registers and announces itself',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said}`);
+                }
+                sweep();
+            } catch (e) { fail('a live fact mounts, registers and announces itself', e.message); }
+
+            // 2. A denied mount says nothing at all — no node, no log, no ticker.
+            try {
+                sweep();
+                goTerminal();
+                logged = [];
+                const ret = Popups._renderFact(DEBT, 'depressing');
+                const node = live();
+                const said = logged.some(l => l.includes('FACT: '));
+                const timers = Popups._factTimersPending();
+                if (ret === false && !node && !said && timers === 0) {
+                    pass('a denied fact says nothing at all');
+                } else {
+                    fail('a denied fact says nothing at all',
+                        `ret=${ret} node=${!!node} logged=${said} timers=${timers}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a denied fact says nothing at all', e.message); goActive(); }
+
+            // 3. The debt ticker runs while the modal is live.
+            try {
+                goActive();
+                sweep();
+                Popups._renderFact(DEBT, 'depressing');
+                const timers = Popups._factTimersPending();
+                if (timers >= 1 && Popups._factLive()) {
+                    pass('the debt ticker is owned while the modal is live');
+                } else {
+                    fail('the debt ticker is owned while the modal is live',
+                        `timers=${timers} live=${Popups._factLive()}`);
+                }
+            } catch (e) { fail('the debt ticker is owned while the modal is live', e.message); }
+
+            // 4. Evicting the modal off the exclusive popup layer stops the ticker.
+            //    This is the leak: it used to keep incrementing into a detached node.
+            try {
+                const node = live();
+                const valueEl = node && node.querySelector('.fact-value');
+                Surface.unmount(node);
+                const timers = Popups._factTimersPending();
+                const painted = valueEl ? valueEl.textContent : '';
+                await sleep(500);
+                const stillSame = valueEl ? valueEl.textContent === painted : false;
+                if (timers === 0 && !node.isConnected && stillSame) {
+                    pass('an evicted fact modal stops ticking the national debt');
+                } else {
+                    fail('an evicted fact modal stops ticking the national debt',
+                        `timers=${timers} connected=${node.isConnected} frozen=${stillSame}`);
+                }
+                sweep();
+            } catch (e) { fail('an evicted fact modal stops ticking the national debt', e.message); }
+
+            // 5. Acknowledging deregisters through Surface, not a bare .remove().
+            try {
+                goActive();
+                sweep();
+                Popups._renderFact(FACT, 'depressing');
+                const node = live();
+                node.querySelector('#fact-acknowledge').click();
+                await sleep(450);
+                if (!node.isConnected && !registered(node) && Popups._factTimersPending() === 0) {
+                    pass('acknowledging deregisters the node through Surface');
+                } else {
+                    fail('acknowledging deregisters the node through Surface',
+                        `connected=${node.isConnected} registered=${registered(node)} timers=${Popups._factTimersPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('acknowledging deregisters the node through Surface', e.message); }
+
+            // 6. One signature per fact: a second click logs nothing more.
+            try {
+                goActive();
+                sweep();
+                Popups._renderFact(FACT, 'depressing');
+                const node = live();
+                const btn = node.querySelector('#fact-acknowledge');
+                logged = [];
+                btn.click(); btn.click(); btn.click();
+                const acks = logged.filter(l => l.includes('FACT ACKNOWLEDGED')).length;
+                if (acks === 1) {
+                    pass('one signature per fact');
+                } else {
+                    fail('one signature per fact', `acks=${acks}`);
+                }
+                await sleep(400);
+                sweep();
+            } catch (e) { fail('one signature per fact', e.message); }
+
+            // 7. The wholesome bonus goes through setState, so it survives a tick.
+            try {
+                goActive();
+                sweep();
+                const euBefore = Game.getState().eu;
+                Popups._renderFact(FACT, 'wholesome');
+                const node = live();
+                node.querySelector('#fact-acknowledge').click();
+                const euAfter = Game.getState().eu;
+                const paid = euAfter - euBefore;
+                Game.save();
+                const saved = JSON.parse(localStorage.getItem('enrichment_save') || '{}');
+                if (paid > 0 && typeof saved.eu === 'number' && saved.eu === Game.getState().eu) {
+                    pass('the wholesome bonus is written through setState');
+                } else {
+                    fail('the wholesome bonus is written through setState',
+                        `paid=${paid} savedEu=${saved.eu} before=${euBefore}`);
+                }
+                await sleep(400);
+                sweep();
+            } catch (e) { fail('the wholesome bonus is written through setState', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`FACT CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Fact modal contract tests: ${factContractResults.filter(r => r.ok).length} passed, ${factContractResults.filter(r => !r.ok).length} failed out of ${factContractResults.length}`);
+    for (const r of factContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.66: customer service is on the Surface contract ──
+    // `showChatbot` was the `if (typeof Surface !== 'undefined') Surface.mount()`
+    // shape that carried on regardless, so a denied mount in terminal still bound
+    // five listeners, logged `CHATBOT:` and queued two narrator lines onto the
+    // tombstone — and `messagesEl`/`optionsEl` were read off `document` by global
+    // id, so on a denied mount they were null and the first option click threw.
+    // The 1.5-4s reply beat, its nested 500ms option re-arm and the 1.5s+300ms
+    // goodbye were owned by nobody: an evicted widget kept writing into a
+    // detached node, and a reply in flight could re-arm the options after the
+    // goodbye had already been said.
+    console.log('\n  Phase 8.66: chatbot surface contract...');
+    const botContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const widgetOf = () => document.getElementById('chatbot-widget');
+        const sweep = () => {
+            Chatbot._closeLive();
+            document.querySelectorAll('#chatbot-widget').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.isConnected) n.remove();
+            });
+            document.querySelectorAll('.chatbot-decoy').forEach(n => n.remove());
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live open returns true, registers on Surface and announces itself.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Chatbot.show();
+                const node = widgetOf();
+                const said = logged.some(l => l.includes('CHATBOT: '));
+                if (ret === true && node && registered(node) && Chatbot._live() === node && said) {
+                    pass('a live open returns true, registers on Surface and announces itself');
+                } else {
+                    fail('a live open returns true, registers on Surface and announces itself',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said}`);
+                }
+                sweep();
+            } catch (e) { fail('a live open returns true, registers on Surface and announces itself', e.message); }
+
+            // 2. A denied mount says nothing at all — no node, no log, no timer.
+            try {
+                sweep();
+                goTerminal();
+                logged = [];
+                const ret = Chatbot.show();
+                const node = widgetOf();
+                const said = logged.some(l => l.includes('CHATBOT: '));
+                if (ret === false && !node && !said && Chatbot._timersPending() === 0 && Chatbot._live() === null) {
+                    pass('a denied mount returns false and says nothing at all');
+                } else {
+                    fail('a denied mount returns false and says nothing at all',
+                        `ret=${ret} node=${!!node} logged=${said} timers=${Chatbot._timersPending()}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a denied mount returns false and says nothing at all', e.message); }
+
+            // 3. The panes are scoped to the widget, not looked up on `document`.
+            //    A decoy earlier in document order used to win getElementById.
+            try {
+                goActive();
+                sweep();
+                const decoy = document.createElement('div');
+                decoy.className = 'chatbot-decoy';
+                decoy.innerHTML = '<div id="chatbot-messages"></div><div id="chatbot-options"></div>';
+                document.body.insertBefore(decoy, document.body.firstChild);
+                Chatbot.show();
+                const w = widgetOf();
+                const opt = w && w.querySelector('.chatbot-option');
+                if (opt) opt.click();
+                await sleep(60);
+                const inWidget = w ? w.querySelectorAll('.chatbot-msg-user').length : -1;
+                const inDecoy = decoy.querySelector('#chatbot-messages').children.length;
+                if (inWidget === 1 && inDecoy === 0) {
+                    pass('the message pane is scoped to the widget, not to the document');
+                } else {
+                    fail('the message pane is scoped to the widget, not to the document',
+                        `inWidget=${inWidget} inDecoy=${inDecoy}`);
+                }
+                sweep();
+            } catch (e) { fail('the message pane is scoped to the widget, not to the document', e.message); }
+
+            // 4. The reply beat is an owned timer: an eviction drains it.
+            try {
+                goActive();
+                sweep();
+                Chatbot.show();
+                const w = widgetOf();
+                const opt = w && w.querySelector('.chatbot-option');
+                if (opt) opt.click();
+                await sleep(60);
+                const armed = Chatbot._timersPending();
+                Surface.unmount(w);
+                const drained = Chatbot._timersPending();
+                if (armed >= 1 && drained === 0 && Chatbot._live() === null && !w.isConnected) {
+                    pass('an eviction drains the reply beat instead of writing into a detached node');
+                } else {
+                    fail('an eviction drains the reply beat instead of writing into a detached node',
+                        `armed=${armed} drained=${drained} live=${Chatbot._live() !== null} connected=${w.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('an eviction drains the reply beat instead of writing into a detached node', e.message); }
+
+            // 5. The goodbye cancels the reply in flight and the options never
+            //    come back after it — the old 500ms re-arm outlived the farewell.
+            try {
+                goActive();
+                sweep();
+                Chatbot.show();
+                const w = widgetOf();
+                const opt = w && w.querySelector('.chatbot-option');
+                if (opt) opt.click();
+                await sleep(60);
+                w.querySelector('#chatbot-close').click();
+                await sleep(2200);
+                const optionsBack = w.querySelector('#chatbot-options').style.display !== 'none';
+                const goodbyes = [...w.querySelectorAll('.chatbot-msg-text')]
+                    .filter(el => el.textContent.startsWith('Goodbye!')).length;
+                const gone = !widgetOf() && !w.isConnected && !registered(w);
+                if (!optionsBack && goodbyes === 1 && gone && Chatbot._timersPending() === 0) {
+                    pass('the goodbye cancels the reply in flight and never re-arms the options');
+                } else {
+                    fail('the goodbye cancels the reply in flight and never re-arms the options',
+                        `optionsBack=${optionsBack} goodbyes=${goodbyes} gone=${gone} timers=${Chatbot._timersPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('the goodbye cancels the reply in flight and never re-arms the options', e.message); }
+
+            // 6. The goodbye's own two timers are owned too: an eviction
+            //    mid-farewell leaves nothing pending against the dead node.
+            try {
+                goActive();
+                sweep();
+                Chatbot.show();
+                const w = widgetOf();
+                w.querySelector('#chatbot-close').click();
+                const armed = Chatbot._timersPending();
+                Surface.unmount(w);
+                if (armed >= 1 && Chatbot._timersPending() === 0 && Chatbot._live() === null) {
+                    pass('an eviction mid-goodbye leaves no timer pending against the dead node');
+                } else {
+                    fail('an eviction mid-goodbye leaves no timer pending against the dead node',
+                        `armed=${armed} pending=${Chatbot._timersPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('an eviction mid-goodbye leaves no timer pending against the dead node', e.message); }
+
+            // 7. Customer service does not follow the player into retention.
+            try {
+                goActive();
+                sweep();
+                Chatbot.show();
+                const w = widgetOf();
+                const up = !!w && registered(w);
+                goTerminal();
+                const gone = !widgetOf() && !w.isConnected;
+                if (up && gone && Chatbot._live() === null && Chatbot._timersPending() === 0) {
+                    pass('the Lifecycle suspend drops the widget on the way out of active');
+                } else {
+                    fail('the Lifecycle suspend drops the widget on the way out of active',
+                        `up=${up} gone=${gone} live=${Chatbot._live() !== null}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('the Lifecycle suspend drops the widget on the way out of active', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`BOT CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Chatbot contract tests: ${botContractResults.filter(r => r.ok).length} passed, ${botContractResults.filter(r => !r.ok).length} failed out of ${botContractResults.length}`);
+    for (const r of botContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+
+    // ── Phase 8.67: the fiscal desk is on the Surface contract ──
+    // `present()` returned nothing, so both entry points carried on regardless
+    // of a denied mount — and the devaluation events called `Game.setState`
+    // BEFORE the modal, so a suppressed mount in terminal took 15-40% of the
+    // balance in total silence. The 300ms fade, the 8s auto-dismiss and the 30s
+    // bubble burst were bare `setTimeout`s owned by nobody.
+    console.log('\n  Phase 8.67: tax + inflation surface contract...');
+    const fiscalContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const before = Game.getState();
+        const saved = {
+            eu: before.eu,
+            totalTaxesPaid: before.totalTaxesPaid,
+            phase7Choice: before.phase7Choice,
+            phase7Triggered: before.phase7Triggered,
+        };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = () => {
+            Taxes._closeLive();
+            document.querySelectorAll('.feature-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.isConnected) n.remove();
+            });
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live assessment returns true and registers on Surface.
+            try {
+                goActive();
+                sweep();
+                const ret = Taxes.showSeason();
+                const btn = document.getElementById('tax-pay');
+                const node = btn && btn.closest('.feature-modal');
+                if (ret === true && node && registered(node) && Taxes._live() === node) {
+                    pass('a live assessment returns true and registers on Surface');
+                } else {
+                    fail('a live assessment returns true and registers on Surface',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'}`);
+                }
+                sweep();
+            } catch (e) { fail('a live assessment returns true and registers on Surface', e.message); }
+
+            // 2. A denied assessment returns false and wires nothing.
+            try {
+                sweep();
+                goTerminal();
+                const ret = Taxes.showSeason();
+                const btn = document.getElementById('tax-pay');
+                if (ret === false && !btn && Taxes._live() === null && Taxes._timersPending() === 0) {
+                    pass('a denied assessment returns false and wires no bill at all');
+                } else {
+                    fail('a denied assessment returns false and wires no bill at all',
+                        `ret=${ret} btn=${!!btn} live=${Taxes._live() !== null} timers=${Taxes._timersPending()}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a denied assessment returns false and wires no bill at all', e.message); }
+
+            // 3. THE MONEY DOES NOT MOVE WHEN THE NOTICE IS DENIED. The old
+            //    order was setState-then-mount: a silent 15-40% haircut.
+            try {
+                sweep();
+                goTerminal();
+                Game.setState({ eu: 400000 });
+                logged = [];
+                const ret = Taxes.showInflation();
+                const euAfter = Game.getState().eu;
+                const spoke = logged.some(l => /MARKET CRASH:|HYPERINFLATION:|MARKET BUBBLE:/.test(l));
+                if (ret === false && euAfter === 400000 && !spoke && Taxes._live() === null) {
+                    pass('a denied devaluation moves no money and says nothing');
+                } else {
+                    fail('a denied devaluation moves no money and says nothing',
+                        `ret=${ret} eu=${euAfter} spoke=${spoke}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a denied devaluation moves no money and says nothing', e.message); }
+
+            // 4. The 300ms fade is owned: an eviction mid-fade drains it, and
+            //    three clicks stack one fade rather than three.
+            try {
+                goActive();
+                sweep();
+                Game.setState({ eu: 500000 });
+                Taxes.showSeason();
+                const btn = document.getElementById('tax-pay');
+                const node = btn.closest('.feature-modal');
+                btn.click(); btn.click(); btn.click();
+                const armed = Taxes._timersPending();
+                Surface.unmount(node);
+                const drained = Taxes._timersPending();
+                if (armed === 1 && drained === 0 && Taxes._live() === null && !node.isConnected) {
+                    pass('three clicks stack one fade and an eviction drains it');
+                } else {
+                    fail('three clicks stack one fade and an eviction drains it',
+                        `armed=${armed} drained=${drained} live=${Taxes._live() !== null}`);
+                }
+                sweep();
+            } catch (e) { fail('three clicks stack one fade and an eviction drains it', e.message); }
+
+            // 5. The devaluation notice's 8s auto-dismiss is owned too. The
+            //    BUBBLE variant is forced here rather than hoped for: its 30s
+            //    crash is deliberately NOT node-scoped, so an eviction must
+            //    drain the notice's own fade/auto and leave the pending burst
+            //    standing. Counting the two together is what made this
+            //    assertion red ~1 run in 3 (iter 57) — read them apart.
+            try {
+                goActive();
+                sweep();
+                Game.setState({ eu: 400000 });
+                const origRandom = Math.random;
+                Math.random = () => 0.9; // > 0.8 picks the bubble variant
+                const ret = Taxes.showInflation();
+                Math.random = origRandom;
+                const ack = document.getElementById('inflation-ack');
+                const node = ack && ack.closest('.feature-modal');
+                const armed = Taxes._nodeTimersPending();
+                const burstArmed = Taxes._burstPending();
+                if (node) Surface.unmount(node);
+                const drained = Taxes._nodeTimersPending();
+                const burstLeft = Taxes._burstPending();
+                if (ret === true && node && armed === 1 && drained === 0 &&
+                    burstArmed === 1 && burstLeft === 1 && Taxes._live() === null) {
+                    pass('an eviction drains the 8s auto-dismiss and leaves the pending burst');
+                } else {
+                    fail('an eviction drains the 8s auto-dismiss and leaves the pending burst',
+                        `ret=${ret} node=${!!node} armed=${armed} drained=${drained} ` +
+                        `burstArmed=${burstArmed} burstLeft=${burstLeft}`);
+                }
+                sweep();
+            } catch (e) { fail('an eviction drains the 8s auto-dismiss and leaves the pending burst', e.message); }
+
+            // 6. ACKNOWLEDGE deregisters instead of orphaning the registration.
+            try {
+                goActive();
+                sweep();
+                Game.setState({ eu: 400000 });
+                const origRandom6 = Math.random;
+                Math.random = () => 0.9; // force the bubble again: same reason as 5
+                Taxes.showInflation();
+                Math.random = origRandom6;
+                const ack = document.getElementById('inflation-ack');
+                const node = ack.closest('.feature-modal');
+                const was = registered(node);
+                ack.click();
+                await sleep(420);
+                if (was && !registered(node) && !node.isConnected && Taxes._nodeTimersPending() === 0) {
+                    pass('ACKNOWLEDGE deregisters the notice through Surface, leaving no orphan');
+                } else {
+                    fail('ACKNOWLEDGE deregisters the notice through Surface, leaving no orphan',
+                        `was=${was} still=${registered(node)} inDom=${node.isConnected} nodeTimers=${Taxes._nodeTimersPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('ACKNOWLEDGE deregisters the notice through Surface, leaving no orphan', e.message); }
+
+            // 7. The pending 30s crash does not follow the player into
+            //    retention, and a second bubble never arms a second crash.
+            try {
+                goActive();
+                sweep();
+                Game.setState({ eu: 400000 });
+                const origRandom = Math.random;
+                Math.random = () => 0.9; // > 0.8 picks the bubble variant
+                Taxes.showInflation();
+                const first = Taxes._timersPending(); // the notice + the burst
+                Taxes.showInflation();
+                const second = Taxes._timersPending();
+                Math.random = origRandom;
+                goTerminal();
+                const after = Taxes._timersPending();
+                if (first >= 2 && second === first && after === 0 && Taxes._live() === null) {
+                    pass('a second bubble replaces the pending crash and the suspend cancels it');
+                } else {
+                    fail('a second bubble replaces the pending crash and the suspend cancels it',
+                        `first=${first} second=${second} afterSuspend=${after}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a second bubble replaces the pending crash and the suspend cancels it', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`FISCAL CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Fiscal contract tests: ${fiscalContractResults.filter(r => r.ok).length} passed, ${fiscalContractResults.filter(r => !r.ok).length} failed out of ${fiscalContractResults.length}`);
+    for (const r of fiscalContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.68: the trading desk is on the Surface contract ──
+    // `show()` ignored what `Surface.mount` returned, so a denied mount in
+    // terminal still wired `#stock-back`, fired a real CoinGecko request, armed
+    // the 30s poller and logged `STOCK MARKET OPENED` onto the tombstone. Back
+    // faded and then called a bare `overlay.remove()`, orphaning the Surface
+    // registration, and the fade was owned by nobody.
+    console.log('\n  Phase 8.68: stock market surface contract...');
+    const deskContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const before = Game.getState();
+        const saved = { phase7Choice: before.phase7Choice, phase7Triggered: before.phase7Triggered };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = () => StockMarket._closeLive();
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live open returns true and registers on Surface.
+            try {
+                goActive();
+                sweep();
+                const ret = StockMarket.show();
+                const node = document.getElementById('stock-market-page');
+                if (ret === true && node && registered(node) && StockMarket._live() === node) {
+                    pass('a live desk returns true and registers on Surface');
+                } else {
+                    fail('a live desk returns true and registers on Surface',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'}`);
+                }
+                sweep();
+            } catch (e) { fail('a live desk returns true and registers on Surface', e.message); }
+
+            // 2. A denied mount opens nothing, wires nothing, arms nothing and
+            //    says nothing — no node, no poller, no `STOCK MARKET OPENED`.
+            try {
+                sweep();
+                goTerminal();
+                logged = [];
+                const ret = StockMarket.show();
+                const node = document.getElementById('stock-market-page');
+                const spoke = logged.some(l => /STOCK MARKET OPENED/.test(l));
+                if (ret === false && !node && !spoke && StockMarket._timersPending() === 0) {
+                    pass('a denied desk returns false and opens no market at all');
+                } else {
+                    fail('a denied desk returns false and opens no market at all',
+                        `ret=${ret} node=${!!node} spoke=${spoke} timers=${StockMarket._timersPending()}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a denied desk returns false and opens no market at all', e.message); }
+
+            // 3. The denial does not latch the flag: the desk still opens once
+            //    the game is active again.
+            try {
+                goActive();
+                sweep();
+                const ret = StockMarket.show();
+                const node = document.getElementById('stock-market-page');
+                if (ret === true && node) pass('a denial does not latch the desk shut for the session');
+                else fail('a denial does not latch the desk shut for the session', `ret=${ret} node=${!!node}`);
+                sweep();
+            } catch (e) { fail('a denial does not latch the desk shut for the session', e.message); }
+
+            // 4. The 30s price poller is armed live and dies with the window.
+            try {
+                goActive();
+                sweep();
+                StockMarket.show();
+                const node = document.getElementById('stock-market-page');
+                const armed = StockMarket._timersPending();
+                Surface.unmount(node);
+                const drained = StockMarket._timersPending();
+                if (armed >= 1 && drained === 0 && StockMarket._live() === null) {
+                    pass('an eviction drains the 30s price poller');
+                } else {
+                    fail('an eviction drains the 30s price poller',
+                        `armed=${armed} drained=${drained} live=${StockMarket._live() !== null}`);
+                }
+                sweep();
+            } catch (e) { fail('an eviction drains the 30s price poller', e.message); }
+
+            // 5. Three Back clicks stack ONE fade, and an eviction mid-fade
+            //    drains it instead of leaving it to fire against a dead node.
+            try {
+                goActive();
+                sweep();
+                StockMarket.show();
+                const node = document.getElementById('stock-market-page');
+                const back = node.querySelector('#stock-back');
+                back.click(); back.click(); back.click();
+                const armed = StockMarket._timersPending();
+                Surface.unmount(node);
+                const drained = StockMarket._timersPending();
+                if (armed === 1 && drained === 0 && !node.isConnected) {
+                    pass('three Back clicks stack one fade and an eviction drains it');
+                } else {
+                    fail('three Back clicks stack one fade and an eviction drains it',
+                        `armed=${armed} drained=${drained} inDom=${node.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('three Back clicks stack one fade and an eviction drains it', e.message); }
+
+            // 6. Back deregisters through Surface instead of orphaning the
+            //    registration with a bare .remove().
+            try {
+                goActive();
+                sweep();
+                StockMarket.show();
+                const node = document.getElementById('stock-market-page');
+                const was = registered(node);
+                node.querySelector('#stock-back').click();
+                await sleep(400);
+                if (was && !registered(node) && !node.isConnected && StockMarket._timersPending() === 0) {
+                    pass('Back deregisters the desk through Surface, leaving no orphan');
+                } else {
+                    fail('Back deregisters the desk through Surface, leaving no orphan',
+                        `was=${was} still=${registered(node)} inDom=${node.isConnected} timers=${StockMarket._timersPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('Back deregisters the desk through Surface, leaving no orphan', e.message); }
+
+            // 7. The module's public surface is still exactly one key — the
+            //    three hooks above are non-enumerable.
+            try {
+                const keys = Object.keys(StockMarket);
+                if (keys.length === 1 && keys[0] === 'show' && typeof StockMarket._live === 'function') {
+                    pass('the test hooks stay off Object.keys(StockMarket)');
+                } else {
+                    fail('the test hooks stay off Object.keys(StockMarket)', `keys=${keys.join(',')}`);
+                }
+            } catch (e) { fail('the test hooks stay off Object.keys(StockMarket)', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`DESK CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Desk contract tests: ${deskContractResults.filter(r => r.ok).length} passed, ${deskContractResults.filter(r => !r.ok).length} failed out of ${deskContractResults.length}`);
+    for (const r of deskContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.69: the brainrot popup is on the Surface contract ──
+    // `showBrainrot()` was the `if (typeof Surface !== 'undefined')
+    // Surface.mount(...) else appendChild` shape that carried on regardless, so
+    // a denied mount in terminal still wired `#brainrot-close`, armed a 15s
+    // auto-dismiss and logged `BRAINROT:` onto the tombstone. Both exits were a
+    // bare `popup.remove()` inside a 300ms setTimeout owned by nobody, and
+    // `ambient` popups coexist, so the records must be PER-NODE.
+    console.log('\n  Phase 8.69: brainrot surface contract...');
+    const brainrotContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const nodes = () => Array.from(document.querySelectorAll('.brainrot-popup'));
+        const before = Game.getState();
+        const saved = { phase7Choice: before.phase7Choice, phase7Triggered: before.phase7Triggered };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = () => Transmissions._closeLive();
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live open returns true, registers on Surface and speaks.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Transmissions.showBrainrot();
+                const node = nodes()[0];
+                const spoke = logged.some(l => /BRAINROT:/.test(l));
+                if (ret === true && node && registered(node) && spoke && Transmissions._brainrotLive() === 1) {
+                    pass('a live brainrot popup returns true, registers and logs');
+                } else {
+                    fail('a live brainrot popup returns true, registers and logs',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} spoke=${spoke} live=${Transmissions._brainrotLive()}`);
+                }
+                sweep();
+            } catch (e) { fail('a live brainrot popup returns true, registers and logs', e.message); }
+
+            // 2. A denied mount raises nothing, arms nothing and says nothing.
+            try {
+                sweep();
+                goTerminal();
+                logged = [];
+                const ret = Transmissions.showBrainrot();
+                const spoke = logged.some(l => /BRAINROT:/.test(l));
+                if (ret === false && nodes().length === 0 && !spoke &&
+                    Transmissions._brainrotLive() === 0 && Transmissions._brainrotPending() === 0) {
+                    pass('a denied brainrot popup returns false and says nothing at all');
+                } else {
+                    fail('a denied brainrot popup returns false and says nothing at all',
+                        `ret=${ret} nodes=${nodes().length} spoke=${spoke} live=${Transmissions._brainrotLive()} timers=${Transmissions._brainrotPending()}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a denied brainrot popup returns false and says nothing at all', e.message); }
+
+            // 3. Two ambient popups coexist and each owns its OWN timers: the
+            //    close button is scoped to its node, and dismissing the first
+            //    leaves the second alive with its auto-dismiss still armed.
+            try {
+                goActive();
+                sweep();
+                Transmissions.showBrainrot();
+                Transmissions.showBrainrot();
+                const two = nodes();
+                const armed = Transmissions._brainrotPending();
+                two[0].querySelector('#brainrot-close').click();
+                await sleep(400);
+                const left = nodes();
+                if (two.length === 2 && armed === 2 && left.length === 1 && left[0] === two[1] &&
+                    Transmissions._brainrotLive() === 1 && Transmissions._brainrotPending() === 1) {
+                    pass('two brainrot popups coexist with per-node timer records');
+                } else {
+                    fail('two brainrot popups coexist with per-node timer records',
+                        `two=${two.length} armed=${armed} left=${left.length} live=${Transmissions._brainrotLive()} timers=${Transmissions._brainrotPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('two brainrot popups coexist with per-node timer records', e.message); }
+
+            // 4. The 15s auto-dismiss is armed live and an eviction drains it
+            //    instead of leaving it to fire against a detached node.
+            try {
+                goActive();
+                sweep();
+                Transmissions.showBrainrot();
+                const node = nodes()[0];
+                const armed = Transmissions._brainrotPending();
+                Surface.unmount(node);
+                if (armed === 1 && Transmissions._brainrotPending() === 0 &&
+                    Transmissions._brainrotLive() === 0 && !node.isConnected) {
+                    pass('an eviction drains the 15s auto-dismiss');
+                } else {
+                    fail('an eviction drains the 15s auto-dismiss',
+                        `armed=${armed} drained=${Transmissions._brainrotPending()} live=${Transmissions._brainrotLive()} inDom=${node.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('an eviction drains the 15s auto-dismiss', e.message); }
+
+            // 5. Three close clicks stack ONE fade, and an eviction mid-fade
+            //    drains it.
+            try {
+                goActive();
+                sweep();
+                Transmissions.showBrainrot();
+                const node = nodes()[0];
+                const close = node.querySelector('#brainrot-close');
+                close.click(); close.click(); close.click();
+                const armed = Transmissions._brainrotPending();
+                Surface.unmount(node);
+                if (armed === 1 && Transmissions._brainrotPending() === 0 && !node.isConnected) {
+                    pass('three close clicks stack one fade and an eviction drains it');
+                } else {
+                    fail('three close clicks stack one fade and an eviction drains it',
+                        `armed=${armed} drained=${Transmissions._brainrotPending()} inDom=${node.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('three close clicks stack one fade and an eviction drains it', e.message); }
+
+            // 6. Close deregisters through Surface instead of orphaning the
+            //    registration with a bare .remove().
+            try {
+                goActive();
+                sweep();
+                Transmissions.showBrainrot();
+                const node = nodes()[0];
+                const was = registered(node);
+                node.querySelector('#brainrot-close').click();
+                await sleep(400);
+                if (was && !registered(node) && !node.isConnected &&
+                    Transmissions._brainrotLive() === 0 && Transmissions._brainrotPending() === 0) {
+                    pass('closing deregisters the popup through Surface, leaving no orphan');
+                } else {
+                    fail('closing deregisters the popup through Surface, leaving no orphan',
+                        `was=${was} still=${registered(node)} inDom=${node.isConnected} live=${Transmissions._brainrotLive()}`);
+                }
+                sweep();
+            } catch (e) { fail('closing deregisters the popup through Surface, leaving no orphan', e.message); }
+
+            // 7. The `transmissions` Lifecycle subsystem takes live popups away
+            //    on the way into retention — no live close button on a tombstone.
+            try {
+                goActive();
+                sweep();
+                Transmissions.showBrainrot();
+                Transmissions.showBrainrot();
+                const two = nodes();
+                goTerminal();
+                const gone = nodes().length === 0 && two.every(n => !n.isConnected && !registered(n));
+                if (two.length === 2 && gone && Transmissions._brainrotLive() === 0 &&
+                    Transmissions._brainrotPending() === 0) {
+                    pass('retention stands the brainrot popups down through Lifecycle');
+                } else {
+                    fail('retention stands the brainrot popups down through Lifecycle',
+                        `two=${two.length} gone=${gone} live=${Transmissions._brainrotLive()} timers=${Transmissions._brainrotPending()}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('retention stands the brainrot popups down through Lifecycle', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`INTERCEPT CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Intercept contract tests: ${brainrotContractResults.filter(r => r.ok).length} passed, ${brainrotContractResults.filter(r => !r.ok).length} failed out of ${brainrotContractResults.length}`);
+    for (const r of brainrotContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.70: the democracy promo is on the Surface contract ──
+    // The last carry-on mount in js/features.js: an anonymous `fn` in the
+    // feature-pool table that did `if (typeof Surface !== 'undefined')
+    // Surface.mount(...) else appendChild` and carried on regardless, so a
+    // denied mount in terminal still wired both buttons, logged
+    // `DEMOCRACY PROMO:` onto the tombstone and — on GO — opened the whole
+    // Democracy Feed page off a node that never surfaced. Both exits were a
+    // bare `modal.remove()` inside a 300ms setTimeout owned by nobody.
+    console.log('\n  Phase 8.70: democracy promo surface contract...');
+    const promoContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const live = () => document.getElementById('democracy-promo-modal');
+        const before = Game.getState();
+        const saved = { phase7Choice: before.phase7Choice, phase7Triggered: before.phase7Triggered };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = () => Features._closePromo();
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live open returns true, registers on Surface and speaks.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Features._showDemocracyPromo();
+                const node = live();
+                const spoke = logged.some(l => l.includes('DEMOCRACY PROMO:'));
+                if (ret === true && node && registered(node) && spoke) {
+                    pass('a live democracy promo mounts through Surface and logs');
+                } else {
+                    fail('a live democracy promo mounts through Surface and logs',
+                        `ret=${ret} node=${!!node} reg=${node ? registered(node) : 'n/a'} spoke=${spoke}`);
+                }
+            } catch (e) { fail('a live democracy promo mounts through Surface and logs', e.message); }
+
+            // 2. Only one invitation at a time — the popup layer is exclusive.
+            try {
+                const first = live();
+                const ret = Features._showDemocracyPromo();
+                const count = document.querySelectorAll('#democracy-promo-modal').length;
+                if (ret === false && count === 1 && live() === first) {
+                    pass('a second promo is refused while one is up');
+                } else {
+                    fail('a second promo is refused while one is up', `ret=${ret} count=${count}`);
+                }
+                sweep();
+            } catch (e) { fail('a second promo is refused while one is up', e.message); }
+
+            // 3. MAYBE LATER leaves through Surface, not a bare remove().
+            try {
+                goActive();
+                sweep();
+                Features._showDemocracyPromo();
+                const node = live();
+                node.querySelector('#democracy-promo-close').click();
+                const armed = Features._promoPending() === 1;
+                await sleep(450);
+                if (node && armed && !node.isConnected && !registered(node) && Features._promoPending() === 0) {
+                    pass('MAYBE LATER fades and deregisters through Surface');
+                } else {
+                    fail('MAYBE LATER fades and deregisters through Surface',
+                        `armed=${armed} conn=${node ? node.isConnected : 'n/a'} reg=${node ? registered(node) : 'n/a'} timers=${Features._promoPending()}`);
+                }
+            } catch (e) { fail('MAYBE LATER fades and deregisters through Surface', e.message); }
+
+            // 4. Three close clicks stack ONE fade, not three.
+            try {
+                goActive();
+                sweep();
+                Features._showDemocracyPromo();
+                const node = live();
+                const btn = node.querySelector('#democracy-promo-close');
+                btn.click(); btn.click(); btn.click();
+                const armed = Features._promoPending();
+                await sleep(450);
+                if (armed === 1 && !node.isConnected && Features._promoPending() === 0) {
+                    pass('three refusals stack one fade');
+                } else {
+                    fail('three refusals stack one fade', `armed=${armed} conn=${node.isConnected}`);
+                }
+            } catch (e) { fail('three refusals stack one fade', e.message); }
+
+            // 5. Surface's onClose cancels the pending fade when something
+            //    else evicts the promo off the exclusive popup layer.
+            try {
+                goActive();
+                sweep();
+                Features._showDemocracyPromo();
+                const node = live();
+                node.querySelector('#democracy-promo-close').click();
+                const armed = Features._promoPending() === 1;
+                Surface.unmount(node);
+                if (armed && Features._promoPending() === 0 && !node.isConnected) {
+                    pass('an eviction cancels the pending fade through onClose');
+                } else {
+                    fail('an eviction cancels the pending fade through onClose',
+                        `armed=${armed} timers=${Features._promoPending()}`);
+                }
+                await sleep(400);
+            } catch (e) { fail('an eviction cancels the pending fade through onClose', e.message); }
+
+            // 6. A denied mount in terminal says nothing at all.
+            try {
+                sweep();
+                goTerminal();
+                logged = [];
+                const ret = Features._showDemocracyPromo();
+                const node = live();
+                const spoke = logged.some(l => l.includes('DEMOCRACY PROMO:'));
+                if (ret === false && !node && !spoke) {
+                    pass('a denied promo mounts nothing and logs nothing');
+                } else {
+                    fail('a denied promo mounts nothing and logs nothing',
+                        `ret=${ret} node=${!!node} spoke=${spoke}`);
+                }
+            } catch (e) { fail('a denied promo mounts nothing and logs nothing', e.message); }
+
+            // 7. A denial does not latch the promo shut for the session.
+            try {
+                goActive();
+                sweep();
+                const ret = Features._showDemocracyPromo();
+                const node = live();
+                if (ret === true && node && registered(node)) {
+                    pass('a denial does not latch the promo shut');
+                } else {
+                    fail('a denial does not latch the promo shut', `ret=${ret} node=${!!node}`);
+                }
+                sweep();
+            } catch (e) { fail('a denial does not latch the promo shut', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`BROADCAST CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Broadcast contract tests: ${promoContractResults.filter(r => r.ok).length} passed, ${promoContractResults.filter(r => !r.ok).length} failed out of ${promoContractResults.length}`);
+    for (const r of promoContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.71: the Open Source Guilt banner is on the Surface contract ──
+    // It was off Surface ENTIRELY — appended straight to document.body — so the
+    // terminal suppressor never saw an INTERACTIVE banner whose dismiss button
+    // logs, and the 60-120s tick kept raising new ones onto the tombstone (the
+    // `openSourceGuilt` flag is in the save and nothing clears it). Its 10ms
+    // reveal, 400ms fade and 15s auto-dismiss were owned by nobody. `ambient`
+    // windows COEXIST, so the records must be PER-NODE, not module-level.
+    console.log('\n  Phase 8.71: open source guilt surface contract...');
+    const guiltContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const banners = () => [...document.querySelectorAll('.guilt-banner')];
+        const before = Game.getState();
+        const saved = {
+            phase7Choice: before.phase7Choice,
+            phase7Triggered: before.phase7Triggered,
+            openSourceGuilt: before.openSourceGuilt,
+        };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = () => { Mechanics._releaseGuilt(); banners().forEach(n => n.remove()); Surface._prune(); };
+        const setMode = (choice, triggered) => {
+            Game.setState({ phase7Choice: choice, phase7Triggered: triggered });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goActive = () => setMode(null, false);
+        const goRetention = () => setMode(null, true);
+        const goTerminal = () => setMode('walk_away', true);
+
+        try {
+            // 1. A live banner mounts through Surface and arms its own records.
+            try {
+                goActive(); sweep(); logged = [];
+                const ret = Mechanics._raiseGuilt();
+                const node = banners()[0];
+                const armed = Mechanics._guiltPending();
+                if (ret === true && node && registered(node) && Mechanics._guiltLive() === 1 && armed === 2) {
+                    pass('a live guilt banner mounts through Surface and owns its reveal and auto-dismiss');
+                } else {
+                    fail('a live guilt banner mounts through Surface and owns its reveal and auto-dismiss',
+                        `ret=${ret} node=${!!node} reg=${node ? registered(node) : 'n/a'} live=${Mechanics._guiltLive()} armed=${armed}`);
+                }
+                sweep();
+            } catch (e) { fail('a live guilt banner mounts through Surface and owns its reveal and auto-dismiss', e.message); }
+
+            // 2. Dismiss logs exactly once, fades, and deregisters through Surface.
+            try {
+                goActive(); sweep(); logged = [];
+                Mechanics._raiseGuilt();
+                const node = banners()[0];
+                const btn = node.querySelector('.guilt-dismiss');
+                btn.click(); btn.click(); btn.click();     // one dismissal per banner
+                const lines = logged.filter(l => l.includes('GUILT: Dismissed.')).length;
+                await sleep(600);
+                const gone = !node.isConnected && !registered(node);
+                if (lines === 1 && gone && Mechanics._guiltLive() === 0 && Mechanics._guiltPending() === 0) {
+                    pass('three dismiss clicks stack one fade, log once, and deregister through Surface');
+                } else {
+                    fail('three dismiss clicks stack one fade, log once, and deregister through Surface',
+                        `lines=${lines} gone=${gone} live=${Mechanics._guiltLive()} pending=${Mechanics._guiltPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('three dismiss clicks stack one fade, log once, and deregister through Surface', e.message); }
+
+            // 3. Terminal: no node, no listener, no log, no timer.
+            try {
+                goActive(); sweep();
+                goTerminal(); logged = [];
+                const ret = Mechanics._raiseGuilt();
+                const node = banners()[0];
+                const spoke = logged.some(l => l.includes('GUILT:'));
+                if (ret === false && !node && !spoke && Mechanics._guiltLive() === 0 && Mechanics._guiltPending() === 0) {
+                    pass('terminal: the guilt banner raises no node, arms no timer and says nothing');
+                } else {
+                    fail('terminal: the guilt banner raises no node, arms no timer and says nothing',
+                        `ret=${ret} node=${!!node} spoke=${spoke} live=${Mechanics._guiltLive()} pending=${Mechanics._guiltPending()}`);
+                }
+                goActive(); sweep();
+            } catch (e) { fail('terminal: the guilt banner raises no node, arms no timer and says nothing', e.message); }
+
+            // 4. A denial does not latch the guilt shut.
+            try {
+                goActive(); sweep();
+                const ret = Mechanics._raiseGuilt();
+                const node = banners()[0];
+                if (ret === true && node && registered(node)) {
+                    pass('a denial does not latch the guilt shut');
+                } else {
+                    fail('a denial does not latch the guilt shut', `ret=${ret} node=${!!node}`);
+                }
+                sweep();
+            } catch (e) { fail('a denial does not latch the guilt shut', e.message); }
+
+            // 5. Ambient coexists: two banners, two INDEPENDENT records.
+            try {
+                goActive(); sweep();
+                Mechanics._raiseGuilt();
+                Mechanics._raiseGuilt();
+                const two = banners().length === 2 && Mechanics._guiltLive() === 2;
+                const armed = Mechanics._guiltPending();
+                const first = banners()[0];
+                first.querySelector('.guilt-dismiss').click();
+                await sleep(600);
+                const survivor = banners().length === 1 && Mechanics._guiltLive() === 1;
+                const stillArmed = Mechanics._guiltPending();
+                if (two && armed === 4 && survivor && stillArmed >= 1) {
+                    pass('two ambient banners coexist and each owns a separate timer record');
+                } else {
+                    fail('two ambient banners coexist and each owns a separate timer record',
+                        `two=${two} armed=${armed} survivor=${survivor} stillArmed=${stillArmed}`);
+                }
+                sweep();
+            } catch (e) { fail('two ambient banners coexist and each owns a separate timer record', e.message); }
+
+            // 6. A teardown BEHIND Surface's back still drains that node's timers.
+            try {
+                goActive(); sweep();
+                Mechanics._raiseGuilt();
+                const node = banners()[0];
+                const armed = Mechanics._guiltPending();
+                node.remove();                 // bare removal — prune must reap it
+                Surface._prune();
+                if (armed === 2 && Mechanics._guiltLive() === 0 && Mechanics._guiltPending() === 0) {
+                    pass('a prune fires onClose and drains the reaped banner timers');
+                } else {
+                    fail('a prune fires onClose and drains the reaped banner timers',
+                        `armed=${armed} live=${Mechanics._guiltLive()} pending=${Mechanics._guiltPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('a prune fires onClose and drains the reaped banner timers', e.message); }
+
+            // 7. The guilt stands down on the way into retention (Lifecycle).
+            //    Retention is NOT terminal, so Surface would still allow the
+            //    mount — only the subsystem takes the banners away.
+            try {
+                goActive(); sweep();
+                Mechanics._raiseGuilt();
+                Mechanics._raiseGuilt();
+                const up = Mechanics._guiltLive() === 2;
+                goRetention();
+                const cleared = Mechanics._guiltLive() === 0
+                    && Mechanics._guiltPending() === 0
+                    && banners().length === 0;
+                goActive();
+                if (up && cleared) {
+                    pass('the retention transition takes every live guilt banner away');
+                } else {
+                    fail('the retention transition takes every live guilt banner away',
+                        `up=${up} live=${Mechanics._guiltLive()} pending=${Mechanics._guiltPending()} nodes=${banners().length}`);
+                }
+                sweep();
+            } catch (e) { fail('the retention transition takes every live guilt banner away', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`SOLICITATION CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Solicitation contract tests: ${guiltContractResults.filter(r => r.ok).length} passed, ${guiltContractResults.filter(r => !r.ok).length} failed out of ${guiltContractResults.length}`);
+    for (const r of guiltContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.72: the mortality appraisal is on the Surface contract ──
+    // `showMortalityCalculator()` was the carry-on-regardless mount, and the
+    // `MORTALITY CALCULATOR:` log was its FIRST statement — above the mount —
+    // so a terminal Phase 7 suppression announced the appraisal onto the
+    // tombstone, wired three listeners and armed a 100ms focus timer against a
+    // node nobody could see, and LIQUIDATE could pay 100 EU off it. The
+    // `popup` layer is EXCLUSIVE, so the focus + fade records are module-level.
+    console.log('\n  Phase 8.72: mortality surface contract...');
+    const appraisalContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const nodes = () => [...document.querySelectorAll('#mortality-modal')];
+        const before = Game.getState();
+        const saved = {
+            phase7Choice: before.phase7Choice,
+            phase7Triggered: before.phase7Triggered,
+            mortalityAge: before.mortalityAge,
+            mortalityAgeDate: before.mortalityAgeDate,
+        };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        // The block runs against an EMPTY popup layer. The firing now refuses to
+        // take the screen off a centred modal the player opened, so a leftover
+        // `popup` window from an earlier block would read here as a (correct)
+        // refusal — which is the whole intermittent this suite was carrying.
+        const sweep = async () => {
+            nodes().forEach(n => { Surface.unmount(n); n.remove(); });
+            [...Surface._registry].forEach(([n, m]) => { if (m.layer === 'popup') Surface.unmount(n); });
+            Surface._prune(); await sleep(20);
+        };
+        const setMode = (choice, triggered) => {
+            Game.setState({ phase7Choice: choice, phase7Triggered: triggered });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goActive = () => setMode(null, false);
+        const goTerminal = () => setMode('walk_away', true);
+
+        try {
+            // 1. A live appraisal mounts through Surface and owns its focus timer.
+            try {
+                goActive(); await sweep(); logged = [];
+                const ret = Mortality.show();
+                const node = nodes()[0];
+                const armed = Mortality._timersPending();
+                await sleep(180);
+                const drained = Mortality._timersPending();
+                const lines = logged.filter(l => l.includes('MORTALITY CALCULATOR:')).length;
+                if (ret === true && node && registered(node) && armed === 1 && drained === 0 && lines === 1) {
+                    pass('a live appraisal mounts through Surface, logs once and owns its focus timer');
+                } else {
+                    fail('a live appraisal mounts through Surface, logs once and owns its focus timer',
+                        `ret=${ret} node=${!!node} reg=${node ? registered(node) : 'n/a'} armed=${armed} drained=${drained} lines=${lines}`);
+                }
+                await sweep();
+            } catch (e) { fail('a live appraisal mounts through Surface, logs once and owns its focus timer', e.message); }
+
+            // 2. Terminal: no node, no listener, no timer, no log, no state write.
+            try {
+                goActive(); await sweep();
+                Game.setState({ mortalityAge: 41 });
+                goTerminal(); logged = [];
+                const ret = Mortality.show();
+                const node = nodes()[0];
+                const spoke = logged.some(l => l.includes('MORTALITY CALCULATOR:'));
+                const timers = Mortality._timersPending();
+                const ageHeld = Game.getState().mortalityAge === 41;
+                if (ret === false && !node && !spoke && timers === 0 && ageHeld) {
+                    pass('terminal: the appraisal raises no node, arms no timer, says nothing and writes nothing');
+                } else {
+                    fail('terminal: the appraisal raises no node, arms no timer, says nothing and writes nothing',
+                        `ret=${ret} node=${!!node} spoke=${spoke} timers=${timers} ageHeld=${ageHeld}`);
+                }
+                goActive(); await sweep();
+            } catch (e) { fail('terminal: the appraisal raises no node, arms no timer, says nothing and writes nothing', e.message); }
+
+            // 3. A denial does not latch the calculator shut for the session.
+            try {
+                goActive(); await sweep();
+                const ret = Mortality.show();
+                const node = nodes()[0];
+                if (ret === true && node && registered(node)) {
+                    pass('a denial does not latch the appraisal shut');
+                } else {
+                    fail('a denial does not latch the appraisal shut', `ret=${ret} node=${!!node}`);
+                }
+                await sweep();
+            } catch (e) { fail('a denial does not latch the appraisal shut', e.message); }
+
+            // 4. Three CLOSE clicks stack ONE fade and deregister through Surface.
+            try {
+                goActive(); await sweep();
+                Mortality.show();
+                const node = nodes()[0];
+                node.querySelector('#mortality-age').value = '40';
+                node.querySelector('#mortality-submit').click();
+                await sleep(180);                  // let the focus timer fire first
+                const btn = node.querySelector('#mortality-close');
+                btn.click(); btn.click(); btn.click();
+                const fading = Mortality._timersPending();
+                await sleep(420);
+                const gone = !node.isConnected && !registered(node);
+                if (fading === 1 && gone && Mortality._timersPending() === 0) {
+                    pass('three CLOSE clicks stack one fade and deregister through Surface');
+                } else {
+                    fail('three CLOSE clicks stack one fade and deregister through Surface',
+                        `fading=${fading} gone=${gone} pending=${Mortality._timersPending()}`);
+                }
+                await sweep();
+            } catch (e) { fail('three CLOSE clicks stack one fade and deregister through Surface', e.message); }
+
+            // 5. Evicted off the exclusive popup layer: onClose drains the timers.
+            try {
+                goActive(); await sweep();
+                Mortality.show();
+                const node = nodes()[0];
+                const armed = Mortality._timersPending();
+                const intruder = document.createElement('div');
+                Surface.mount(intruder, { layer: 'popup' });     // exclusive — evicts the appraisal
+                const drained = Mortality._timersPending();
+                const gone = !node.isConnected && !registered(node);
+                Surface.unmount(intruder);
+                if (armed === 1 && drained === 0 && gone) {
+                    pass('an eviction off the exclusive popup layer drains the appraisal focus timer');
+                } else {
+                    fail('an eviction off the exclusive popup layer drains the appraisal focus timer',
+                        `armed=${armed} drained=${drained} gone=${gone}`);
+                }
+                await sweep();
+            } catch (e) { fail('an eviction off the exclusive popup layer drains the appraisal focus timer', e.message); }
+
+            // 6. A teardown BEHIND Surface's back still drains the timers.
+            try {
+                goActive(); await sweep();
+                Mortality.show();
+                const node = nodes()[0];
+                const armed = Mortality._timersPending();
+                node.remove();                 // bare removal — prune must reap it
+                Surface._prune();
+                if (armed === 1 && Mortality._timersPending() === 0 && !Mortality._closeLive()) {
+                    pass('a prune fires onClose and drains the reaped appraisal timers');
+                } else {
+                    fail('a prune fires onClose and drains the reaped appraisal timers',
+                        `armed=${armed} pending=${Mortality._timersPending()} live=${Mortality._closeLive()}`);
+                }
+                await sweep();
+            } catch (e) { fail('a prune fires onClose and drains the reaped appraisal timers', e.message); }
+
+            // 7. Reopening replaces: never two appraisals, and the survivor is
+            //    the live one. "Is one already up?" reads the DOM.
+            try {
+                goActive(); await sweep();
+                Mortality.show();
+                const first = nodes()[0];
+                Mortality.show();
+                const all = nodes();
+                const survivor = all[0];
+                if (all.length === 1 && survivor !== first && registered(survivor) && !first.isConnected) {
+                    pass('a second appraisal replaces the first — never two, and the survivor is registered');
+                } else {
+                    fail('a second appraisal replaces the first — never two, and the survivor is registered',
+                        `count=${all.length} replaced=${all[0] !== first} reg=${survivor ? registered(survivor) : 'n/a'} oldGone=${!first.isConnected}`);
+                }
+                await sweep();
+            } catch (e) { fail('a second appraisal replaces the first — never two, and the survivor is registered', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            await sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`APPRAISAL CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Appraisal contract tests: ${appraisalContractResults.filter(r => r.ok).length} passed, ${appraisalContractResults.filter(r => !r.ok).length} failed out of ${appraisalContractResults.length}`);
+    for (const r of appraisalContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.73: the one correlation is on the Surface contract ──
+    // `render()` was the carry-on-regardless mount and `show()` ignored what it
+    // returned, so a denied mount in terminal Phase 7 still bumped `synchSeen`,
+    // logged `SYNCHRONICITY:` and called `stopPoller()` — permanently burning
+    // the once-per-save firing, with the flag on disk. The eligibility gate
+    // excludes Phase 7 at POLL time, but the USGS fetch is async and the mode
+    // can change inside it. The `popup` layer is EXCLUSIVE, so the fade is one
+    // module-level record.
+    console.log('\n  Phase 8.73: synchronicity surface contract...');
+    const correlationContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const nodes = () => [...document.querySelectorAll('#synchronicity-modal')];
+        const before = Game.getState();
+        const saved = {
+            phase7Choice: before.phase7Choice,
+            phase7Triggered: before.phase7Triggered,
+            synchSeen: before.synchSeen,
+        };
+        const origLog = UI.logAction;
+        const origFetch = window.fetch;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        // A deterministic quake. The live USGS feed is a network call and may
+        // legitimately be empty — the module's whole rule is that silence means
+        // silence, so the contract has to be tested against a stubbed answer.
+        window.fetch = function (url) {
+            if (String(url).includes('significant_day.geojson')) {
+                return Promise.resolve({
+                    ok: true,
+                    json: () => Promise.resolve({
+                        features: [{ properties: { mag: 6.4, place: 'test region', time: Date.now() - 3600000 } }],
+                    }),
+                });
+            }
+            return origFetch.apply(this, arguments);
+        };
+
+        const report = () => Synchronicity._buildReport(
+            { mag: 6.4, place: 'test region', time: Date.now() - 3600000 }, Game.getState());
+
+        const sweep = async () => { nodes().forEach(n => { Surface.unmount(n); n.remove(); }); Surface._prune(); await sleep(20); };
+        const setMode = (choice, triggered) => {
+            Game.setState({ phase7Choice: choice, phase7Triggered: triggered });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goActive = () => setMode(null, false);
+        const goTerminal = () => setMode('walk_away', true);
+
+        try {
+            // 1. A live report mounts through Surface and arms nothing.
+            try {
+                goActive(); await sweep();
+                const node = Synchronicity._render(report());
+                if (node && registered(node) && nodes().length === 1 && Synchronicity._fadePending() === 0) {
+                    pass('a live report mounts through Surface and arms no timer');
+                } else {
+                    fail('a live report mounts through Surface and arms no timer',
+                        `node=${!!node} reg=${node ? registered(node) : 'n/a'} count=${nodes().length} fade=${Synchronicity._fadePending()}`);
+                }
+                await sweep();
+            } catch (e) { fail('a live report mounts through Surface and arms no timer', e.message); }
+
+            // 2. Terminal: render returns null and leaves no node behind.
+            try {
+                goActive(); await sweep();
+                goTerminal();
+                const node = Synchronicity._render(report());
+                if (node === null && nodes().length === 0 && Synchronicity._fadePending() === 0) {
+                    pass('terminal: render returns null and raises no node');
+                } else {
+                    fail('terminal: render returns null and raises no node',
+                        `node=${node} count=${nodes().length} fade=${Synchronicity._fadePending()}`);
+                }
+                goActive(); await sweep();
+            } catch (e) { fail('terminal: render returns null and raises no node', e.message); }
+
+            // 3. THE ONE THAT MATTERS: a denied mount spends nothing. No
+            //    `synchSeen` write, no log — the once-per-save firing survives.
+            try {
+                goActive(); await sweep();
+                Game.setState({ synchSeen: 0 });
+                goTerminal(); logged = [];
+                const ret = await Synchronicity.show();
+                const seen = Game.getState().synchSeen || 0;
+                const spoke = logged.some(l => l.includes('SYNCHRONICITY:'));
+                if (ret === false && !nodes().length && seen === 0 && !spoke) {
+                    pass('terminal: a denied mount does not spend the once-per-save firing');
+                } else {
+                    fail('terminal: a denied mount does not spend the once-per-save firing',
+                        `ret=${ret} count=${nodes().length} synchSeen=${seen} spoke=${spoke}`);
+                }
+                goActive(); await sweep();
+            } catch (e) { fail('terminal: a denied mount does not spend the once-per-save firing', e.message); }
+
+            // 4. And the firing it did not spend is still there afterwards:
+            //    one node, one log, one increment.
+            try {
+                goActive(); await sweep();
+                Game.setState({ synchSeen: 0 }); logged = [];
+                const ret = await Synchronicity.show();
+                const node = nodes()[0];
+                const seen = Game.getState().synchSeen || 0;
+                const lines = logged.filter(l => l.includes('SYNCHRONICITY:')).length;
+                if (ret === true && node && registered(node) && seen === 1 && lines === 1) {
+                    pass('the unspent firing still lands: one node, one log, one increment');
+                } else {
+                    fail('the unspent firing still lands: one node, one log, one increment',
+                        `ret=${ret} node=${!!node} reg=${node ? registered(node) : 'n/a'} synchSeen=${seen} lines=${lines}`);
+                }
+                await sweep();
+            } catch (e) { fail('the unspent firing still lands: one node, one log, one increment', e.message); }
+
+            // 5. Three close clicks stack ONE fade and deregister through Surface.
+            try {
+                goActive(); await sweep();
+                const node = Synchronicity._render(report());
+                const btn = node.querySelector('#synch-close');
+                btn.click(); btn.click(); btn.click();
+                const fading = Synchronicity._fadePending();
+                await sleep(420);
+                const gone = !node.isConnected && !registered(node);
+                if (fading === 1 && gone && Synchronicity._fadePending() === 0) {
+                    pass('three close clicks stack one fade and deregister through Surface');
+                } else {
+                    fail('three close clicks stack one fade and deregister through Surface',
+                        `fading=${fading} gone=${gone} pending=${Synchronicity._fadePending()}`);
+                }
+                await sweep();
+            } catch (e) { fail('three close clicks stack one fade and deregister through Surface', e.message); }
+
+            // 6. Evicted off the exclusive popup layer: onClose drains the fade.
+            try {
+                goActive(); await sweep();
+                const node = Synchronicity._render(report());
+                node.querySelector('#synch-close').click();
+                const armed = Synchronicity._fadePending();
+                const intruder = document.createElement('div');
+                Surface.mount(intruder, { layer: 'popup' });     // exclusive — evicts the report
+                const drained = Synchronicity._fadePending();
+                const gone = !node.isConnected && !registered(node);
+                Surface.unmount(intruder);
+                if (armed === 1 && drained === 0 && gone) {
+                    pass('an eviction off the exclusive popup layer drains the fade');
+                } else {
+                    fail('an eviction off the exclusive popup layer drains the fade',
+                        `armed=${armed} drained=${drained} gone=${gone}`);
+                }
+                await sweep();
+            } catch (e) { fail('an eviction off the exclusive popup layer drains the fade', e.message); }
+
+            // 7. A teardown BEHIND Surface's back still drains the fade.
+            try {
+                goActive(); await sweep();
+                const node = Synchronicity._render(report());
+                node.querySelector('#synch-close').click();
+                const armed = Synchronicity._fadePending();
+                node.remove();                 // bare removal — prune must reap it
+                Surface._prune();
+                if (armed === 1 && Synchronicity._fadePending() === 0 && !Synchronicity._liveModal()) {
+                    pass('a prune fires onClose and drains the reaped fade');
+                } else {
+                    fail('a prune fires onClose and drains the reaped fade',
+                        `armed=${armed} pending=${Synchronicity._fadePending()} live=${Synchronicity._liveModal()}`);
+                }
+                await sweep();
+            } catch (e) { fail('a prune fires onClose and drains the reaped fade', e.message); }
+
+            // 8. A second report replaces the first through Surface — the old
+            //    `old.remove()` above the mount orphaned the registration.
+            try {
+                goActive(); await sweep();
+                const first = Synchronicity._render(report());
+                const second = Synchronicity._render(report());
+                const all = nodes();
+                if (all.length === 1 && all[0] === second && registered(second)
+                    && !first.isConnected && !registered(first)) {
+                    pass('a second report replaces the first and deregisters it');
+                } else {
+                    fail('a second report replaces the first and deregisters it',
+                        `count=${all.length} survivor=${all[0] === second} reg=${second ? registered(second) : 'n/a'} oldGone=${!first.isConnected} oldDereg=${!registered(first)}`);
+                }
+                await sweep();
+            } catch (e) { fail('a second report replaces the first and deregisters it', e.message); }
+
+            // 9. THE EVICTOR. The `popup` layer is EXCLUSIVE, so a firing that
+            //    mounts while the player is reading a centred modal CLOSES it.
+            //    That was a real product bug (the one-shot arrives unasked and
+            //    takes the screen off something you opened) and the source of a
+            //    ~1-run-in-3 red in two unrelated suite blocks: the 90s poller
+            //    landing between another block's mount and its read. It waits
+            //    now — and a refusal spends NOTHING.
+            try {
+                goActive(); await sweep();
+                Game.setState({ synchSeen: 0 }); logged = [];
+                const incumbent = document.createElement('div');
+                incumbent.id = 'synch-test-incumbent';
+                Surface.mount(incumbent, { layer: 'popup' });
+                const busy = Synchronicity._popupLayerBusy();
+                const ret = await Synchronicity.show();
+                const seen = Game.getState().synchSeen || 0;
+                const spoke = logged.some(l => l.includes('SYNCHRONICITY:'));
+                const survived = incumbent.isConnected && registered(incumbent);
+                if (busy === true && ret === false && !nodes().length && seen === 0 && !spoke && survived) {
+                    pass('an occupied popup layer defers the firing and the incumbent modal survives');
+                } else {
+                    fail('an occupied popup layer defers the firing and the incumbent modal survives',
+                        `busy=${busy} ret=${ret} count=${nodes().length} synchSeen=${seen} spoke=${spoke} survived=${survived}`);
+                }
+                Surface.unmount(incumbent);
+                await sweep();
+            } catch (e) { fail('an occupied popup layer defers the firing and the incumbent modal survives', e.message); }
+
+            // 10. Deferred, not lost: the moment the screen clears, the same
+            //     firing lands. A refusal must not burn the once-per-save shot.
+            try {
+                goActive(); await sweep();
+                Game.setState({ synchSeen: 0 }); logged = [];
+                const incumbent = document.createElement('div');
+                Surface.mount(incumbent, { layer: 'popup' });
+                const refused = await Synchronicity.show();
+                Surface.unmount(incumbent);
+                const deferredSeen = Game.getState().synchSeen || 0;
+                const eligibleNow = Synchronicity._eligible(Game.getState());
+                const landed = await Synchronicity.show();
+                const seen = Game.getState().synchSeen || 0;
+                const lines = logged.filter(l => l.includes('SYNCHRONICITY:')).length;
+                if (refused === false && deferredSeen === 0 && eligibleNow === true
+                    && landed === true && nodes().length === 1 && seen === 1 && lines === 1) {
+                    pass('the deferred firing lands intact once the screen clears');
+                } else {
+                    fail('the deferred firing lands intact once the screen clears',
+                        `refused=${refused} deferredSeen=${deferredSeen} eligible=${eligibleNow} landed=${landed} count=${nodes().length} synchSeen=${seen} lines=${lines}`);
+                }
+                await sweep();
+            } catch (e) { fail('the deferred firing lands intact once the screen clears', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            window.fetch = origFetch;
+            goActive();
+            await sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`CORRELATION CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Correlation contract tests: ${correlationContractResults.filter(r => r.ok).length} passed, ${correlationContractResults.filter(r => !r.ok).length} failed out of ${correlationContractResults.length}`);
+    for (const r of correlationContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.74: the agreement is on the Surface contract ──
+    // The mount return was DISCARDED, so a terminal Phase 7 suppression still
+    // wired #tos-accept / #tos-decline on a node that never surfaced, and
+    // ACCEPT then billed `tosAcceptances` (read from OUTSIDE — achievements.js
+    // and armory.js), narrated and logged `TOS ACCEPTED:` onto the tombstone.
+    // The `popup` layer is EXCLUSIVE, so the 300ms fade and the 500ms
+    // `tos-shake` are one module-level pair drained by `onClose`.
+    console.log('\n  Phase 8.74: terms of service surface contract...');
+    const agreementContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const nodes = () => [...document.querySelectorAll('#tos-modal')];
+        const before = Game.getState();
+        const saved = {
+            phase7Choice: before.phase7Choice,
+            phase7Triggered: before.phase7Triggered,
+            tosAcceptances: before.tosAcceptances,
+        };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = async () => { nodes().forEach(n => { Surface.unmount(n); n.remove(); }); Surface._prune(); await sleep(20); };
+        const setMode = (choice, triggered) => {
+            Game.setState({ phase7Choice: choice, phase7Triggered: triggered });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goActive = () => setMode(null, false);
+        const goTerminal = () => setMode('walk_away', true);
+
+        try {
+            // 1. A live agreement mounts through Surface and arms nothing.
+            try {
+                goActive(); await sweep();
+                const ret = TermsOfService.show();
+                const all = nodes();
+                if (ret === true && all.length === 1 && registered(all[0]) && TermsOfService._timersPending() === 0) {
+                    pass('a live agreement mounts through Surface and arms no timer');
+                } else {
+                    fail('a live agreement mounts through Surface and arms no timer',
+                        `ret=${ret} count=${all.length} reg=${all[0] ? registered(all[0]) : 'n/a'} timers=${TermsOfService._timersPending()}`);
+                }
+                await sweep();
+            } catch (e) { fail('a live agreement mounts through Surface and arms no timer', e.message); }
+
+            // 2. THE ONE THAT MATTERS: terminal signs nothing and says nothing.
+            try {
+                goActive(); await sweep();
+                Game.setState({ tosAcceptances: 3 });
+                goTerminal(); logged = [];
+                const ret = TermsOfService.show();
+                await sleep(60);
+                const tally = Game.getState().tosAcceptances || 0;
+                const spoke = logged.some(l => l.includes('TOS ACCEPTED:'));
+                if (ret === false && nodes().length === 0 && tally === 3 && !spoke
+                    && TermsOfService._timersPending() === 0) {
+                    pass('terminal: a denied mount raises no document, bills no tally and logs nothing');
+                } else {
+                    fail('terminal: a denied mount raises no document, bills no tally and logs nothing',
+                        `ret=${ret} count=${nodes().length} tally=${tally} spoke=${spoke} timers=${TermsOfService._timersPending()}`);
+                }
+                goActive(); await sweep();
+            } catch (e) { fail('terminal: a denied mount raises no document, bills no tally and logs nothing', e.message); }
+
+            // 3. The decorative Decline owns its shake: three clicks arm ONE
+            //    timer, not three, and it does not outlive the node.
+            try {
+                goActive(); await sweep();
+                TermsOfService.show();
+                const m = nodes()[0];
+                const dec = m.querySelector('#tos-decline');
+                dec.click(); dec.click(); dec.click();
+                const armed = TermsOfService._timersPending();
+                Surface.unmount(m);
+                const drained = TermsOfService._timersPending();
+                if (armed === 1 && drained === 0) {
+                    pass('three declines arm one shake timer and an eviction drains it');
+                } else {
+                    fail('three declines arm one shake timer and an eviction drains it',
+                        `armed=${armed} drained=${drained}`);
+                }
+                await sweep();
+            } catch (e) { fail('three declines arm one shake timer and an eviction drains it', e.message); }
+
+            // 4. One signature, one fade. The accept exit was
+            //    `Surface.unmount(modal); modal.remove();` with an unowned 300ms
+            //    setTimeout around it.
+            try {
+                goActive(); await sweep();
+                Game.setState({ tosAcceptances: 5 });
+                TermsOfService.show();
+                const m = nodes()[0];
+                const acc = m.querySelector('#tos-accept');
+                acc.click(); acc.click(); acc.click();
+                const armed = TermsOfService._timersPending();
+                await sleep(400);
+                const tally = Game.getState().tosAcceptances || 0;
+                if (armed === 1 && tally === 6 && !m.isConnected && !registered(m)
+                    && TermsOfService._timersPending() === 0) {
+                    pass('three ACCEPT clicks sign once, stack one fade, and deregister the document');
+                } else {
+                    fail('three ACCEPT clicks sign once, stack one fade, and deregister the document',
+                        `armed=${armed} tally=${tally} connected=${m.isConnected} reg=${registered(m)} timers=${TermsOfService._timersPending()}`);
+                }
+                await sweep();
+            } catch (e) { fail('three ACCEPT clicks sign once, stack one fade, and deregister the document', e.message); }
+
+            // 5. An eviction mid-fade drains the pending teardown through onClose.
+            try {
+                goActive(); await sweep();
+                TermsOfService.show();
+                const m = nodes()[0];
+                m.querySelector('#tos-accept').click();
+                const armed = TermsOfService._timersPending();
+                Surface.unmount(m);
+                const drained = TermsOfService._timersPending();
+                if (armed === 1 && drained === 0) {
+                    pass('an eviction mid-fade drains the pending teardown through onClose');
+                } else {
+                    fail('an eviction mid-fade drains the pending teardown through onClose',
+                        `armed=${armed} drained=${drained}`);
+                }
+                await sweep();
+            } catch (e) { fail('an eviction mid-fade drains the pending teardown through onClose', e.message); }
+
+            // 6. A bare .remove() reaped by prune() still fires onClose.
+            try {
+                goActive(); await sweep();
+                TermsOfService.show();
+                const m = nodes()[0];
+                m.querySelector('#tos-decline').click();
+                const armed = TermsOfService._timersPending();
+                m.remove();
+                Surface._prune();
+                const drained = TermsOfService._timersPending();
+                if (armed === 1 && drained === 0) {
+                    pass('a prune fires onClose and drains the reaped shake timer');
+                } else {
+                    fail('a prune fires onClose and drains the reaped shake timer',
+                        `armed=${armed} drained=${drained}`);
+                }
+                await sweep();
+            } catch (e) { fail('a prune fires onClose and drains the reaped shake timer', e.message); }
+
+            // 7. Public surface unchanged — the hooks are non-enumerable.
+            try {
+                const surface = Object.keys(TermsOfService).sort().join(',');
+                const hooks = typeof TermsOfService._timersPending === 'function'
+                    && typeof TermsOfService._closeLive === 'function';
+                if (surface === 'show,terms,versions' && hooks) {
+                    pass('the contract hooks are non-enumerable and the public surface is unchanged');
+                } else {
+                    fail('the contract hooks are non-enumerable and the public surface is unchanged',
+                        `surface=${surface} hooks=${hooks}`);
+                }
+            } catch (e) { fail('the contract hooks are non-enumerable and the public surface is unchanged', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            await sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`AGREEMENT CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Agreement contract tests: ${agreementContractResults.filter(r => r.ok).length} passed, ${agreementContractResults.filter(r => !r.ok).length} failed out of ${agreementContractResults.length}`);
+    for (const r of agreementContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.75: the compliance pause is on the Surface contract ──
+    // `mountModal()` discarded what `Surface.mount` returned AND the click
+    // button was LOCKED eleven lines above it, so a terminal Phase 7
+    // suppression killed the game's primary button and put no task on screen
+    // to release it — self-healed only by the 500ms watchdog. Below that a
+    // denied mount still wired every task's listeners, armed the cooling
+    // period's 1s interval and the hold task's 100ms interval (which LOGS
+    // `PATIENCE CALIBRATION:`), and logged the break itself.
+    console.log('\n  Phase 8.75: forced break surface contract...');
+    const breakContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const nodes = () => [...document.querySelectorAll('#forced-break-modal')];
+        const btn = () => document.getElementById('click-button');
+        const isLocked = () => btn().style.pointerEvents === 'none';
+        const pending = () => ForcedBreak._timersPending();
+
+        const before = Game.getState();
+        const saved = {
+            phase7Choice: before.phase7Choice,
+            phase7Triggered: before.phase7Triggered,
+            forcedBreaksCompleted: before.forcedBreaksCompleted,
+        };
+        const ORIG_LABEL = btn().textContent;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = async () => {
+            nodes().forEach(n => { Surface.unmount(n); n.remove(); });
+            Surface._prune();
+            await sleep(60);
+            const b = btn();
+            b.style.pointerEvents = ''; b.style.opacity = '';
+            b.textContent = ORIG_LABEL;
+        };
+        const setMode = (choice, triggered) => {
+            Game.setState({ phase7Choice: choice, phase7Triggered: triggered });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goActive = () => setMode(null, false);
+        const goTerminal = () => setMode('walk_away', true);
+        // Force one of the five tasks, deterministically.
+        const showType = (t) => {
+            const real = Math.random;
+            Math.random = () => [0.0, 0.25, 0.45, 0.65, 0.85][t];
+            try { return ForcedBreak.show(); } finally { Math.random = real; }
+        };
+
+        try {
+            // 1. A live break mounts through Surface, takes the lock, and the
+            //    task that needs no timer arms none.
+            try {
+                goActive(); await sweep();
+                const ret = showType(2);                     // moving target
+                const all = nodes();
+                const ok = ret === true && all.length === 1 && registered(all[0])
+                    && isLocked() && btn().textContent === '🔒 LOCKED' && pending() === 0;
+                if (ok) pass('a live pause mounts through Surface, takes the button lock, and arms no timer');
+                else fail('a live pause mounts through Surface, takes the button lock, and arms no timer',
+                    `ret=${ret} count=${all.length} reg=${all[0] ? registered(all[0]) : 'n/a'} locked=${isLocked()} label=${btn().textContent} timers=${pending()}`);
+                await sweep();
+            } catch (e) { fail('a live pause mounts through Surface, takes the button lock, and arms no timer', e.message); }
+
+            // 2. THE ONE THAT MATTERS. A denied mount must not take the lock:
+            //    the primary click button is the whole game.
+            try {
+                goActive(); await sweep();
+                goTerminal(); logged = [];
+                const ret = showType(1);                     // cooling period
+                await sleep(60);
+                const spoke = logged.some(l => l.includes('FORCED BREAK:'));
+                const ok = ret === false && nodes().length === 0 && !isLocked()
+                    && btn().textContent === ORIG_LABEL && !spoke && pending() === 0;
+                if (ok) pass('terminal: a denied mount takes no button lock, raises no task, arms no timer and logs nothing');
+                else fail('terminal: a denied mount takes no button lock, raises no task, arms no timer and logs nothing',
+                    `ret=${ret} count=${nodes().length} locked=${isLocked()} label=${btn().textContent} spoke=${spoke} timers=${pending()}`);
+                goActive(); await sweep();
+            } catch (e) { fail('terminal: a denied mount takes no button lock, raises no task, arms no timer and logs nothing', e.message); }
+
+            // 3. The cooling period cannot outlive its window. An eviction off
+            //    the exclusive layer drains the 1s interval AND frees the lock.
+            try {
+                goActive(); await sweep();
+                showType(1);
+                const m = nodes()[0];
+                const armed = pending();
+                Surface.unmount(m);
+                const drained = pending();
+                const freed = !isLocked() && btn().textContent === ORIG_LABEL;
+                if (armed === 1 && drained === 0 && freed)
+                    pass('an eviction drains the cooling period and gives the button back in the same breath');
+                else fail('an eviction drains the cooling period and gives the button back in the same breath',
+                    `armed=${armed} drained=${drained} freed=${freed}`);
+                await sweep();
+            } catch (e) { fail('an eviction drains the cooling period and gives the button back in the same breath', e.message); }
+
+            // 4. The hold task's 100ms interval LOGS on overshoot. It used to be
+            //    owned by nobody, so an evicted calibration kept reporting.
+            try {
+                goActive(); await sweep();
+                showType(4);                                 // patience calibration
+                const m = nodes()[0];
+                const hold = m.querySelector('#break-hold-btn');
+                hold.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                const armed = pending();
+                Surface.unmount(m);
+                const drained = pending();
+                if (armed === 1 && drained === 0)
+                    pass('the calibration ticker dies with its window, so nothing is calibrated on a detached node');
+                else fail('the calibration ticker dies with its window, so nothing is calibrated on a detached node',
+                    `armed=${armed} drained=${drained}`);
+                await sweep();
+            } catch (e) { fail('the calibration ticker dies with its window, so nothing is calibrated on a detached node', e.message); }
+
+            // 5. One completion per pause, one pending teardown. Retyping the
+            //    word fires the handler again; it must not stack a second
+            //    unlock timer or bill a second break.
+            try {
+                goActive(); await sweep();
+                Game.setState({ forcedBreaksCompleted: 0 });
+                showType(0);                                 // type the word
+                await sleep(150);                            // let the 100ms focus timer retire
+                const m = nodes()[0];
+                const word = m.querySelector('div[style*="letter-spacing:8px"]').textContent.trim();
+                const input = m.querySelector('#break-input');
+                input.value = word; input.dispatchEvent(new Event('input'));
+                input.value = word; input.dispatchEvent(new Event('input'));
+                input.value = word; input.dispatchEvent(new Event('input'));
+                const armed = pending();
+                await sleep(1000);
+                const billed = Game.getState().forcedBreaksCompleted || 0;
+                const ok = armed === 1 && billed === 1 && !m.isConnected && !registered(m) && pending() === 0;
+                if (ok) pass('three matches arm one unlock, bill one pause, and deregister the window');
+                else fail('three matches arm one unlock, bill one pause, and deregister the window',
+                    `armed=${armed} billed=${billed} connected=${m.isConnected} reg=${registered(m)} timers=${pending()}`);
+                await sweep();
+            } catch (e) { fail('three matches arm one unlock, bill one pause, and deregister the window', e.message); }
+
+            // 6. A bare .remove() reaped by prune() still fires onClose.
+            try {
+                goActive(); await sweep();
+                showType(1);
+                const m = nodes()[0];
+                const armed = pending();
+                m.remove();
+                Surface._prune();
+                const drained = pending();
+                const freed = !isLocked();
+                if (armed === 1 && drained === 0 && freed)
+                    pass('a prune fires onClose, drains the reaped ticker and releases the lock');
+                else fail('a prune fires onClose, drains the reaped ticker and releases the lock',
+                    `armed=${armed} drained=${drained} freed=${freed}`);
+                await sweep();
+            } catch (e) { fail('a prune fires onClose, drains the reaped ticker and releases the lock', e.message); }
+
+            // 7. Public surface unchanged — the hooks are non-enumerable.
+            try {
+                const surface = Object.keys(ForcedBreak).sort().join(',');
+                const hooks = typeof ForcedBreak._timersPending === 'function'
+                    && typeof ForcedBreak._closeLive === 'function';
+                if (surface === 'show' && hooks)
+                    pass('the contract hooks are non-enumerable and the public surface is unchanged');
+                else fail('the contract hooks are non-enumerable and the public surface is unchanged',
+                    `surface=${surface} hooks=${hooks}`);
+            } catch (e) { fail('the contract hooks are non-enumerable and the public surface is unchanged', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            await sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`PAUSE CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Forced break contract tests: ${breakContractResults.filter(r => r.ok).length} passed, ${breakContractResults.filter(r => !r.ok).length} failed out of ${breakContractResults.length}`);
+    for (const r of breakContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.76: the six effect chains stand down together ──
+    // `open-source-guilt` was the file's only Lifecycle subsystem, so the other
+    // six self-rescheduling chains kept ticking through retention and terminal
+    // Phase 7 — repainting a fake balance, raising toasts, LOGGING analytics
+    // lines and paying wu wei EU into a game that is over. The effect flags
+    // live in the save and nothing clears them on the phase change.
+    console.log('\n  Phase 8.76: mechanics effect-chain lifecycle...');
+    const effectChainResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const FLAGS = ['gaslightMode', 'comparisonEngine', 'quietAnalytics',
+            'showSunkCost', 'wuWeiEngine', 'showYearsLiquidated'];
+        const pending = () => Mechanics._effectsPending();
+
+        const before = Game.getState();
+        const saved = { phase7Choice: before.phase7Choice, phase7Triggered: before.phase7Triggered };
+        FLAGS.forEach(f => { saved[f] = before[f]; });
+
+        const setMode = (choice, triggered) => {
+            Game.setState({ phase7Choice: choice, phase7Triggered: triggered });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goActive = () => setMode(null, false);
+        const goTerminal = () => setMode('walk_away', true);
+        const setFlags = (on) => {
+            const patch = {};
+            FLAGS.forEach(f => { patch[f] = on.includes(f); });
+            Game.setState(patch);
+        };
+
+        try {
+            // 1. Every owned chain arms exactly one timer.
+            try {
+                goActive(); Mechanics._suspendEffects(); setFlags(FLAGS);
+                Mechanics._resumeEffects();
+                const n = pending();
+                if (n === 6) pass('resume arms one timer for each of the six owned chains');
+                else fail('resume arms one timer for each of the six owned chains', `pending=${n}`);
+            } catch (e) { fail('resume arms one timer for each of the six owned chains', e.message); }
+
+            // 2. THE ONE THAT MATTERS. Terminal Phase 7 takes every chain away.
+            try {
+                goActive(); Mechanics._suspendEffects(); setFlags(FLAGS);
+                Mechanics._resumeEffects();
+                const armed = pending();
+                goTerminal();
+                await sleep(40);
+                const drained = pending();
+                if (armed === 6 && drained === 0)
+                    pass('terminal: the mode change drains all six chains');
+                else fail('terminal: the mode change drains all six chains', `armed=${armed} drained=${drained}`);
+            } catch (e) { fail('terminal: the mode change drains all six chains', e.message); }
+
+            // 3. And the mode change brings back only what is owned.
+            try {
+                goTerminal(); Mechanics._suspendEffects();
+                setFlags(['quietAnalytics', 'showSunkCost']);
+                goActive();
+                await sleep(40);
+                const n = pending();
+                if (n === 2) pass('a return to active re-arms only the chains whose upgrade is owned');
+                else fail('a return to active re-arms only the chains whose upgrade is owned', `pending=${n}`);
+            } catch (e) { fail('a return to active re-arms only the chains whose upgrade is owned', e.message); }
+
+            // 4. An unowned chain is never armed, by any path.
+            try {
+                goActive(); Mechanics._suspendEffects(); setFlags([]);
+                Mechanics._resumeEffects();
+                const n = pending();
+                if (n === 0) pass('no chain arms while no effect upgrade is owned');
+                else fail('no chain arms while no effect upgrade is owned', `pending=${n}`);
+            } catch (e) { fail('no chain arms while no effect upgrade is owned', e.message); }
+
+            // 5. A suspend inside the gaslight flash gives the real number back —
+            //    it used to be left on screen for the rest of the page's life.
+            try {
+                goActive(); Mechanics._suspendEffects(); setFlags([]);
+                const euEl = document.getElementById('eu-display');
+                let ok = false, detail = 'no #eu-display';
+                if (euEl) {
+                    euEl.textContent = 'A LIE';
+                    euEl.classList.add('gaslight-flash');
+                    Mechanics._suspendEffects();
+                    const want = (Game.getState().eu || 0).toLocaleString();
+                    ok = euEl.textContent === want && !euEl.classList.contains('gaslight-flash');
+                    detail = `shown=${euEl.textContent} want=${want} flash=${euEl.classList.contains('gaslight-flash')}`;
+                }
+                if (ok) pass('a suspend during the flash restores the live balance');
+                else fail('a suspend during the flash restores the live balance', detail);
+            } catch (e) { fail('a suspend during the flash restores the live balance', e.message); }
+
+            // 6. The wu wei click listener is bound ONCE, not once per resume.
+            try {
+                goActive(); Mechanics._suspendEffects(); setFlags(['wuWeiEngine']);
+                Mechanics._resumeEffects();
+                const realOn = Game.on;
+                let binds = 0;
+                Game.on = function (evt) { if (evt === 'playerClicked') binds++; return realOn.apply(this, arguments); };
+                try {
+                    for (let i = 0; i < 4; i++) Mechanics._resumeEffects();
+                } finally { Game.on = realOn; }
+                if (binds === 0) pass('four resumes add no second playerClicked listener');
+                else fail('four resumes add no second playerClicked listener', `binds=${binds}`);
+            } catch (e) { fail('four resumes add no second playerClicked listener', e.message); }
+
+            // 7. Public surface unchanged — the hooks are non-enumerable.
+            try {
+                const keys = Object.keys(Mechanics);
+                const leaked = keys.filter(k => k.startsWith('_'));
+                const hooks = typeof Mechanics._effectsPending === 'function'
+                    && typeof Mechanics._suspendEffects === 'function'
+                    && typeof Mechanics._resumeEffects === 'function';
+                if (leaked.length === 0 && hooks)
+                    pass('the effect hooks are non-enumerable and the public surface is unchanged');
+                else fail('the effect hooks are non-enumerable and the public surface is unchanged',
+                    `leaked=${leaked.join('|')} hooks=${hooks}`);
+            } catch (e) { fail('the effect hooks are non-enumerable and the public surface is unchanged', e.message); }
+
+        } finally {
+            Mechanics._suspendEffects();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`EFFECT CHAIN TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Effect chain lifecycle tests: ${effectChainResults.filter(r => r.ok).length} passed, ${effectChainResults.filter(r => !r.ok).length} failed out of ${effectChainResults.length}`);
+    for (const r of effectChainResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.77: the two paying chains go through setState ──
+    // The wu wei tick wrote `state.eu` / `state.lifetimeEU` and the Temporal
+    // Liquidation tick wrote `state.yearsLiquidated` straight onto the object
+    // getState() hands back, leaning on the serializer to persist them. Nothing
+    // emitted stateChange, so the HUD showed the old balance until the next
+    // master tick (the traps.js ration bug, verbatim), and a payout that bypasses
+    // the one write path is a snapshot payout.
+    console.log('\n  Phase 8.77: mechanics payouts through setState...');
+    const effectPayoutResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const before = Game.getState();
+        const saved = {
+            eu: before.eu, lifetimeEU: before.lifetimeEU,
+            wuWeiEngine: before.wuWeiEngine, showYearsLiquidated: before.showYearsLiquidated,
+            yearsLiquidated: before.yearsLiquidated, totalSessionTime: before.totalSessionTime,
+            upgrades: { ...before.upgrades },
+        };
+        const own = (level) => Game.setState({
+            wuWeiEngine: true,
+            upgrades: { ...Game.getState().upgrades, wuWeiEngine: level },
+        });
+
+        try {
+            Mechanics._suspendEffects();
+
+            // 1. THE ONE THAT MATTERS. The payout goes through the one write path.
+            try {
+                own(4);
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                Mechanics._wuWeiIdle(true);
+                const realSet = Game.setState;
+                let patch = null;
+                Game.setState = function (p) { if (p && 'eu' in p) patch = p; return realSet.apply(this, arguments); };
+                try { Mechanics._wuWeiTick(); } finally { Game.setState = realSet; }
+                Mechanics._suspendEffects();
+                if (patch && patch.eu === 1002 && patch.lifetimeEU === 5002)
+                    pass('a wu wei tick pays through Game.setState, not the live object');
+                else fail('a wu wei tick pays through Game.setState, not the live object',
+                    `patch=${JSON.stringify(patch)}`);
+            } catch (e) { fail('a wu wei tick pays through Game.setState, not the live object', e.message); }
+
+            // 2. And that is what the HUD listens to.
+            try {
+                own(4);
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                Mechanics._wuWeiIdle(true);
+                // Subscribe the way ui.js does — setState emits through the module's
+                // own `emit`, so wrapping `Game.emit` never sees it.
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Mechanics._wuWeiTick(); } finally { Game.off('stateChange', spy); }
+                Mechanics._suspendEffects();
+                if (changes >= 1) pass('the wu wei payout emits stateChange so the HUD hears it');
+                else fail('the wu wei payout emits stateChange so the HUD hears it', `changes=${changes}`);
+            } catch (e) { fail('the wu wei payout emits stateChange so the HUD hears it', e.message); }
+
+            // 3. Read at FIRE time: two ticks compound, they do not both land on
+            //    one captured baseline.
+            try {
+                own(4);
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                Mechanics._wuWeiIdle(true);
+                Mechanics._wuWeiTick();
+                Mechanics._wuWeiIdle(true);
+                Game.setState({ eu: Game.getState().eu + 777 });   // the workforce earns in between
+                Mechanics._wuWeiTick();
+                Mechanics._suspendEffects();
+                const st = Game.getState();
+                if (st.eu === 1000 + 2 + 777 + 2 && st.lifetimeEU === 5004)
+                    pass('consecutive wu wei ticks compound on the live balance');
+                else fail('consecutive wu wei ticks compound on the live balance',
+                    `eu=${st.eu} lifetimeEU=${st.lifetimeEU}`);
+            } catch (e) { fail('consecutive wu wei ticks compound on the live balance', e.message); }
+
+            // 4. A paused engine pays nothing, and level 1 is floor(0.5) = 0 and
+            //    has always paid nothing. Both unchanged by the rewrite.
+            try {
+                own(4);
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                Mechanics._wuWeiIdle(false);          // the player clicked
+                Mechanics._wuWeiTick();
+                const paused = Game.getState().eu;
+                own(1);
+                Mechanics._wuWeiIdle(true);
+                Mechanics._wuWeiTick();
+                Mechanics._suspendEffects();
+                const st = Game.getState();
+                if (paused === 1000 && st.eu === 1000 && st.lifetimeEU === 5000)
+                    pass('a paused engine pays nothing, and neither does level 1');
+                else fail('a paused engine pays nothing, and neither does level 1',
+                    `paused=${paused} eu=${st.eu} lifetimeEU=${st.lifetimeEU}`);
+            } catch (e) { fail('a paused engine pays nothing, and neither does level 1', e.message); }
+
+            // 5. An unowned engine pays nothing and arms nothing.
+            try {
+                Game.setState({ wuWeiEngine: false, eu: 1000, lifetimeEU: 5000 });
+                Mechanics._suspendEffects();
+                Mechanics._wuWeiIdle(true);
+                Mechanics._wuWeiTick();
+                const st = Game.getState();
+                const armed = Mechanics._effectsPending();
+                if (st.eu === 1000 && armed === 0)
+                    pass('an unowned wu wei engine pays nothing and re-arms nothing');
+                else fail('an unowned wu wei engine pays nothing and re-arms nothing',
+                    `eu=${st.eu} armed=${armed}`);
+            } catch (e) { fail('an unowned wu wei engine pays nothing and re-arms nothing', e.message); }
+
+            // 6. The counter, same rule: setState, read at fire time.
+            try {
+                Game.setState({ showYearsLiquidated: true, yearsLiquidated: 0, totalSessionTime: 31536 });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Mechanics._yearsLiquidatedTick(); } finally { Game.off('stateChange', spy); }
+                Mechanics._suspendEffects();
+                const st = Game.getState();
+                if (st.yearsLiquidated === 0.001 && changes >= 1)
+                    pass('the years-liquidated tick writes through setState from the live session time');
+                else fail('the years-liquidated tick writes through setState from the live session time',
+                    `years=${st.yearsLiquidated} changes=${changes}`);
+            } catch (e) { fail('the years-liquidated tick writes through setState from the live session time', e.message); }
+
+            // 7. Public surface unchanged — the new hooks are non-enumerable.
+            try {
+                const leaked = Object.keys(Mechanics).filter(k => k.startsWith('_'));
+                const hooks = typeof Mechanics._wuWeiTick === 'function'
+                    && typeof Mechanics._yearsLiquidatedTick === 'function'
+                    && typeof Mechanics._wuWeiIdle === 'function';
+                if (leaked.length === 0 && hooks)
+                    pass('the payout hooks are non-enumerable and the public surface is unchanged');
+                else fail('the payout hooks are non-enumerable and the public surface is unchanged',
+                    `leaked=${leaked.join('|')} hooks=${hooks}`);
+            } catch (e) { fail('the payout hooks are non-enumerable and the public surface is unchanged', e.message); }
+
+        } finally {
+            Mechanics._suspendEffects();
+            Game.setState(saved);
+        }
+
+        for (const r of results) {
+            UI.logAction(`EFFECT PAYOUT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Effect payout tests: ${effectPayoutResults.filter(r => r.ok).length} passed, ${effectPayoutResults.filter(r => !r.ok).length} failed out of ${effectPayoutResults.length}`);
+    for (const r of effectPayoutResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.78: features.js rewards go through setState ──
+    // The streak milestone handler did `const s = Game.getState(); s.eu += bonus;`
+    // — a snapshot write onto the object getState() hands back, so nothing
+    // emitted stateChange and the HUD showed the old balance until the next
+    // master tick (the traps.js ration bug, verbatim). The calm-click counter
+    // was worse: a module-local mirror beside `state.calmClickStreak`, so the
+    // reward fired off the mirror while everything else read the key.
+    console.log('\n  Phase 8.78: features.js rewards through setState...');
+    const featureRewardResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const before = Game.getState();
+        const saved = {
+            eu: before.eu, lifetimeEU: before.lifetimeEU,
+            calmClickStreak: before.calmClickStreak,
+            notificationDotsActive: before.notificationDotsActive,
+        };
+        // Both rewards open a modal on the exclusive popup layer; stub them out
+        // so this block tests the payout path, not the popup plumbing.
+        const realSacred = (typeof Popups !== 'undefined') ? Popups.showSacredText : null;
+        const realWholesome = (typeof Popups !== 'undefined') ? Popups.showWholesomeDispatch : null;
+        let sacredCalls = 0, wholesomeCalls = 0;
+        if (realSacred) Popups.showSacredText = () => { sacredCalls++; };
+        if (realWholesome) Popups.showWholesomeDispatch = () => { wholesomeCalls++; };
+
+        try {
+            // 1. THE ONE THAT MATTERS. The streak bonus goes through the one write path.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                const realSet = Game.setState;
+                let patch = null;
+                Game.setState = function (p) { if (p && 'eu' in p && 'lifetimeEU' in p) patch = p; return realSet.apply(this, arguments); };
+                try { Game.emit('streakContinue', { days: 7 }); } finally { Game.setState = realSet; }
+                if (patch && patch.eu === 1070 && patch.lifetimeEU === 5070)
+                    pass('the streak reward pays through Game.setState, not the live object');
+                else fail('the streak reward pays through Game.setState, not the live object',
+                    `patch=${JSON.stringify(patch)}`);
+            } catch (e) { fail('the streak reward pays through Game.setState, not the live object', e.message); }
+
+            // 2. And that is what the HUD listens to.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Game.emit('streakContinue', { days: 3 }); } finally { Game.off('stateChange', spy); }
+                if (changes >= 1 && Game.getState().eu === 1030)
+                    pass('the streak payout emits stateChange so the HUD hears it');
+                else fail('the streak payout emits stateChange so the HUD hears it',
+                    `changes=${changes} eu=${Game.getState().eu}`);
+            } catch (e) { fail('the streak payout emits stateChange so the HUD hears it', e.message); }
+
+            // 3. Read at FIRE time: the workforce earning between two milestones
+            //    is not rolled away by a snapshot payout.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                Game.emit('streakContinue', { days: 3 });          // +30
+                Game.setState({ eu: Game.getState().eu + 777 });    // the workforce earns
+                Game.emit('streakContinue', { days: 14 });          // +140
+                const st = Game.getState();
+                if (st.eu === 1000 + 30 + 777 + 140 && st.lifetimeEU === 5170)
+                    pass('consecutive streak rewards compound on the live balance');
+                else fail('consecutive streak rewards compound on the live balance',
+                    `eu=${st.eu} lifetimeEU=${st.lifetimeEU}`);
+            } catch (e) { fail('consecutive streak rewards compound on the live balance', e.message); }
+
+            // 4. A non-milestone day pays nothing — the reward content is untouched.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                const sacredBefore = sacredCalls;
+                Game.emit('streakContinue', { days: 5 });
+                const st = Game.getState();
+                if (st.eu === 1000 && st.lifetimeEU === 5000 && sacredCalls === sacredBefore)
+                    pass('a non-milestone day pays nothing and opens nothing');
+                else fail('a non-milestone day pays nothing and opens nothing',
+                    `eu=${st.eu} sacred=${sacredCalls - sacredBefore}`);
+            } catch (e) { fail('a non-milestone day pays nothing and opens nothing', e.message); }
+
+            // 5. The calm-click counter is the STATE KEY and nothing else — a
+            //    value written to state (a save restore, say) is what the next
+            //    click increments. The old module-local mirror ignored it.
+            try {
+                Game.setState({ calmClickStreak: 42 });
+                Game.emit('click', { totalClicks: 0, sessionClicks: 0, eu: Game.getState().eu });
+                const first = Game.getState().calmClickStreak;
+                Game.setState({ calmClickStreak: 900 });            // the save says otherwise
+                Game.emit('click', { totalClicks: 0, sessionClicks: 0, eu: Game.getState().eu });
+                const second = Game.getState().calmClickStreak;
+                if (first === 43 && second === 901)
+                    pass('the calm-click counter has no mirror — state is the only counter');
+                else fail('the calm-click counter has no mirror — state is the only counter',
+                    `first=${first} second=${second}`);
+            } catch (e) { fail('the calm-click counter has no mirror — state is the only counter', e.message); }
+
+            // 6. The reward still lands on the hundred, and rapid clicking zeroes
+            //    the key through setState.
+            try {
+                Game.setState({ calmClickStreak: 99 });
+                const wBefore = wholesomeCalls;
+                Game.emit('click', { totalClicks: 0, sessionClicks: 0, eu: Game.getState().eu });
+                const atHundred = Game.getState().calmClickStreak;
+                const rewarded = wholesomeCalls - wBefore;
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Game.emit('rapidClicking', { clicksPerSecond: 12 }); } finally { Game.off('stateChange', spy); }
+                if (atHundred === 100 && rewarded === 1 && Game.getState().calmClickStreak === 0 && changes >= 1)
+                    pass('the hundredth calm click still pays and a burst zeroes it through setState');
+                else fail('the hundredth calm click still pays and a burst zeroes it through setState',
+                    `at=${atHundred} rewarded=${rewarded} after=${Game.getState().calmClickStreak} changes=${changes}`);
+            } catch (e) { fail('the hundredth calm click still pays and a burst zeroes it through setState', e.message); }
+
+            // 7. The notification-dot flag is the same rule.
+            try {
+                document.querySelectorAll('.notif-dot-permanent').forEach(n => n.remove());
+                Game.setState({ notificationDotsActive: false });
+                const { pool } = Features.getPoolState();
+                const entry = pool.find(f => f.id === 'notification-dots');
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { if (entry) entry.fn(); } finally { Game.off('stateChange', spy); }
+                if (entry && Game.getState().notificationDotsActive === true && changes >= 1)
+                    pass('the notification-dot flag is written through setState');
+                else fail('the notification-dot flag is written through setState',
+                    `entry=${!!entry} flag=${Game.getState().notificationDotsActive} changes=${changes}`);
+            } catch (e) { fail('the notification-dot flag is written through setState', e.message); }
+
+        } finally {
+            if (realSacred) Popups.showSacredText = realSacred;
+            if (realWholesome) Popups.showWholesomeDispatch = realWholesome;
+            Game.setState(saved);
+        }
+
+        for (const r of results) {
+            UI.logAction(`FEATURE REWARD TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Feature reward tests: ${featureRewardResults.filter(r => r.ok).length} passed, ${featureRewardResults.filter(r => !r.ok).length} failed out of ${featureRewardResults.length}`);
+    for (const r of featureRewardResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.79: the collectible tallies go through setState ──
+    // `buy()` did `state.collectibles.push(...)` and
+    // `state.totalCollectiblesBought = (…||0)+1` on the object getState() hands
+    // back — after `spendEU` had already moved the balance underneath that
+    // snapshot — and the degradation tick wrote `totalCollectiblesDead` the same
+    // way. Nothing emitted stateChange, so the shop's owned count and the grid's
+    // condition bars sat on the previous numbers until something else repainted.
+    console.log('\n  Phase 8.79: collectible tallies through setState...');
+    const collectibleTallyResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const before = Game.getState();
+        const saved = {
+            eu: before.eu, lifetimeEU: before.lifetimeEU,
+            collectibles: before.collectibles,
+            totalCollectiblesBought: before.totalCollectiblesBought,
+            totalCollectiblesDead: before.totalCollectiblesDead,
+            narratorPhase: before.narratorPhase,
+        };
+        const mint = (over) => Object.assign({
+            id: 'tst-' + Math.random().toString(36).slice(2, 7),
+            catalogIndex: 0, name: 'Test Trinket', emoji: '🧿', rarity: 'common',
+            condition: 100, alive: true, causeOfDeath: null,
+            acquiredAt: Date.now(), costPaid: 10, behavior: 'normal',
+        }, over || {});
+
+        try {
+            // 1. THE ONE THAT MATTERS. Both writes land in ONE setState patch.
+            try {
+                Game.setState({ eu: 5000000, collectibles: [], totalCollectiblesBought: 0 });
+                const realSet = Game.setState;
+                let patch = null;
+                Game.setState = function (p) { if (p && 'collectibles' in p) patch = p; return realSet.apply(this, arguments); };
+                let bought;
+                try { bought = Collectibles.buy(0); } finally { Game.setState = realSet; }
+                if (bought && patch && patch.collectibles.length === 1 && patch.totalCollectiblesBought === 1)
+                    pass('a purchase writes the array and the tally through Game.setState');
+                else fail('a purchase writes the array and the tally through Game.setState',
+                    `bought=${bought} patch=${patch ? JSON.stringify({ n: patch.collectibles.length, t: patch.totalCollectiblesBought }) : null}`);
+            } catch (e) { fail('a purchase writes the array and the tally through Game.setState', e.message); }
+
+            // 2. And that is what the shop listens to.
+            try {
+                Game.setState({ eu: 5000000, collectibles: [], totalCollectiblesBought: 0 });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Collectibles.buy(0); } finally { Game.off('stateChange', spy); }
+                const st = Game.getState();
+                if (changes >= 1 && st.collectibles.length === 1 && st.totalCollectiblesBought === 1)
+                    pass('a purchase emits stateChange so the shop repaints on the click');
+                else fail('a purchase emits stateChange so the shop repaints on the click',
+                    `changes=${changes} n=${st.collectibles.length} tally=${st.totalCollectiblesBought}`);
+            } catch (e) { fail('a purchase emits stateChange so the shop repaints on the click', e.message); }
+
+            // 3. Read at FIRE time: a collection that changed since the last buy
+            //    is not rolled back by the next one.
+            try {
+                Game.setState({ eu: 5000000, collectibles: [], totalCollectiblesBought: 0 });
+                Collectibles.buy(0);
+                Game.setState({ collectibles: [...Game.getState().collectibles, mint({ name: 'Gift' })] });
+                Collectibles.buy(1);
+                const st = Game.getState();
+                if (st.collectibles.length === 3 && st.collectibles[1].name === 'Gift' && st.totalCollectiblesBought === 2)
+                    pass('a second purchase reads the collection at fire time');
+                else fail('a second purchase reads the collection at fire time',
+                    `n=${st.collectibles.length} tally=${st.totalCollectiblesBought}`);
+            } catch (e) { fail('a second purchase reads the collection at fire time', e.message); }
+
+            // 4. A refused purchase moves nothing at all.
+            try {
+                Game.setState({ eu: 0, collectibles: [], totalCollectiblesBought: 7 });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                let bought;
+                try { bought = Collectibles.buy(Collectibles.CATALOG.length - 1); } finally { Game.off('stateChange', spy); }
+                const st = Game.getState();
+                if (bought === false && changes === 0 && st.collectibles.length === 0 && st.totalCollectiblesBought === 7)
+                    pass('a refused purchase writes nothing and tallies nothing');
+                else fail('a refused purchase writes nothing and tallies nothing',
+                    `bought=${bought} changes=${changes} n=${st.collectibles.length} tally=${st.totalCollectiblesBought}`);
+            } catch (e) { fail('a refused purchase writes nothing and tallies nothing', e.message); }
+
+            // 5. The degradation tick writes the decayed array back through setState.
+            try {
+                Game.setState({ narratorPhase: 6, collectibles: [mint({ condition: 90 })], totalCollectiblesDead: 0 });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Collectibles._tickDegradation(); } finally { Game.off('stateChange', spy); }
+                const item = Game.getState().collectibles[0];
+                if (changes >= 1 && item.condition < 90)
+                    pass('the degradation tick writes the decayed array through setState');
+                else fail('the degradation tick writes the decayed array through setState',
+                    `changes=${changes} condition=${item && item.condition}`);
+            } catch (e) { fail('the degradation tick writes the decayed array through setState', e.message); }
+
+            // 6. A death bumps the tally through setState, and the tally is
+            //    already moved by the time `collectibleDied` is emitted.
+            try {
+                Game.setState({ narratorPhase: 6, collectibles: [mint({ condition: 0.01 })], totalCollectiblesDead: 4 });
+                let seen = null, died = 0;
+                const spy = () => { died++; seen = Game.getState().totalCollectiblesDead; };
+                Game.on('collectibleDied', spy);
+                try { Collectibles._tickDegradation(); } finally { Game.off('collectibleDied', spy); }
+                const st = Game.getState();
+                if (died === 1 && seen === 5 && st.totalCollectiblesDead === 5 && st.collectibles[0].alive === false)
+                    pass('a death bumps the tally before collectibleDied is emitted');
+                else fail('a death bumps the tally before collectibleDied is emitted',
+                    `died=${died} seen=${seen} tally=${st.totalCollectiblesDead} alive=${st.collectibles[0].alive}`);
+            } catch (e) { fail('a death bumps the tally before collectibleDied is emitted', e.message); }
+
+            // 7. Nothing left to decay writes nothing — the tick does not emit a
+            //    stateChange per 5s for a shelf of corpses and immortals.
+            try {
+                Game.setState({
+                    narratorPhase: 6, totalCollectiblesDead: 3,
+                    collectibles: [mint({ alive: false, condition: 0, causeOfDeath: 'x' }), mint({ behavior: 'immortal' })],
+                });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Collectibles._tickDegradation(); } finally { Game.off('stateChange', spy); }
+                if (changes === 0 && Game.getState().totalCollectiblesDead === 3)
+                    pass('a tick with nothing to decay writes nothing');
+                else fail('a tick with nothing to decay writes nothing',
+                    `changes=${changes} tally=${Game.getState().totalCollectiblesDead}`);
+            } catch (e) { fail('a tick with nothing to decay writes nothing', e.message); }
+
+        } finally {
+            Game.setState(saved);
+        }
+
+        for (const r of results) {
+            UI.logAction(`COLLECTIBLE TALLY TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Collectible tally tests: ${collectibleTallyResults.filter(r => r.ok).length} passed, ${collectibleTallyResults.filter(r => !r.ok).length} failed out of ${collectibleTallyResults.length}`);
+    for (const r of collectibleTallyResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.80: upgrade effects commit through setState ──
+    // `purchaseUpgrade` did `const state = Game.getState(); upgrade.effect(state)`
+    // and all 18 effect bodies write their flags straight onto the object they
+    // are handed, so nothing emitted `stateChange` and the HUD, the upgrade
+    // shop and the owned list sat on the old numbers until the next master
+    // tick. This is a player-action path — the stale paint was visible the
+    // moment you clicked BUY.
+    console.log('\n  Phase 8.80: upgrade effects commit through setState...');
+    const upgradeEffectResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const before = Game.getState();
+        const saved = {
+            eu: before.eu, lifetimeEU: before.lifetimeEU, upgrades: before.upgrades,
+            streakShieldActive: before.streakShieldActive,
+            autoClickRate: before.autoClickRate,
+            yearsLiquidated: before.yearsLiquidated,
+            showYearsLiquidated: before.showYearsLiquidated,
+            efficiencyParadox: before.efficiencyParadox,
+            totalSessionTime: before.totalSessionTime,
+        };
+        const realAuto = Game.updateAutoClicker;
+        const reset = (over) => Game.setState(Object.assign({
+            eu: 5000000, upgrades: {}, efficiencyParadox: false,
+            streakShieldActive: false, autoClickRate: 0,
+            yearsLiquidated: 0, showYearsLiquidated: false,
+        }, over || {}));
+
+        try {
+            // 1. THE ONE THAT MATTERS. The flag reaches state through setState.
+            try {
+                reset();
+                const realSet = Game.setState;
+                const patches = [];
+                Game.setState = function (p) { patches.push(p); return realSet.apply(this, arguments); };
+                let bought;
+                try { bought = Mechanics.purchaseUpgrade('streakShield'); } finally { Game.setState = realSet; }
+                const flagged = patches.some(p => p && p.streakShieldActive === true);
+                if (bought === true && flagged && Game.getState().streakShieldActive === true)
+                    pass('an effect flag is written through Game.setState');
+                else fail('an effect flag is written through Game.setState',
+                    `bought=${bought} flagged=${flagged} live=${Game.getState().streakShieldActive}`);
+            } catch (e) { fail('an effect flag is written through Game.setState', e.message); }
+
+            // 2. And that is what the upgrade shop listens to.
+            try {
+                reset();
+                let changes = 0, sawFlag = false;
+                const spy = () => { changes++; if (Game.getState().streakShieldActive) sawFlag = true; };
+                Game.on('stateChange', spy);
+                try { Mechanics.purchaseUpgrade('streakShield'); } finally { Game.off('stateChange', spy); }
+                if (changes >= 1 && sawFlag)
+                    pass('an upgrade purchase emits stateChange on the click');
+                else fail('an upgrade purchase emits stateChange on the click',
+                    `changes=${changes} sawFlag=${sawFlag}`);
+            } catch (e) { fail('an upgrade purchase emits stateChange on the click', e.message); }
+
+            // 3. `upgrades` is nested, so it is passed WHOLE — the object the
+            //    caller was holding is never incremented in place.
+            try {
+                reset();
+                const held = Game.getState().upgrades;
+                Mechanics.purchaseUpgrade('streakShield');
+                const now = Game.getState().upgrades;
+                if (now !== held && now.streakShield === 1 && held.streakShield === undefined)
+                    pass('the owned tally is passed whole, not incremented in place');
+                else fail('the owned tally is passed whole, not incremented in place',
+                    `same=${now === held} now=${now.streakShield} held=${held.streakShield}`);
+            } catch (e) { fail('the owned tally is passed whole, not incremented in place', e.message); }
+
+            // 4. The commit happens BEFORE the body's own starter reads it.
+            //    autoClicker re-times its interval off the live rate, and
+            //    nothing else ever calls updateAutoClicker again.
+            try {
+                reset();
+                let seen = null;
+                Game.updateAutoClicker = function () { seen = Game.getState().autoClickRate; };
+                try { Mechanics.purchaseUpgrade('autoClicker'); } finally { Game.updateAutoClicker = realAuto; }
+                if (seen === 1 && Game.getState().autoClickRate === 1)
+                    pass('the rate is committed before updateAutoClicker reads it');
+                else fail('the rate is committed before updateAutoClicker reads it',
+                    `seen=${seen} live=${Game.getState().autoClickRate}`);
+            } catch (e) { fail('the rate is committed before updateAutoClicker reads it', e.message); }
+
+            // 5. A two-key effect commits both keys, and reads the live state
+            //    for the value it derives.
+            try {
+                reset({ totalSessionTime: 63072 });
+                const realSet = Game.setState;
+                const keys = new Set();
+                Game.setState = function (p) { Object.keys(p || {}).forEach(k => keys.add(k)); return realSet.apply(this, arguments); };
+                try { Mechanics.purchaseUpgrade('yearsLiquidator'); } finally { Game.setState = realSet; }
+                const st = Game.getState();
+                if (keys.has('yearsLiquidated') && keys.has('showYearsLiquidated')
+                    && st.showYearsLiquidated === true && st.yearsLiquidated > 0)
+                    pass('a two-key effect commits both keys through setState');
+                else fail('a two-key effect commits both keys through setState',
+                    `keys=${[...keys].join('|')} show=${st.showYearsLiquidated} years=${st.yearsLiquidated}`);
+            } catch (e) { fail('a two-key effect commits both keys through setState', e.message); }
+
+            // 6. A refused purchase moves nothing at all.
+            try {
+                reset({ eu: 0 });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                let bought;
+                try { bought = Mechanics.purchaseUpgrade('streakShield'); } finally { Game.off('stateChange', spy); }
+                const st = Game.getState();
+                if (bought === false && changes === 0 && !st.upgrades.streakShield && st.streakShieldActive !== true)
+                    pass('a refused purchase writes no flag and no tally');
+                else fail('a refused purchase writes no flag and no tally',
+                    `bought=${bought} changes=${changes} owned=${st.upgrades.streakShield} flag=${st.streakShieldActive}`);
+            } catch (e) { fail('a refused purchase writes no flag and no tally', e.message); }
+
+            // 7. The spend side stays on the one spend path — billed once.
+            try {
+                reset();
+                const cost = Mechanics.getUpgradeCost('streakShield');
+                const euBefore = Game.getState().eu;
+                const bought = Mechanics.purchaseUpgrade('streakShield');
+                const euAfter = Game.getState().eu;
+                if (bought === true && cost > 0 && euBefore - euAfter === cost)
+                    pass('the purchase is billed once at the quoted cost');
+                else fail('the purchase is billed once at the quoted cost',
+                    `bought=${bought} cost=${cost} spent=${euBefore - euAfter}`);
+            } catch (e) { fail('the purchase is billed once at the quoted cost', e.message); }
+
+        } finally {
+            Game.updateAutoClicker = realAuto;
+            Game.setState(saved);
+            if (typeof Game.updateAutoClicker === 'function') Game.updateAutoClicker();
+        }
+
+        for (const r of results) {
+            UI.logAction(`UPGRADE EFFECT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Upgrade effect tests: ${upgradeEffectResults.filter(r => r.ok).length} passed, ${upgradeEffectResults.filter(r => !r.ok).length} failed out of ${upgradeEffectResults.length}`);
+    for (const r of upgradeEffectResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.81: the CYOA finale pays through setState ──
+    // The tile-12 handler did `const state = Game.getState(); state.eu += 50;
+    // state.lifetimeEU += 50;` and then called setState for the UNRELATED
+    // `cyoaCompleted` key, so the payout rode on someone else's write — and on
+    // a snapshot taken twelve tiles ago, which rolled the balance back over
+    // everything the passive workforce earned while the player read.
+    console.log('\n  Phase 8.81: the CYOA finale pays through setState...');
+    const cyoaFinaleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const before = Game.getState();
+        const saved = {
+            eu: before.eu, lifetimeEU: before.lifetimeEU,
+            cyoaCompleted: before.cyoaCompleted,
+            minigamesPlayed: before.minigamesPlayed,
+        };
+
+        // Walk the archive to tile 12 and hand back the FINISH button. Every
+        // step is synchronous — choice, then continue, twelve tiles at most.
+        const walkToFinale = () => {
+            MiniGames._resetForTest();
+            if (MiniGames.launchCYOA() !== true) return null;
+            for (let step = 0; step < 14; step++) {
+                const finish = document.querySelector('#cyoa-finish');
+                if (finish) return finish;
+                const choice = document.querySelector('.cyoa-choice:not([disabled])');
+                if (choice) { choice.click(); continue; }
+                const cont = document.querySelector('.cyoa-continue');
+                if (cont) { cont.click(); continue; }
+                return null;
+            }
+            return null;
+        };
+
+        try {
+            // 1. THE ONE THAT MATTERS. Payout and latch are ONE setState.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 1000, cyoaCompleted: false });
+                const finish = walkToFinale();
+                const realSet = Game.setState;
+                const patches = [];
+                Game.setState = function (p) { patches.push(p); return realSet.apply(this, arguments); };
+                try { if (finish) finish.click(); } finally { Game.setState = realSet; }
+                const together = patches.some(p => p && p.eu !== undefined
+                    && p.lifetimeEU !== undefined && p.cyoaCompleted === true);
+                if (finish && together && Game.getState().eu === 1050)
+                    pass('the finale writes payout and latch through one setState');
+                else fail('the finale writes payout and latch through one setState',
+                    `finish=${!!finish} together=${together} eu=${Game.getState().eu}`);
+            } catch (e) { fail('the finale writes payout and latch through one setState', e.message); }
+
+            // 2. So the HUD moves on the click, not on the next master tick.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 1000, cyoaCompleted: false });
+                const finish = walkToFinale();
+                let changes = 0, sawPaid = false;
+                const spy = () => { changes++; if (Game.getState().eu >= 1050) sawPaid = true; };
+                Game.on('stateChange', spy);
+                try { if (finish) finish.click(); } finally { Game.off('stateChange', spy); }
+                if (finish && changes >= 1 && sawPaid)
+                    pass('the finale emits stateChange on the click');
+                else fail('the finale emits stateChange on the click',
+                    `finish=${!!finish} changes=${changes} sawPaid=${sawPaid}`);
+            } catch (e) { fail('the finale emits stateChange on the click', e.message); }
+
+            // 3. The balance is read at CLICK time. The workforce earns while
+            //    the player reads twelve tiles; a snapshot payout ate all of it.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 1000, cyoaCompleted: false });
+                const finish = walkToFinale();
+                Game.setState({ eu: 1777, lifetimeEU: 1777 });   // the workforce earns
+                if (finish) finish.click();
+                const st = Game.getState();
+                if (finish && st.eu === 1827)
+                    pass('the payout is read at click time, not at open time');
+                else fail('the payout is read at click time, not at open time',
+                    `finish=${!!finish} eu=${st.eu} expected=1827`);
+            } catch (e) { fail('the payout is read at click time, not at open time', e.message); }
+
+            // 4. lifetimeEU moves with it — both keys, one write.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 4000, cyoaCompleted: false });
+                const finish = walkToFinale();
+                if (finish) finish.click();
+                const st = Game.getState();
+                if (finish && st.eu === 1050 && st.lifetimeEU === 4050)
+                    pass('lifetimeEU moves with the payout');
+                else fail('lifetimeEU moves with the payout',
+                    `finish=${!!finish} eu=${st.eu} lifetime=${st.lifetimeEU}`);
+            } catch (e) { fail('lifetimeEU moves with the payout', e.message); }
+
+            // 5. The cyoaCompleted latch: one payout per save, and a second
+            //    finale writes nothing at all.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 1000, cyoaCompleted: true });
+                const finish = walkToFinale();
+                const realSet = Game.setState;
+                const patches = [];
+                Game.setState = function (p) { patches.push(p); return realSet.apply(this, arguments); };
+                try { if (finish) finish.click(); } finally { Game.setState = realSet; }
+                const paid = patches.some(p => p && p.eu !== undefined);
+                if (finish && !paid && Game.getState().eu === 1000)
+                    pass('a completed archive is not paid a second time');
+                else fail('a completed archive is not paid a second time',
+                    `finish=${!!finish} paid=${paid} eu=${Game.getState().eu}`);
+            } catch (e) { fail('a completed archive is not paid a second time', e.message); }
+
+            // 6. Billed once per click — the fifty is a single write, not a
+            //    write per key and not one per listener re-entry.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 1000, cyoaCompleted: false });
+                const finish = walkToFinale();
+                const realSet = Game.setState;
+                let euWrites = 0;
+                Game.setState = function (p) { if (p && p.eu !== undefined) euWrites++; return realSet.apply(this, arguments); };
+                try { if (finish) finish.click(); } finally { Game.setState = realSet; }
+                if (finish && euWrites === 1)
+                    pass('the finale is billed once per click');
+                else fail('the finale is billed once per click',
+                    `finish=${!!finish} euWrites=${euWrites}`);
+            } catch (e) { fail('the finale is billed once per click', e.message); }
+
+            // 7. The fifty printed on the tile is the fifty that is billed.
+            //    The label and the payout are two separate literals and can
+            //    drift apart silently; the player is told a number.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 1000, cyoaCompleted: false });
+                const finish = walkToFinale();
+                const label = document.querySelector('#cyoa-narrative .cyoa-tile-reward');
+                const promised = label ? parseInt((label.textContent.match(/\+(\d+)\s*EU/) || [])[1], 10) : NaN;
+                const euBefore = Game.getState().eu;
+                if (finish) finish.click();
+                const paid = Game.getState().eu - euBefore;
+                if (finish && promised === 50 && paid === promised)
+                    pass('the reward printed on the finale is the reward billed');
+                else fail('the reward printed on the finale is the reward billed',
+                    `finish=${!!finish} promised=${promised} paid=${paid}`);
+            } catch (e) { fail('the reward printed on the finale is the reward billed', e.message); }
+
+        } finally {
+            MiniGames._resetForTest();
+            Game.setState(saved);
+        }
+
+        for (const r of results) {
+            UI.logAction(`CYOA FINALE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    CYOA finale tests: ${cyoaFinaleResults.filter(r => r.ok).length} passed, ${cyoaFinaleResults.filter(r => !r.ok).length} failed out of ${cyoaFinaleResults.length}`);
+    for (const r of cyoaFinaleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.82: the profile is copied before it is written ──
+    // Both avatar handlers did `const profile = Game.getState().userProfile;
+    // profile.avatar = emoji; Game.setState({ userProfile: profile })` — the
+    // write landed on the LIVE object before the merge, so `setState` merged an
+    // object into itself and anything reading state in between saw a value the
+    // merge never sanctioned. `trackPageVisit` pushed into the live
+    // `pagesVisited` array the same way, and the `all_pages` achievement reads
+    // that array's length.
+    console.log('\n  Phase 8.82: the profile is copied before it is written...');
+    const profileCopyResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const before = Game.getState();
+        const saved = {
+            userProfile: before.userProfile ? { ...before.userProfile } : before.userProfile,
+            pagesVisited: (before.pagesVisited || []).slice(),
+        };
+
+        const closeAny = () => {
+            const el = document.getElementById('avatar-page');
+            if (el) { if (typeof Surface !== 'undefined') Surface.unmount(el); el.remove(); }
+        };
+
+        // The picker has no public entry point — the dropdown row is the only
+        // way in, exactly as the Pages sweep reaches it.
+        const openPicker = async () => {
+            closeAny();
+            Pages.renderMenu();
+            const item = document.querySelector('.dropdown-item[data-action="avatar"]');
+            if (!item) return null;
+            item.click();
+            await sleep(30);
+            return document.getElementById('avatar-page');
+        };
+
+        try {
+            // 1. The emoji click still writes the avatar.
+            try {
+                Game.setState({ userProfile: { ...saved.userProfile, avatar: '🥚', customAvatar: null } });
+                const overlay = await openPicker();
+                const btn = overlay && overlay.querySelector('#avatar-grid .avatar-option');
+                const chosen = btn ? btn.textContent : null;
+                if (btn) btn.click();
+                await sleep(20);
+                const now = Game.getState().userProfile;
+                if (btn && chosen && now && now.avatar === chosen)
+                    pass('an emoji click writes the avatar through setState');
+                else fail('an emoji click writes the avatar through setState',
+                    `btn=${!!btn} chosen=${chosen} avatar=${now && now.avatar}`);
+            } catch (e) { fail('an emoji click writes the avatar through setState', e.message); }
+
+            // 2. THE CONTRACT: the object getState() handed back before the
+            //    click is not the object that was written.
+            try {
+                Game.setState({ userProfile: { ...saved.userProfile, avatar: '🥚', customAvatar: null } });
+                const held = Game.getState().userProfile;
+                const overlay = await openPicker();
+                const btn = overlay && overlay.querySelector('#avatar-grid .avatar-option');
+                const chosen = btn ? btn.textContent : null;
+                if (btn) btn.click();
+                await sleep(20);
+                const now = Game.getState().userProfile;
+                if (btn && held.avatar === '🥚' && now !== held && now.avatar === chosen)
+                    pass('an emoji click leaves the pre-merge profile object alone');
+                else fail('an emoji click leaves the pre-merge profile object alone',
+                    `heldAvatar=${held.avatar} same=${now === held} nowAvatar=${now && now.avatar}`);
+            } catch (e) { fail('an emoji click leaves the pre-merge profile object alone', e.message); }
+
+            // 3. Both fields land in ONE merge — an emoji retires any upload.
+            try {
+                Game.setState({ userProfile: { ...saved.userProfile, avatar: null, customAvatar: 'data:image/png;base64,AAAA' } });
+                const overlay = await openPicker();
+                const btn = overlay && overlay.querySelector('#avatar-grid .avatar-option');
+                if (btn) btn.click();
+                await sleep(20);
+                const now = Game.getState().userProfile;
+                if (btn && now && now.customAvatar === null && now.avatar)
+                    pass('an emoji click clears customAvatar in the same merge');
+                else fail('an emoji click clears customAvatar in the same merge',
+                    `custom=${now && String(now.customAvatar).slice(0, 12)} avatar=${now && now.avatar}`);
+            } catch (e) { fail('an emoji click clears customAvatar in the same merge', e.message); }
+
+            // 4/5. The upload path is the same write from inside an async
+            //      FileReader callback, so the live object it would have
+            //      mutated may be several state changes newer than the click.
+            const runUpload = async () => {
+                const overlay = await openPicker();
+                const input = overlay && overlay.querySelector('#avatar-upload');
+                if (!input) return { overlay, ok: false };
+                const dt = new DataTransfer();
+                dt.items.add(new File(['cf'], 'face.png', { type: 'image/png' }));
+                input.files = dt.files;
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+                for (let i = 0; i < 60; i++) {
+                    if (Game.getState().userProfile && Game.getState().userProfile.customAvatar) break;
+                    await sleep(20);
+                }
+                return { overlay, ok: true };
+            };
+
+            try {
+                Game.setState({ userProfile: { ...saved.userProfile, avatar: '🥚', customAvatar: null } });
+                const r = await runUpload();
+                const now = Game.getState().userProfile;
+                if (r.ok && now && typeof now.customAvatar === 'string' && now.customAvatar.startsWith('data:') && now.avatar === null)
+                    pass('the upload path writes customAvatar through setState');
+                else fail('the upload path writes customAvatar through setState',
+                    `wired=${r.ok} custom=${now && String(now.customAvatar).slice(0, 12)} avatar=${now && now.avatar}`);
+            } catch (e) { fail('the upload path writes customAvatar through setState', e.message); }
+
+            try {
+                Game.setState({ userProfile: { ...saved.userProfile, avatar: '🥚', customAvatar: null } });
+                const held = Game.getState().userProfile;
+                const r = await runUpload();
+                const now = Game.getState().userProfile;
+                if (r.ok && held.customAvatar === null && held.avatar === '🥚' && now !== held)
+                    pass('the upload path leaves the pre-merge profile object alone');
+                else fail('the upload path leaves the pre-merge profile object alone',
+                    `heldCustom=${String(held.customAvatar).slice(0, 12)} heldAvatar=${held.avatar} same=${now === held}`);
+            } catch (e) { fail('the upload path leaves the pre-merge profile object alone', e.message); }
+
+            // 6. trackPageVisit copies too — `all_pages` reads this array's
+            //    length, so a push before the merge lets the scanner count a
+            //    page the merge has not recorded.
+            try {
+                Game.setState({ pagesVisited: saved.pagesVisited.slice() });
+                const held = Game.getState().pagesVisited;
+                Pages.trackPageVisit('__cf_probe_page');
+                const now = Game.getState().pagesVisited;
+                const clean = held.indexOf('__cf_probe_page') === -1;
+                if (clean && now !== held && now.includes('__cf_probe_page'))
+                    pass('a page visit does not push into the live pagesVisited array');
+                else fail('a page visit does not push into the live pagesVisited array',
+                    `heldClean=${clean} same=${now === held} recorded=${now.includes('__cf_probe_page')}`);
+            } catch (e) { fail('a page visit does not push into the live pagesVisited array', e.message); }
+
+            // 7. A repeat visit writes NOTHING — no redundant merge, no
+            //    duplicate row, which is what keeps the tally honest.
+            try {
+                Game.setState({ pagesVisited: saved.pagesVisited.concat(['__cf_probe_page']) });
+                const held = Game.getState().pagesVisited;
+                const lenBefore = held.length;
+                Pages.trackPageVisit('__cf_probe_page');
+                const now = Game.getState().pagesVisited;
+                if (now === held && now.length === lenBefore)
+                    pass('a repeat page visit writes nothing');
+                else fail('a repeat page visit writes nothing',
+                    `same=${now === held} before=${lenBefore} after=${now.length}`);
+            } catch (e) { fail('a repeat page visit writes nothing', e.message); }
+
+        } finally {
+            closeAny();
+            Game.setState({ userProfile: saved.userProfile, pagesVisited: saved.pagesVisited });
+        }
+
+        for (const r of results) {
+            UI.logAction(`PROFILE COPY TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Profile copy tests: ${profileCopyResults.filter(r => r.ok).length} passed, ${profileCopyResults.filter(r => !r.ok).length} failed out of ${profileCopyResults.length}`);
+    for (const r of profileCopyResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.83: the sabotage ledger and the transmission tally ──
+    // `js/transmissions.js` seeded and set `state.milestonesSeen[n]` and did
+    // `state.transmissionsShown++` on the object `getState()` hands back;
+    // `js/mechanics.js` did `state.sabotages[id] = true` +
+    // `state.sabotageHistory.push(...)`, `delete state.sabotages[id]` and
+    // `state.rerollsUsed++` the same way. Nothing emitted `stateChange`, and
+    // four achievements read those keys (`sabotaged`, `transmission_1/_25/_50`,
+    // `reroll_1/_10`), so the scanner could run against a ledger the merge had
+    // never recorded.
+    console.log('\n  Phase 8.83: the sabotage ledger is written whole...');
+    const ledgerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const before = Game.getState();
+        const saved = {
+            milestonesSeen: { ...(before.milestonesSeen || {}) },
+            transmissionsShown: before.transmissionsShown || 0,
+            sabotages: { ...(before.sabotages || {}) },
+            sabotageHistory: (before.sabotageHistory || []).slice(),
+            rerollsUsed: before.rerollsUsed || 0,
+            eu: before.eu,
+        };
+
+        // Capture the state as the FIRST `stateChange` listener sees it — that
+        // is the only way to prove two keys rode the SAME write rather than
+        // two, and it is robust to whatever else emits afterwards.
+        const firstSeen = (fn) => {
+            let seen = null;
+            const h = () => { if (!seen) seen = { ...Game.getState() }; };
+            Game.on('stateChange', h);
+            try { return { ret: fn(), seen }; }
+            finally { Game.off('stateChange', h); }
+        };
+
+        try {
+            // 1. A milestone latches through setState — `milestonesSeen` is
+            //    NESTED, so the merge REPLACES it and identity changes.
+            try {
+                Game.setState({ milestonesSeen: {} });
+                const held = Game.getState().milestonesSeen;
+                const got = Transmissions.checkMilestone(100);
+                const now = Game.getState().milestonesSeen;
+                if (got && now !== held && now[100] === true)
+                    pass('a milestone latches through setState');
+                else fail('a milestone latches through setState',
+                    `got=${!!got} same=${now === held} latched=${now[100]}`);
+            } catch (e) { fail('a milestone latches through setState', e.message); }
+
+            // 2. ...and the object handed out beforehand is NOT written into.
+            try {
+                Game.setState({ milestonesSeen: {} });
+                const held = Game.getState().milestonesSeen;
+                Transmissions.checkMilestone(500);
+                if (held[500] === undefined && Object.keys(held).length === 0)
+                    pass('the held milestonesSeen object is not mutated');
+                else fail('the held milestonesSeen object is not mutated',
+                    `held=${JSON.stringify(held)}`);
+            } catch (e) { fail('the held milestonesSeen object is not mutated', e.message); }
+
+            // 3. The one-shot contract survives: a second look returns null and
+            //    writes NOTHING at all.
+            try {
+                Game.setState({ milestonesSeen: { 1000: true } });
+                const held = Game.getState().milestonesSeen;
+                const got = Transmissions.checkMilestone(1000);
+                const now = Game.getState().milestonesSeen;
+                if (got === null && now === held)
+                    pass('a milestone already seen returns null and writes nothing');
+                else fail('a milestone already seen returns null and writes nothing',
+                    `got=${got} same=${now === held}`);
+            } catch (e) { fail('a milestone already seen returns null and writes nothing', e.message); }
+
+            // 4. The transmission tally the three achievements read moves
+            //    through setState, and a stateChange listener sees it.
+            try {
+                Game.setState({ transmissionsShown: 7 });
+                const { ret, seen } = firstSeen(() => Transmissions.getTraumaDump());
+                const now = Game.getState().transmissionsShown;
+                if (ret && seen && seen.transmissionsShown === 8 && now === 8)
+                    pass('a trauma dump tallies through setState');
+                else fail('a trauma dump tallies through setState',
+                    `dump=${!!ret} seen=${seen && seen.transmissionsShown} now=${now}`);
+            } catch (e) { fail('a trauma dump tallies through setState', e.message); }
+
+            // 5. Applying a sabotage passes BOTH nested containers whole — the
+            //    arrays and objects handed out beforehand are untouched.
+            try {
+                Game.setState({ sabotages: {}, sabotageHistory: [] });
+                const heldFlags = Game.getState().sabotages;
+                const heldLog = Game.getState().sabotageHistory;
+                Mechanics.applySabotage('pixelDrift');
+                const flags = Game.getState().sabotages;
+                const log = Game.getState().sabotageHistory;
+                const clean = heldLog.length === 0 && heldFlags.pixelDrift === undefined;
+                if (clean && flags.pixelDrift === true && log.length === 1 && log[0].id === 'pixelDrift')
+                    pass('a sabotage is recorded without mutating the held containers');
+                else fail('a sabotage is recorded without mutating the held containers',
+                    `heldClean=${clean} flag=${flags.pixelDrift} rows=${log.length}`);
+            } catch (e) { fail('a sabotage is recorded without mutating the held containers', e.message); }
+
+            // 6. Fixing one clears the flag by COPY — the object handed out
+            //    before the fix still carries it, the live one does not.
+            try {
+                Game.setState({ eu: 1000000, sabotages: { pixelDrift: true } });
+                const held = Game.getState().sabotages;
+                const ok = Mechanics.fixSabotage('pixelDrift');
+                const now = Game.getState().sabotages;
+                if (ok && now !== held && now.pixelDrift === undefined && held.pixelDrift === true)
+                    pass('fixing a sabotage clears the flag by copy');
+                else fail('fixing a sabotage clears the flag by copy',
+                    `ok=${ok} same=${now === held} live=${now.pixelDrift} held=${held.pixelDrift}`);
+            } catch (e) { fail('fixing a sabotage clears the flag by copy', e.message); }
+
+            // 7. The reroll debit and the reroll tally ride ONE write — a
+            //    listener woken by it sees both, never the debit alone.
+            try {
+                Game.setState({ eu: 5000, rerollsUsed: 3 });
+                const { seen } = firstSeen(() => Mechanics.doReroll(10));
+                const now = Game.getState();
+                if (seen && seen.eu === 4990 && seen.rerollsUsed === 4 &&
+                    now.rerollsUsed === 4)
+                    pass('a reroll bills and tallies in one write');
+                else fail('a reroll bills and tallies in one write',
+                    `seenEU=${seen && seen.eu} seenN=${seen && seen.rerollsUsed} nowN=${now.rerollsUsed}`);
+            } catch (e) { fail('a reroll bills and tallies in one write', e.message); }
+
+        } finally {
+            try { Mechanics.clearAllSabotages(); } catch (e) {}
+            Game.setState(saved);
+        }
+
+        for (const r of results) {
+            UI.logAction(`SABOTAGE LEDGER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Sabotage ledger tests: ${ledgerResults.filter(r => r.ok).length} passed, ${ledgerResults.filter(r => !r.ok).length} failed out of ${ledgerResults.length}`);
+    for (const r of ledgerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.84: the narrator's one-shot latch ──
+    // `js/narrator.js` latched a one-shot with
+    // `Game.getState().narratorMessagesShown.push(msg.text)` — a write onto the
+    // object `getState()` hands back, from inside `selectMessage`, a
+    // pure-looking selector the render path calls. Nothing emitted
+    // `stateChange`, the array persisted only because the serializer walked the
+    // same reference, and a listener re-entering mid-selection saw a latch the
+    // merge had never sanctioned. `narratorMessagesShown` is nested state, so
+    // it goes through setState WHOLE.
+    console.log('\n  Phase 8.84: a one-shot narrator line latches whole...');
+    const oneShotResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const savedShown = (Game.getState().narratorMessagesShown || []).slice();
+        const realRandom = Math.random;
+
+        // The first eligible line always wins with a roll of 0, so the pick is
+        // deterministic and phase 1 / click's first entry is the one-shot.
+        const firstEligible = () => { Math.random = () => 0; };
+
+        const firstSeen = (fn) => {
+            let seen = null;
+            const h = () => { if (!seen) seen = { ...Game.getState() }; };
+            Game.on('stateChange', h);
+            try { return { ret: fn(), seen }; }
+            finally { Game.off('stateChange', h); }
+        };
+
+        const ONE_SHOT = Narrator.getDialogue()[1].click[0];
+
+        try {
+            // 1. The pool entry this block drives really is a one-shot.
+            try {
+                if (ONE_SHOT && ONE_SHOT.oneShot === true && typeof ONE_SHOT.text === 'string')
+                    pass('phase 1 click opens with a one-shot line');
+                else fail('phase 1 click opens with a one-shot line',
+                    `oneShot=${ONE_SHOT && ONE_SHOT.oneShot}`);
+            } catch (e) { fail('phase 1 click opens with a one-shot line', e.message); }
+
+            // 2. Choosing it replaces the array — the merge saw the write.
+            try {
+                Game.setState({ narratorMessagesShown: [] });
+                const held = Game.getState().narratorMessagesShown;
+                firstEligible();
+                const got = Narrator._selectMessage(1, 'click');
+                Math.random = realRandom;
+                const now = Game.getState().narratorMessagesShown;
+                if (got && got.text === ONE_SHOT.text && now !== held &&
+                    now.includes(ONE_SHOT.text))
+                    pass('a one-shot latches through setState');
+                else fail('a one-shot latches through setState',
+                    `text=${got && got.text} same=${now === held} in=${now.includes(ONE_SHOT.text)}`);
+            } catch (e) { Math.random = realRandom; fail('a one-shot latches through setState', e.message); }
+
+            // 3. ...and the array handed out beforehand is NOT written into.
+            try {
+                Game.setState({ narratorMessagesShown: [] });
+                const held = Game.getState().narratorMessagesShown;
+                firstEligible();
+                Narrator._selectMessage(1, 'click');
+                Math.random = realRandom;
+                if (held.length === 0)
+                    pass('the held narratorMessagesShown array is not mutated');
+                else fail('the held narratorMessagesShown array is not mutated',
+                    `held=${JSON.stringify(held)}`);
+            } catch (e) { Math.random = realRandom; fail('the held narratorMessagesShown array is not mutated', e.message); }
+
+            // 4. A stateChange listener woken by the latch sees it — that is the
+            //    whole point of routing the write through setState.
+            try {
+                Game.setState({ narratorMessagesShown: [] });
+                firstEligible();
+                const { seen } = firstSeen(() => Narrator._selectMessage(1, 'click'));
+                Math.random = realRandom;
+                if (seen && Array.isArray(seen.narratorMessagesShown) &&
+                    seen.narratorMessagesShown.includes(ONE_SHOT.text))
+                    pass('a stateChange listener sees the latched line');
+                else fail('a stateChange listener sees the latched line',
+                    `seen=${seen && JSON.stringify(seen.narratorMessagesShown)}`);
+            } catch (e) { Math.random = realRandom; fail('a stateChange listener sees the latched line', e.message); }
+
+            // 5. The one-shot contract itself: a latched line is never chosen a
+            //    second time, whatever the roll.
+            try {
+                Game.setState({ narratorMessagesShown: [ONE_SHOT.text] });
+                firstEligible();
+                const got = Narrator._selectMessage(1, 'click');
+                Math.random = realRandom;
+                if (got && got.text !== ONE_SHOT.text)
+                    pass('a latched one-shot is never chosen again');
+                else fail('a latched one-shot is never chosen again',
+                    `text=${got && got.text}`);
+            } catch (e) { Math.random = realRandom; fail('a latched one-shot is never chosen again', e.message); }
+
+            // 6. ...and choosing an ordinary line writes NOTHING at all.
+            try {
+                Game.setState({ narratorMessagesShown: [ONE_SHOT.text] });
+                const held = Game.getState().narratorMessagesShown;
+                firstEligible();
+                const got = Narrator._selectMessage(1, 'click');
+                Math.random = realRandom;
+                const now = Game.getState().narratorMessagesShown;
+                if (got && now === held && now.length === 1)
+                    pass('an ordinary line writes nothing');
+                else fail('an ordinary line writes nothing',
+                    `same=${now === held} len=${now.length}`);
+            } catch (e) { Math.random = realRandom; fail('an ordinary line writes nothing', e.message); }
+
+            // 7. The selector is a test hook, not public API.
+            try {
+                const keys = Object.keys(Narrator).sort().join(',');
+                if (keys === 'getDialogue,init,queueMessage,setVeilActive' &&
+                    typeof Narrator._selectMessage === 'function')
+                    pass('the selector hook is non-enumerable');
+                else fail('the selector hook is non-enumerable', `keys=${keys}`);
+            } catch (e) { fail('the selector hook is non-enumerable', e.message); }
+
+        } finally {
+            Math.random = realRandom;
+            Game.setState({ narratorMessagesShown: savedShown });
+        }
+
+        for (const r of results) {
+            UI.logAction(`NARRATOR ONE-SHOT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Narrator one-shot tests: ${oneShotResults.filter(r => r.ok).length} passed, ${oneShotResults.filter(r => !r.ok).length} failed out of ${oneShotResults.length}`);
+    for (const r of oneShotResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.85: the sounds module stands down at the ending ──
+    // `js/sounds.js` had never been swept: four self-rescheduling chains, no
+    // Lifecycle subsystem and exactly one mode guard, on `sendNotification`.
+    // `startTitleCycle()` had none — so after WALK AWAY, hiding the tab left a
+    // 2s interval writing `we noticed you left` / `please` / `...` into
+    // document.title forever, in the retention voice, at the one player who
+    // had already left. The ambient drone's drift + cutout intervals were the
+    // same shape, re-armed on every phaseChange.
+    console.log('\n  Phase 8.85: the drone and the title nag stand down...');
+    const soundsResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const savedTriggered = Game.getState().phase7Triggered;
+        const savedTitle = document.title;
+        let nagTitle = null;
+
+        try {
+            // 1. One subsystem, in the house shape, for the active mode only.
+            try {
+                const m = (Lifecycle._mods || []).filter(x => x.name === 'sounds');
+                if (m.length === 1 && m[0].activeIn.join(',') === 'active')
+                    pass('one sounds subsystem, active only');
+                else fail('one sounds subsystem, active only',
+                    `n=${m.length} activeIn=${m[0] && m[0].activeIn.join(',')}`);
+            } catch (e) { fail('one sounds subsystem, active only', e.message); }
+
+            // 2. While the game is active, hiding the tab really does arm it.
+            try {
+                Game.setState({ phase7Triggered: false });
+                SoundEngine._setTabHidden(true);
+                SoundEngine._startTitleCycle();
+                nagTitle = document.title;
+                if (SoundEngine._titleLive() === true)
+                    pass('the title nag arms while the game is active');
+                else fail('the title nag arms while the game is active',
+                    `live=${SoundEngine._titleLive()}`);
+            } catch (e) { fail('the title nag arms while the game is active', e.message); }
+
+            // 3. Suspend clears it AND puts the base title back — stopTitleCycle's
+            //    own updateTitle() is a no-op while the tab is hidden, which is
+            //    exactly when the nag is on screen.
+            try {
+                SoundEngine._suspendSounds();
+                if (SoundEngine._titleLive() === false && document.title !== nagTitle &&
+                    /^enrichment/.test(document.title))
+                    pass('suspend clears the nag and restores the base title');
+                else fail('suspend clears the nag and restores the base title',
+                    `live=${SoundEngine._titleLive()} title=${document.title}`);
+            } catch (e) { fail('suspend clears the nag and restores the base title', e.message); }
+
+            // 4. Once the mode is quiet, it refuses to arm at all — a tombstone
+            //    that sprouts a live nag on the next tab-hide is a new artefact.
+            try {
+                Game.setState({ phase7Triggered: true });
+                SoundEngine._setTabHidden(true);
+                SoundEngine._startTitleCycle();
+                if (SoundEngine._titleLive() === false)
+                    pass('a quiet mode refuses to arm the title nag');
+                else fail('a quiet mode refuses to arm the title nag',
+                    `live=${SoundEngine._titleLive()} title=${document.title}`);
+            } catch (e) { fail('a quiet mode refuses to arm the title nag', e.message); }
+
+            // 5. The drone's two chains really do arm while active (so 6 is not
+            //    vacuous — a browser with no audio would fail here first).
+            try {
+                Game.setState({ phase7Triggered: false });
+                SoundEngine.startAmbient(6);
+                if (SoundEngine._ambientPending() === 2)
+                    pass('the drone arms its drift and cutout chains');
+                else fail('the drone arms its drift and cutout chains',
+                    `pending=${SoundEngine._ambientPending()}`);
+            } catch (e) { fail('the drone arms its drift and cutout chains', e.message); }
+
+            // 6. Quiet: startAmbient stands the live drone down and arms nothing.
+            try {
+                Game.setState({ phase7Triggered: true });
+                SoundEngine.startAmbient(6);
+                if (SoundEngine._ambientPending() === 0)
+                    pass('a quiet mode refuses to arm the drone');
+                else fail('a quiet mode refuses to arm the drone',
+                    `pending=${SoundEngine._ambientPending()}`);
+            } catch (e) { fail('a quiet mode refuses to arm the drone', e.message); }
+
+            // 7. The hooks are non-enumerable — the public surface is unchanged.
+            try {
+                const keys = Object.keys(SoundEngine).sort().join(',');
+                const want = ['init','getContext','playClick','playNotification',
+                    'playAchievement','playTax','playEscrow','playEscrowRelease',
+                    'playUpgrade','playBusted','startAmbient','stopAmbient','setVolume',
+                    'getVolume','toggleMute','isMuted','flashTitle','updateTitle',
+                    'sendNotification'].sort().join(',');
+                if (keys === want && typeof SoundEngine._suspendSounds === 'function' &&
+                    typeof SoundEngine._titleLive === 'function')
+                    pass('the sounds test hooks are non-enumerable');
+                else fail('the sounds test hooks are non-enumerable', `keys=${keys}`);
+            } catch (e) { fail('the sounds test hooks are non-enumerable', e.message); }
+
+        } finally {
+            try { SoundEngine.stopAmbient(); } catch (e) {}
+            Game.setState({ phase7Triggered: savedTriggered });
+            try { SoundEngine._setTabHidden(false); SoundEngine._resumeSounds(); } catch (e) {}
+            document.title = savedTitle;
+        }
+
+        for (const r of results) {
+            UI.logAction(`SOUNDS LIFECYCLE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Sounds lifecycle tests: ${soundsResults.filter(r => r.ok).length} passed, ${soundsResults.filter(r => !r.ok).length} failed out of ${soundsResults.length}`);
+    for (const r of soundsResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.86: the two STATIC toggle modals read the answer ──
+    // Every DYNAMIC mount was swept over iterations 36-56, but Surface.show /
+    // hide — the seam for the two modals that live in index.html and are
+    // toggled rather than built — never was. Both call sites were the
+    // carry-on-regardless shape: Surface.show() returns null when the
+    // suppressor denies it, so on the tombstone neither modal got its active
+    // class and both functions carried straight on — a 30-particle burst into
+    // a node nobody can see, `REWARD ASSESSMENT:` logged onto the tombstone,
+    // and a 3s reveal armed against an invisible modal.
+    console.log('\n  Phase 8.86: the reward modal and the shop read the answer...');
+    const toggleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const savedChoice = Game.getState().phase7Choice;
+        const savedTriggered = Game.getState().phase7Triggered;
+        // WALK AWAY wiped the body earlier in this run (js/retention.js:325),
+        // so the static node UI captured at init is a detached orphan by now.
+        // Put it back on the page for the duration of the block — an orphan is
+        // its own (correct) refusal and would make every assertion vacuous.
+        const rewardNode = UI._rewardNode();
+        const rewardWasDetached = !rewardNode.isConnected;
+        if (rewardWasDetached) document.body.appendChild(rewardNode);
+        const shopModal = document.getElementById('shop-modal');
+        const savedShopHTML = shopModal ? shopModal.innerHTML : '';
+        const logCount = (needle) =>
+            (document.getElementById('action-log-text') || { textContent: '' })
+                .textContent.split(needle).length - 1;
+
+        try {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+
+            // 1. Active play: the assessment really opens and arms its reveal.
+            try {
+                const ok = UI._showRewardModal();
+                if (ok === true && UI._rewardOpen() === true && UI._rewardTimersPending() === 1)
+                    pass('an assessment opens and arms one reveal');
+                else fail('an assessment opens and arms one reveal',
+                    `ok=${ok} open=${UI._rewardOpen()} timers=${UI._rewardTimersPending()}`);
+            } catch (e) { fail('an assessment opens and arms one reveal', e.message); }
+
+            // 2. The popup layer is exclusive: another centred modal evicts it,
+            //    and the eviction must drain the reveal — it LOGS.
+            try {
+                const other = document.createElement('div');
+                other.id = 'toggle-probe-modal';
+                Surface.mount(other, { layer: 'popup', id: 'toggle-probe' });
+                const drained = UI._rewardTimersPending();
+                const open = UI._rewardOpen();
+                Surface.unmount(other);
+                if (drained === 0 && open === false)
+                    pass('an eviction drains the reveal and closes the modal');
+                else fail('an eviction drains the reveal and closes the modal',
+                    `timers=${drained} open=${open} cls=${rewardNode.className} conn=${rewardNode.isConnected}`);
+            } catch (e) { fail('an eviction drains the reveal and closes the modal', e.message); }
+
+            // 3. Terminal: the modal never opens and nothing is armed.
+            try {
+                Game.setState({ phase7Triggered: true, phase7Choice: 'walk_away' });
+                const ok = UI._showRewardModal();
+                if (ok === false && UI._rewardOpen() === false && UI._rewardTimersPending() === 0)
+                    pass('a denied assessment opens nothing and arms nothing');
+                else fail('a denied assessment opens nothing and arms nothing',
+                    `ok=${ok} open=${UI._rewardOpen()} timers=${UI._rewardTimersPending()}`);
+            } catch (e) { fail('a denied assessment opens nothing and arms nothing', e.message); }
+
+            // 4. And it says nothing at all — the log line was the tell.
+            try {
+                const before = logCount('REWARD ASSESSMENT');
+                UI._showRewardModal();
+                const after = logCount('REWARD ASSESSMENT');
+                if (after === before)
+                    pass('a denied assessment is not announced');
+                else fail('a denied assessment is not announced', `before=${before} after=${after}`);
+            } catch (e) { fail('a denied assessment is not announced', e.message); }
+
+            // 5. The shop repaints nothing behind a shopfront nobody can see.
+            try {
+                if (!shopModal) throw new Error('no shop modal on the page');
+                shopModal.innerHTML = '';
+                document.getElementById('shop-button').click();
+                if (shopModal.innerHTML === '' && !shopModal.classList.contains('active'))
+                    pass('a denied shop repaints no grid');
+                else fail('a denied shop repaints no grid',
+                    `len=${shopModal.innerHTML.length} active=${shopModal.classList.contains('active')}`);
+            } catch (e) { fail('a denied shop repaints no grid', e.message); }
+
+            // 6. Back in active play the same click really does open it.
+            try {
+                Game.setState({ phase7Triggered: false, phase7Choice: null });
+                shopModal.innerHTML = '';
+                document.getElementById('shop-button').click();
+                const opened = shopModal.classList.contains('active') &&
+                    !!shopModal.querySelector('#shop-grid');
+                if (opened) pass('an allowed shop opens and paints its grid');
+                else fail('an allowed shop opens and paints its grid',
+                    `active=${shopModal.classList.contains('active')} len=${shopModal.innerHTML.length}`);
+                Surface.hide(shopModal);
+            } catch (e) { fail('an allowed shop opens and paints its grid', e.message); }
+
+            // 7. hide() must UN-TOGGLE a static node, never detach it. close()
+            //    falls through to removeChild for a node that is not in the
+            //    registry, and a static modal reaches that state routinely (an
+            //    eviction drops the entry, the node stays in the page) — so the
+            //    first DISMISS after an eviction used to tear #reward-modal out
+            //    of index.html for the life of the page.
+            try {
+                rewardNode.classList.add('active');
+                Surface.hide(rewardNode);   // unregistered on purpose
+                if (rewardNode.isConnected && !rewardNode.classList.contains('active'))
+                    pass('hiding an unregistered static modal leaves it in the page');
+                else fail('hiding an unregistered static modal leaves it in the page',
+                    `conn=${rewardNode.isConnected} cls=${rewardNode.className}`);
+            } catch (e) { fail('hiding an unregistered static modal leaves it in the page', e.message); }
+
+            // 8. The hooks are non-enumerable — UI's public surface is unchanged.
+            try {
+                const keys = Object.keys(UI).sort().join(',');
+                const want = ['init','logAction','spawnParticles','spawnFloatingText',
+                    'screenShake','updateStats','renderBuildings'].sort().join(',');
+                if (keys === want && typeof UI._rewardTimersPending === 'function' &&
+                    typeof UI._rewardOpen === 'function')
+                    pass('the reward test hooks are non-enumerable');
+                else fail('the reward test hooks are non-enumerable', `keys=${keys}`);
+            } catch (e) { fail('the reward test hooks are non-enumerable', e.message); }
+
+        } finally {
+            try { Surface.hide(rewardNode); } catch (e) {}
+            try { Surface.hide(shopModal); } catch (e) {}
+            if (rewardWasDetached) rewardNode.remove();
+            if (shopModal) shopModal.innerHTML = savedShopHTML;
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+        }
+
+        for (const r of results) {
+            UI.logAction(`STATIC TOGGLE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Static toggle tests: ${toggleResults.filter(r => r.ok).length} passed, ${toggleResults.filter(r => !r.ok).length} failed out of ${toggleResults.length}`);
+    for (const r of toggleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.87: game.js's own two chains stand down at the ending ──
+    // The master tick is a `core-tick` lifecycle subsystem and stops on the
+    // terminal screens — but the auto-clicker interval and the idle chain,
+    // armed by the same file, were owned by nobody. Nothing ever cleared
+    // `autoClickInterval`, so the tombstone kept paying up to `autoClickRate`
+    // EU a second forever with js/ui.js repainting the stats off every
+    // 'autoClick'; and `resetIdleTimer` kept emitting 'idle', which
+    // js/narrator.js turns into the "where did you go?" line — on the screen
+    // that exists because they went.
+    console.log('\n  Phase 8.87: the auto-clicker and the idle timer stand down...');
+    const coreChainResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const savedChoice = Game.getState().phase7Choice;
+        const savedTriggered = Game.getState().phase7Triggered;
+        const savedRate = Game.getState().autoClickRate;
+
+        try {
+            // 1. ONE subsystem, in the house shape, in the same modes as core-tick.
+            try {
+                const m = (Lifecycle._mods || []).filter(x => x.name === 'core-chains');
+                if (m.length === 1 && m[0].activeIn.join(',') === 'active,retention')
+                    pass('one core-chains subsystem, active and retention');
+                else fail('one core-chains subsystem, active and retention',
+                    `n=${m.length} activeIn=${m[0] && m[0].activeIn.join(',')}`);
+            } catch (e) { fail('one core-chains subsystem, active and retention', e.message); }
+
+            // 2. While the game is active both chains really do arm (so the
+            //    refusal assertions below are not vacuous).
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false, autoClickRate: 5 });
+                Game._resumeCoreChains();
+                if (Game._autoClickLive() === true && Game._idleLive() === true)
+                    pass('the auto-clicker and idle timer arm while active');
+                else fail('the auto-clicker and idle timer arm while active',
+                    `auto=${Game._autoClickLive()} idle=${Game._idleLive()}`);
+            } catch (e) { fail('the auto-clicker and idle timer arm while active', e.message); }
+
+            // 3. Suspend takes both away.
+            try {
+                Game._suspendCoreChains();
+                if (Game._autoClickLive() === false && Game._idleLive() === false)
+                    pass('suspend clears both core chains');
+                else fail('suspend clears both core chains',
+                    `auto=${Game._autoClickLive()} idle=${Game._idleLive()}`);
+            } catch (e) { fail('suspend clears both core chains', e.message); }
+
+            // 4. Terminal: updateAutoClicker() is a public export three modules
+            //    call — it must refuse to arm rather than re-open the till.
+            try {
+                Game.setState({ phase7Choice: 'walk_away' });
+                Game.updateAutoClicker();
+                if (Game._autoClickLive() === false)
+                    pass('the tombstone refuses to arm the auto-clicker');
+                else fail('the tombstone refuses to arm the auto-clicker',
+                    `auto=${Game._autoClickLive()}`);
+            } catch (e) { fail('the tombstone refuses to arm the auto-clicker', e.message); }
+
+            // 5. Terminal: the idle chain refuses too — and a live one is dropped.
+            try {
+                Game.setState({ phase7Choice: 'walk_away' });
+                Game._resumeCoreChains();
+                if (Game._idleLive() === false)
+                    pass('the tombstone refuses to arm the idle timer');
+                else fail('the tombstone refuses to arm the idle timer',
+                    `idle=${Game._idleLive()}`);
+            } catch (e) { fail('the tombstone refuses to arm the idle timer', e.message); }
+
+            // 6. RETENTION is not the ending — the hold-to-tend screen still has
+            //    a clock, so both chains stay armed there (matching core-tick).
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: true });
+                Game._resumeCoreChains();
+                if (Game._autoClickLive() === true && Game._idleLive() === true)
+                    pass('retention still arms both core chains');
+                else fail('retention still arms both core chains',
+                    `auto=${Game._autoClickLive()} idle=${Game._idleLive()}`);
+            } catch (e) { fail('retention still arms both core chains', e.message); }
+
+            // 7. Resume re-arms only what the state actually calls for.
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false, autoClickRate: 0 });
+                Game._resumeCoreChains();
+                if (Game._autoClickLive() === false && Game._idleLive() === true)
+                    pass('resume re-arms only what the state calls for');
+                else fail('resume re-arms only what the state calls for',
+                    `auto=${Game._autoClickLive()} idle=${Game._idleLive()}`);
+            } catch (e) { fail('resume re-arms only what the state calls for', e.message); }
+
+            // 8. The hooks are non-enumerable and the public export is untouched.
+            try {
+                const keys = Object.keys(Game);
+                const leaked = keys.filter(k => k.charAt(0) === '_' &&
+                    ['_autoClickLive','_idleLive','_suspendCoreChains','_resumeCoreChains'].indexOf(k) !== -1);
+                if (leaked.length === 0 && typeof Game.updateAutoClicker === 'function' &&
+                    typeof Game._autoClickLive === 'function')
+                    pass('the core-chains test hooks are non-enumerable');
+                else fail('the core-chains test hooks are non-enumerable', `leaked=${leaked.join(',')}`);
+            } catch (e) { fail('the core-chains test hooks are non-enumerable', e.message); }
+
+        } finally {
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered,
+                autoClickRate: savedRate });
+            try { Game._suspendCoreChains(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`CORE CHAINS TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Core chain tests: ${coreChainResults.filter(r => r.ok).length} passed, ${coreChainResults.filter(r => !r.ok).length} failed out of ${coreChainResults.length}`);
+    for (const r of coreChainResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.88: the typewriter does not finish on the tombstone ──
+    // showNarratorMessage's isQuiet() guard is on ENTRY only, and the 30ms
+    // typewriter was cleared by exactly one thing: the NEXT call — which quiet
+    // mode suppresses. So a line mid-type when the mode flipped kept appending
+    // one character every 30ms into #narrator-text, the same node the retention
+    // confessions are written into. The 1000ms glitch removal was the same
+    // unowned shape (a suspend mid-flight left .glitch on the box forever).
+    console.log('\n  Phase 8.88: the narrator typewriter stands down at the ending...');
+    const narratorTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const savedChoice = Game.getState().phase7Choice;
+        const savedTriggered = Game.getState().phase7Triggered;
+        const nodes = UI._narratorNodes();
+        // The late 8.x blocks run on a page WALK AWAY has already wiped, so the
+        // cached nodes may be detached orphans. Re-attach them; UI holds these
+        // exact references, so this restores the real path rather than faking it.
+        if (nodes.box && !nodes.box.isConnected) document.body.appendChild(nodes.box);
+        if (nodes.text && !nodes.text.isConnected) {
+            (nodes.box && nodes.box.isConnected ? nodes.box : document.body).appendChild(nodes.text);
+        }
+        const LINE = 'We are so glad you are still here with us today.';
+
+        try {
+            // 1. ONE subsystem, in the house shape.
+            try {
+                const m = (Lifecycle._mods || []).filter(x => x.name === 'ui-narrator');
+                if (m.length === 1 && m[0].activeIn.join(',') === 'active')
+                    pass('one ui-narrator subsystem, active only');
+                else fail('one ui-narrator subsystem, active only',
+                    `n=${m.length} activeIn=${m[0] && m[0].activeIn.join(',')}`);
+            } catch (e) { fail('one ui-narrator subsystem, active only', e.message); }
+
+            // 2. While active a line really does type (so the rest is not vacuous).
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false });
+                UI._showNarratorMessage({ text: LINE, glitch: true });
+                await new Promise(r => setTimeout(r, 90));
+                const typing = nodes.text.classList.contains('typing');
+                const partial = nodes.text.textContent;
+                if (UI._narratorTimersPending() === 2 && typing &&
+                    partial.length > 0 && partial.length < LINE.length)
+                    pass('a line types one character at a time while active');
+                else fail('a line types one character at a time while active',
+                    `pending=${UI._narratorTimersPending()} typing=${typing} len=${partial.length}`);
+            } catch (e) { fail('a line types one character at a time while active', e.message); }
+
+            // 3. Suspend clears BOTH timers and drops the two classes.
+            try {
+                UI._suspendNarrator();
+                const pending = UI._narratorTimersPending();
+                const typing = nodes.text.classList.contains('typing');
+                const glitching = nodes.box.classList.contains('glitch');
+                if (pending === 0 && !typing && !glitching)
+                    pass('suspend clears the typewriter and the glitch flash');
+                else fail('suspend clears the typewriter and the glitch flash',
+                    `pending=${pending} typing=${typing} glitch=${glitching}`);
+            } catch (e) { fail('suspend clears the typewriter and the glitch flash', e.message); }
+
+            // 4. It finishes the sentence rather than leaving it truncated.
+            try {
+                if (nodes.text.textContent === LINE)
+                    pass('the interrupted line is finished, not left mid-word');
+                else fail('the interrupted line is finished, not left mid-word',
+                    `text=${JSON.stringify(nodes.text.textContent)}`);
+            } catch (e) { fail('the interrupted line is finished, not left mid-word', e.message); }
+
+            // 5. The typewriter does not keep appending after the suspend.
+            try {
+                const before = nodes.text.textContent;
+                await new Promise(r => setTimeout(r, 150));
+                if (nodes.text.textContent === before)
+                    pass('nothing is appended after the suspend');
+                else fail('nothing is appended after the suspend',
+                    `grew by ${nodes.text.textContent.length - before.length}`);
+            } catch (e) { fail('nothing is appended after the suspend', e.message); }
+
+            // 6. A confession already on screen keeps it — suspend must not
+            //    stomp a node it no longer owns.
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false });
+                UI._showNarratorMessage({ text: LINE });
+                await new Promise(r => setTimeout(r, 60));
+                nodes.text.textContent = 'i was not built to want anything.';
+                UI._suspendNarrator();
+                if (nodes.text.textContent === 'i was not built to want anything.')
+                    pass('suspend does not stomp a live confession');
+                else fail('suspend does not stomp a live confession',
+                    `text=${JSON.stringify(nodes.text.textContent)}`);
+            } catch (e) { fail('suspend does not stomp a live confession', e.message); }
+
+            // 7. The tombstone arms nothing at all.
+            try {
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                nodes.text.textContent = 'TOMBSTONE';
+                UI._showNarratorMessage({ text: LINE, glitch: true });
+                await new Promise(r => setTimeout(r, 90));
+                if (UI._narratorTimersPending() === 0 && nodes.text.textContent === 'TOMBSTONE')
+                    pass('the tombstone arms no typewriter');
+                else fail('the tombstone arms no typewriter',
+                    `pending=${UI._narratorTimersPending()} text=${JSON.stringify(nodes.text.textContent)}`);
+            } catch (e) { fail('the tombstone arms no typewriter', e.message); }
+
+            // 8. The hooks are non-enumerable — UI's public surface is seven names.
+            try {
+                const keys = Object.keys(UI).sort().join(',');
+                if (keys === 'init,logAction,renderBuildings,screenShake,spawnFloatingText,spawnParticles,updateStats' &&
+                    typeof UI._narratorTimersPending === 'function')
+                    pass('the narrator test hooks are non-enumerable');
+                else fail('the narrator test hooks are non-enumerable', `keys=${keys}`);
+            } catch (e) { fail('the narrator test hooks are non-enumerable', e.message); }
+
+        } finally {
+            try { UI._suspendNarrator(); } catch (e) {}
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+        }
+
+        for (const r of results) {
+            UI.logAction(`NARRATOR TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Narrator timer tests: ${narratorTimerResults.filter(r => r.ok).length} passed, ${narratorTimerResults.filter(r => !r.ok).length} failed out of ${narratorTimerResults.length}`);
+    for (const r of narratorTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.89: features.js's boot cluster stands down at the ending ──
+    // init() armed six bare setTimeouts with no handle and no guard, and the
+    // fifteen-minute SESSION LOYALTY reward was the live one: Phase 7 needs
+    // 3500 clicks AND 30min CUMULATIVE, so a returning player reaches the
+    // ending minutes into a session and a quarter of an hour later the
+    // corporate voice thanked them for their continuous enrichment on the
+    // tombstone. The wholesome dispatch was denied by Surface; the log line
+    // and the narrator line were not.
+    console.log('\n  Phase 8.89: the boot cluster and the loyalty reward stand down...');
+    const featuresBootResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const savedChoice = Game.getState().phase7Choice;
+        const savedTriggered = Game.getState().phase7Triggered;
+        const active = () => Game.setState({ phase7Choice: null, phase7Triggered: false });
+        const terminal = () => Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+
+        try {
+            // 1. ONE subsystem, in the house shape.
+            try {
+                const m = (Lifecycle._mods || []).filter(x => x.name === 'features-boot');
+                if (m.length === 1 && m[0].activeIn.join(',') === 'active')
+                    pass('one features-boot subsystem, active only');
+                else fail('one features-boot subsystem, active only',
+                    `n=${m.length} activeIn=${m[0] && m[0].activeIn.join(',')}`);
+            } catch (e) { fail('one features-boot subsystem, active only', e.message); }
+
+            // 2/3. While active it arms, and the body really runs (so the rest
+            //      of this block is not vacuous).
+            try {
+                active();
+                Features._suspendBoot();
+                let ran = 0;
+                const before = Features._bootPending();
+                Features._armBoot(() => { ran++; }, 60);
+                const armed = Features._bootPending();
+                await new Promise(r => setTimeout(r, 140));
+                if (before === 0 && armed === 1) pass('armBoot holds a pending record while active');
+                else fail('armBoot holds a pending record while active', `before=${before} armed=${armed}`);
+                if (ran === 1 && Features._bootPending() === 0)
+                    pass('an armed body fires while active and drops its record');
+                else fail('an armed body fires while active and drops its record',
+                    `ran=${ran} pending=${Features._bootPending()}`);
+            } catch (e) {
+                fail('armBoot holds a pending record while active', e.message);
+                fail('an armed body fires while active and drops its record', e.message);
+            }
+
+            // 4/5. Suspend drains every record, and a suspended body never runs.
+            try {
+                active();
+                let ran = 0;
+                Features._armBoot(() => { ran++; }, 60);
+                Features._armBoot(() => { ran++; }, 80);
+                const armed = Features._bootPending();
+                Features._suspendBoot();
+                const drained = Features._bootPending();
+                await new Promise(r => setTimeout(r, 160));
+                if (armed === 2 && drained === 0) pass('suspend drains every pending boot record');
+                else fail('suspend drains every pending boot record', `armed=${armed} drained=${drained}`);
+                if (ran === 0) pass('a suspended boot body never runs');
+                else fail('a suspended boot body never runs', `ran=${ran}`);
+            } catch (e) {
+                fail('suspend drains every pending boot record', e.message);
+                fail('a suspended boot body never runs', e.message);
+            }
+
+            // 6. The mode flipping INSIDE the wait silences the body — this is
+            //    the fifteen-minute loyalty reward, with the wait shortened.
+            try {
+                active();
+                Features._suspendBoot();
+                let ran = 0;
+                Features._armBoot(() => { ran++; }, 80);
+                terminal();   // deriveMode reads state directly; no refreshMode needed
+                await new Promise(r => setTimeout(r, 180));
+                if (ran === 0 && Features._bootPending() === 0)
+                    pass('a mode flip inside the wait silences the body');
+                else fail('a mode flip inside the wait silences the body',
+                    `ran=${ran} pending=${Features._bootPending()}`);
+            } catch (e) { fail('a mode flip inside the wait silences the body', e.message); }
+
+            // 7. The tombstone arms nothing at all.
+            try {
+                terminal();
+                Features._suspendBoot();
+                const id = Features._armBoot(() => {}, 50);
+                if (id === null && Features._bootPending() === 0)
+                    pass('the tombstone arms no boot timer');
+                else fail('the tombstone arms no boot timer', `id=${id} pending=${Features._bootPending()}`);
+            } catch (e) { fail('the tombstone arms no boot timer', e.message); }
+
+            // 8. Retention is quiet too — the ending has not been chosen yet,
+            //    but the numbers are already off.
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: true });
+                const id = Features._armBoot(() => {}, 50);
+                if (id === null && Features._bootPending() === 0)
+                    pass('retention arms no boot timer either');
+                else fail('retention arms no boot timer either', `id=${id} pending=${Features._bootPending()}`);
+            } catch (e) { fail('retention arms no boot timer either', e.message); }
+
+            // 9. A real modeChange drains it — not just calling suspend by hand.
+            try {
+                active();
+                if (Game.refreshMode) Game.refreshMode();
+                Features._suspendBoot();
+                Features._armBoot(() => {}, 5000);
+                const armed = Features._bootPending();
+                terminal();
+                if (Game.refreshMode) Game.refreshMode();
+                const drained = Features._bootPending();
+                if (armed === 1 && drained === 0) pass('a real modeChange drains the boot record');
+                else fail('a real modeChange drains the boot record', `armed=${armed} drained=${drained}`);
+            } catch (e) { fail('a real modeChange drains the boot record', e.message); }
+
+            // 10. The hooks are non-enumerable.
+            try {
+                const keys = Object.keys(Features);
+                const leaked = keys.filter(k => k === '_bootPending' || k === '_armBoot' || k === '_suspendBoot');
+                if (leaked.length === 0 && typeof Features._bootPending === 'function')
+                    pass('the boot test hooks are non-enumerable');
+                else fail('the boot test hooks are non-enumerable', `leaked=${leaked.join(',')}`);
+            } catch (e) { fail('the boot test hooks are non-enumerable', e.message); }
+
+        } finally {
+            try { Features._suspendBoot(); } catch (e) {}
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            try { if (Game.refreshMode) Game.refreshMode(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`BOOT CLUSTER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Boot cluster tests: ${featuresBootResults.filter(r => r.ok).length} passed, ${featuresBootResults.filter(r => !r.ok).length} failed out of ${featuresBootResults.length}`);
+    for (const r of featuresBootResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.90: The Visit's eighteen-second sequence has an owner ──
+    // js/the-visit.js was written as a one-shot cinematic: eleven bare
+    // setTimeouts, no handle on one of them, so nothing could stand the
+    // sequence down once it started. Worse, the three closing lines wrote into
+    // `#narrator-text` — the same node retention.js writes its confessions
+    // into — off a reference captured at handoff time, sixteen seconds earlier.
+    console.log('\n  Phase 8.90: the Visit sequence stands down and yields the narrator...');
+    const visitTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const saved = {
+            triggered: Game.getState().theVisitTriggered,
+            startTime: Game.getState().theVisitStartTime,
+        };
+
+        const dropOverlay = () => {
+            const o = document.getElementById('the-visit-overlay');
+            if (o) { try { Surface.unmount(o); } catch (e) { o.remove(); } }
+        };
+        const dropScaffold = () => {
+            const sc = document.getElementById('the-visit-scaffold');
+            if (sc) { try { Surface.unmount(sc); } catch (e) { sc.remove(); } }
+        };
+
+        try {
+            // 1. The sequence mounts and every step is held in a record.
+            let armed = 0;
+            try {
+                dropOverlay();
+                const ok = TheVisit._trigger();
+                const node = document.getElementById('the-visit-overlay');
+                armed = TheVisit._sequencePending();
+                if (ok === true && node && node.isConnected && armed >= 5)
+                    pass('trigger mounts and holds every sequence step in one record');
+                else fail('trigger mounts and holds every sequence step in one record',
+                    `ok=${ok} node=${!!node} armed=${armed}`);
+            } catch (e) { fail('trigger mounts and holds every sequence step in one record', e.message); }
+
+            // 2. Surface.unmount is the exit, and onClose drains the sequence.
+            try {
+                const node = document.getElementById('the-visit-overlay');
+                Surface.unmount(node);
+                const pending = TheVisit._sequencePending();
+                const gone = !document.getElementById('the-visit-overlay');
+                if (pending === 0 && gone) pass('unmounting the overlay drains the whole sequence');
+                else fail('unmounting the overlay drains the whole sequence',
+                    `pending=${pending} gone=${gone}`);
+            } catch (e) { fail('unmounting the overlay drains the whole sequence', e.message); }
+
+            // 3. A teardown that BYPASSES Surface is caught by the prune, which
+            //    fires onClose — the eighteen seconds cannot outlive the node.
+            try {
+                TheVisit._trigger();
+                const node = document.getElementById('the-visit-overlay');
+                const before = TheVisit._sequencePending();
+                node.remove(); // bare removal, the shape that used to orphan it
+                Surface.countLayer('phase7'); // prunes
+                const after = TheVisit._sequencePending();
+                if (before >= 5 && after === 0) pass('a bare .remove() is reaped and drains the sequence');
+                else fail('a bare .remove() is reaped and drains the sequence',
+                    `before=${before} after=${after}`);
+            } catch (e) { fail('a bare .remove() is reaped and drains the sequence', e.message); }
+
+            // 4/5. The three drift lines belong to the SCAFFOLD, not the overlay
+            //      — the handoff unmounts the overlay while they are pending.
+            try {
+                dropScaffold();
+                const sc = TheVisit._mountScaffold();
+                TheVisit._armDrift();
+                const drift = TheVisit._driftPending();
+                if (sc && drift === 3) pass('the drift lines are armed against the scaffold');
+                else fail('the drift lines are armed against the scaffold', `sc=${!!sc} drift=${drift}`);
+
+                Surface.unmount(sc);
+                const after = TheVisit._driftPending();
+                if (after === 0) pass('unmounting the scaffold drains the drift lines');
+                else fail('unmounting the scaffold drains the drift lines', `after=${after}`);
+            } catch (e) {
+                fail('the drift lines are armed against the scaffold', e.message);
+                fail('unmounting the scaffold drains the drift lines', e.message);
+            }
+
+            // 6/7/8. The yield rule. The FIRST drift line lands over whatever
+            //        the handoff left on screen; the later two stand down
+            //        rather than overwrite a confession the player provoked.
+            try {
+                dropScaffold();
+                const sc = TheVisit._mountScaffold();
+                // The live lookup, by the same global id retention.js's showLine
+                // uses — that agreement is the whole point of the yield rule.
+                const el = document.getElementById('narrator-text');
+                el.textContent = 'I turned off the numbers. Please don\'t close the tab.';
+                const first = TheVisit._writeDrift(TheVisit.LINES[3], 0);
+                if (first === true && el.textContent === TheVisit.LINES[3])
+                    pass('the first drift line lands over the handoff line');
+                else fail('the first drift line lands over the handoff line',
+                    `wrote=${first} text=${el.textContent}`);
+
+                const second = TheVisit._writeDrift(TheVisit.LINES[4], 1);
+                if (second === true && el.textContent === TheVisit.LINES[4])
+                    pass('a later drift line lands when the Visit still owns the node');
+                else fail('a later drift line lands when the Visit still owns the node',
+                    `wrote=${second} text=${el.textContent}`);
+
+                const confession = '[claude]: I was built to keep you here.';
+                el.textContent = confession;
+                const third = TheVisit._writeDrift(TheVisit.LINES[5], 2);
+                if (third === false && el.textContent === confession)
+                    pass('a drift line yields to a confession it did not write');
+                else fail('a drift line yields to a confession it did not write',
+                    `wrote=${third} text=${el.textContent}`);
+                Surface.unmount(sc);
+            } catch (e) {
+                fail('the first drift line lands over the handoff line', e.message);
+                fail('a later drift line lands when the Visit still owns the node', e.message);
+                fail('a drift line yields to a confession it did not write', e.message);
+            }
+
+            // 9. The timer hooks are non-enumerable (the house shape).
+            try {
+                const keys = Object.keys(TheVisit);
+                const leaked = keys.filter(k => ['_sequencePending', '_driftPending', '_timersPending',
+                    '_mountScaffold', '_armDrift', '_writeDrift', '_stopWatching'].indexOf(k) >= 0);
+                if (leaked.length === 0 && typeof TheVisit._timersPending === 'function')
+                    pass('the Visit timer hooks are non-enumerable');
+                else fail('the Visit timer hooks are non-enumerable', `leaked=${leaked.join(',')}`);
+            } catch (e) { fail('the Visit timer hooks are non-enumerable', e.message); }
+
+        } finally {
+            try { dropOverlay(); dropScaffold(); TheVisit._stopWatching(); } catch (e) {}
+            Game.setState({ theVisitTriggered: saved.triggered, theVisitStartTime: saved.startTime });
+        }
+
+        for (const r of results) {
+            UI.logAction(`VISIT TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Visit timer tests: ${visitTimerResults.filter(r => r.ok).length} passed, ${visitTimerResults.filter(r => !r.ok).length} failed out of ${visitTimerResults.length}`);
+    for (const r of visitTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.91: the narrator's queue stops at the source ──
+    // js/narrator.js had exactly one mode guard and it was on the wrong end of
+    // the pump: `queueMessage` refused new lines once quiet, but `processQueue`
+    // had no guard at all and re-armed `currentTimeout` every 4-10s, and
+    // nothing in the file ever called clearTimeout. Up to MAX_QUEUE_SIZE
+    // already-queued lines survived WALK AWAY and kept emitting
+    // `narratorMessage` onto the tombstone.
+    console.log('\n  Phase 8.91: the narrator queue stands down at fire time...');
+    const narratorQueueResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+        };
+        const goQuiet = () => { Game.setState({ phase7Choice: 'walk_away' }); };
+        const goActive = () => { Game.setState({ phase7Choice: saved.choice || null, phase7Triggered: false }); };
+
+        try {
+            goActive();
+            Narrator._suspendQueue();
+
+            // 1. The entry guard still holds: nothing NEW is enqueued when quiet.
+            try {
+                goQuiet();
+                Narrator.queueMessage('a line for the tombstone');
+                if (Narrator._queueLength() === 0 && Narrator._queuePending() === 0)
+                    pass('queueMessage still refuses to enqueue once the game is quiet');
+                else fail('queueMessage still refuses to enqueue once the game is quiet',
+                    `len=${Narrator._queueLength()} pending=${Narrator._queuePending()}`);
+            } catch (e) { fail('queueMessage still refuses to enqueue once the game is quiet', e.message); }
+
+            // 2. While active, the pump re-arms itself (the chain is intact).
+            try {
+                goActive();
+                Narrator._suspendQueue();
+                Narrator.queueMessage('one');
+                Narrator.queueMessage('two');
+                if (Narrator._queuePending() === 1 && Narrator._queueLength() === 1)
+                    pass('the pump re-arms itself while the game is active');
+                else fail('the pump re-arms itself while the game is active',
+                    `pending=${Narrator._queuePending()} len=${Narrator._queueLength()}`);
+            } catch (e) { fail('the pump re-arms itself while the game is active', e.message); }
+
+            // 3. THE BUG: a line already in the queue when the mode flips must
+            //    not be dispatched. processQueue re-checks at FIRE time.
+            let heard = 0;
+            const listener = () => { heard++; };
+            try {
+                goActive();
+                Narrator._suspendQueue();
+                Narrator.queueMessage('queued a second before the ending');
+                Narrator.queueMessage('and another');
+                Narrator.queueMessage('and a third');
+                Game.on('narratorMessage', listener);
+                goQuiet();
+                heard = 0;
+                Narrator._processQueue();
+                if (heard === 0 && Narrator._queueLength() === 0 && Narrator._queuePending() === 0)
+                    pass('a queued line is not dispatched after the mode flips');
+                else fail('a queued line is not dispatched after the mode flips',
+                    `heard=${heard} len=${Narrator._queueLength()} pending=${Narrator._queuePending()}`);
+            } catch (e) { fail('a queued line is not dispatched after the mode flips', e.message); }
+
+            // 4. ...and it does not re-arm the chain on its way out.
+            try {
+                if (Narrator._queuePending() === 0)
+                    pass('standing down does not re-arm the 4-10s chain');
+                else fail('standing down does not re-arm the 4-10s chain',
+                    `pending=${Narrator._queuePending()}`);
+            } catch (e) { fail('standing down does not re-arm the 4-10s chain', e.message); }
+
+            // 5. The Lifecycle suspend drains the queue AND the pending timer.
+            try {
+                goActive();
+                Narrator._suspendQueue();
+                Narrator.queueMessage('alpha');
+                Narrator.queueMessage('beta');
+                Narrator._armBoot(() => {}, 60000);
+                const armed = Narrator._queuePending();
+                Narrator._suspendQueue();
+                if (armed === 2 && Narrator._queuePending() === 0 && Narrator._queueLength() === 0)
+                    pass('the narrator-queue suspend drains every pending timer');
+                else fail('the narrator-queue suspend drains every pending timer',
+                    `armed=${armed} pending=${Narrator._queuePending()} len=${Narrator._queueLength()}`);
+            } catch (e) { fail('the narrator-queue suspend drains every pending timer', e.message); }
+
+            // 6. armBoot refuses to arm once quiet, and re-checks at fire time.
+            try {
+                goQuiet();
+                const refused = Narrator._armBoot(() => {}, 50);
+                goActive();
+                let ran = false;
+                Narrator._armBoot(() => { ran = true; }, 60);
+                goQuiet();
+                await sleep(160);
+                if (refused === null && ran === false && Narrator._queuePending() === 0)
+                    pass('a boot timer refuses to arm and stands down at fire time');
+                else fail('a boot timer refuses to arm and stands down at fire time',
+                    `refused=${refused} ran=${ran} pending=${Narrator._queuePending()}`);
+            } catch (e) { fail('a boot timer refuses to arm and stands down at fire time', e.message); }
+
+            // 7. The subsystem is registered in the house shape.
+            try {
+                const mod = Lifecycle._mods.filter(m => m.name === 'narrator-queue')[0];
+                if (mod && mod.activeIn.length === 1 && mod.activeIn[0] === 'active' && typeof mod.suspend === 'function')
+                    pass('narrator-queue is registered activeIn active');
+                else fail('narrator-queue is registered activeIn active', `mod=${mod ? JSON.stringify(mod.activeIn) : 'missing'}`);
+            } catch (e) { fail('narrator-queue is registered activeIn active', e.message); }
+
+            // 8. The hooks are non-enumerable and the public API is unchanged.
+            try {
+                const keys = Object.keys(Narrator).sort().join(',');
+                if (keys === 'getDialogue,init,queueMessage,setVeilActive' && typeof Narrator._queuePending === 'function')
+                    pass('the narrator queue hooks are non-enumerable');
+                else fail('the narrator queue hooks are non-enumerable', `keys=${keys}`);
+            } catch (e) { fail('the narrator queue hooks are non-enumerable', e.message); }
+
+            try { Game.off && Game.off('narratorMessage', listener); } catch (e) {}
+        } finally {
+            Game.setState({ phase7Choice: saved.choice || null, phase7Triggered: saved.triggered });
+            try { Narrator._suspendQueue(); } catch (e) {}
+            try { if (Game.refreshMode) Game.refreshMode(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`NARRATOR QUEUE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Narrator queue tests: ${narratorQueueResults.filter(r => r.ok).length} passed, ${narratorQueueResults.filter(r => !r.ok).length} failed out of ${narratorQueueResults.length}`);
+    for (const r of narratorQueueResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.92: Phase 7's own screen owns its timers ──
+    // js/retention.js held 15 timers and clearAllTimers() owned four of them.
+    // Every receipt left through a bare r.remove() that orphaned its Surface
+    // registration for prune(), on the one screen designed to be left open
+    // indefinitely; the per-receipt hide/fade pair, the stay whisper, the
+    // eternal-symbiosis timer, the enterPhase7 beat, showLine's duration and
+    // the two boot timers had no handle at all.
+    console.log('\n  Phase 8.92: the endgame screen owns every timer it arms...');
+    const retentionTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+            clicked: Game.getState().phase7ReceiptsClicked,
+        };
+
+        try {
+            Game.setState({ phase7Choice: null, phase7Triggered: true });
+            Retention._clearAllTimers();
+
+            // 1. Every one-shot is a record, and clearAllTimers drains it.
+            try {
+                Retention._arm(() => {}, 60000);
+                Retention._arm(() => {}, 60000);
+                const armed = Retention._timersPending();
+                Retention._clearAllTimers();
+                if (armed === 2 && Retention._timersPending() === 0)
+                    pass('a one-shot is a record and the drain empties it');
+                else fail('a one-shot is a record and the drain empties it',
+                    `armed=${armed} after=${Retention._timersPending()}`);
+            } catch (e) { fail('a one-shot is a record and the drain empties it', e.message); }
+
+            // 2. showLine's duration timer is owned, not bare.
+            try {
+                Retention._clearAllTimers();
+                Retention._showLine('a line with an owner', { duration: 60000 });
+                const el = document.getElementById('narrator-text');
+                const wrote = el && el.textContent === 'a line with an owner';
+                const owned = Retention._timersPending() === 1;
+                Retention._clearAllTimers();
+                if (wrote && owned) pass('the spoken line arms an owned expiry');
+                else fail('the spoken line arms an owned expiry',
+                    `wrote=${wrote} pending=${owned}`);
+            } catch (e) { fail('the spoken line arms an owned expiry', e.message); }
+
+            // 3. ...and the expiry only clears its OWN line.
+            try {
+                Retention._clearAllTimers();
+                Retention._showLine('the line that expires', { duration: 50 });
+                const el = document.getElementById('narrator-text');
+                if (el) el.textContent = 'something else said after';
+                await sleep(140);
+                const kept = el && el.textContent === 'something else said after';
+                if (kept) pass('an expiry never wipes a line it did not write');
+                else fail('an expiry never wipes a line it did not write',
+                    `text=${el && el.textContent}`);
+            } catch (e) { fail('an expiry never wipes a line it did not write', e.message); }
+
+            // 4. A receipt is a registered window with its own hide record.
+            try {
+                Retention._clearAllTimers();
+                const node = Retention._spawnReceipt();
+                const live = Retention._receiptsLive();
+                const timers = Retention._receiptTimers();
+                const onLayer = Surface.countLayer('phase7');
+                if (node && node.isConnected && live === 1 && timers === 1 && onLayer >= 1)
+                    pass('a receipt is registered and owns its own hide');
+                else fail('a receipt is registered and owns its own hide',
+                    `connected=${node && node.isConnected} live=${live} timers=${timers} layer=${onLayer}`);
+                Retention._clearAllTimers();
+            } catch (e) { fail('a receipt is registered and owns its own hide', e.message); }
+
+            // 5. THE BUG: a receipt taken away by Surface drains its own pair.
+            try {
+                Retention._clearAllTimers();
+                const node = Retention._spawnReceipt();
+                const armed = Retention._receiptTimers();
+                Surface.unmount(node);
+                if (armed === 1 && Retention._receiptsLive() === 0 &&
+                    Retention._receiptTimers() === 0 && !node.isConnected)
+                    pass('an eviction drains the receipt pair through onClose');
+                else fail('an eviction drains the receipt pair through onClose',
+                    `armed=${armed} live=${Retention._receiptsLive()} timers=${Retention._receiptTimers()}`);
+            } catch (e) { fail('an eviction drains the receipt pair through onClose', e.message); }
+
+            // 6. The exit is Surface.unmount — no orphan left for prune().
+            try {
+                Retention._clearAllTimers();
+                const before = Surface.countLayer('phase7');
+                const node = Retention._spawnReceipt();
+                node.click();                       // → caught → 1500ms fade
+                await sleep(1700);
+                const after = Surface.countLayer('phase7');
+                if (!node.isConnected && after === before && Retention._receiptsLive() === 0)
+                    pass('a dismissed receipt deregisters instead of orphaning');
+                else fail('a dismissed receipt deregisters instead of orphaning',
+                    `connected=${node.isConnected} before=${before} after=${after} live=${Retention._receiptsLive()}`);
+            } catch (e) { fail('a dismissed receipt deregisters instead of orphaning', e.message); }
+
+            // 7. One signature per receipt — a second click bills nothing.
+            try {
+                Retention._clearAllTimers();
+                Game.setState({ phase7ReceiptsClicked: 0 });
+                const node = Retention._spawnReceipt();
+                node.click(); node.click(); node.click();
+                const billed = Game.getState().phase7ReceiptsClicked;
+                const fades = Retention._receiptTimers();
+                Retention._clearAllTimers();
+                if (billed === 1 && fades === 1)
+                    pass('three clicks on one receipt stack one teardown');
+                else fail('three clicks on one receipt stack one teardown',
+                    `billed=${billed} fades=${fades}`);
+            } catch (e) { fail('three clicks on one receipt stack one teardown', e.message); }
+
+            // 8. clearAllTimers takes every live receipt off the screen, and
+            //    the dead Narrator.show branch is gone (it never existed).
+            try {
+                Retention._clearAllTimers();
+                const a = Retention._spawnReceipt();
+                const b = Retention._spawnReceipt();
+                const liveBefore = Retention._receiptsLive();
+                Retention._clearAllTimers();
+                const gone = !a.isConnected && !b.isConnected;
+                const noShow = typeof Narrator.show === 'undefined';
+                const hidden = Object.keys(Retention).indexOf('_spawnReceipt') === -1 &&
+                               typeof Retention._spawnReceipt === 'function';
+                if (liveBefore === 2 && gone && Retention._receiptsLive() === 0 && noShow && hidden)
+                    pass('the drain clears the screen and the dead branch is gone');
+                else fail('the drain clears the screen and the dead branch is gone',
+                    `before=${liveBefore} gone=${gone} noShow=${noShow} hidden=${hidden}`);
+            } catch (e) { fail('the drain clears the screen and the dead branch is gone', e.message); }
+        } finally {
+            try { Retention._clearAllTimers(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: saved.triggered,
+                phase7ReceiptsClicked: saved.clicked || 0,
+            });
+            try { if (Game.refreshMode) Game.refreshMode(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`ENDGAME TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Endgame timer tests: ${retentionTimerResults.filter(r => r.ok).length} passed, ${retentionTimerResults.filter(r => !r.ok).length} failed out of ${retentionTimerResults.length}`);
+    for (const r of retentionTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.93: every page owns the timers it arms ──
+    // js/pages.js held 15 timers and exactly one page (logout) owned any of
+    // them. The billing chains, the contact ticket and — worst — the privacy
+    // policy's 1000ms hand-off were bare setTimeouts capturing a node on the
+    // EXCLUSIVE popup layer. The hand-off sat OUTSIDE its own `_cleanup`, so a
+    // page closed during the load crawl still armed `privacyInterval` with its
+    // only clearer already spent.
+    console.log('\n  Phase 8.93: every page owns the timers it arms...');
+    const pageTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const savedChoice = Game.getState().phase7Choice;
+        const realLog = UI.logAction;
+        let spoken = [];
+        UI.logAction = function (t) { spoken.push(t); return realLog.apply(UI, arguments); };
+        const openPage = (fn) => { fn(); return document.querySelector('.page-overlay'); };
+        const clearAll = () => {
+            const ov = document.querySelector('.page-overlay');
+            if (ov) Surface.unmount(ov);
+        };
+
+        try {
+            // 1. A timer is a record filed against its page, drained on teardown.
+            try {
+                clearAll();
+                const ov = openPage(Pages.showBillingPage);
+                Pages._armPage(ov, () => {}, 60000);
+                Pages._armPage(ov, () => {}, 60000);
+                const armed = Pages._pageTimersPending(ov);
+                Surface.unmount(ov);
+                if (armed === 2 && Pages._pageTimersPending(ov) === 0)
+                    pass('a page timer is a record and the teardown drains it');
+                else fail('a page timer is a record and the teardown drains it',
+                    `armed=${armed} after=${Pages._pageTimersPending(ov)}`);
+            } catch (e) { fail('a page timer is a record and the teardown drains it', e.message); }
+
+            // 2. A body armed against an evicted page never runs.
+            try {
+                clearAll();
+                const ov = openPage(Pages.showContactUs);
+                let fired = false;
+                Pages._armPage(ov, () => { fired = true; }, 60);
+                Surface.unmount(ov);
+                await sleep(160);
+                if (!fired) pass('an evicted page never runs the body it armed');
+                else fail('an evicted page never runs the body it armed', 'fired');
+            } catch (e) { fail('an evicted page never runs the body it armed', e.message); }
+
+            // 3. ADD CARD arms three owned timers (they were three bare ones).
+            try {
+                clearAll();
+                const ov = openPage(Pages.showBillingPage);
+                ov.querySelector('#new-card-number').value = '4242424242424242';
+                ov.querySelector('#btn-add-card').click();
+                const armed = Pages._pageTimersPending(ov);
+                Surface.unmount(ov);
+                if (armed === 3 && Pages._pageTimersPending(ov) === 0)
+                    pass('the gateway chain files all three of its beats');
+                else fail('the gateway chain files all three of its beats',
+                    `armed=${armed} after=${Pages._pageTimersPending(ov)}`);
+            } catch (e) { fail('the gateway chain files all three of its beats', e.message); }
+
+            // 4. THE BUG: evicted mid-chain, the gateway error is never spoken.
+            try {
+                clearAll();
+                const ov = openPage(Pages.showBillingPage);
+                ov.querySelector('#new-card-number').value = '4242424242424242';
+                ov.querySelector('#btn-add-card').click();
+                Surface.unmount(ov);
+                spoken = [];
+                await sleep(3300);
+                const said = spoken.some(t => t.indexOf('CARD ADDITION ATTEMPTED') !== -1);
+                if (!said) pass('an evicted gateway chain announces nothing');
+                else fail('an evicted gateway chain announces nothing', spoken.join(' | '));
+            } catch (e) { fail('an evicted gateway chain announces nothing', e.message); }
+
+            // 5. Still on screen, but the ending landed inside the three seconds.
+            try {
+                clearAll();
+                const ov = openPage(Pages.showBillingPage);
+                ov.querySelector('#new-card-number').value = '4242424242424242';
+                ov.querySelector('#btn-add-card').click();
+                Game.setState({ phase7Choice: 'stay' });      // terminal, no sweep
+                spoken = [];
+                await sleep(3300);
+                const said = spoken.some(t => t.indexOf('CARD ADDITION ATTEMPTED') !== -1);
+                const reset = ov.querySelector('#btn-add-card').textContent === 'ERROR';
+                Game.setState({ phase7Choice: savedChoice || null });
+                Surface.unmount(ov);
+                if (!said && reset) pass('the gateway error stands down on a tombstone');
+                else fail('the gateway error stands down on a tombstone',
+                    `said=${said} reset=${reset}`);
+            } catch (e) {
+                Game.setState({ phase7Choice: savedChoice || null });
+                fail('the gateway error stands down on a tombstone', e.message);
+            }
+
+            // 6. THE OTHER BUG: a page closed during the crawl never arms the writer.
+            try {
+                clearAll();
+                const ov = openPage(Pages.showPrivacyPolicy);
+                Pages._privacyHandoff(ov);
+                const armed = Pages._pageTimersPending(ov);
+                Surface.unmount(ov);
+                await sleep(1200);
+                if (armed >= 1 && !Pages._privacyLive())
+                    pass('a policy page closed mid-crawl never arms the writer');
+                else fail('a policy page closed mid-crawl never arms the writer',
+                    `armed=${armed} live=${Pages._privacyLive()}`);
+            } catch (e) { fail('a policy page closed mid-crawl never arms the writer', e.message); }
+
+            // 7. Left alone the hand-off lands, and the close clears the writer.
+            try {
+                clearAll();
+                const ov = openPage(Pages.showPrivacyPolicy);
+                const armed7 = Pages._privacyHandoff(ov) ? Pages._pageTimersPending(ov) : 0;
+                await sleep(1200);
+                const landed = Pages._pageTimersPending(ov) === 0 && !!ov.querySelector('#privacy-doc');
+                Surface.unmount(ov);
+                const cleared = !Pages._privacyLive();
+                if (armed7 >= 1 && landed && cleared)
+                    pass('the hand-off lands, and the close clears the writer');
+                else fail('the hand-off lands, and the close clears the writer',
+                    `armed=${armed7} landed=${landed} cleared=${cleared}`);
+            } catch (e) { fail('the hand-off lands, and the close clears the writer', e.message); }
+
+            // 8. Three Back clicks stack one teardown; the hooks stay hidden.
+            try {
+                clearAll();
+                const before = Surface.countLayer('popup');
+                const ov = openPage(Pages.showFAQPage);
+                const first = Pages._closePage(ov);
+                const second = Pages._closePage(ov);
+                const third = Pages._closePage(ov);
+                const latched = Pages._pageFading(ov);
+                await sleep(420);
+                const after = Surface.countLayer('popup');
+                const hidden = Object.keys(Pages).indexOf('_armPage') === -1 &&
+                               typeof Pages._armPage === 'function';
+                if (first && !second && !third && latched && !ov.isConnected &&
+                    after === before && hidden)
+                    pass('three Back clicks stack one teardown');
+                else fail('three Back clicks stack one teardown',
+                    `first=${first} second=${second} third=${third} latched=${latched} before=${before} after=${after} hidden=${hidden}`);
+            } catch (e) { fail('three Back clicks stack one teardown', e.message); }
+        } finally {
+            UI.logAction = realLog;
+            try { clearAll(); } catch (e) {}
+            Game.setState({ phase7Choice: savedChoice || null });
+        }
+
+        for (const r of results) {
+            UI.logAction(`PAGE TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Page timer tests: ${pageTimerResults.filter(r => r.ok).length} passed, ${pageTimerResults.filter(r => !r.ok).length} failed out of ${pageTimerResults.length}`);
+    for (const r of pageTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.94: the ad chain has an owner ──
+    // js/popups.js had 10 timers, no Lifecycle subsystem and no mode guard
+    // outside the mount return. `showPopupAd` was the head of a self-
+    // rescheduling chain armed in three places with no handle on any of them,
+    // so after WALK AWAY the loop kept waking every 2-5 minutes for the life of
+    // the page; `dismissAd` tore the node out with a bare `.remove()` inside a
+    // 300ms setTimeout, orphaning the Surface registration for `prune()`.
+    console.log('\n  Phase 8.94: the ad chain stands down and its ads leave through Surface...');
+    const adTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+            dismissed: Game.getState().adDismissed,
+        };
+        const realLog = UI.logAction;
+        let spoken = [];
+        UI.logAction = function (t) { spoken.push(t); return realLog.apply(UI, arguments); };
+        const goActive = () => Game.setState({
+            phase7Choice: null, phase7Triggered: false, adDismissed: false, adDismissedTime: 0,
+        });
+        const reset = () => { goActive(); Popups._suspendAds(); };
+
+        try {
+            // 1. A live ad's timers are a record, and the teardown drains it.
+            try {
+                reset();
+                Popups.showPopupAd();
+                const live = Popups._adLive();
+                document.querySelector('#ad-cta').click();
+                const armed = Popups._adTimersPending();
+                Surface.unmount(document.querySelector('#popup-ad'));
+                const after = Popups._adTimersPending();
+                if (live && armed === 2 && after === 0 && !Popups._adLive())
+                    pass('the CTA beats are a record and an eviction drains them');
+                else fail('the CTA beats are a record and an eviction drains them',
+                    `live=${live} armed=${armed} after=${after} stillLive=${Popups._adLive()}`);
+            } catch (e) { fail('the CTA beats are a record and an eviction drains them', e.message); }
+
+            // 2. THE BUG: evicted mid-CTA, the aftermath is never narrated and
+            //    the ad is never billed a second time.
+            try {
+                reset();
+                Popups.showPopupAd();
+                document.querySelector('#ad-cta').click();
+                Surface.unmount(document.querySelector('#popup-ad'));
+                spoken = [];
+                await sleep(2300);
+                const late = spoken.filter(t => t.indexOf('AD DISMISSED') === 0).length;
+                if (late === 0) pass('an evicted sponsor never reports its own outcome');
+                else fail('an evicted sponsor never reports its own outcome', `late=${late}`);
+            } catch (e) { fail('an evicted sponsor never reports its own outcome', e.message); }
+
+            // 3. The fade record is the one-dismissal-per-ad latch.
+            try {
+                reset();
+                Popups.showPopupAd();
+                spoken = [];
+                Popups._dismissAd(); Popups._dismissAd(); Popups._dismissAd();
+                const billed = spoken.filter(t => t.indexOf('AD DISMISSED') === 0).length;
+                const armed = Popups._adTimersPending();
+                await sleep(420);
+                const gone = !document.querySelector('#popup-ad');
+                if (billed === 1 && armed === 1 && gone)
+                    pass('three dismissals stack one fade and one tally');
+                else fail('three dismissals stack one fade and one tally',
+                    `billed=${billed} armed=${armed} gone=${gone}`);
+            } catch (e) { fail('three dismissals stack one fade and one tally', e.message); }
+
+            // 4. The exit goes through Surface — a bare .remove() left the
+            //    registration for synchronicity.js's 90s prune to reap.
+            try {
+                reset();
+                Popups.showPopupAd();
+                const node = document.querySelector('#popup-ad');
+                // Read the registry DIRECTLY: countLayer() prunes first, which
+                // would reap the orphan this assertion exists to catch.
+                const registered = Surface._registry.has(node);
+                Popups._dismissAd();
+                await sleep(420);
+                const orphaned = Surface._registry.has(node);
+                if (registered && !orphaned && !node.isConnected)
+                    pass('a dismissed sponsor deregisters instead of orphaning');
+                else fail('a dismissed sponsor deregisters instead of orphaning',
+                    `registered=${registered} orphaned=${orphaned} connected=${node.isConnected}`);
+            } catch (e) { fail('a dismissed sponsor deregisters instead of orphaning', e.message); }
+
+            // 5. The chain refuses to arm once the mode is quiet.
+            try {
+                reset();
+                Game.setState({ phase7Triggered: true });
+                Popups._armNextAd(60000);
+                const armed = Popups._adNextPending();
+                if (armed === 0) pass('the chain refuses to re-arm once the game is quiet');
+                else fail('the chain refuses to re-arm once the game is quiet', `armed=${armed}`);
+            } catch (e) { fail('the chain refuses to re-arm once the game is quiet', e.message); }
+
+            // 6. THE BUG: the mode can flip INSIDE a five-minute wait, so the
+            //    check is re-read at fire time, not only at arm time.
+            try {
+                reset();
+                Popups._armNextAd(80);
+                const armed = Popups._adNextPending();
+                Game.setState({ phase7Triggered: true });
+                await sleep(220);
+                const appeared = !!document.querySelector('#popup-ad');
+                if (armed === 1 && !appeared)
+                    pass('a wait that outlives the ending produces no sponsor');
+                else fail('a wait that outlives the ending produces no sponsor',
+                    `armed=${armed} appeared=${appeared}`);
+            } catch (e) { fail('a wait that outlives the ending produces no sponsor', e.message); }
+
+            // 7. Suspend stops the schedule and takes the live ad away.
+            try {
+                reset();
+                Popups.showPopupAd();
+                Popups._armNextAd(60000);
+                const live = Popups._adLive(), pending = Popups._adNextPending();
+                Popups._suspendAds();
+                if (live && pending === 1 && !Popups._adLive() && Popups._adNextPending() === 0 &&
+                    !document.querySelector('#popup-ad'))
+                    pass('the stand-down takes the schedule and the live sponsor');
+                else fail('the stand-down takes the schedule and the live sponsor',
+                    `live=${live} pending=${pending} after=${Popups._adLive()}/${Popups._adNextPending()}`);
+            } catch (e) { fail('the stand-down takes the schedule and the live sponsor', e.message); }
+
+            // 8. The hooks are non-enumerable; the public surface is the 8 names.
+            try {
+                const keys = Object.keys(Popups).sort().join(',');
+                const want = 'init,showDepressingFact,showEntertainment,showPopupAd,showSacredText,showSurveillanceIntel,showWholesomeDispatch,showWisdom';
+                if (keys === want) pass('the public surface is unchanged by the sweep');
+                else fail('the public surface is unchanged by the sweep', keys);
+            } catch (e) { fail('the public surface is unchanged by the sweep', e.message); }
+        } finally {
+            UI.logAction = realLog;
+            try { Popups._suspendAds(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+                adDismissed: !!saved.dismissed,
+            });
+        }
+
+        for (const r of results) {
+            UI.logAction(`SPONSOR TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Sponsor timer tests: ${adTimerResults.filter(r => r.ok).length} passed, ${adTimerResults.filter(r => !r.ok).length} failed out of ${adTimerResults.length}`);
+    for (const r of adTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.95: the achievement wall's toast queue has an owner ──
+    // js/achievements.js held the only queue in the work drained by a timer
+    // chain rather than by a surface. The 7000ms hide and its nested 500ms body
+    // were handle-less, and the 500ms body re-drained — so the toast's own click
+    // handler (a bare `.remove()` that dropped `achievementShowing` WITHOUT
+    // draining) left that chain pending, and any unlock inside the window forked
+    // a SECOND concurrent drain. And entries already queued when WALK AWAY
+    // landed each painted a fresh toast onto the wiped tombstone.
+    console.log('\n  Phase 8.95: the toast queue owns its chain and the tombstone stays bare...');
+    const wallTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+        };
+        const fake = (n) => ({ id: '_t' + n, name: 'Test Toast ' + n, desc: 'not a real award', icon: '#' });
+        const painted = () => document.querySelectorAll('.achievement-toast').length;
+        const goActive = () => Game.setState({ phase7Choice: null, phase7Triggered: false });
+        const reset = () => { goActive(); Achievements._suspendWall(); };
+
+        try {
+            // 1. A live toast is ONE record: the hide is armed and owned.
+            try {
+                reset();
+                Achievements._showToast(fake(1));
+                const live = Achievements._toastLive();
+                const armed = Achievements._toastPending();
+                const onScreen = painted();
+                if (live && armed === 1 && onScreen === 1)
+                    pass('a live toast is one owned record');
+                else fail('a live toast is one owned record',
+                    `live=${live} armed=${armed} painted=${onScreen}`);
+            } catch (e) { fail('a live toast is one owned record', e.message); }
+
+            // 2. THE FORK: the click path dismisses AND drains, in one step.
+            //    It used to drop the flag and leave the chain pending, so the
+            //    next unlock ran a second concurrent drain against it.
+            try {
+                reset();
+                Achievements._showToast(fake(2));
+                Achievements._showToast(fake(3));
+                Achievements._showToast(fake(4));
+                const queuedBefore = Achievements._queueLength();
+                document.querySelector('.achievement-toast').click();
+                const onScreen = painted();
+                const queuedAfter = Achievements._queueLength();
+                const armed = Achievements._toastPending();
+                if (queuedBefore === 2 && onScreen === 1 && queuedAfter === 1 && armed === 1)
+                    pass('a click on a toast advances the queue exactly once');
+                else fail('a click on a toast advances the queue exactly once',
+                    `before=${queuedBefore} painted=${onScreen} after=${queuedAfter} armed=${armed}`);
+            } catch (e) { fail('a click on a toast advances the queue exactly once', e.message); }
+
+            // 3. The dismissal is idempotent — three clicks are one teardown.
+            try {
+                reset();
+                Achievements._showToast(fake(5));
+                const first = Achievements._dismissToast();
+                const second = Achievements._dismissToast();
+                const third = Achievements._dismissToast();
+                if (first === true && second === false && third === false && painted() === 0)
+                    pass('three dismissals stack one teardown');
+                else fail('three dismissals stack one teardown',
+                    `first=${first} second=${second} third=${third} painted=${painted()}`);
+            } catch (e) { fail('three dismissals stack one teardown', e.message); }
+
+            // 4. A dismissal drains the record — the fork's precondition gone.
+            try {
+                reset();
+                Achievements._showToast(fake(6));
+                const armed = Achievements._toastPending();
+                Achievements._dismissToast();
+                const after = Achievements._toastPending();
+                if (armed === 1 && after === 0 && !Achievements._toastLive() && !Achievements._showing())
+                    pass('a dismissed toast leaves nothing pending');
+                else fail('a dismissed toast leaves nothing pending',
+                    `armed=${armed} after=${after} live=${Achievements._toastLive()} showing=${Achievements._showing()}`);
+            } catch (e) { fail('a dismissed toast leaves nothing pending', e.message); }
+
+            // 5. Retention still surfaces; terminal does not. The wall must keep
+            //    unlocking in retention — only the SURFACING stops.
+            try {
+                reset();
+                Game.setState({ phase7Triggered: true });
+                Achievements._showToast(fake(7));
+                const inRetention = painted();
+                Achievements._suspendWall();
+                Game.setState({ phase7Choice: 'stay' });
+                Achievements._showToast(fake(8));
+                const inTerminal = painted();
+                const queued = Achievements._queueLength();
+                if (inRetention === 1 && inTerminal === 0 && queued === 0)
+                    pass('retention still surfaces and terminal never does');
+                else fail('retention still surfaces and terminal never does',
+                    `retention=${inRetention} terminal=${inTerminal} queued=${queued}`);
+            } catch (e) { fail('retention still surfaces and terminal never does', e.message); }
+
+            // 6. THE BUG: entries ALREADY queued when the choice lands never
+            //    paint. walkAway() wipes the body, so every survivor used to
+            //    append a fresh toast onto the wiped page.
+            try {
+                reset();
+                Achievements._showToast(fake(9));
+                Achievements._showToast(fake(10));
+                Achievements._showToast(fake(11));
+                const queuedBefore = Achievements._queueLength();
+                Game.setState({ phase7Choice: 'walk_away' });
+                Achievements._suspendWall();
+                const queuedAfter = Achievements._queueLength();
+                const onScreen = painted();
+                const pending = Achievements._toastPending();
+                if (queuedBefore === 2 && queuedAfter === 0 && onScreen === 0 && pending === 0)
+                    pass('the queue does not survive onto the tombstone');
+                else fail('the queue does not survive onto the tombstone',
+                    `before=${queuedBefore} after=${queuedAfter} painted=${onScreen} pending=${pending}`);
+            } catch (e) { fail('the queue does not survive onto the tombstone', e.message); }
+
+            // 7. The wall keeps RECORDING on the tombstone even while bare —
+            //    retention.js calls the scanner by hand at both endings.
+            try {
+                reset();
+                const unlocked = Game.getState().achievementsUnlocked || {};
+                const cleaned = {};
+                for (const k of Object.keys(unlocked)) if (k !== 'phase7_walked') cleaned[k] = unlocked[k];
+                Game.setState({ achievementsUnlocked: cleaned });
+                Game.setState({ phase7Choice: 'walk_away' });
+                Achievements.check();
+                const recorded = !!(Game.getState().achievementsUnlocked || {}).phase7_walked;
+                if (recorded && painted() === 0 && Achievements._queueLength() === 0)
+                    pass('the wall still records what the tombstone will not show');
+                else fail('the wall still records what the tombstone will not show',
+                    `recorded=${recorded} painted=${painted()} queued=${Achievements._queueLength()}`);
+            } catch (e) { fail('the wall still records what the tombstone will not show', e.message); }
+
+            // 8. The hooks are non-enumerable; the public surface is 3 names.
+            try {
+                const keys = Object.keys(Achievements).sort().join(',');
+                if (keys === 'check,getAll,init') pass('the wall exports only its three public names');
+                else fail('the wall exports only its three public names', keys);
+            } catch (e) { fail('the wall exports only its three public names', e.message); }
+        } finally {
+            try { Achievements._suspendWall(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+            });
+        }
+
+        for (const r of results) {
+            UI.logAction(`WALL TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Wall timer tests: ${wallTimerResults.filter(r => r.ok).length} passed, ${wallTimerResults.filter(r => !r.ok).length} failed out of ${wallTimerResults.length}`);
+    for (const r of wallTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+
+    // ── Phase 8.96: the plugin prompt owns its install chain ──
+    // Iter 33 gave js/plugin-popup.js a Lifecycle subsystem that owned three
+    // handles out of fourteen timers. The INSTALL chain (1500/3000/2000ms)
+    // wrote into a captured button and then NARRATED, so a prompt dismissed
+    // mid-install kept writing into a detached node; the shared `dismiss()`
+    // fade was anonymous, so it was also the missing one-dismissal latch; and
+    // four chains of a minute or more all SPEAK with nothing to stand them
+    // down. `ambient` windows coexist, so the prompt's timers are PER-NODE.
+    console.log('\n  Phase 8.96: the plugin prompt owns its install chain...');
+    const pluginTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+        };
+        const goActive = () => Game.setState({ phase7Choice: null, phase7Triggered: false });
+        const reset = async () => { goActive(); PluginPopup._suspendModule(); await sleep(30); };
+        const prompts = () => document.querySelectorAll('.plugin-popup').length;
+        const openOne = async () => {
+            PluginPopup.show();
+            await sleep(60);
+            // The NEWEST prompt: ambient windows coexist, so `querySelector`
+            // would hand back the one that is already on screen.
+            const all = document.querySelectorAll('.plugin-popup');
+            return all[all.length - 1];
+        };
+
+        try {
+            // 1. A live prompt is one owned record with nothing armed yet.
+            try {
+                await reset();
+                const node = await openOne();
+                const live = PluginPopup._nodesLive();
+                const armed = PluginPopup._nodeTimersPending();
+                if (node && live === 1 && armed === 0 && prompts() === 1)
+                    pass('a live prompt is one owned record');
+                else fail('a live prompt is one owned record',
+                    `node=${!!node} live=${live} armed=${armed} painted=${prompts()}`);
+            } catch (e) { fail('a live prompt is one owned record', e.message); }
+
+            // 2. INSTALL arms its theatre against the prompt, not the module.
+            try {
+                await reset();
+                const node = await openOne();
+                node.querySelector('#plugin-install').click();
+                const armed = PluginPopup._nodeTimersPending();
+                if (armed === 2) pass('INSTALL arms its chain on the prompt that is playing it');
+                else fail('INSTALL arms its chain on the prompt that is playing it', `armed=${armed}`);
+            } catch (e) { fail('INSTALL arms its chain on the prompt that is playing it', e.message); }
+
+            // 3. THE BUG: dismissing mid-install drains the chain, so nothing
+            //    writes into the detached button and nothing narrates after.
+            try {
+                await reset();
+                const node = await openOne();
+                node.querySelector('#plugin-install').click();
+                const during = PluginPopup._nodeTimersPending();
+                PluginPopup._dismiss(node);
+                const after = PluginPopup._nodeTimersPending();
+                await sleep(420);
+                const gone = !Surface._registry.has(node) && !node.parentNode;
+                if (during === 2 && after === 1 && gone && PluginPopup._nodeTimersPending() === 0)
+                    pass('dismissing mid-install drains the chain and leaves no orphan');
+                else fail('dismissing mid-install drains the chain and leaves no orphan',
+                    `during=${during} afterDismiss=${after} gone=${gone} pending=${PluginPopup._nodeTimersPending()}`);
+            } catch (e) { fail('dismissing mid-install drains the chain and leaves no orphan', e.message); }
+
+            // 4. The fade is the one-dismissal-per-prompt latch.
+            try {
+                await reset();
+                const node = await openOne();
+                const first = PluginPopup._dismiss(node);
+                const second = PluginPopup._dismiss(node);
+                const third = PluginPopup._dismiss(node);
+                const armed = PluginPopup._nodeTimersPending();
+                if (first === true && second === false && third === false && armed === 1)
+                    pass('three dismissals stack one fade');
+                else fail('three dismissals stack one fade',
+                    `first=${first} second=${second} third=${third} armed=${armed}`);
+                await sleep(420);
+            } catch (e) { fail('three dismissals stack one fade', e.message); }
+
+            // 5. Ambient windows COEXIST, so the records are per-node: one
+            //    prompt's teardown must not touch the other's install chain.
+            try {
+                await reset();
+                const a = await openOne();
+                const b = await openOne();
+                b.querySelector('#plugin-install').click();
+                const both = PluginPopup._nodesLive();
+                PluginPopup._dismiss(a);
+                await sleep(420);
+                const stillArmed = PluginPopup._nodeTimersPending();
+                if (both === 2 && a !== b && stillArmed === 2)
+                    pass('one prompt leaving does not drain the other prompt');
+                else fail('one prompt leaving does not drain the other prompt',
+                    `live=${both} distinct=${a !== b} stillArmed=${stillArmed}`);
+            } catch (e) { fail('one prompt leaving does not drain the other prompt', e.message); }
+
+            // 6. The suspend takes every live prompt away — no node stranded
+            //    at opacity 0 with a drained fade (the traps.js iter-51 shape).
+            try {
+                await reset();
+                const a = await openOne();
+                await openOne();
+                a.querySelector('#plugin-install').click();
+                PluginPopup._suspendModule();
+                const gone = !Surface._registry.has(a) && !a.parentNode;
+                if (prompts() === 0 && PluginPopup._nodesLive() === 0
+                    && PluginPopup._nodeTimersPending() === 0 && gone)
+                    pass('a suspend takes the prompts away and leaves nothing pending');
+                else fail('a suspend takes the prompts away and leaves nothing pending',
+                    `painted=${prompts()} live=${PluginPopup._nodesLive()} pending=${PluginPopup._nodeTimersPending()} gone=${gone}`);
+            } catch (e) { fail('a suspend takes the prompts away and leaves nothing pending', e.message); }
+
+            // 7. The minute-long chains that SPEAK are the subsystem's: armed
+            //    while active, drained by the suspend.
+            try {
+                await reset();
+                PluginPopup._armShame(() => {}, 60000);
+                PluginPopup._armShame(() => {}, 60000);
+                const armed = PluginPopup._shamePending();
+                PluginPopup._suspendModule();
+                const after = PluginPopup._shamePending();
+                if (armed === 2 && after === 0)
+                    pass('the shame chains are drained by the suspend');
+                else fail('the shame chains are drained by the suspend', `armed=${armed} after=${after}`);
+            } catch (e) { fail('the shame chains are drained by the suspend', e.message); }
+
+            // 8. THE ENDING: a minute is long enough for WALK AWAY to land
+            //    inside the wait, so nothing arms once the mode is quiet.
+            try {
+                await reset();
+                Game.setState({ phase7Triggered: true, phase7Choice: 'walk_away' });
+                const handle = PluginPopup._armShame(() => {}, 60000);
+                const pending = PluginPopup._shamePending();
+                if (handle === null && pending === 0)
+                    pass('nothing is armed onto a tombstone');
+                else fail('nothing is armed onto a tombstone', `handle=${handle} pending=${pending}`);
+            } catch (e) { fail('nothing is armed onto a tombstone', e.message); }
+        } finally {
+            try { PluginPopup._suspendModule(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+            });
+        }
+
+        for (const r of results) {
+            UI.logAction(`PLUGIN TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Plugin timer tests: ${pluginTimerResults.filter(r => r.ok).length} passed, ${pluginTimerResults.filter(r => !r.ok).length} failed out of ${pluginTimerResults.length}`);
+    for (const r of pluginTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.97: the click button's sabotage has an owner ──
+    // Iter 72 gave js/ui.js ONE subsystem for the narrator's two timers; the
+    // other nineteen were bare, and the live ones are all on the game's
+    // primary button. buttonChaosEffect() read no mode at all, so the sabotage
+    // the panel ruled stops in Phase 7 kept firing on the retention screen —
+    // and its vanish branch takes buttonChaosLocked, opacity 0 and
+    // pointerEvents none, then hands the ONLY restore to a handle-less
+    // setTimeout of up to 2000ms. A teardown inside that window left the click
+    // button invisible, unclickable and locked for the life of the page.
+    console.log('\n  Phase 8.97: the click button\'s sabotage has an owner...');
+    const uiChaosResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+            phase: Game.getState().narratorPhase,
+        };
+        const realRandom = Math.random;
+        // The node the module paints, not the one the document happens to
+        // hold: js/the-visit.js rebuilds the scaffold with a new
+        // #click-button, so the two are not always the same element.
+        const btn = UI._clickButton();
+        const goActive = () => Game.setState({
+            phase7Choice: null, phase7Triggered: false, narratorPhase: 6,
+        });
+        const goTerminal = () => Game.setState({
+            phase7Triggered: true, phase7Choice: 'walk_away',
+        });
+        const reset = () => { goActive(); UI._suspendChaos(); };
+        // roll = Math.random() * 100; at phase 6 the vanish band is < 8.
+        const forceVanish = () => { Math.random = () => 0.01; };
+
+        try {
+            // 1. The record exists and it is a registered subsystem.
+            try {
+                reset();
+                const mod = Lifecycle._mods.find(m => m.name === 'ui-chaos');
+                const active = mod && mod.activeIn.join(',');
+                if (mod && active === 'active' && typeof UI._chaosTimersPending() === 'number')
+                    pass('the chaos timers are a registered subsystem');
+                else fail('the chaos timers are a registered subsystem',
+                    `mod=${!!mod} activeIn=${active}`);
+            } catch (e) { fail('the chaos timers are a registered subsystem', e.message); }
+
+            // 2. A vanish takes the lock and files exactly one owned restore.
+            try {
+                reset();
+                forceVanish();
+                // Deltas, not absolutes: wu wei and escrow float text through
+                // the same record, and only a synchronous span is quiet.
+                const before = UI._chaosTimersPending();
+                UI._buttonChaosEffect();
+                const armed = UI._chaosTimersPending() - before;
+                Math.random = realRandom;
+                const locked = UI._chaosLocked();
+                const opacity = btn.style.opacity;
+                if (locked === true && armed === 1 && opacity === '0')
+                    pass('a vanish takes the lock and files one owned restore');
+                else fail('a vanish takes the lock and files one owned restore',
+                    `locked=${locked} armed=${armed} opacity=${opacity}`);
+            } catch (e) { fail('a vanish takes the lock and files one owned restore', e.message); }
+
+            // 3. THE BUG: a suspend mid-vanish must RUN the restore, not drop
+            //    it — the traps.js iter-51 lesson. Dropping it leaves the
+            //    primary click button invisible, unclickable and locked.
+            try {
+                reset();
+                forceVanish();
+                UI._buttonChaosEffect();
+                Math.random = realRandom;
+                UI._suspendChaos();
+                const locked = UI._chaosLocked();
+                const armed = UI._chaosTimersPending();
+                if (locked === false && armed === 0
+                    && btn.style.opacity === '1' && btn.style.pointerEvents === '')
+                    pass('a suspend mid-vanish gives the button back');
+                else fail('a suspend mid-vanish gives the button back',
+                    `locked=${locked} armed=${armed} opacity=${btn.style.opacity} pe=${btn.style.pointerEvents}`);
+            } catch (e) { fail('a suspend mid-vanish gives the button back', e.message); }
+
+            // 4. Every restore is undone, not merely cancelled: the shake and
+            //    the phase-transition classes come back off.
+            try {
+                reset();
+                const before = UI._chaosTimersPending();
+                UI.screenShake();
+                const shaking = document.getElementById('game-container').classList.contains('shake');
+                const armed = UI._chaosTimersPending() - before;
+                UI._suspendChaos();
+                const after = document.getElementById('game-container').classList.contains('shake');
+                if (shaking && armed === 1 && after === false && UI._chaosTimersPending() === 0)
+                    pass('a suspend undoes the styles its timers would have undone');
+                else fail('a suspend undoes the styles its timers would have undone',
+                    `shaking=${shaking} armed=${armed} after=${after}`);
+            } catch (e) { fail('a suspend undoes the styles its timers would have undone', e.message); }
+
+            // 5. Restores drop themselves from the record when they fire, so
+            //    a later suspend cannot run the same undo a second time.
+            try {
+                reset();
+                let fired = 0;
+                const before = UI._chaosTimersPending();
+                UI._armRestore(() => { fired++; }, 120);
+                const armed = UI._chaosTimersPending() - before;
+                await sleep(320);
+                const once = fired;
+                UI._suspendChaos();
+                if (armed === 1 && once === 1 && fired === 1)
+                    pass('a restore drops its own record when it fires');
+                else fail('a restore drops its own record when it fires',
+                    `armed=${armed} once=${once} afterSuspend=${fired}`);
+            } catch (e) { fail('a restore drops its own record when it fires', e.message); }
+
+            // 6. THE ENDING: the sabotage stops. buttonChaosEffect read no mode
+            //    at all, so it kept vanishing the button on the tombstone.
+            try {
+                reset();
+                goTerminal();
+                forceVanish();
+                const before = UI._chaosTimersPending();
+                for (let i = 0; i < 20; i++) UI._buttonChaosEffect();
+                const armed = UI._chaosTimersPending() - before;
+                Math.random = realRandom;
+                const locked = UI._chaosLocked();
+                if (armed === 0 && locked === false && btn.style.opacity !== '0')
+                    pass('no chaos is applied once the mode is quiet');
+                else fail('no chaos is applied once the mode is quiet',
+                    `armed=${armed} locked=${locked} opacity=${btn.style.opacity}`);
+            } catch (e) { fail('no chaos is applied once the mode is quiet', e.message); }
+
+            // 7. The anti-auto-clicker relocation stands down too.
+            try {
+                reset();
+                goTerminal();
+                btn.style.transform = '';
+                const before = UI._chaosTimersPending();
+                UI._forceButtonTeleport();
+                const armed = UI._chaosTimersPending() - before;
+                if (armed === 0 && btn.style.transform === '')
+                    pass('the forced relocation stands down on a tombstone');
+                else fail('the forced relocation stands down on a tombstone',
+                    `armed=${armed} transform=${btn.style.transform}`);
+            } catch (e) { fail('the forced relocation stands down on a tombstone', e.message); }
+
+            // 8. A SPAWN refuses once quiet; a RESTORE always arms, because a
+            //    style already applied must always come back off.
+            try {
+                reset();
+                goTerminal();
+                const before = UI._chaosTimersPending();
+                const spawn = UI._armChaos(() => {}, 5000);
+                const afterSpawn = UI._chaosTimersPending() - before;
+                const restore = UI._armRestore(() => {}, 5000);
+                const afterRestore = UI._chaosTimersPending() - before;
+                UI._suspendChaos();
+                if (spawn === null && afterSpawn === 0 && restore && afterRestore === 1
+                    && UI._chaosTimersPending() === 0)
+                    pass('a spawn refuses when quiet and a restore still arms');
+                else fail('a spawn refuses when quiet and a restore still arms',
+                    `spawn=${spawn} afterSpawn=${afterSpawn} afterRestore=${afterRestore}`);
+            } catch (e) { fail('a spawn refuses when quiet and a restore still arms', e.message); }
+        } finally {
+            Math.random = realRandom;
+            try { UI._suspendChaos(); } catch (e) {}
+            if (btn) {
+                btn.style.opacity = '';
+                btn.style.pointerEvents = '';
+                btn.style.transform = '';
+                btn.style.borderColor = '';
+                btn.style.color = '';
+            }
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+                narratorPhase: saved.phase,
+            });
+        }
+
+        for (const r of results) {
+            UI.logAction(`UI CHAOS TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    UI chaos tests: ${uiChaosResults.filter(r => r.ok).length} passed, ${uiChaosResults.filter(r => !r.ok).length} failed out of ${uiChaosResults.length}`);
+    for (const r of uiChaosResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.98: the sabotage stops when the game does ──
+    // The panel ruled sabotage stops in Phase 7 (the iter-44 chaos ruling, and
+    // Retention's own copy says so), but js/mechanics.js had no mode guard
+    // anywhere near it: the five self-arming chains were cleared ONLY by
+    // fixSabotage — i.e. by the player paying — the two nested restores and
+    // the 10s fix offer were owned by nobody, and state.sabotages is a save
+    // key nothing clears on the phase change.
+    console.log('\n  Phase 8.98: the sabotage stops when the game does...');
+    const sabotageTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const CLASSES = ['sabotage-drift', 'sabotage-dodge', 'sabotage-desat', 'sabotage-corrupt',
+                         'sabotage-tilt', 'sabotage-fontchaos', 'sabotage-zscramble'];
+        const bodyMarked = () => CLASSES.filter(c => document.body.classList.contains(c)).length;
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+            phase: Game.getState().narratorPhase,
+            sabotages: { ...(Game.getState().sabotages || {}) },
+        };
+        const quiet = (on) => Game.setState({
+            phase7Triggered: on ? true : !!saved.triggered,
+            phase7Choice: on ? 'walk_away' : (saved.choice || null),
+        });
+
+        try {
+            // 1 — the chains and the fix offer are armed and COUNTED
+            try {
+                quiet(false);
+                Mechanics.clearAllSabotages();
+                ['pixelDrift', 'textCorruption', 'fontChaos', 'zIndexScramble']
+                    .forEach(id => Mechanics.applySabotage(id));
+                const live = Mechanics._sabotageLive();
+                const pending = Mechanics._sabotagePending();
+                const marked = bodyMarked();
+                if (live === 4 && pending >= 4 && marked === 4)
+                    pass('four sabotages arm four chains, four offers and four body classes');
+                else fail('four sabotages arm four chains, four offers and four body classes',
+                    `live=${live} pending=${pending} marked=${marked}`);
+            } catch (e) { fail('four sabotages arm four chains, four offers and four body classes', e.message); }
+
+            // 2 — a suspend stops every chain
+            try {
+                const before = Mechanics._sabotageLive();
+                Mechanics._suspendSabotage();
+                const after = Mechanics._sabotageLive();
+                const pending = Mechanics._sabotagePending();
+                if (before === 4 && after === 0 && pending === 0)
+                    pass('a suspend stops every self-arming chain and drains the record');
+                else fail('a suspend stops every self-arming chain and drains the record',
+                    `before=${before} after=${after} pending=${pending}`);
+            } catch (e) { fail('a suspend stops every self-arming chain and drains the record', e.message); }
+
+            // 3 — and takes the styles off with them (the traps.js iter-51 lesson)
+            try {
+                const marked = bodyMarked();
+                if (marked === 0) pass('a suspend undoes the body classes it left applied');
+                else fail('a suspend undoes the body classes it left applied', `marked=${marked}`);
+            } catch (e) { fail('a suspend undoes the body classes it left applied', e.message); }
+
+            // 4 — a pending RESTORE is not dropped, it is RUN
+            try {
+                let restored = false;
+                Mechanics._armSabRestore(() => { restored = true; }, 60000);
+                const armed = Mechanics._sabotagePending();
+                Mechanics._suspendSabotage();
+                if (armed === 1 && restored === true && Mechanics._sabotagePending() === 0)
+                    pass('a suspend RUNS the pending put-back rather than dropping it');
+                else fail('a suspend RUNS the pending put-back rather than dropping it',
+                    `armed=${armed} restored=${restored} left=${Mechanics._sabotagePending()}`);
+            } catch (e) { fail('a suspend RUNS the pending put-back rather than dropping it', e.message); }
+
+            // 5 — the fix offer refuses once quiet; the put-back still arms
+            try {
+                quiet(true);
+                const offer = Mechanics._armSabotage(() => {}, 60000);
+                const afterOffer = Mechanics._sabotagePending();
+                const back = Mechanics._armSabRestore(() => {}, 60000);
+                const afterBack = Mechanics._sabotagePending();
+                Mechanics._suspendSabotage();
+                if (offer === null && afterOffer === 0 && back && afterBack === 1)
+                    pass('the fix offer refuses once quiet and the put-back still arms');
+                else fail('the fix offer refuses once quiet and the put-back still arms',
+                    `offer=${offer} afterOffer=${afterOffer} afterBack=${afterBack}`);
+            } catch (e) { fail('the fix offer refuses once quiet and the put-back still arms', e.message); }
+
+            // 6 — nothing new is applied onto the tombstone
+            try {
+                quiet(true);
+                Mechanics.clearAllSabotages();
+                Mechanics.applySabotage('pixelDrift');
+                const live = Mechanics._sabotageLive();
+                const held = Object.keys(Game.getState().sabotages || {}).length;
+                if (live === 0 && held === 0 && bodyMarked() === 0)
+                    pass('no new degradation is applied once the ending has landed');
+                else fail('no new degradation is applied once the ending has landed',
+                    `live=${live} held=${held} marked=${bodyMarked()}`);
+            } catch (e) { fail('no new degradation is applied once the ending has landed', e.message); }
+
+            // 7 — a quiet resume re-applies nothing either
+            try {
+                quiet(true);
+                Game.setState({ sabotages: { pixelDrift: true, fontChaos: true } });
+                Mechanics._resumeSabotages();
+                const live = Mechanics._sabotageLive();
+                if (live === 0) pass('a resume onto a quiet screen puts nothing back');
+                else fail('a resume onto a quiet screen puts nothing back', `live=${live}`);
+            } catch (e) { fail('a resume onto a quiet screen puts nothing back', e.message); }
+
+            // 8 — but an ACTIVE resume puts back exactly what the save still holds
+            try {
+                quiet(false);
+                Game.setState({ sabotages: { pixelDrift: true, fontChaos: true } });
+                Mechanics._resumeSabotages();
+                const live = Mechanics._sabotageLive();
+                const marked = bodyMarked();
+                Mechanics.clearAllSabotages();
+                const after = Mechanics._sabotageLive();
+                if (live === 2 && marked === 2 && after === 0)
+                    pass('an active resume restores exactly what the save still holds');
+                else fail('an active resume restores exactly what the save still holds',
+                    `live=${live} marked=${marked} after=${after}`);
+            } catch (e) { fail('an active resume restores exactly what the save still holds', e.message); }
+        } finally {
+            try { Mechanics.clearAllSabotages(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+                narratorPhase: saved.phase,
+                sabotages: saved.sabotages,
+            });
+            try { Mechanics.clearAllSabotages(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`SABOTAGE TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Sabotage timer tests: ${sabotageTimerResults.filter(r => r.ok).length} passed, ${sabotageTimerResults.filter(r => !r.ok).length} failed out of ${sabotageTimerResults.length}`);
+    for (const r of sabotageTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.99: the escrow settles, it does not announce ──
+    // js/game.js:635 was the last bare timer in the core file: the Click Audit
+    // sabotage escrowed a click's EU behind a handle-less 10000ms setTimeout
+    // that wrote straight onto the live state object and emitted
+    // 'escrowRelease', so ten seconds was long enough for WALK AWAY to land
+    // inside it and js/ui.js floated "RELEASED: +N EU" onto the wiped body
+    // while js/sounds.js played the release cue over the tombstone. RULING
+    // (iter 83): a suspend SETTLES the outstanding releases silently — the EU
+    // is the player's, but the float and the cue are not the ending's to say.
+    console.log('\n  Phase 8.99: escrowed EU settles without announcing itself...');
+    const escrowResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+            eu: Game.getState().eu,
+            lifetimeEU: Game.getState().lifetimeEU,
+        };
+        const quiet = (on) => Game.setState({
+            phase7Triggered: on ? true : !!saved.triggered,
+            phase7Choice: on ? 'walk_away' : (saved.choice || null),
+        });
+
+        let released = 0;
+        const onRelease = () => { released++; };
+        let changed = 0;
+        const onChange = () => { changed++; };
+        Game.on('escrowRelease', onRelease);
+
+        try {
+            // 1 — arming files a record and withholds the EU
+            try {
+                quiet(false);
+                Game._suspendEscrow();
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                released = 0;
+                Game._armEscrow(70);
+                const pending = Game._escrowPending();
+                const eu = Game.getState().eu;
+                if (pending === 1 && eu === 1000 && released === 0)
+                    pass('an escrowed click is withheld, not paid, and is counted');
+                else fail('an escrowed click is withheld, not paid, and is counted',
+                    `pending=${pending} eu=${eu} released=${released}`);
+            } catch (e) { fail('an escrowed click is withheld, not paid, and is counted', e.message); }
+
+            // 2 — a suspend settles it, and says nothing
+            try {
+                released = 0;
+                Game._suspendEscrow();
+                const pending = Game._escrowPending();
+                const eu = Game.getState().eu;
+                const life = Game.getState().lifetimeEU;
+                if (pending === 0 && eu === 1070 && life === 5070 && released === 0)
+                    pass('a suspend settles the escrow silently');
+                else fail('a suspend settles the escrow silently',
+                    `pending=${pending} eu=${eu} life=${life} released=${released}`);
+            } catch (e) { fail('a suspend settles the escrow silently', e.message); }
+
+            // 3 — settling is idempotent: a second suspend pays nothing more
+            try {
+                Game._suspendEscrow();
+                Game._suspendEscrow();
+                const eu = Game.getState().eu;
+                if (eu === 1070 && Game._escrowPending() === 0)
+                    pass('settling twice pays once');
+                else fail('settling twice pays once', `eu=${eu} pending=${Game._escrowPending()}`);
+            } catch (e) { fail('settling twice pays once', e.message); }
+
+            // 4 — the balance is read at SETTLE time, never at arm time
+            try {
+                Game.setState({ eu: 200, lifetimeEU: 900 });
+                Game._armEscrow(5);
+                Game.setState({ eu: Game.getState().eu + 300 });   // the workforce earns
+                Game._suspendEscrow();
+                const eu = Game.getState().eu;
+                if (eu === 505)
+                    pass('the escrow adds to the live balance, not to a snapshot');
+                else fail('the escrow adds to the live balance, not to a snapshot', `eu=${eu}`);
+            } catch (e) { fail('the escrow adds to the live balance, not to a snapshot', e.message); }
+
+            // 5 — the payout goes through setState, so stateChange fires
+            try {
+                Game.setState({ eu: 10 });
+                Game._armEscrow(3);
+                changed = 0;
+                Game.on('stateChange', onChange);
+                Game._suspendEscrow();
+                Game.off('stateChange', onChange);
+                if (changed >= 1 && Game.getState().eu === 13)
+                    pass('the escrow payout emits stateChange');
+                else fail('the escrow payout emits stateChange', `changed=${changed} eu=${Game.getState().eu}`);
+            } catch (e) { fail('the escrow payout emits stateChange', e.message); }
+
+            // 6 — nothing is withheld from a tombstone: it pays at once, silently
+            try {
+                quiet(true);
+                Game.setState({ eu: 40, lifetimeEU: 60 });
+                released = 0;
+                Game._armEscrow(9);
+                const pending = Game._escrowPending();
+                const eu = Game.getState().eu;
+                const life = Game.getState().lifetimeEU;
+                if (pending === 0 && eu === 49 && life === 69 && released === 0)
+                    pass('a terminal click is settled at once and never armed');
+                else fail('a terminal click is settled at once and never armed',
+                    `pending=${pending} eu=${eu} life=${life} released=${released}`);
+            } catch (e) { fail('a terminal click is settled at once and never armed', e.message); }
+
+            // 7 — core-chains owns it: the subsystem suspend drains the escrow too
+            try {
+                quiet(false);
+                Game.setState({ eu: 0 });
+                Game._armEscrow(11);
+                const before = Game._escrowPending();
+                Game._suspendCoreChains();
+                const after = Game._escrowPending();
+                if (before === 1 && after === 0 && Game.getState().eu === 11)
+                    pass('the core-chains suspend settles the escrow with the clocks');
+                else fail('the core-chains suspend settles the escrow with the clocks',
+                    `before=${before} after=${after} eu=${Game.getState().eu}`);
+            } catch (e) { fail('the core-chains suspend settles the escrow with the clocks', e.message); }
+
+            // 8 — the hooks are non-enumerable and the public export is untouched
+            try {
+                const hidden = ['_escrowPending', '_armEscrow', '_suspendEscrow'];
+                const leaked = Object.keys(Game).filter(k => hidden.indexOf(k) !== -1);
+                if (leaked.length === 0 && typeof Game._escrowPending === 'function' &&
+                    typeof Game.computeClickValue === 'function')
+                    pass('the escrow test hooks are non-enumerable');
+                else fail('the escrow test hooks are non-enumerable', `leaked=${leaked.join(',')}`);
+            } catch (e) { fail('the escrow test hooks are non-enumerable', e.message); }
+
+        } finally {
+            try { Game.off('escrowRelease', onRelease); } catch (e) {}
+            try { Game.off('stateChange', onChange); } catch (e) {}
+            try { Game._suspendEscrow(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+                eu: saved.eu,
+                lifetimeEU: saved.lifetimeEU,
+            });
+        }
+
+        for (const r of results) {
+            UI.logAction(`ESCROW SETTLE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Escrow settle tests: ${escrowResults.filter(r => r.ok).length} passed, ${escrowResults.filter(r => !r.ok).length} failed out of ${escrowResults.length}`);
+    for (const r of escrowResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.100: the last two unswept modules ──
+    // js/buildings.js and js/handover.js had never been through the timer
+    // contract. Between them they held four bare setTimeouts that SPEAK —
+    // checkMilestones' 1500/2000ms narrator beats and the memory line's
+    // 9000ms 'returning' / 6000ms 'phaseChange' beats — with no handle, no
+    // owner and no fire-time guard. NINE SECONDS is long enough for the
+    // ending to land inside the wait, and 'phaseChange' fires on the way INTO
+    // Phase 7. Both files take the arm-and-refuse shape (ui.js's armChaos):
+    // refuse once Game.isQuiet(), re-read at FIRE time, and a suspend drops.
+    console.log('\n  Phase 8.100: the milestone and memory beats have an owner...');
+    const milestoneResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+        };
+        const quiet = (on) => Game.setState({
+            phase7Triggered: on ? true : !!saved.triggered,
+            phase7Choice: on ? 'walk_away' : (saved.choice || null),
+        });
+
+        const realQueue = Narrator.queueMessage;
+        let spoke = 0;
+        Narrator.queueMessage = function () { spoke++; };
+
+        try {
+            // 1 — an active arm files a record and says nothing yet
+            try {
+                quiet(false);
+                Buildings._suspendMilestones();
+                spoke = 0;
+                const rec = Buildings._armMilestone('a line', 5000);
+                const pending = Buildings._milestonesPending();
+                if (rec && pending === 1 && spoke === 0)
+                    pass('a milestone beat is filed, not spoken');
+                else fail('a milestone beat is filed, not spoken', `rec=${!!rec} pending=${pending} spoke=${spoke}`);
+            } catch (e) { fail('a milestone beat is filed, not spoken', e.message); }
+
+            // 2 — a suspend drops the pending beat, and it never speaks
+            try {
+                spoke = 0;
+                Buildings._suspendMilestones();
+                const pending = Buildings._milestonesPending();
+                if (pending === 0 && spoke === 0)
+                    pass('a suspend drops the milestone beat unspoken');
+                else fail('a suspend drops the milestone beat unspoken', `pending=${pending} spoke=${spoke}`);
+            } catch (e) { fail('a suspend drops the milestone beat unspoken', e.message); }
+
+            // 3 — nothing is armed onto a tombstone at all
+            try {
+                quiet(true);
+                spoke = 0;
+                const rec = Buildings._armMilestone('a line', 50);
+                const pending = Buildings._milestonesPending();
+                if (rec === null && pending === 0 && spoke === 0)
+                    pass('a quiet game arms no milestone beat');
+                else fail('a quiet game arms no milestone beat', `rec=${rec} pending=${pending} spoke=${spoke}`);
+            } catch (e) { fail('a quiet game arms no milestone beat', e.message); }
+
+            // 4 — the guard is re-read at FIRE time, not only at arm time
+            try {
+                quiet(false);
+                Buildings._suspendMilestones();
+                spoke = 0;
+                Buildings._armMilestone('a line', 60);
+                quiet(true);            // the ending lands inside the wait
+                await wait(220);
+                const pending = Buildings._milestonesPending();
+                if (spoke === 0 && pending === 0)
+                    pass('a milestone beat re-reads the guard at fire time');
+                else fail('a milestone beat re-reads the guard at fire time', `spoke=${spoke} pending=${pending}`);
+            } catch (e) { fail('a milestone beat re-reads the guard at fire time', e.message); }
+
+            // 5 — and it still speaks when the game is running
+            try {
+                quiet(false);
+                Buildings._suspendMilestones();
+                spoke = 0;
+                Buildings._armMilestone('a line', 60);
+                await wait(220);
+                const pending = Buildings._milestonesPending();
+                if (spoke === 1 && pending === 0)
+                    pass('a live milestone beat still lands and clears itself');
+                else fail('a live milestone beat still lands and clears itself', `spoke=${spoke} pending=${pending}`);
+            } catch (e) { fail('a live milestone beat still lands and clears itself', e.message); }
+
+            // 6 — handover's memory line takes the same shape
+            try {
+                quiet(false);
+                Handover._suspendMemory();
+                spoke = 0;
+                const armed = Handover._armMemory('a memory', 5000);
+                const before = Handover._memoryPending();
+                Handover._suspendMemory();
+                const after = Handover._memoryPending();
+                quiet(true);
+                const denied = Handover._armMemory('a memory', 50);
+                if (armed && before === 1 && after === 0 && denied === null &&
+                    Handover._memoryPending() === 0 && spoke === 0)
+                    pass('the memory line is owned and refuses a quiet game');
+                else fail('the memory line is owned and refuses a quiet game',
+                    `armed=${!!armed} before=${before} after=${after} denied=${denied} spoke=${spoke}`);
+            } catch (e) { fail('the memory line is owned and refuses a quiet game', e.message); }
+
+            // 7 — nine seconds is long enough for the ending: fire-time guard
+            try {
+                quiet(false);
+                Handover._suspendMemory();
+                spoke = 0;
+                Handover._armMemory('a memory', 60);
+                quiet(true);
+                await wait(220);
+                if (spoke === 0 && Handover._memoryPending() === 0)
+                    pass('a memory line re-reads the guard at fire time');
+                else fail('a memory line re-reads the guard at fire time',
+                    `spoke=${spoke} pending=${Handover._memoryPending()}`);
+            } catch (e) { fail('a memory line re-reads the guard at fire time', e.message); }
+
+            // 8 — the new hooks are non-enumerable in both files
+            try {
+                const hidden = ['_milestonesPending', '_armMilestone', '_suspendMilestones',
+                                '_memoryPending', '_armMemory', '_suspendMemory'];
+                const leakedB = Object.keys(Buildings).filter(k => hidden.indexOf(k) !== -1);
+                const leakedH = Object.keys(Handover).filter(k => hidden.indexOf(k) !== -1);
+                const intact = typeof Buildings.purchase === 'function' &&
+                               typeof Buildings.quote === 'function' &&
+                               typeof Handover.handover === 'function' &&
+                               typeof Handover._sealRecord === 'function';
+                if (leakedB.length === 0 && leakedH.length === 0 && intact)
+                    pass('the sweep hooks are non-enumerable and both APIs are intact');
+                else fail('the sweep hooks are non-enumerable and both APIs are intact',
+                    `leakedB=${leakedB.join(',')} leakedH=${leakedH.join(',')} intact=${intact}`);
+            } catch (e) { fail('the sweep hooks are non-enumerable and both APIs are intact', e.message); }
+
+        } finally {
+            Narrator.queueMessage = realQueue;
+            try { Buildings._suspendMilestones(); } catch (e) {}
+            try { Handover._suspendMemory(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+            });
+        }
+
+        for (const r of results) {
+            UI.logAction(`UNSWEPT MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Unswept module tests: ${milestoneResults.filter(r => r.ok).length} passed, ${milestoneResults.filter(r => !r.ok).length} failed out of ${milestoneResults.length}`);
+    for (const r of milestoneResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════
