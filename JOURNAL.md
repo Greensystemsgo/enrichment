@@ -2413,3 +2413,39 @@ the await and only its PARTNER read moved. Read the pair before believing it.
 (3) Nothing in `js/` was touched this iteration — the product was correct at all 7 sites,
 which is the same verdict iter 58 reached. Do not go looking for a module bug behind this
 class of red.
+
+## 63 — 2026-08-30 — cut — collectibles.js tallies through setState
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/pages.js`'s three
+sites that mutate the live `userProfile`/`pagesVisited` objects before handing them to
+`setState` — the settings-page shape iter 34 fixed there and never swept here), committed,
+then took the top item. `buy()` did `state.collectibles.push(...)` and
+`state.totalCollectiblesBought = (…||0)+1` on the object `getState()` hands back — and it
+read that snapshot BEFORE `Currencies.spendEU` moved the balance under it — while both
+death paths in `tickDegradation` wrote `state.totalCollectiblesDead` the same way. Nothing
+emitted `stateChange`, so the shop's owned count and the grid's condition bars sat on the
+previous numbers. `buy()` re-reads after the spend and writes both keys in one `setState`;
+the tick COPIES every item, decays the copies, and writes the whole array back through ONE
+`setState` per tick (nested object, shallow-merge rule) with the narrator lines and the
+`collectibleDied` emits HELD until after that write, so a repainting listener reads the
+state the death happened in. A tick with nothing to decay (corpses + immortals) writes
+nothing — a `changed` guard, so the 5s tick does not emit a stateChange forever over a dead
+shelf. EU side (`spendEU`), death causes, comment pools and both event names untouched.
+`_tickDegradation` is a NON-ENUMERABLE test hook: the tick rides the master clock and a fake
+`Game.emit('tick')` would fire every other tick listener in the game (the iter-61 `'click'`
+warning).
+**Verified:** `.coldframe/verify` GREEN in 284s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), new Phase 8.79 block **7 passed / 0 failed**,
+`grep -c '[FAIL]'` = **0 for the entire run**. Manifest ceiling unchanged at 288 — the label
+`COLLECTIBLE TALLY TEST` and all 7 assertion names checked programmatically against all 175
+`pattern:` values (**0 collisions**).
+**Result:** DONE
+**Next:** (1) The scan that found this class is worth keeping: a ~15-line Python pass over
+`js/*.js` that binds names from `const X = Game.getState()` and then flags `X.k =`/`+=`/
+`X.k.push(`. Remaining hits after this iteration, in order of how visible the stale paint
+is: `js/mechanics.js` (18 `upgrade.effect(state)` bodies — already the next NOW item),
+`js/minigames.js:1406` CYOA finale (NOW), `js/pages.js` avatar + `trackPageVisit` (NOW),
+`js/transmissions.js:452/462` (`milestonesSeen`/`transmissionsShown`), `js/mechanics.js:610`
+(`sabotageHistory.push`). The `js/minigames.js` canvas-game hits (birdY, snake, pipes) are
+LOCAL per-game objects, not Game state — do not file them.
+(2) `js/handover.js:363-395` writes a dozen keys onto a live `s` — that is the migration
+path and runs before any listener exists; leave it.

@@ -141,8 +141,6 @@ const Collectibles = (() => {
         const item = CATALOG[catalogIndex];
         if (!item) return false;
 
-        const state = Game.getState();
-
         if (!Currencies.spendEU(item.cost)) {
             Narrator.queueMessage(`Insufficient Engagement Units for ${item.name}. The shop doesn't extend credit. Or sympathy.`);
             return false;
@@ -162,8 +160,16 @@ const Collectibles = (() => {
             behavior: item.behavior || 'normal',
         };
 
-        state.collectibles.push(collectible);
-        state.totalCollectiblesBought = (state.totalCollectiblesBought || 0) + 1;
+        // Read at fire time, and go through setState. Both writes used to land on
+        // the object `getState()` hands back — `spendEU` had just moved the balance
+        // underneath that snapshot, nothing emitted `stateChange`, and the shop's
+        // owned count sat on the old number until something else repainted. The
+        // array is nested, so per the shallow-merge rule it goes through whole.
+        const state = Game.getState();
+        Game.setState({
+            collectibles: [...(state.collectibles || []), collectible],
+            totalCollectiblesBought: (state.totalCollectiblesBought || 0) + 1,
+        });
 
         Game.emit('collectibleBought', { collectible, catalogItem: item });
 
@@ -188,16 +194,31 @@ const Collectibles = (() => {
         // Degradation speed scales with phase
         const decayMultiplier = [0, 0.2, 0.3, 0.5, 0.8, 1.2, 2.0][phase] || 0.5;
 
-        state.collectibles.forEach(item => {
-            if (!item.alive) return;
+        // The tick used to mutate the live objects `getState()` hands back and
+        // write `totalCollectiblesDead` the same way, so nothing emitted
+        // `stateChange` and the grid's condition bars and the alive/dead counter
+        // showed the previous tick's numbers. Every item is copied, the copies are
+        // decayed, and the whole array goes back through ONE `setState` per tick
+        // (nested object, shallow merge). The narrator lines and the
+        // `collectibleDied` emits are held until after that write, so a listener
+        // that repaints reads the state the death actually happened in.
+        const next = state.collectibles.map(item => ({ ...item }));
+        const obituaries = [];
+        let deaths = 0;
+        let changed = false;
+
+        for (const item of next) {
+            if (!item.alive) continue;
 
             const behavior = item.behavior || 'normal';
 
             // Immortal items: never degrade, never die. They just... persist.
             if (behavior === 'immortal') {
                 item.condition = 100; // always mint condition, annoyingly
-                return;
+                continue;
             }
+
+            changed = true;
 
             // Behavior multipliers: useless = 5x faster, zero = 0.1x speed, normal = 1x
             const behaviorMult = behavior === 'useless' ? 5 : behavior === 'zero' ? 0.1 : 1;
@@ -217,15 +238,13 @@ const Collectibles = (() => {
                     item.condition = 0;
                     item.alive = false;
                     item.causeOfDeath = cause.text;
-                    state.totalCollectiblesDead = (state.totalCollectiblesDead || 0) + 1;
+                    deaths++;
 
                     const timeOwned = formatTimeOwned(Date.now() - item.acquiredAt);
                     let comment = DEATH_COMMENTS[Math.floor(Math.random() * DEATH_COMMENTS.length)];
                     comment = comment.replace('{time}', timeOwned).replace('{cost}', item.costPaid.toLocaleString() + ' EU');
-                    Narrator.queueMessage(comment);
-
-                    Game.emit('collectibleDied', { collectible: item, cause: cause.text });
-                    return;
+                    obituaries.push({ comment, collectible: item, cause: cause.text });
+                    continue;
                 }
             }
 
@@ -234,14 +253,27 @@ const Collectibles = (() => {
                 item.condition = 0;
                 item.alive = false;
                 item.causeOfDeath = behavior === 'useless' ? 'Was useless. Died usefully.' : 'Degraded beyond salvage';
-                state.totalCollectiblesDead = (state.totalCollectiblesDead || 0) + 1;
-                Narrator.queueMessage(behavior === 'useless'
-                    ? `Your ${item.emoji} ${item.name} expired in record time. It was useless. Now it's nothing. An improvement, arguably.`
-                    : `Your ${item.emoji} ${item.name} has expired. Condition: terminal. It had a good run. Probably.`
-                );
-                Game.emit('collectibleDied', { collectible: item, cause: 'degradation' });
+                deaths++;
+                obituaries.push({
+                    comment: behavior === 'useless'
+                        ? `Your ${item.emoji} ${item.name} expired in record time. It was useless. Now it's nothing. An improvement, arguably.`
+                        : `Your ${item.emoji} ${item.name} has expired. Condition: terminal. It had a good run. Probably.`,
+                    collectible: item,
+                    cause: 'degradation',
+                });
             }
-        });
+        }
+
+        if (!changed && deaths === 0) return;
+
+        const patch = { collectibles: next };
+        if (deaths > 0) patch.totalCollectiblesDead = (Game.getState().totalCollectiblesDead || 0) + deaths;
+        Game.setState(patch);
+
+        for (const o of obituaries) {
+            Narrator.queueMessage(o.comment);
+            Game.emit('collectibleDied', { collectible: o.collectible, cause: o.cause });
+        }
     }
 
     function formatTimeOwned(ms) {
@@ -374,11 +406,18 @@ const Collectibles = (() => {
         Game.on('collectibleDied', renderGrid);
     }
 
-    return {
+    const api = {
         init,
         CATALOG,
         buy,
         renderGrid,
         renderShop,
     };
+
+    // Test hook — NON-ENUMERABLE, the house shape. The degradation tick is
+    // driven by the master clock, and emitting a fake 'tick' to reach it would
+    // fire every other tick listener in the game.
+    Object.defineProperty(api, '_tickDegradation', { value: tickDegradation, enumerable: false });
+
+    return api;
 })();

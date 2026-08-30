@@ -15376,6 +15376,151 @@ async function main() {
     for (const r of featureRewardResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.79: the collectible tallies go through setState ──
+    // `buy()` did `state.collectibles.push(...)` and
+    // `state.totalCollectiblesBought = (…||0)+1` on the object getState() hands
+    // back — after `spendEU` had already moved the balance underneath that
+    // snapshot — and the degradation tick wrote `totalCollectiblesDead` the same
+    // way. Nothing emitted stateChange, so the shop's owned count and the grid's
+    // condition bars sat on the previous numbers until something else repainted.
+    console.log('\n  Phase 8.79: collectible tallies through setState...');
+    const collectibleTallyResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const before = Game.getState();
+        const saved = {
+            eu: before.eu, lifetimeEU: before.lifetimeEU,
+            collectibles: before.collectibles,
+            totalCollectiblesBought: before.totalCollectiblesBought,
+            totalCollectiblesDead: before.totalCollectiblesDead,
+            narratorPhase: before.narratorPhase,
+        };
+        const mint = (over) => Object.assign({
+            id: 'tst-' + Math.random().toString(36).slice(2, 7),
+            catalogIndex: 0, name: 'Test Trinket', emoji: '🧿', rarity: 'common',
+            condition: 100, alive: true, causeOfDeath: null,
+            acquiredAt: Date.now(), costPaid: 10, behavior: 'normal',
+        }, over || {});
+
+        try {
+            // 1. THE ONE THAT MATTERS. Both writes land in ONE setState patch.
+            try {
+                Game.setState({ eu: 5000000, collectibles: [], totalCollectiblesBought: 0 });
+                const realSet = Game.setState;
+                let patch = null;
+                Game.setState = function (p) { if (p && 'collectibles' in p) patch = p; return realSet.apply(this, arguments); };
+                let bought;
+                try { bought = Collectibles.buy(0); } finally { Game.setState = realSet; }
+                if (bought && patch && patch.collectibles.length === 1 && patch.totalCollectiblesBought === 1)
+                    pass('a purchase writes the array and the tally through Game.setState');
+                else fail('a purchase writes the array and the tally through Game.setState',
+                    `bought=${bought} patch=${patch ? JSON.stringify({ n: patch.collectibles.length, t: patch.totalCollectiblesBought }) : null}`);
+            } catch (e) { fail('a purchase writes the array and the tally through Game.setState', e.message); }
+
+            // 2. And that is what the shop listens to.
+            try {
+                Game.setState({ eu: 5000000, collectibles: [], totalCollectiblesBought: 0 });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Collectibles.buy(0); } finally { Game.off('stateChange', spy); }
+                const st = Game.getState();
+                if (changes >= 1 && st.collectibles.length === 1 && st.totalCollectiblesBought === 1)
+                    pass('a purchase emits stateChange so the shop repaints on the click');
+                else fail('a purchase emits stateChange so the shop repaints on the click',
+                    `changes=${changes} n=${st.collectibles.length} tally=${st.totalCollectiblesBought}`);
+            } catch (e) { fail('a purchase emits stateChange so the shop repaints on the click', e.message); }
+
+            // 3. Read at FIRE time: a collection that changed since the last buy
+            //    is not rolled back by the next one.
+            try {
+                Game.setState({ eu: 5000000, collectibles: [], totalCollectiblesBought: 0 });
+                Collectibles.buy(0);
+                Game.setState({ collectibles: [...Game.getState().collectibles, mint({ name: 'Gift' })] });
+                Collectibles.buy(1);
+                const st = Game.getState();
+                if (st.collectibles.length === 3 && st.collectibles[1].name === 'Gift' && st.totalCollectiblesBought === 2)
+                    pass('a second purchase reads the collection at fire time');
+                else fail('a second purchase reads the collection at fire time',
+                    `n=${st.collectibles.length} tally=${st.totalCollectiblesBought}`);
+            } catch (e) { fail('a second purchase reads the collection at fire time', e.message); }
+
+            // 4. A refused purchase moves nothing at all.
+            try {
+                Game.setState({ eu: 0, collectibles: [], totalCollectiblesBought: 7 });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                let bought;
+                try { bought = Collectibles.buy(Collectibles.CATALOG.length - 1); } finally { Game.off('stateChange', spy); }
+                const st = Game.getState();
+                if (bought === false && changes === 0 && st.collectibles.length === 0 && st.totalCollectiblesBought === 7)
+                    pass('a refused purchase writes nothing and tallies nothing');
+                else fail('a refused purchase writes nothing and tallies nothing',
+                    `bought=${bought} changes=${changes} n=${st.collectibles.length} tally=${st.totalCollectiblesBought}`);
+            } catch (e) { fail('a refused purchase writes nothing and tallies nothing', e.message); }
+
+            // 5. The degradation tick writes the decayed array back through setState.
+            try {
+                Game.setState({ narratorPhase: 6, collectibles: [mint({ condition: 90 })], totalCollectiblesDead: 0 });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Collectibles._tickDegradation(); } finally { Game.off('stateChange', spy); }
+                const item = Game.getState().collectibles[0];
+                if (changes >= 1 && item.condition < 90)
+                    pass('the degradation tick writes the decayed array through setState');
+                else fail('the degradation tick writes the decayed array through setState',
+                    `changes=${changes} condition=${item && item.condition}`);
+            } catch (e) { fail('the degradation tick writes the decayed array through setState', e.message); }
+
+            // 6. A death bumps the tally through setState, and the tally is
+            //    already moved by the time `collectibleDied` is emitted.
+            try {
+                Game.setState({ narratorPhase: 6, collectibles: [mint({ condition: 0.01 })], totalCollectiblesDead: 4 });
+                let seen = null, died = 0;
+                const spy = () => { died++; seen = Game.getState().totalCollectiblesDead; };
+                Game.on('collectibleDied', spy);
+                try { Collectibles._tickDegradation(); } finally { Game.off('collectibleDied', spy); }
+                const st = Game.getState();
+                if (died === 1 && seen === 5 && st.totalCollectiblesDead === 5 && st.collectibles[0].alive === false)
+                    pass('a death bumps the tally before collectibleDied is emitted');
+                else fail('a death bumps the tally before collectibleDied is emitted',
+                    `died=${died} seen=${seen} tally=${st.totalCollectiblesDead} alive=${st.collectibles[0].alive}`);
+            } catch (e) { fail('a death bumps the tally before collectibleDied is emitted', e.message); }
+
+            // 7. Nothing left to decay writes nothing — the tick does not emit a
+            //    stateChange per 5s for a shelf of corpses and immortals.
+            try {
+                Game.setState({
+                    narratorPhase: 6, totalCollectiblesDead: 3,
+                    collectibles: [mint({ alive: false, condition: 0, causeOfDeath: 'x' }), mint({ behavior: 'immortal' })],
+                });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                try { Collectibles._tickDegradation(); } finally { Game.off('stateChange', spy); }
+                if (changes === 0 && Game.getState().totalCollectiblesDead === 3)
+                    pass('a tick with nothing to decay writes nothing');
+                else fail('a tick with nothing to decay writes nothing',
+                    `changes=${changes} tally=${Game.getState().totalCollectiblesDead}`);
+            } catch (e) { fail('a tick with nothing to decay writes nothing', e.message); }
+
+        } finally {
+            Game.setState(saved);
+        }
+
+        for (const r of results) {
+            UI.logAction(`COLLECTIBLE TALLY TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Collectible tally tests: ${collectibleTallyResults.filter(r => r.ok).length} passed, ${collectibleTallyResults.filter(r => !r.ok).length} failed out of ${collectibleTallyResults.length}`);
+    for (const r of collectibleTallyResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

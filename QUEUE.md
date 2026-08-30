@@ -11,23 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`js/collectibles.js` writes the tallies by direct live-object mutation.**
-      Refill (iter 60 — NOW was down to 3). Third module of the same house-rule
-      class as the two items above, and it needs its own commit and its own gate
-      run. `buy()` does `state.collectibles.push(...)` and
-      `state.totalCollectiblesBought = (…||0)+1` on the object `Game.getState()`
-      hands back, then leans on a bare `Game.save()`; the two death paths in the
-      degradation tick write `state.totalCollectiblesDead` the same way and emit
-      `collectibleDied` without ever calling `Game.setState`, so nothing emits
-      `stateChange` and the shop's owned-count / condition rows show the old
-      numbers until something else repaints. The EU side is already correct
-      (`Currencies.spendEU` is the one spend path) — **do not touch it**. Route
-      the tallies and the collectibles array through `Game.setState` (the array
-      is a nested object, so pass it whole per the shallow-merge rule), read at
-      fire time, and check the shop actually repaints. Do not touch the death
-      causes, the comment pools or the `collectibleBought`/`collectibleDied`
-      event names.
-
 - [ ] **`js/mechanics.js` `purchaseUpgrade` applies all 18 upgrade effects by
       direct live-object mutation.** Refill (iter 61 — NOW was down to 3), from
       JOURNAL iter 60 follow-up (1). Fourth module-path of the same house-rule
@@ -76,6 +59,16 @@ The panel's rulings stand on their own authority. A human is not gating these.
       profile object, slice the array), keep `AVATAR CHANGED:` /
       `AVATAR UPLOADED:` and the `pagesVisited` achievement contract verbatim,
       and do not touch `renderMenu()` or the page chrome.
+
+- [ ] **`js/transmissions.js` and `js/mechanics.js` write three small keys by
+      live-object mutation.** Found by the iter-63 scan, queued rather than
+      fixed because they are two different modules and neither is on the path
+      the iter-63 item claimed. `js/transmissions.js:452/462` seeds
+      `state.milestonesSeen` and `state.transmissionsShown` on the object
+      `getState()` hands back; `js/mechanics.js:610` does
+      `state.sabotageHistory.push({id, time})`. All three are nested objects, so
+      they go through `setState` whole. Low visibility (nothing paints off them),
+      which is why they are here and not in NOW.
 
 ## BACKLOG — new work, after the cutting
 
@@ -199,6 +192,19 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`js/collectibles.js` tallies through `Game.setState`** (iter 63, cut).
+      `buy()` pushed into the live `state.collectibles` and bumped
+      `totalCollectiblesBought` on the object `getState()` hands back — after
+      `spendEU` had moved the balance underneath that snapshot — and both death
+      paths in `tickDegradation` wrote `totalCollectiblesDead` the same way, so
+      nothing emitted `stateChange`. The tick now copies every item, decays the
+      copies and writes the whole array back through ONE `setState`, with the
+      narrator lines and `collectibleDied` emits held until after that write; a
+      tick with nothing to decay writes nothing. EU side, death causes, comment
+      pools and event names untouched. `_tickDegradation` is a non-enumerable
+      test hook. Phase 8.79, 7/7.
+
 
 - [x] **Sweep the suite for the stale-paint assertion shape** (iter 62, cut).
       7 sites found, 7 fixed; 0 left. The shape: a value captured on one side of

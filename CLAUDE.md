@@ -882,7 +882,28 @@ js/democracy-feed.js    — The Democracy Feed's six approved content zones (sur
                           `DemocracyFeed.render(hostEl)` / `getCategories()` — it owns no page chrome and no
                           state, so it paints into any element. `Pages.showDemocracyFeed` keeps its name
                           because the suite calls it by that name. Loads immediately before pages.js.
-js/collectibles.js      — Emoji collectibles with lifecycle/degradation
+js/collectibles.js      — Emoji collectibles with lifecycle/degradation. Every tally goes
+                          through `Game.setState`, read at fire time (iter 63): `buy()` did
+                          `state.collectibles.push(...)` and `state.totalCollectiblesBought =
+                          (…||0)+1` on the object `getState()` hands back — after
+                          `Currencies.spendEU` had already moved the balance underneath that
+                          snapshot — and both death paths in `tickDegradation` wrote
+                          `state.totalCollectiblesDead` the same way, so nothing emitted
+                          `stateChange` and the shop's owned count and the grid's condition bars
+                          showed the previous numbers until something else repainted. The tick
+                          COPIES every item, decays the copies, and writes the whole array back
+                          through ONE `setState` per tick (nested object, shallow-merge rule);
+                          the narrator lines and the `collectibleDied` emits are held until
+                          AFTER that write, so a listener that repaints reads the state the death
+                          happened in. A tick with nothing to decay (a shelf of corpses and
+                          immortals) writes nothing. **The EU side was already correct** —
+                          `Currencies.spendEU` is the one spend path and was not touched, nor
+                          were the death causes, the comment pools or the
+                          `collectibleBought`/`collectibleDied` event names. The test hook
+                          `_tickDegradation` is NON-ENUMERABLE (the house shape): the tick rides
+                          the master clock and emitting a fake `'tick'` to reach it would fire
+                          every other tick listener in the game. Verified by Phase 8.79
+                          (7 assertions).
 js/minigames.js         — 5 canvas betrayal games + 25-question quiz + the 12-tile
                           CYOA. On the Surface contract since iter 41: all three
                           overlays return false and say nothing at all on a denied
