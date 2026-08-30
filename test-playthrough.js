@@ -18673,6 +18673,906 @@ async function main() {
     for (const r of milestoneResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.101: the cache survives The Visit's rebuild ──
+    // UI.cacheDom() ran once, at init(), and WALK AWAY then did
+    // `document.body.innerHTML = ''` — so by the time js/the-visit.js rebuilds
+    // a page, every els.* handle points at a node that was destroyed. The
+    // stats repaint, the button label and the chaos styles all landed on a
+    // detached orphan. RULING (iter 85): the Visit ANNOUNCES (`domRebuilt`)
+    // and ui.js re-caches; a refresh never demotes a live handle to null.
+    console.log('\n  Phase 8.101: the DOM cache survives The Visit\'s rebuild...');
+    const recacheResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+        };
+        // The live page already owns these ids; the scaffold mounts a SECOND
+        // copy, and getElementById would keep answering with the first in
+        // document order. Orphan the originals for the duration.
+        const originals = ['click-button', 'narrator-box', 'narrator-text']
+            .map(id => document.getElementById(id))
+            .filter(Boolean);
+        originals.forEach(el => { el.dataset.savedId = el.id; el.removeAttribute('id'); });
+
+        let scaffold = null;
+        try {
+            // 1 — the rebuild re-points the click button
+            try {
+                scaffold = TheVisit._mountScaffold();
+                const live = document.getElementById('click-button');
+                if (scaffold && live && UI._clickButton() === live)
+                    pass('the rebuilt click button is the one UI paints');
+                else fail('the rebuilt click button is the one UI paints',
+                    `scaffold=${!!scaffold} live=${!!live} same=${UI._clickButton() === live}`);
+            } catch (e) { fail('the rebuilt click button is the one UI paints', e.message); }
+
+            // 2 — the narrator nodes come along
+            try {
+                const n = UI._narratorNodes();
+                if (n.text === document.getElementById('narrator-text') && n.text)
+                    pass('the rebuilt narrator text is the one UI types into');
+                else fail('the rebuilt narrator text is the one UI types into', 'stale handle');
+            } catch (e) { fail('the rebuilt narrator text is the one UI types into', e.message); }
+
+            // 3 — a refresh never nulls a handle the scaffold does not provide
+            try {
+                if (UI._rewardNode()) pass('a refresh does not demote a live handle to null');
+                else fail('a refresh does not demote a live handle to null', 'rewardModal is null');
+            } catch (e) { fail('a refresh does not demote a live handle to null', e.message); }
+
+            // 4 — the SECOND rebuild is caught too. Retention's
+            // transformClickButton() clones the button to bind hold-to-tend,
+            // so one announcement would not be enough.
+            try {
+                const before = UI._clickButton();
+                const clone = before.cloneNode(true);
+                before.parentNode.replaceChild(clone, before);
+                Game.emit('domRebuilt');
+                if (UI._clickButton() === clone && clone !== before)
+                    pass('a cloned button re-caches on the second announcement');
+                else fail('a cloned button re-caches on the second announcement',
+                    `same=${UI._clickButton() === clone}`);
+            } catch (e) { fail('a cloned button re-caches on the second announcement', e.message); }
+
+            // 5 — quiet: the label belongs to Retention, not to updateStats
+            try {
+                Game.setState({ phase7Triggered: true, phase7Choice: null });
+                if (Game.refreshMode) Game.refreshMode();
+                const btn = UI._clickButton();
+                btn.textContent = 'Hold';
+                UI.updateStats(Game.getState());
+                if (btn.textContent === 'Hold') pass('updateStats leaves the tend label alone while quiet');
+                else fail('updateStats leaves the tend label alone while quiet', `label=${btn.textContent}`);
+            } catch (e) { fail('updateStats leaves the tend label alone while quiet', e.message); }
+
+            // 6 — active: the escalation still happens
+            try {
+                Game.setState({ phase7Triggered: false, phase7Choice: null });
+                if (Game.refreshMode) Game.refreshMode();
+                const btn = UI._clickButton();
+                btn.textContent = 'Hold';
+                UI.updateStats(Game.getState());
+                if (btn.textContent !== 'Hold' && btn.textContent.length)
+                    pass('updateStats still escalates the label while active');
+                else fail('updateStats still escalates the label while active', `label=${btn.textContent}`);
+            } catch (e) { fail('updateStats still escalates the label while active', e.message); }
+        } finally {
+            try { if (scaffold) Surface.unmount(scaffold); } catch (e) {}
+            try { document.getElementById('the-visit-scaffold')?.remove(); } catch (e) {}
+            originals.forEach(el => { el.id = el.dataset.savedId; delete el.dataset.savedId; });
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+            Game.emit('domRebuilt'); // put the real page back in the cache
+        }
+
+        // 7 — the cache is back on the real page after the cleanup
+        try {
+            if (UI._clickButton() === document.getElementById('click-button'))
+                results.push({ name: 'the cache is restored to the real page', ok: true });
+            else results.push({ name: 'the cache is restored to the real page', ok: false, reason: 'stale' });
+        } catch (e) { results.push({ name: 'the cache is restored to the real page', ok: false, reason: e.message }); }
+
+        for (const r of results) {
+            UI.logAction(`VISIT RECACHE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Visit re-cache tests: ${recacheResults.filter(r => r.ok).length} passed, ${recacheResults.filter(r => !r.ok).length} failed out of ${recacheResults.length}`);
+    for (const r of recacheResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+
+    // ── Phase 8.102: the music gift is earned, once, and never interrupts ──
+    // `Media.showMusicPlayer()` had no feature-pool entry and no in-game
+    // caller — the suite was the only thing that had ever opened it. RULING
+    // (iter 3, cut): it does NOT become a pool entry. It is a one-per-save
+    // gift on a compound `Gates` portrait, and it DEFERS rather than spends
+    // itself when it cannot land well.
+    console.log('\n  Phase 8.102: the music gift is earned, once, and never interrupts...');
+    const musicGiftResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const liveModal = () => document.querySelector('.music-modal');
+
+        const s0 = Game.getState();
+        const saved = {
+            phase: s0.narratorPhase, sessions: s0.sessionCount,
+            calm: s0.calmClickStreak, given: s0.musicGiftGiven,
+            choice: s0.phase7Choice, triggered: s0.phase7Triggered,
+        };
+        let decoy = null;
+
+        try {
+            // 1 — the ruling: no feature-pool entry ever dispatches it
+            try {
+                const pool = Features.getPoolState().pool;
+                const offenders = pool
+                    .filter(f => /showMusicPlayer/.test(String(f.fn)))
+                    .map(f => f.id);
+                if (pool.length && offenders.length === 0)
+                    pass('the gift is not a feature-pool dispatch');
+                else fail('the gift is not a feature-pool dispatch', `pool=${pool.length} offenders=${offenders}`);
+            } catch (e) { fail('the gift is not a feature-pool dispatch', e.message); }
+
+            // 2 — the hooks are the house shape
+            try {
+                const keys = Object.keys(Features);
+                if (!keys.includes('_offerMusicGift') && !keys.includes('_musicGiftGate')
+                    && typeof Features._offerMusicGift === 'function')
+                    pass('the gift hooks are non-enumerable');
+                else fail('the gift hooks are non-enumerable', `enumerable=${keys.filter(k => /musicGift/i.test(k))}`);
+            } catch (e) { fail('the gift hooks are non-enumerable', e.message); }
+
+            // 3 — below the bar it does not fire and does not spend itself
+            try {
+                Game.setState({ musicGiftGiven: false, narratorPhase: 1, sessionCount: 1, calmClickStreak: 0 });
+                const r = Features._offerMusicGift();
+                if (r === false && !liveModal() && !Game.getState().musicGiftGiven)
+                    pass('below the bar the gift does not arrive');
+                else fail('below the bar the gift does not arrive', `r=${r} modal=${!!liveModal()}`);
+            } catch (e) { fail('below the bar the gift does not arrive', e.message); }
+
+            // 4 — the gate is COMPOUND: no single leaf carries it
+            try {
+                const solo = [
+                    { narratorPhase: 6, sessionCount: 1, calmClickStreak: 0 },
+                    { narratorPhase: 1, sessionCount: 9, calmClickStreak: 0 },
+                    { narratorPhase: 1, sessionCount: 1, calmClickStreak: 400 },
+                ];
+                let anyMet = false;
+                for (const p of solo) { Game.setState(p); if (Gates.met(Features._musicGiftGate())) anyMet = true; }
+                if (!anyMet) pass('no single signal opens the gate');
+                else fail('no single signal opens the gate', 'one leaf carried it');
+            } catch (e) { fail('no single signal opens the gate', e.message); }
+
+            // Gate met from here on.
+            Game.setState({ narratorPhase: 3, sessionCount: 2, calmClickStreak: 100, musicGiftGiven: false });
+
+            // 5 — quiet mode DEFERS, it does not spend the gift
+            try {
+                Game.setState({ phase7Triggered: true, phase7Choice: 'walk_away' });
+                if (Game.refreshMode) Game.refreshMode();
+                const r = Features._offerMusicGift();
+                const spent = Game.getState().musicGiftGiven;
+                Game.setState({ phase7Triggered: !!saved.triggered, phase7Choice: saved.choice || null });
+                if (Game.refreshMode) Game.refreshMode();
+                if (r === false && !liveModal() && !spent) pass('quiet mode defers the gift without spending it');
+                else fail('quiet mode defers the gift without spending it', `r=${r} spent=${spent}`);
+            } catch (e) { fail('quiet mode defers the gift without spending it', e.message); }
+
+            // 6 — a busy popup layer DEFERS: the gift never evicts a modal
+            //     the player opened (the synchronicity ruling, iter 59)
+            try {
+                decoy = document.createElement('div');
+                decoy.id = 'music-gift-decoy';
+                decoy.className = 'active';
+                Surface.mount(decoy, { layer: 'popup', id: 'music-gift-decoy' });
+                const r = Features._offerMusicGift();
+                const spent = Game.getState().musicGiftGiven;
+                if (r === false && !liveModal() && !spent && decoy.isConnected)
+                    pass('a busy popup layer defers the gift and keeps the reader');
+                else fail('a busy popup layer defers the gift and keeps the reader',
+                    `r=${r} spent=${spent} decoyGone=${!decoy.isConnected}`);
+            } catch (e) { fail('a busy popup layer defers the gift and keeps the reader', e.message); }
+            try { if (decoy) { Surface.unmount(decoy); decoy.remove(); decoy = null; } } catch (e) {}
+
+            // 7 — on an empty screen it arrives, and is recorded
+            try {
+                const r = Features._offerMusicGift();
+                if (r === true && liveModal() && Game.getState().musicGiftGiven === true)
+                    pass('an earned, uninterrupted gift arrives');
+                else fail('an earned, uninterrupted gift arrives',
+                    `r=${r} modal=${!!liveModal()} given=${Game.getState().musicGiftGiven}`);
+            } catch (e) { fail('an earned, uninterrupted gift arrives', e.message); }
+
+            // 8 — once per save
+            try {
+                const before = document.querySelectorAll('.music-modal').length;
+                const r = Features._offerMusicGift();
+                if (r === false && document.querySelectorAll('.music-modal').length === before)
+                    pass('the gift is given exactly once');
+                else fail('the gift is given exactly once', `r=${r}`);
+            } catch (e) { fail('the gift is given exactly once', e.message); }
+        } finally {
+            try { if (decoy) { Surface.unmount(decoy); decoy.remove(); } } catch (e) {}
+            try { if (Media._stopMusic) Media._stopMusic(); } catch (e) {}
+            try { const m = liveModal(); if (m) { Surface.unmount(m); m.remove(); } } catch (e) {}
+            // narratorPhase / sessionCount / calmClickStreak go back; the
+            // GIVEN flag deliberately stays true, so the rest of the run
+            // cannot have a modal land on it from a stray click.
+            Game.setState({
+                narratorPhase: saved.phase, sessionCount: saved.sessions,
+                calmClickStreak: saved.calm, musicGiftGiven: true,
+                phase7Triggered: !!saved.triggered, phase7Choice: saved.choice || null,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`MUSIC GIFT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Music gift tests: ${musicGiftResults.filter(r => r.ok).length} passed, ${musicGiftResults.filter(r => !r.ok).length} failed out of ${musicGiftResults.length}`);
+    for (const r of musicGiftResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.103: three timer-driven popups learn to wait ──
+    // The `popup` layer is EXCLUSIVE, so anything mounting there off a TIMER
+    // closes the centred modal the player already opened. Synchronicity was
+    // taught to wait at iter 59; these three never were. RULING (iter 87):
+    // all three WAIT, and the difference between them is what waiting costs
+    // — the daily ration defers indefinitely (the day is not spent), the
+    // ad-block guilt modal re-arms at its own 60s cadence (persistence IS
+    // the joke), and the FOMO guilt trip retries against a DEADLINE and then
+    // drops the absence unbilled, because "while you were gone" expires.
+    console.log('\n  Phase 8.103: the daily ration, the ad-block nag and the guilt trip wait...');
+    const waitResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const mountDecoy = (id) => {
+            const d = document.createElement('div');
+            d.id = id;
+            d.className = 'active';
+            Surface.mount(d, { layer: 'popup', id });
+            return d;
+        };
+        const dropDecoy = (d) => { try { if (d) { Surface.unmount(d); d.remove(); } } catch (e) {} };
+        const dropAll = (sel) => document.querySelectorAll(sel).forEach(n => {
+            try { Surface.unmount(n); } catch (e) {}
+            n.remove();
+        });
+
+        const s0 = Game.getState();
+        const saved = { daily: s0.lastDailyBonus, eu: s0.eu, lifetimeEU: s0.lifetimeEU };
+        let decoy = null;
+
+        try {
+            // ── the daily ration ──────────────────────────────────
+            // 1 — a busy screen defers it, and does NOT spend the day
+            try {
+                dropAll('.daily-bonus-modal');
+                Game.setState({ lastDailyBonus: null });
+                decoy = mountDecoy('ration-decoy');
+                const r = Traps.checkDailyBonus();
+                const ok = r === false
+                    && !document.querySelector('.daily-bonus-modal')
+                    && Game.getState().lastDailyBonus === null
+                    && Traps._rationRetryPending()
+                    && decoy.isConnected;
+                if (ok) pass('a busy screen defers the ration and keeps the reader');
+                else fail('a busy screen defers the ration and keeps the reader',
+                    `r=${r} modal=${!!document.querySelector('.daily-bonus-modal')} day=${Game.getState().lastDailyBonus} retry=${Traps._rationRetryPending()} decoy=${decoy.isConnected}`);
+            } catch (e) { fail('a busy screen defers the ration and keeps the reader', e.message); }
+
+            // 2 — exactly one retry is pending, however many times it defers
+            try {
+                Traps.checkDailyBonus();
+                Traps.checkDailyBonus();
+                if (Traps._rationRetryPending() && !document.querySelector('.daily-bonus-modal'))
+                    pass('a deferred ration keeps exactly one retry');
+                else fail('a deferred ration keeps exactly one retry', `retry=${Traps._rationRetryPending()}`);
+            } catch (e) { fail('a deferred ration keeps exactly one retry', e.message); }
+
+            // 3 — on an empty screen it lands, and the day is spent
+            try {
+                dropDecoy(decoy); decoy = null;
+                const r = Traps.checkDailyBonus();
+                const today = new Date().toISOString().split('T')[0];
+                if (r === true && document.querySelector('.daily-bonus-modal')
+                    && Game.getState().lastDailyBonus === today)
+                    pass('an uninterrupted ration arrives and spends the day');
+                else fail('an uninterrupted ration arrives and spends the day',
+                    `r=${r} modal=${!!document.querySelector('.daily-bonus-modal')} day=${Game.getState().lastDailyBonus}`);
+            } catch (e) { fail('an uninterrupted ration arrives and spends the day', e.message); }
+            dropAll('.daily-bonus-modal');
+
+            // ── the ad-block guilt modal ──────────────────────────
+            // 4 — a busy screen defers it and re-arms through the subsystem
+            try {
+                dropAll('#adblock-modal');
+                decoy = mountDecoy('adblock-decoy');
+                const before = PluginPopup._shamePending();
+                PluginPopup._showAdBlockModal();
+                const ok = !document.getElementById('adblock-modal')
+                    && PluginPopup._modalRetryPending()
+                    && PluginPopup._shamePending() === before + 1
+                    && decoy.isConnected;
+                if (ok) pass('a busy screen defers the ad-block nag and keeps the reader');
+                else fail('a busy screen defers the ad-block nag and keeps the reader',
+                    `modal=${!!document.getElementById('adblock-modal')} retry=${PluginPopup._modalRetryPending()} pending=${before}->${PluginPopup._shamePending()} decoy=${decoy.isConnected}`);
+            } catch (e) { fail('a busy screen defers the ad-block nag and keeps the reader', e.message); }
+
+            // 5 — persistence is the joke: one pending re-arm, not a pile
+            try {
+                const before = PluginPopup._shamePending();
+                PluginPopup._showAdBlockModal();
+                PluginPopup._showAdBlockModal();
+                if (PluginPopup._shamePending() === before && PluginPopup._modalRetryPending())
+                    pass('a deferred nag keeps exactly one re-arm');
+                else fail('a deferred nag keeps exactly one re-arm', `pending=${before}->${PluginPopup._shamePending()}`);
+            } catch (e) { fail('a deferred nag keeps exactly one re-arm', e.message); }
+
+            // 6 — on an empty screen the crisis intervention arrives
+            try {
+                dropDecoy(decoy); decoy = null;
+                PluginPopup._showAdBlockModal();
+                if (document.getElementById('adblock-modal'))
+                    pass('an uninterrupted ad-block nag arrives');
+                else fail('an uninterrupted ad-block nag arrives', 'no modal');
+            } catch (e) { fail('an uninterrupted ad-block nag arrives', e.message); }
+            try { PluginPopup._suspendModule(); } catch (e) {}
+            dropAll('#adblock-modal');
+
+            // ── the returning guilt trip ──────────────────────────
+            // 7 — a busy screen defers it past the 3s load delay, unspent
+            try {
+                Fomo._cancelGuilt();
+                if ((Game.getState().totalClicks || 0) < 50) Game.setState({ totalClicks: 50 });
+                decoy = mountDecoy('fomo-decoy');
+                const armed = Fomo.showReturning({ absenceSeconds: 900 });
+                await sleep(3400);
+                const ok = armed === true
+                    && !document.querySelector('#fomo-close')
+                    && Fomo._pending()
+                    && decoy.isConnected;
+                if (ok) pass('a busy screen defers the guilt trip and keeps the reader');
+                else fail('a busy screen defers the guilt trip and keeps the reader',
+                    `armed=${armed} modal=${!!document.querySelector('#fomo-close')} pending=${Fomo._pending()} decoy=${decoy.isConnected}`);
+            } catch (e) { fail('a busy screen defers the guilt trip and keeps the reader', e.message); }
+
+            // 8 — the deadline is real: "while you were gone" expires, and
+            //     the absence is dropped rather than deferred forever
+            try {
+                Fomo._cancelGuilt();
+                const realMax = Fomo._waitMax();
+                Fomo._setWaitMax(-100);
+                Fomo.showReturning({ absenceSeconds: 900 });
+                await sleep(3400);
+                const dropped = !Fomo._pending() && !document.querySelector('#fomo-close') && decoy.isConnected;
+                Fomo._setWaitMax(realMax);
+                if (dropped) pass('an expired guilt trip is dropped, not deferred forever');
+                else fail('an expired guilt trip is dropped, not deferred forever',
+                    `pending=${Fomo._pending()} modal=${!!document.querySelector('#fomo-close')}`);
+            } catch (e) { fail('an expired guilt trip is dropped, not deferred forever', e.message); }
+        } finally {
+            try { Fomo._cancelGuilt(); } catch (e) {}
+            try { Traps._clearRationRetry(); } catch (e) {}
+            dropDecoy(decoy);
+            dropAll('.daily-bonus-modal');
+            dropAll('#adblock-modal');
+            try { PluginPopup._suspendModule(); } catch (e) {}
+            const m = document.querySelector('#fomo-close');
+            if (m) { const n = m.closest('.feature-modal'); if (n) { try { Surface.unmount(n); } catch (e) {} n.remove(); } }
+            Game.setState({ lastDailyBonus: saved.daily, eu: saved.eu, lifetimeEU: saved.lifetimeEU });
+        }
+
+        for (const r of results) {
+            UI.logAction(`POPUP WAIT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Popup wait tests: ${waitResults.filter(r => r.ok).length} passed, ${waitResults.filter(r => !r.ok).length} failed out of ${waitResults.length}`);
+    for (const r of waitResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.104: the Calibration Check only tallies what it showed ──
+    // `calibrationIgnored` is cited back in Phase 7 as retroactive consent,
+    // so it may only ever count a question the player was actually asked.
+    // RULING (iter 5-cut): the 15s window is 15s of BEING SEEN. The count is
+    // driven by a 250ms visibility poll rather than one long timeout; it
+    // freezes whenever the dialog is off screen, in a hidden pane or in a
+    // background tab, and a check that stays unseen for 60s is WITHDRAWN in
+    // silence — nothing tallied, nothing logged. The window is also visible
+    // (a countdown), announced (an aria-live region) and scrolled to.
+    console.log('\n  Phase 8.104: the Calibration Check counts only what it showed...');
+    const calibSeenResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const pane = document.querySelector('.tab-pane[data-tab="buildings"]');
+        const paneWasActive = pane ? pane.classList.contains('active') : false;
+        const s0 = Game.getState();
+        const saved = {
+            phase: s0.narratorPhase, ignored: s0.calibrationIgnored, shown: s0.calibrationShown,
+            p7: s0.phase7Triggered, choice: s0.phase7Choice,
+        };
+        const realLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (t) { logged.push(t); return realLog.apply(UI, arguments); };
+
+        const openFresh = () => {
+            Attention._closeCheck();
+            logged = [];
+            Attention._setIdleForTest(50000);
+            return Attention._openCheck();
+        };
+        const passiveLines = () => logged.filter(t => /GOLDEN COMPLIANCE AWARD: User passive/.test(t)).length;
+
+        try {
+            if (pane) pane.classList.add('active');
+            Attention._resetForTest();
+            Game.setState({
+                narratorPhase: 3, calibrationIgnored: 0, calibrationShown: 0,
+                calibrationAnswered: 0, toleranceFreezeRemaining: 0,
+                phase7Triggered: false, phase7Choice: null,
+            });
+            Game.refreshMode();
+
+            // 1 — a window the player watched runs out and IS tallied.
+            try {
+                const opened = openFresh();
+                const visible = Attention._checkVisible();
+                Attention._checkTick(20000);                       // 20s of being looked at
+                const st = Game.getState();
+                const ok = opened && visible && st.calibrationIgnored === 1 && passiveLines() === 1;
+                if (ok) pass('seen-window-expires: a window spent in front of the player is counted');
+                else fail('seen-window-expires', `opened=${opened} visible=${visible} ignored=${st.calibrationIgnored} logs=${passiveLines()}`);
+            } catch (e) { fail('seen-window-expires', e.message); }
+
+            // 2 — an unseen window does not move at all.
+            try {
+                Game.setState({ calibrationIgnored: 0 });
+                const opened = openFresh();
+                const before = Attention._checkRemainingMs();
+                if (pane) pane.classList.remove('active');          // pane hidden ⇒ offsetParent null
+                const hidden = Attention._checkVisible() === false;
+                Attention._checkTick(10000);
+                const after = Attention._checkRemainingMs();
+                const unseen = Attention._checkUnseenMs();
+                const ok = opened && hidden && after === before && unseen === 10000
+                        && Game.getState().calibrationIgnored === 0 && passiveLines() === 0;
+                if (ok) pass('unseen-window-freezes: the count stops when the dialog leaves the screen');
+                else fail('unseen-window-freezes', `opened=${opened} hidden=${hidden} before=${before} after=${after} unseen=${unseen} ignored=${Game.getState().calibrationIgnored}`);
+            } catch (e) { fail('unseen-window-freezes', e.message); }
+
+            // 3 — and stays unseen long enough, it is withdrawn untallied.
+            try {
+                Attention._checkTick(61000);                       // past CHECK_ABANDON_MS
+                const gone = !document.querySelector('.calibration-check')
+                          && Attention.isCheckOpen() === false;
+                const ok = gone && Game.getState().calibrationIgnored === 0 && passiveLines() === 0;
+                if (ok) pass('unseen-withdrawn-silently: 60s out of sight ends the check with no tally and no log');
+                else fail('unseen-withdrawn-silently', `gone=${gone} ignored=${Game.getState().calibrationIgnored} logs=${passiveLines()}`);
+            } catch (e) { fail('unseen-withdrawn-silently', e.message); }
+
+            if (pane) pane.classList.add('active');
+
+            // 4 — a backgrounded tab is not "shown" either.
+            try {
+                Game.setState({ calibrationIgnored: 0 });
+                const opened = openFresh();
+                const before = Attention._checkRemainingMs();
+                Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+                const notVisible = Attention._checkVisible() === false;
+                Attention._checkTick(9000);
+                const after = Attention._checkRemainingMs();
+                delete document.hidden;                            // back to the prototype getter
+                const ok = opened && notVisible && after === before
+                        && Game.getState().calibrationIgnored === 0 && document.hidden === false;
+                if (ok) pass('hidden-tab-freezes: the window does not run down in a background tab');
+                else fail('hidden-tab-freezes', `opened=${opened} notVisible=${notVisible} before=${before} after=${after} hiddenRestored=${document.hidden}`);
+            } catch (e) { fail('hidden-tab-freezes', e.message); }
+
+            // 5 — the window is visible: a countdown that only moves when seen.
+            try {
+                Attention._closeCheck();
+                Game.setState({ calibrationIgnored: 0 });
+                const opened = openFresh();
+                const el = document.querySelector('.calibration-check .calibration-countdown');
+                const first = el ? el.textContent : '';
+                const shaped = /^\d+S$/.test(first);
+                Attention._checkTick(5000);
+                const second = el ? el.textContent : '';
+                const ok = opened && !!el && shaped && parseInt(second, 10) < parseInt(first, 10)
+                        && parseInt(second, 10) >= 9;
+                if (ok) pass(`countdown-rendered: the 15s window is on screen (${first} -> ${second})`);
+                else fail('countdown-rendered', `opened=${opened} el=${!!el} first=${first} second=${second}`);
+            } catch (e) { fail('countdown-rendered', e.message); }
+
+            // 6 — and announced, without reading the timer out loud.
+            try {
+                const node = document.querySelector('.calibration-check');
+                const count = node && node.querySelector('.calibration-countdown');
+                const q = node && node.querySelector('.calibration-q');
+                const ok = !!node && node.getAttribute('aria-live') === 'polite'
+                        && node.getAttribute('aria-atomic') === 'true'
+                        && node.getAttribute('role') === 'group'
+                        && !!count && count.getAttribute('aria-hidden') === 'true'
+                        && !!q && q.textContent.length > 0;
+                if (ok) pass('live-region: polite/atomic group, question inside it, countdown not announced');
+                else fail('live-region', `node=${!!node} live=${node && node.getAttribute('aria-live')} atomic=${node && node.getAttribute('aria-atomic')} countHidden=${count && count.getAttribute('aria-hidden')} q=${q && q.textContent.length}`);
+            } catch (e) { fail('live-region', e.message); }
+
+            // 7 — [A11Y-4] an assistive signal mid-check extends the VISIBLE window.
+            try {
+                const before = Attention._checkRemainingMs();
+                const el = document.querySelector('.calibration-check .calibration-countdown');
+                Attention._flagAssistive('touch');
+                const after = Attention._checkRemainingMs();
+                const shown = el ? parseInt(el.textContent, 10) : -1;
+                const ok = after === before + 30000 && shown >= 39;
+                if (ok) pass(`window-extends-visibly: assistive signal adds 30s and the countdown says so (${shown}S)`);
+                else fail('window-extends-visibly', `before=${before} after=${after} shown=${shown}`);
+            } catch (e) { fail('window-extends-visibly', e.message); }
+
+            // 8 — resolution happens once, whichever end gets there first.
+            try {
+                Attention._closeCheck();
+                Attention._resetForTest();
+                Game.setState({ calibrationIgnored: 0 });
+                const opened = openFresh();
+                Attention._withdrawCheck();
+                Attention._withdrawCheck();
+                Attention._expireCheck();
+                const st = Game.getState();
+                const ok = opened && st.calibrationIgnored === 0 && passiveLines() === 0
+                        && Attention.isCheckOpen() === false;
+                if (ok) pass('withdraw-is-idempotent: a withdrawn check cannot be re-resolved into a tally');
+                else fail('withdraw-is-idempotent', `opened=${opened} ignored=${st.calibrationIgnored} logs=${passiveLines()} open=${Attention.isCheckOpen()}`);
+            } catch (e) { fail('withdraw-is-idempotent', e.message); }
+        } finally {
+            UI.logAction = realLog;
+            Attention._closeCheck();
+            Attention._resetForTest();
+            if (pane && !paneWasActive) pane.classList.remove('active');
+            if (pane && paneWasActive) pane.classList.add('active');
+            Game.setState({
+                narratorPhase: saved.phase,
+                calibrationIgnored: saved.ignored || 0,
+                calibrationShown: saved.shown || 0,
+                phase7Triggered: saved.p7, phase7Choice: saved.choice,
+            });
+            Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`CALIBRATION SEEN TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Calibration visibility tests: ${calibSeenResults.filter(r => r.ok).length} passed, ${calibSeenResults.filter(r => !r.ok).length} failed out of ${calibSeenResults.length}`);
+    for (const r of calibSeenResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.105: the strip and the cards quote the same number ──
+    // The pricing banner used to read `Attention.getSurchargePct()`, the raw
+    // ceiling T is climbing toward, while every card eight lines below it
+    // read `q.surcharge` — delta-capped per tier and floored to whole EU.
+    // Two authoritative numbers disagreeing, in the one mechanic whose whole
+    // point is that the player can read what is being done to them. RULING
+    // (iter 89): the banner quotes what the cards quote, as a range when the
+    // tiers genuinely differ.
+    console.log('\n  Phase 8.105: the pricing banner quotes what the cards quote...');
+    const bannerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const pane = document.querySelector('.tab-pane[data-tab="buildings"]');
+        const paneWasActive = pane ? pane.classList.contains('active') : false;
+        const s0 = Game.getState();
+        const saved = {
+            eu: s0.eu, lifetimeEU: s0.lifetimeEU, buildings: s0.buildings,
+            lastFactor: s0.buildingLastFactor, freeze: s0.toleranceFreezeRemaining,
+            sessions: s0.sessionCount, standing: s0.standing,
+        };
+
+        // The card notes read "YOUR RATE +NN%"; the strip reads "+NN%" or
+        // "+LO% to +HI%". Both come out of the same quote, so the set of
+        // percentages on the cards must bracket the strip exactly.
+        const cardPcts = () => Array.from(
+            document.querySelectorAll('#buildings-list .building-price-note.surcharge')
+        ).map(el => parseInt((el.textContent.match(/\+(\d+)%/) || [])[1], 10)).filter(n => isFinite(n));
+        const bannerPcts = () => {
+            const b = document.querySelector('#buildings-list .pricing-banner');
+            if (!b) return null;
+            const m = b.textContent.match(/\+(\d+)%/g);
+            if (!m) return [];
+            return m.map(x => parseInt(x.slice(1), 10));
+        };
+        const seedMax = (lastFactor) => {
+            Attention._resetForTest();
+            Game.setState({
+                sessionCount: 5, toleranceFreezeRemaining: 0,
+                buildings: {}, buildingLastFactor: lastFactor || {},
+                eu: 1e9, lifetimeEU: 1e9, standing: {},
+            });
+            Attention._seedForTest({
+                hesitations: [0, 0, 0, 0, 0, 0],
+                hoardObserved: true,
+                hoardMs: Attention._WINDOW_MS,
+                sessionAgeMs: 120000,
+                pityDebt: 0,
+            });
+            UI.renderBuildings();
+        };
+
+        try {
+            if (pane) pane.classList.add('active');
+
+            // 1 — a fresh ladder: every tier is delta-capped, and the strip
+            //     says exactly what the cards say.
+            try {
+                seedMax({});
+                const cards = cardPcts();
+                const banner = bannerPcts();
+                const ok = cards.length >= 10 && banner && banner.length >= 1
+                        && banner[0] === Math.min(...cards)
+                        && banner[banner.length - 1] === Math.max(...cards);
+                if (ok) pass('banner-brackets-cards: the strip states the low and high the cards actually show');
+                else fail('banner-brackets-cards', `banner=${JSON.stringify(banner)} cards=${JSON.stringify(cards)}`);
+            } catch (e) { fail('banner-brackets-cards', e.message); }
+
+            // 2 — THE REGRESSION. T is pinned at its ceiling, so the raw
+            //     report says +56%; no card on a fresh ladder is billed that,
+            //     and the strip must not claim it either.
+            try {
+                seedMax({});
+                const raw = Attention.getSurchargePct();
+                const banner = bannerPcts();
+                const cards = cardPcts();
+                const ok = raw === 56 && Math.max(...cards) < 56
+                        && banner.every(p => cards.indexOf(p) !== -1);
+                if (ok) pass('banner-is-not-the-raw-ceiling: +56% is not quoted while every card is capped below it');
+                else fail('banner-is-not-the-raw-ceiling', `raw=${raw} banner=${JSON.stringify(banner)} cardMax=${Math.max(...cards)}`);
+            } catch (e) { fail('banner-is-not-the-raw-ceiling', e.message); }
+
+            // 3 — one tier already ramped to the ceiling, the rest fresh: the
+            //     tiers genuinely disagree, so the strip states a range.
+            try {
+                seedMax({ intern: 1.56 });
+                const banner = bannerPcts();
+                const cards = cardPcts();
+                const ok = banner.length === 2 && banner[0] < banner[1]
+                        && banner[0] === Math.min(...cards) && banner[1] === Math.max(...cards);
+                if (ok) pass('banner-states-a-range: tiers on different cap ramps are reported as a band, not a winner');
+                else fail('banner-states-a-range', `banner=${JSON.stringify(banner)} cards=${JSON.stringify(cards)}`);
+            } catch (e) { fail('banner-states-a-range', e.message); }
+
+            // 4 — the signature carries both ends, so the in-place repaint
+            //     fires when either end moves.
+            try {
+                seedMax({ intern: 1.56 });
+                const sig = UI._pricingBannerSig();
+                const banner = bannerPcts();
+                const ok = /^surcharge:\d+-\d+$/.test(sig)
+                        && sig === 'surcharge:' + banner[0] + '-' + banner[1];
+                if (ok) pass('banner-sig-carries-both-ends: surcharge:LO-HI, so either end moving repaints');
+                else fail('banner-sig-carries-both-ends', `sig=${sig} banner=${JSON.stringify(banner)}`);
+            } catch (e) { fail('banner-sig-carries-both-ends', e.message); }
+
+            // 5 — every tier at the ceiling AND deep enough into its curve
+            //     that whole-EU flooring stops widening the band: one number,
+            //     no range, no "to". (A fresh intern at 10 EU listed / 16 EU
+            //     charged reads +60%, not +56% — the flooring is real money
+            //     and the strip is right to report it, which is exactly why
+            //     the collapse has to be tested where the cards agree.)
+            try {
+                const all = {}, owned = {};
+                Buildings.BUILDING_ORDER.forEach(id => { all[id] = 1.56; owned[id] = 60; });
+                seedMax(all);
+                Game.setState({ buildings: owned });
+                UI.renderBuildings();
+                const banner = bannerPcts();
+                const cards = cardPcts();
+                // The prose says "personalized to you", so the range test has
+                // to read the <strong> the number lives in, not the sentence.
+                const rate = document.querySelector('#buildings-list .pricing-banner strong');
+                const ok = banner.length === 1 && banner[0] === Math.max(...cards)
+                        && Math.min(...cards) === Math.max(...cards)
+                        && rate && rate.textContent.trim() === '+56%';
+                if (ok) pass('banner-collapses-when-tiers-agree: one number when there is only one number');
+                else fail('banner-collapses-when-tiers-agree', `banner=${JSON.stringify(banner)} cards=${JSON.stringify(cards)} rate=${rate ? rate.textContent.trim() : 'none'}`);
+            } catch (e) { fail('banner-collapses-when-tiers-agree', e.message); }
+
+            // 6 — a Tolerance Freeze is a different statement and is untouched
+            //     by the ruling: no percentage at all, and the sig stays 'freeze:N'.
+            try {
+                seedMax({});
+                Game.setState({ toleranceFreezeRemaining: 3 });
+                UI.renderBuildings();
+                const sig = UI._pricingBannerSig();
+                const b = document.querySelector('#buildings-list .pricing-banner');
+                const ok = sig === 'freeze:3' && b && /TOLERANCE FREEZE/.test(b.textContent)
+                        && bannerPcts().length === 0 && cardPcts().length === 0;
+                if (ok) pass('freeze-banner-quotes-no-percentage: a suspended surcharge states relief, not a rate');
+                else fail('freeze-banner-quotes-no-percentage', `sig=${sig} text=${b ? b.textContent.trim().slice(0, 60) : 'none'}`);
+            } catch (e) { fail('freeze-banner-quotes-no-percentage', e.message); }
+
+            // 7 — nothing measured, nothing charged, nothing announced.
+            try {
+                Attention._resetForTest();
+                Game.setState({
+                    toleranceFreezeRemaining: 0, buildings: {}, buildingLastFactor: {},
+                    eu: 1e9, lifetimeEU: 1e9, standing: {},
+                });
+                UI.renderBuildings();
+                const sig = UI._pricingBannerSig();
+                const ok = sig === '' && !document.querySelector('#buildings-list .pricing-banner')
+                        && cardPcts().length === 0;
+                if (ok) pass('no-surcharge-no-banner: an unpersonalized page makes no pricing claim');
+                else fail('no-surcharge-no-banner', `sig=${sig} banner=${!!document.querySelector('#buildings-list .pricing-banner')} cards=${cardPcts().length}`);
+            } catch (e) { fail('no-surcharge-no-banner', e.message); }
+
+            // 8 — the strip survives the per-tick repaint path too: the
+            //     affordability pass hands its own quotes to the sig, and
+            //     they must be the same numbers the cards were rendered from.
+            try {
+                seedMax({ intern: 1.56 });
+                const before = document.querySelector('#buildings-list .pricing-banner').dataset.bannersig;
+                UI._refreshBuildingAffordability();
+                const after = document.querySelector('#buildings-list .pricing-banner').dataset.bannersig;
+                const banner = bannerPcts();
+                const cards = cardPcts();
+                const ok = before === after && banner[0] === Math.min(...cards)
+                        && banner[banner.length - 1] === Math.max(...cards);
+                if (ok) pass('tick-repaint-agrees: the per-tick pass quotes the same band it rendered');
+                else fail('tick-repaint-agrees', `before=${before} after=${after} banner=${JSON.stringify(banner)}`);
+            } catch (e) { fail('tick-repaint-agrees', e.message); }
+        } finally {
+            Attention._resetForTest();
+            Game.setState({
+                eu: saved.eu, lifetimeEU: saved.lifetimeEU,
+                buildings: saved.buildings || {},
+                buildingLastFactor: saved.lastFactor || {},
+                toleranceFreezeRemaining: saved.freeze || 0,
+                sessionCount: saved.sessions, standing: saved.standing || {},
+            });
+            if (pane && !paneWasActive) pane.classList.remove('active');
+            if (pane && paneWasActive) pane.classList.add('active');
+            try { UI.renderBuildings(); } catch (e) { /* pane may be inactive */ }
+        }
+
+        for (const r of results) {
+            UI.logAction(`PRICING BANNER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Pricing banner tests: ${bannerResults.filter(r => r.ok).length} passed, ${bannerResults.filter(r => !r.ok).length} failed out of ${bannerResults.length}`);
+    for (const r of bannerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.106: the strikethrough has to be legible as a difference ──
+    // `formatNumber` renders one decimal above 1000, so the listed price and
+    // the price actually charged came out as the SAME STRING for any surcharge
+    // under ~8%: `1.2K` beside `1.2K`, struck through, changing nothing. That
+    // is the whole early ramp and the entire pity-valve decay tail — the one
+    // mechanic in the work that depends on the player being able to READ what
+    // is being done to them, rendered unreadable by the formatter. RULING
+    // (iter 90): both numbers widen together until they differ.
+    console.log('\n  Phase 8.106: the listed price and your price render apart...');
+    const precisionResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const f = Game.formatNumber;
+        const pairOf = UI._fmtPricePair;
+
+        // 1. The optional argument changes NOTHING for the callers that don't
+        //    pass it. Every number in the game goes through this function.
+        try {
+            const got = [f(999), f(1500), f(1500000), f(1500000000), f(123456), f(1000), f(-1500)].join(',');
+            const want = '999,1.5K,1.5M,1.5B,123K,1K,-1.5K';
+            if (got === want) pass('legacy-shape-untouched: no second argument, no change');
+            else fail('legacy-shape-untouched', `got=${got} want=${want}`);
+        } catch (e) { fail('legacy-shape-untouched', e.message); }
+
+        // 2. Asking for decimals KEEPS the trailing zeros. A stripped `.0`
+        //    would put the two prices back on different shapes, which is the
+        //    thing that makes them uncomparable at a glance.
+        try {
+            const got = [f(1234, 2), f(1200, 2), f(1200, 0), f(5010000, 2)].join(',');
+            const want = '1.23K,1.20K,1K,5.01M';
+            if (got === want) pass('decimals-keep-zeros: 1200 at two places is 1.20K');
+            else fail('decimals-keep-zeros', `got=${got} want=${want}`);
+        } catch (e) { fail('decimals-keep-zeros', e.message); }
+
+        // 3. THE BUG. 1200 vs 1230 is a real 2.5% surcharge and used to print
+        //    as one string twice.
+        try {
+            const [a, b] = pairOf(1200, 1230);
+            const legacySame = f(1200) === f(1230);
+            if (legacySame && a !== b) pass('small-surcharge-visible: 1200 vs 1230 no longer collapses');
+            else fail('small-surcharge-visible', `legacySame=${legacySame} a=${a} b=${b}`);
+        } catch (e) { fail('small-surcharge-visible', e.message); }
+
+        // 4. Both sides widen TOGETHER — same suffix, same decimal count.
+        try {
+            const [a, b] = pairOf(1200, 1230);
+            const places = (s) => (s.split('.')[1] || '').replace(/[^0-9]/g, '').length;
+            if (places(a) === places(b) && a.slice(-1) === b.slice(-1)) pass('pair-shares-one-shape: same places, same suffix');
+            else fail('pair-shares-one-shape', `a=${a} b=${b}`);
+        } catch (e) { fail('pair-shares-one-shape', e.message); }
+
+        // 5. No needless precision. A gap the default already shows stays at
+        //    the default — the widening is a repair, not a house style.
+        try {
+            const [a, b] = pairOf(1200, 1500);
+            if (a === '1.2K' && b === '1.5K') pass('wide-gaps-left-alone: 1.2K / 1.5K unchanged');
+            else fail('wide-gaps-left-alone', `a=${a} b=${b}`);
+        } catch (e) { fail('wide-gaps-left-alone', e.message); }
+
+        // 6. Under 1000 the formatter is exact already; do not decorate it.
+        try {
+            const [a, b] = pairOf(410, 415);
+            if (a === '410' && b === '415') pass('sub-thousand-exact: integers stay integers');
+            else fail('sub-thousand-exact', `a=${a} b=${b}`);
+        } catch (e) { fail('sub-thousand-exact', e.message); }
+
+        // 7. It has to hold at every magnitude the workforce reaches — tier 12
+        //    prices run into the billions, and the mantissa resolution is what
+        //    collapses, not the absolute size.
+        try {
+            const bad = [];
+            for (let mag = 1e3; mag <= 1e13; mag *= 10) {
+                for (const mantissa of [1, 3.3, 9.7]) {
+                    const std = Math.floor(mag * mantissa);
+                    const your = Math.floor(std * 1.02);   // +2%, well under the old ~8% floor
+                    const [a, b] = pairOf(std, your);
+                    if (a === b) bad.push(`${std}->${a}`);
+                }
+            }
+            if (bad.length === 0) pass('every-magnitude-separates: +2% is visible from 1K to 10T');
+            else fail('every-magnitude-separates', bad.slice(0, 4).join(' '));
+        } catch (e) { fail('every-magnitude-separates', e.message); }
+
+        // 8. The card itself, not just the helper: the struck-through span and
+        //    the buy amount must not print the same characters.
+        try {
+            const html = UI._renderPriceBlock({ standard: 1200, your: 1230, surcharge: 1.025, factor: 1.025, frozen: false, units: [] });
+            const host = document.createElement('div');
+            host.innerHTML = html;
+            const struck = host.querySelector('.building-price-standard');
+            const charged = host.querySelector('.building-buy-amount');
+            const note = host.querySelector('.building-price-note.surcharge');
+            const ok = struck && charged && note
+                && struck.textContent.trim() !== charged.textContent.replace(/\s*EU\s*$/, '').trim();
+            if (ok) pass('card-prints-two-numbers: the strikethrough differs from the charge');
+            else fail('card-prints-two-numbers', `struck=${struck && struck.textContent} charged=${charged && charged.textContent}`);
+        } catch (e) { fail('card-prints-two-numbers', e.message); }
+
+        for (const r of results) {
+            UI.logAction(`PRICE PRECISION TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Price precision tests: ${precisionResults.filter(r => r.ok).length} passed, ${precisionResults.filter(r => !r.ok).length} failed out of ${precisionResults.length}`);
+    for (const r of precisionResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

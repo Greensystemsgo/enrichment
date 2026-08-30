@@ -3143,3 +3143,214 @@ NOT fixed, because it is a design call and outside this item's fence: `Buildings
 rides `core-tick`, which is activeIn `['active','retention']`, so the passive workforce keeps
 earning on the retention screen where "the numbers stop". Worth a ruling from someone; it is not
 a leak. (4) NOW is at 3 after this — the next iteration refills first.
+
+## 85 — 2026-08-30 — cut — UI.cacheDom() runs once and The Visit replaces the nodes it cached
+**Did:** RULED that ui.js re-caches rather than the Visit reusing the originals — it
+cannot, `walkAway()` does `document.body.innerHTML = ''` (retention.js:368) and destroys
+every node cached at `init()`. `js/the-visit.js` gained `announceRebuild()` emitting
+`domRebuilt` after `mountScaffold()` and again after `Retention._enterPhase7()` (which
+clones `#click-button` for hold-to-tend, so one emit is not enough); `cacheDom(refresh)`
+refreshes off it and **never demotes a live handle to null** — the scaffold is a minimum,
+and a null would throw at the unguarded sites like `clickEffect`'s
+`els.clickButton.classList.add`. Found inside the item: re-pointing the handle newly let
+`updateStats` overwrite Retention's `Hold` label every tick (safe until now only because
+the handle was stale), so the button-label escalation is guarded on `chaosQuiet()`.
+Recorded the ruling in CLAUDE.md under js/ui.js and js/the-visit.js.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 297s. OVERALL 289/289 (100.0%),
+features 170/170, achievements 113/113 — identical to the iter-84 receipt. New Phase 8.101
+block: 7/7 PASS.
+**Result:** DONE
+**Note:** the iteration landed in TWO commits, not one — something outside this session
+committed `js/ui.js` + the QUEUE claim as `1a1b3a1` mid-iteration. It was unmerged and
+local to `coldframe/cut`; rewriting a commit I did not author to tidy the count seemed
+worse than recording it, so the rest (the-visit.js, the Phase 8.101 block, CLAUDE.md,
+QUEUE, this entry) went in as a second commit. Both are the same unit of work.
+**Next:** (1) The gate has emitted **3 `PAGE ERROR: Cannot read properties of null
+(reading 'classList')`** on every run for at least two iterations (same three lines in the
+iter-84 receipt), two inside Phase 8.94 and one just after — the suite passes because the
+exit code is manifest coverage, not page errors. Filed to BACKLOG; needs a stack capture on
+the `pageerror` handler. (2) `updateStats` writes `state.eu` back into `els.tickerEU` on the
+next tick after `Retention.dimChrome()` blanked every `.ticker-val` to an em-dash, so
+"Numbers stop" is already broken in ORDINARY Phase 7 — that handle was never stale. Filed
+to BACKLOG; it is Retention's chrome contract, not the cache, and wants its own ruling.
+
+## 86 — 2026-08-30 — cut — The music player has no way in
+**Did:** RULED it is a GIFT, not a dispatch, and wired it. `Media.showMusicPlayer()` had no
+feature-pool entry and no in-game caller at all — the sealed suite was the only thing that had
+ever opened it, so three real public-domain recordings the file's own fine print calls "perhaps
+the most genuine thing in this entire program" were unreachable by a player. It does NOT become
+a pool entry: a 1-in-43 weighted coin flip beside the mortality calculator and the ad-block
+shakedown is just another dispatch. `offerMusicGift()` (js/features.js, the reward section) gives
+it ONCE per save (`state.musicGiftGiven`, new in `defaultState()`) on a compound `Gates.all`
+portrait — `phase(DEPENDENCE)` AND `sessions(2)` AND `calmClickStreak >= 100`: past the warm
+corporate opening, having come back at least once, and having clicked a hundred times without one
+rapid burst. Present, and not frantic. It **DEFERS rather than spends itself** on `isQuiet()`, a
+busy `popup` layer (the layer is EXCLUSIVE — the gift must never evict what the player opened, the
+synchronicity ruling of iter 59) or a denied mount; the flag is written only after
+`showMusicPlayer()` returns true. `MUSIC PLAYER:`, `Media`'s Surface/`onClose` contract, the
+`musicAudio` one-track rule and the `media` subsystem untouched. Ruling recorded in CLAUDE.md
+under js/media.js.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 314s. OVERALL **289/289 (100.0%)** — unchanged
+from the iter-85 receipt, so the manifest ceiling did not move. New Phase 8.102 block: **8/8
+PASS**. Label `MUSIC GIFT TEST` + all 8 assertion names checked against all 170 `pattern:` values
+(**0 collisions**). `grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84.
+**Result:** DONE
+**Next:** (1) The 8.102 block leaves `musicGiftGiven: true` on purpose in its `finally` — the gate
+inputs go back to their real values, and if the live run happens to satisfy the portrait a stray
+click would otherwise drop a modal into Phase 9. (2) Found and filed to BACKLOG, not fixed
+(different subsystem, wants its own commit): `Game.on('currencyConverted', …)` in the reward
+section is bound to an event nothing emits any more — the 5-tier exchange was cut — so
+`FIRST CONVERSION REWARD` is dead code. (3) `Features.getPoolState().pool` is the honest way to
+assert "no pool entry dispatches X"; `dispatchFeature.toString()` is not, the table is a separate
+const.
+
+## 87 — 2026-08-30 — cut — Three timer-driven popups evict whatever the player is reading
+**Did:** RULED per module and recorded each ruling in CLAUDE.md. All three now ask
+`popupLayerBusy()` (`Surface.countLayer('popup') > 0`, prunes first — the synchronicity
+shape of iter 59) before mounting on the EXCLUSIVE `popup` layer, and the interesting part
+is what waiting COSTS. **Daily ration** (`js/traps.js`, 2s after boot): defers
+indefinitely on a 10s retry, one pending at a time, owned by the `traps` subsystem — the
+day is not spent because `lastDailyBonus` is written inside the mount path, so a deferral
+is free and it is still owed tomorrow. **Ad-block guilt modal** (`js/plugin-popup.js`, 60s
++ the "I'LL DISABLE IT" recheck): re-arms at its own 60s cadence through `armShame`, one
+pending `modalRetry` — waiting is MORE in character here, not less, because the nag's own
+voice is "we respect our right to never stop reminding you," and a modal that silently
+destroys the window someone opened reads as a bug, not as persistence. **FOMO guilt trip**
+(`js/fomo.js`, 3s after `returning`): retries every 3s against a `LOAD_DELAY_MS +
+WAIT_MAX_MS` (60s) deadline and then DROPS the absence unbilled — it is the one bill in the
+work that is about a moment, and "while you were gone" stops being true ten minutes into
+playing. The 30-minute ad nag turned out never to be a mount at all (a narrator line);
+untouched.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 376s. OVERALL **289/289 (100.0%)** —
+unchanged from the iter-86 receipt. New Phase 8.103 block: **8/8 PASS**. Label
+`POPUP WAIT TEST` + all 8 assertion names checked against all 176 `pattern:` values
+(**0 collisions**). `grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84.
+**Result:** DONE
+**Next:** (1) `Fomo._setWaitMax(-100)` rather than `0` in assertion 8 is deliberate — at
+exactly 0 the deadline lands on the same millisecond the 3s timer fires and the branch is a
+coin flip. Anything that re-tightens that constant re-arms the flake. (2) The three
+`PAGE ERROR: Cannot read properties of null (reading 'classList')` are still there, still
+unattributed, still filed to BACKLOG since iter 85; three iterations now. Worth a stack
+capture on the `pageerror` handler soon — the gate's exit code is manifest coverage, so
+these are invisible to it by construction.
+
+## 88 — 2026-08-30 — cut — The Calibration Check tallies people for ignoring what it never showed
+**Did:** RULED (recorded in CLAUDE.md under js/attention.js): the 15s window is 15s of BEING
+SEEN, and `calibrationIgnored` — the number Phase 7 reads back as retroactive consent — may only
+count a question the player was actually asked. The one `setTimeout(expireCheck)` ran the clock
+down wherever the dialog happened to be: scrolled past inside `#buildings-panel`, in a tab pane
+the player had switched away from, in a backgrounded browser tab. It is a 250ms poll now
+(`checkTick`, with a test-only `forceDt`); `checkVisible()` reads `isConnected` +
+`document.hidden` + `offsetParent` + the viewport rect and the countdown only moves while that
+holds. **`expireCheck()` is deliberately untouched and still tallies unconditionally** — the
+visibility rule lives in what decides to CALL it, which is also what keeps the sealed 8.22 / A11Y
+blocks that drive `_expireCheck()` directly honest. Its opposite number `withdrawCheck()` ends a
+check unseen for `CHECK_ABANDON_MS` (60s) in silence: no tally, no log, no emit; the cooldown
+brings the next one back when they are looking at the panel. Also shipped, all three named in the
+item: a visible `.calibration-countdown` in the head (`aria-hidden` — the reflex clock is not
+read out loud), an `aria-live="polite"`/`aria-atomic` container **inserted EMPTY and populated a
+beat later**, because a live region only announces mutations that happen while it is already in
+the document, and `scrollIntoView({block:'nearest'})` — instant, not smooth, because a check can
+open while someone is reading. `extendCheckWindow` adds to remaining time rather than to a
+deadline, so [A11Y-4]'s +30s now shows on the countdown.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 342s. OVERALL **289/289 (100.0%)** — unchanged
+from the iter-87 receipt, so the manifest ceiling did not move. New Phase 8.104 block: **8/8
+PASS** (`15S -> 10S` on the countdown, `40S` after the assistive extension). Label
+`CALIBRATION SEEN TEST` + all 8 assertion names checked against all 176 `pattern:` values
+(**0 collisions**). `grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84.
+**Result:** DONE
+**Next:** (1) The item's claim that the host-missing path "still increments `calibrationIgnored`"
+was already false — `openCheck()` returns before the node exists and tallies nothing; the real
+hole was the window running down on a rendered-but-unseen check, which is what got fixed. (2)
+`_checkTick(forceDt)` is the only way to test any of this: the poll is wall clock and the suite
+cannot wait out a 15s window, let alone 60s of abandonment. (3) Assertion 4 stubs
+`document.hidden` with a configurable own property and `delete`s it to fall back to the prototype
+getter — do not switch it to a writable value, `document.hidden` has no setter. (4) The block
+does no `await` between assertions on purpose: the real 250ms interval is live the whole time and
+any yield would let it move the numbers the assertions read.
+
+## 89 — 2026-08-30 — cut — The pricing banner and the cards quote different surcharges
+**Did:** RULED (recorded in CLAUDE.md under js/ui.js): the honest number is the one that leaves
+the balance, so the strip quotes what the CARDS quote. `pricingBannerSig()` read
+`Attention.getSurchargePct()` — the raw ceiling T climbs toward — while the cards read
+`q.surcharge`, delta-capped per tier at 1.35x the last unit charged and floored to whole EU, so
+at full tolerance the banner said +56% eight lines above twelve cards all saying +35%. The sig is
+now computed from the same `priceQuote(id, buyAmount)` calls the cards render from;
+`refreshBuildingAffordability` collects its per-tick quotes into a map and hands it to
+`pricingBannerSig(quotes)`, so within a tick the two cannot drift. Each tier ramps its own cap
+independently, so the sig became `surcharge:LO-HI` and the strip states a BAND rather than
+picking a winner, collapsing to one number when the tiers agree. `Attention.getSurchargePct()`,
+`getPricingReport()`, `renderPriceBlock` and the freeze banner are untouched.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 292s. OVERALL **289/289 (100.0%)** — unchanged
+from the iter-88 receipt, so the manifest ceiling did not move. New Phase 8.105 block: **8/8
+PASS**. Label `PRICING BANNER TEST` + all 8 assertion names checked against all 176 `pattern:`
+values (**0 collisions**). `grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84.
+**Result:** DONE
+**Next:** (1) The floor-to-whole-EU step widens the band beyond what the factor alone predicts: a
+fresh intern is 10 EU listed / 16 EU charged = **+60%**, not the +56% `getSurchargePct()` reports.
+That is real money and the strip reports it; the assertion that the band collapses had to be run
+deep into the curve (60 of every tier) where flooring stops mattering. (2) Two of my own
+assertions were wrong before the code was — the collapse test first assumed all-tiers-at-ceiling
+gives one number (it gives 56–60 on a fresh ladder), then tripped on `!/ to /` matching the
+banner's own prose, "Rates on this page are personalized **to** you". Read the `<strong>`, not the
+sentence. (3) Not fixed, still open at the top of NOW and directly adjacent: `formatNumber`
+renders one decimal above 1000, so under ~8% surcharge the struck-through standard and the charged
+price render as the SAME STRING. That is the other half of "the comparison the mechanic exists to
+show" and it wants its own commit.
+
+## 90 — 2026-08-30 — cut — The struck-through price and the charged price render as one string
+**Did:** RULED (recorded in CLAUDE.md under js/ui.js): the pair widens together until it
+separates. `Game.formatNumber` gives one decimal above 1000, so for any surcharge under ~8%
+the listed price and the price charged printed identically — `1.2K` struck through beside
+`1.2K` — which is the whole early ramp and the entire pity-valve decay tail showing the one
+mechanic the player is meant to READ as a formatting glitch. `fmtPricePair(standard, your)`
+formats both and, while they match, re-formats BOTH at 1, 2 then 3 decimals
+(`PRICE_MAX_DECIMALS`); both, because two prices are only comparable at a glance at the same
+shape, and it stops at the default when the default already shows the gap (`1.2K / 1.5K` is
+untouched). `formatNumber` took an **optional** second argument `decimals` — omitted, output
+is byte-identical for every existing caller; passed, trailing zeros are KEPT (`1.20K`), same
+shape reason. Under 1000 the formatter is already exact and is not decorated.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 318s. OVERALL **289/289 (100.0%)** —
+unchanged from the iter-89 receipt, so the manifest ceiling did not move. New Phase 8.106
+block: **8/8 PASS**. Label `PRICE PRECISION TEST` + all 8 assertion names checked against all
+176 `pattern:` values (**0 collisions**). `grep -c "PAGE ERROR"` = **3**, the same three
+carried since iter 84.
+**Result:** DONE
+**Next:** (1) Assertion 1 pins the legacy shape as an exact joined string including `f(-1500)`
+— the negative branch recurses and had to forward the new argument or the sign path would
+have silently dropped the precision. (2) `renderPriceBlock` is now hooked
+(`UI._renderPriceBlock`, non-enumerable) so a card's markup can be asserted without seeding a
+tolerance state; that is cheaper than driving the real ladder and it is the honest unit here,
+since the collapse is a property of two numbers. (3) The same collapse exists anywhere else
+two near numbers are printed side by side — the Concessions quota/fee lines and the
+handover Tenure grant are the candidates, unaudited. Filed to BACKLOG.
+
+## 91 — 2026-08-30 — cut — De-flake the gate: the suspend that armed a timer behind its own drain
+**Did:** Evidence first — 7 recorded gate logs hold exactly ONE distinct failure, in 6 of them:
+Phase 8.97 assertion 3, `a suspend mid-vanish gives the button back`, reporting
+`locked=false armed=1 opacity=1 pe=`. Not flake, a persistent red the gate could not see (the
+suite exits on manifest coverage, not on assertions). Cause: `suspendChaos()` in js/ui.js cleared
+`chaosTimers` and THEN ran the undos, and the vanish restore calls `forceButtonTeleport()` at
+narratorPhase >= 5, which arms a fresh 3000ms restore into the set the suspend had just drained —
+so a suspend both RELOCATED the primary click button on its way out of active mode and leaked one
+owned timer. Fix, recorded in CLAUDE.md under js/ui.js: `armRestore` bodies are handed
+`fromSuspend` (true only when the suspend runs them early, false when the clock does); the vanish
+restore gives the button back but does not teleport it on that path; and `suspendChaos` re-drains
+up to 5 passes so anything an undo files still dies with the mode. The comment at the vanish site
+had claimed `forceButtonTeleport` "stands down of its own accord once quiet" — it does, but a
+suspend is not always quiet at the moment the undo runs, and a restore must not start something
+new regardless.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 299s. `grep -c FAIL` on the full run = **0**
+(was 6 occurrences of that one assertion). OVERALL **289/289 (100.0%)** — unchanged, the manifest
+ceiling did not move. Phase 8.97 assertion 3 now `[PASS]`. `grep -c "PAGE ERROR"` = **3**, the
+same three carried since iter 84.
+**Result:** DONE
+**Next:** (1) The reason this survived six accepted iterations is filed to BACKLOG and is the
+real finding: `test-playthrough.js:19589` sets `exitCode = totalPct >= 85 ? 0 : 1`, so a `fail()`
+in any Phase 8.x block prints red and exits 0. Making assertions gate-fatal is the obvious
+follow-up and is deliberately NOT done here — the loop's doctrine is that a flaky gate is worse
+than a slow one, so prove the assertion set stable over N runs FIRST, then flip it. (2) One green
+run is not proof of no residual flake; it is proof that the only failure the logs actually
+recorded is gone. The other three named in the item (stock-market overlay, synergy-pill, desk
+balance) did not recur in any of the 7 logs. (3) `suspendChaos`'s 5-pass bound is a guard, not a
+budget: if a restore ever needs more than one pass to settle, that restore is wrong.

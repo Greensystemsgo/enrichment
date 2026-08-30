@@ -76,6 +76,8 @@ const Attention = (() => {
     const CHECK_LATE_GRACE_MS    = 20000;    // [A11Y-4] late answers still pay out
     const CHECK_RETRY_MS         = 20000;    // purchase menu not visible ⇒ try again later
     const CHECK_COOLDOWN_MS      = { low: 8 * 60000, mid: 4 * 60000, high: 150000 };
+    const CHECK_TICK_MS          = 250;      // countdown + visibility poll
+    const CHECK_ABANDON_MS       = 60000;    // out of sight this long ⇒ withdrawn, untallied
 
     const FIDELITY_STDEV_CEIL    = 400;      // ms of rhythm stdev ⇒ fidelity 0
     const FIDELITY_MIN_SAMPLES   = 12;
@@ -103,7 +105,10 @@ const Attention = (() => {
     let checkNode         = null;
     let checkTimer        = null;
     let checkGraceTimer   = null;
-    let checkDeadline     = 0;
+    let checkRemainingMs  = 0;
+    let checkUnseenMs     = 0;
+    let checkTickTs       = 0;
+    let checkCountEl      = null;
     let checkResolved     = false;
     let lastCheckAt       = 0;
     let lastActivityTs    = Date.now();
@@ -512,12 +517,19 @@ const Attention = (() => {
         return panel;
     }
 
-    function buildCheckNode(check) {
+    // The shell goes into the page EMPTY and is filled a moment later, in
+    // that order on purpose: an aria-live region only announces mutations
+    // that happen while it is already in the document, so a node built whole
+    // and then inserted is silent to a screen reader. The whole point of
+    // this dialog is that it was asked out loud.
+    function buildCheckShell() {
         const el = document.createElement('div');
         el.id = 'calibration-check';
         el.className = 'calibration-check';
         el.setAttribute('role', 'group');
         el.setAttribute('aria-label', 'System calibration');
+        el.setAttribute('aria-live', 'polite');
+        el.setAttribute('aria-atomic', 'true');
         el.style.cssText = [
             'margin:8px 0 10px', 'padding:10px 12px',
             'background:var(--bg-tertiary,#1a1a28)',
@@ -527,11 +539,26 @@ const Attention = (() => {
             'font-family:var(--font-ui,sans-serif)',
             'color:var(--text-primary,#c8c8d4)',
         ].join(';');
+        return el;
+    }
 
+    function populateCheckNode(el, check) {
         const head = document.createElement('div');
         head.className = 'calibration-head';
-        head.textContent = 'SYSTEM CALIBRATION';
-        head.style.cssText = 'font-family:var(--font-mono,monospace);font-size:9px;letter-spacing:1.5px;color:var(--text-muted,#4a4a5e);margin-bottom:6px';
+        head.style.cssText = 'display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-family:var(--font-mono,monospace);font-size:9px;letter-spacing:1.5px;color:var(--text-muted,#4a4a5e);margin-bottom:6px';
+
+        const headLabel = document.createElement('span');
+        headLabel.textContent = 'SYSTEM CALIBRATION';
+        head.appendChild(headLabel);
+
+        // The window is visible, and it only runs while the dialog is. A
+        // count nobody can see is the thing this dialog is not allowed to be.
+        const count = document.createElement('span');
+        count.className = 'calibration-countdown';
+        count.setAttribute('aria-hidden', 'true');   // [A11Y-4] not a reflex timer to announce
+        count.style.cssText = 'letter-spacing:1px;color:var(--text-muted,#4a4a5e);font-variant-numeric:tabular-nums';
+        head.appendChild(count);
+        checkCountEl = count;
 
         const q = document.createElement('div');
         q.className = 'calibration-q';
@@ -589,7 +616,7 @@ const Attention = (() => {
         if (!host) { lastCheckAt = Date.now() - checkCooldown() + CHECK_RETRY_MS; return false; }
 
         const check = pickCheck();
-        const node = buildCheckNode(check);
+        const node = buildCheckShell();
         const list = document.getElementById('buildings-list');
         if (list && list.parentNode === host) host.insertBefore(node, list);
         else host.appendChild(node);
@@ -610,9 +637,20 @@ const Attention = (() => {
         lastCheckAt = Date.now();
         if (!ok) { if (node.parentNode) node.parentNode.removeChild(node); return false; }
 
+        // In the page and registered — now fill it, so the live region speaks.
+        populateCheckNode(node, check);
+        // A dialog inside a scrolling panel can open below the fold. `nearest`
+        // scrolls only when it has to, so a check already on screen never
+        // yanks the page out from under the player.
+        // Instant, not smooth: a check can open while the player is reading,
+        // and a 300ms glide is a vestibular problem for no gain.
+        try { node.scrollIntoView({ block: 'nearest' }); }
+        catch (e) { try { node.scrollIntoView(false); } catch (e2) {} }
+
         checkNode = node;
         checkResolved = false;
-        checkDeadline = Date.now() + CHECK_WINDOW_MS + (assistiveSuspected() ? CHECK_WINDOW_EXT_MS : 0);
+        checkUnseenMs = 0;
+        checkRemainingMs = CHECK_WINDOW_MS + (assistiveSuspected() ? CHECK_WINDOW_EXT_MS : 0);
         armCheckTimer();
 
         Game.setState({ calibrationShown: (state().calibrationShown || 0) + 1 });
@@ -620,22 +658,72 @@ const Attention = (() => {
         return true;
     }
 
+    // The window is 15 seconds of BEING SEEN, not 15 seconds of wall clock.
+    // A check is only a question the player declined if it was in front of
+    // them the whole time it was counting, so the clock is driven by a poll
+    // that reads visibility rather than by one long timeout.
+    function checkVisible() {
+        const n = checkNode;
+        if (!n || !n.isConnected) return false;
+        if (typeof document !== 'undefined' && document.hidden) return false;
+        if (n.offsetParent === null) return false;               // hidden tab pane / display:none
+        const r = n.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return false;
+        const vh = (typeof window !== 'undefined' && window.innerHeight) ||
+                   document.documentElement.clientHeight || 0;
+        const vw = (typeof window !== 'undefined' && window.innerWidth) ||
+                   document.documentElement.clientWidth || 0;
+        return r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
+    }
+
+    function stopCheckTimer() {
+        if (checkTimer) { clearInterval(checkTimer); checkTimer = null; }
+    }
+
+    function renderCountdown() {
+        if (!checkCountEl || !checkCountEl.isConnected) return;
+        const secs = Math.max(0, Math.ceil(checkRemainingMs / 1000));
+        checkCountEl.textContent = secs + 'S';
+    }
+
     function armCheckTimer() {
-        if (checkTimer) clearTimeout(checkTimer);
-        checkTimer = setTimeout(expireCheck, Math.max(0, checkDeadline - Date.now()));
+        stopCheckTimer();
+        checkTickTs = Date.now();
+        renderCountdown();
+        checkTimer = setInterval(checkTick, CHECK_TICK_MS);
+    }
+
+    // `forceDt` is for the suite only — the poll is 250ms of wall clock and a
+    // test cannot wait out a 15s window, let alone a 60s abandonment.
+    function checkTick(forceDt) {
+        if (!checkNode || checkResolved) { stopCheckTimer(); return; }
+        const now = Date.now();
+        const dt = typeof forceDt === 'number' ? forceDt : Math.max(0, now - checkTickTs);
+        checkTickTs = now;
+
+        if (!checkVisible()) {
+            // Off screen, other tab, hidden pane: the count does not move.
+            checkUnseenMs += dt;
+            if (checkUnseenMs >= CHECK_ABANDON_MS) withdrawCheck();
+            return;
+        }
+        checkUnseenMs = 0;
+        checkRemainingMs -= dt;
+        renderCountdown();
+        if (checkRemainingMs <= 0) { stopCheckTimer(); expireCheck(); }
     }
 
     // [A11Y-4] Any assistive signal extends the window. Never announced.
     function extendCheckWindow() {
-        checkDeadline += CHECK_WINDOW_EXT_MS;
-        armCheckTimer();
+        checkRemainingMs += CHECK_WINDOW_EXT_MS;
+        renderCountdown();
     }
 
     function answerCheck(which) {
         if (!checkNode) return;
         const late = checkResolved;
         checkResolved = true;
-        if (checkTimer) { clearTimeout(checkTimer); checkTimer = null; }
+        stopCheckTimer();
         if (checkGraceTimer) { clearTimeout(checkGraceTimer); checkGraceTimer = null; }
 
         grantToleranceFreeze(FREEZE_PURCHASES);
@@ -657,7 +745,8 @@ const Attention = (() => {
     function expireCheck() {
         if (!checkNode || checkResolved) return;
         checkResolved = true;
-        checkTimer = null;
+        stopCheckTimer();
+        if (checkCountEl && checkCountEl.isConnected) checkCountEl.textContent = '';
 
         Game.setState({ calibrationIgnored: (state().calibrationIgnored || 0) + 1 });
 
@@ -669,6 +758,17 @@ const Attention = (() => {
         // still pays out in full.
         renderCheckResolution('User passive. Defaulting to algorithmic preference.', true);
         checkGraceTimer = setTimeout(closeCheck, CHECK_LATE_GRACE_MS);
+    }
+
+    // The other end of the same rule: a check that left the screen before its
+    // window ran out is a question the player was never asked. It is withdrawn
+    // in silence — nothing tallied, nothing logged, nothing emitted — and the
+    // cooldown means the next one arrives when they are looking at the panel.
+    function withdrawCheck() {
+        if (!checkNode || checkResolved) return;
+        checkResolved = true;
+        stopCheckTimer();
+        closeCheck();
     }
 
     function renderCheckResolution(text, keepButtons) {
@@ -683,10 +783,11 @@ const Attention = (() => {
     }
 
     function closeCheck() {
-        if (checkTimer) { clearTimeout(checkTimer); checkTimer = null; }
+        stopCheckTimer();
         if (checkGraceTimer) { clearTimeout(checkGraceTimer); checkGraceTimer = null; }
         const node = checkNode;
         checkNode = null;
+        checkCountEl = null;
         if (!node) return;
         if (typeof Surface !== 'undefined' && Surface.hide) Surface.hide(node);
         else if (node.parentNode) node.parentNode.removeChild(node);
@@ -926,6 +1027,11 @@ const Attention = (() => {
         // Exposed ONLY so the accessibility suppression can be verified by a
         // test. [A11Y-3] Nothing in the game may read this: it is not state,
         // it is not saved, and it must never be surfaced or narrated.
+        _checkVisible: checkVisible,
+        _checkTick: checkTick,
+        _withdrawCheck: withdrawCheck,
+        _checkRemainingMs: () => checkRemainingMs,
+        _checkUnseenMs: () => checkUnseenMs,
         _assistiveSuspected: assistiveSuspected,
         _flagAssistive: flagAssistive,
         _hoardMsInWindow: hoardMsInWindow,

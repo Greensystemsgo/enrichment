@@ -104,6 +104,19 @@ const Traps = (function () {
         };
     }
 
+    // Is a centred modal already holding the screen? The `popup` layer is
+    // EXCLUSIVE, so mounting there off a TIMER closes whatever the player
+    // opened. `countLayer` prunes first, so a stale registration cannot
+    // block a ration forever.
+    function popupLayerBusy() {
+        if (typeof Surface === 'undefined' || !Surface.countLayer) return false;
+        return Surface.countLayer('popup') > 0;
+    }
+
+    function isQuiet() {
+        return typeof Game.isQuiet === 'function' && Game.isQuiet();
+    }
+
     // ═══════════════════════════════════════════════════════════
     // THE EVIL BUTTON — the one that subtracts
     // ═══════════════════════════════════════════════════════════
@@ -283,11 +296,37 @@ const Traps = (function () {
     // DAILY BONUS — Keep 'em coming back
     // ═══════════════════════════════════════════════════════════
 
+    // RULING (iter 87): the ration WAITS. It is a gift, it is owed for the
+    // day, and nothing about it is funnier for having destroyed the window
+    // the player was reading. The day is not spent until it actually lands
+    // (`lastDailyBonus` is written inside the mount path), so deferring
+    // costs nothing — if the screen never clears this session it is still
+    // owed tomorrow's boot. Unbounded retry, one pending at a time, owned
+    // by the `traps` subsystem.
+    const RATION_RETRY_MS = 10000;
+    let rationRetry = null;
+
+    function clearRationRetry() {
+        if (rationRetry) { clearTimeout(rationRetry); rationRetry = null; }
+    }
+
+    function armRationRetry() {
+        if (rationRetry || isQuiet()) return;
+        rationRetry = setTimeout(() => {
+            rationRetry = null;
+            if (isQuiet()) return;
+            checkDailyBonus();
+        }, RATION_RETRY_MS);
+    }
+
     function checkDailyBonus() {
         const state = Game.getState();
         const today = new Date().toISOString().split('T')[0];
 
         if (state.lastDailyBonus === today) return false;
+
+        // Wait for an empty screen rather than evicting one.
+        if (popupLayerBusy()) { armRationRetry(); return false; }
 
         const streakDays = state.streakDays || 1;
 
@@ -365,11 +404,11 @@ const Traps = (function () {
         if (typeof Lifecycle !== 'undefined') Lifecycle.register({
             name: 'traps',
             activeIn: ['active'],
-            suspend: () => { removeEvilButton(true); clearEvilTimers(); },
+            suspend: () => { removeEvilButton(true); clearEvilTimers(); clearRationRetry(); },
         });
     } catch (e) {}
 
-    return {
+    const api = {
         spawnEvilButton,
         removeEvilButton,
         showMathCaptcha,
@@ -379,6 +418,10 @@ const Traps = (function () {
         _evilTimersLive: () => evilTimers !== null && (evilTimers.despawn !== null || evilTimers.fade !== null),
         _evilNode: () => evilEl,
     };
+    Object.defineProperty(api, '_rationRetryPending', { value: () => rationRetry !== null });
+    Object.defineProperty(api, '_clearRationRetry', { value: clearRationRetry });
+    Object.defineProperty(api, '_popupLayerBusy', { value: popupLayerBusy });
+    return api;
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Traps;

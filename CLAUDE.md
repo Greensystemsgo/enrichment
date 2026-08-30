@@ -102,7 +102,7 @@ js/narrator.js          — AI dialogue engine, 6 phases, multi-model voices. On
                           `_armBoot`) are NON-ENUMERABLE, the house shape; the suite pins
                           `Object.keys(Narrator)` to the four public names. Verified by
                           Phase 8.91 (8 assertions).
-js/attention.js         — Pillars 2/3/6 of the economy redesign. Owns NO yield math and no DOM but the Calibration Check's inline dialog. (3) PERSONALIZED PRICING: tolerance scalar `T ∈ [0,1.6]` from measured purchase hesitation (median ms between the affordable flag appearing and the buy click, last 20 buys, ref 4000ms) and EU hoarding (surplus held over the cheapest purchase >30s), over a rolling 5-MINUTE window, never lifetime. `getT()/getPriceMultiplier()/applyPricing(standardCost)` — buildings.js charges `S × (1 + 0.35·T)`, max +56%. Pity valve decays T by 0.15/min once the player stalls past 3× their own median inter-buy gap. (2) FIDELITY: measured, surfaced, and it NEVER touches currency — metronomic play makes the AI needier, not you poorer. (6) THE CALIBRATION CHECK: 45s of tab dwell with zero mouse and zero keys opens an inline 2-button dialog inside the purchase menu (not a modal; production never stops). Answering buys a TOLERANCE FREEZE — the next 3 purchases bill at the struck-through standard price. Ignoring costs nothing, ever; it is only tallied, and Phase 7 cites the tally back as retroactive consent. **HARD CONSTRAINT (accessibility):** T pins to 0 on any assistive-tech signal (IME composition, touch/pen/coarse pointer, Tab-driven nav, `click` with `detail===0`, focus long after any pointer, sustained uniform discrete-input dwell); T never derives from one modality or one session; the check window extends on any assistive signal; and **the inference is module-local only — never setState, never logged, never emitted, never rendered, never in `getPricingReport()`**. Do not add a surface for it. Loads after surface.js, before buildings.js.
+js/attention.js         — Pillars 2/3/6 of the economy redesign. Owns NO yield math and no DOM but the Calibration Check's inline dialog. (3) PERSONALIZED PRICING: tolerance scalar `T ∈ [0,1.6]` from measured purchase hesitation (median ms between the affordable flag appearing and the buy click, last 20 buys, ref 4000ms) and EU hoarding (surplus held over the cheapest purchase >30s), over a rolling 5-MINUTE window, never lifetime. `getT()/getPriceMultiplier()/applyPricing(standardCost)` — buildings.js charges `S × (1 + 0.35·T)`, max +56%. Pity valve decays T by 0.15/min once the player stalls past 3× their own median inter-buy gap. (2) FIDELITY: measured, surfaced, and it NEVER touches currency — metronomic play makes the AI needier, not you poorer. (6) THE CALIBRATION CHECK: 45s of tab dwell with zero mouse and zero keys opens an inline 2-button dialog inside the purchase menu (not a modal; production never stops). Answering buys a TOLERANCE FREEZE — the next 3 purchases bill at the struck-through standard price. Ignoring costs nothing, ever; it is only tallied, and Phase 7 cites the tally back as retroactive consent. **RULING (iter 5-cut): the 15s window is 15s of BEING SEEN, and the tally may only ever count a question the player was actually asked.** `calibrationIgnored` is the evidence Phase 7 reads back as consent, so a check that ran its clock down in a scrolled-past panel, an inactive tab pane or a backgrounded browser tab was manufacturing that evidence. The single `setTimeout(expireCheck)` is a 250ms poll (`checkTick`) instead: `checkVisible()` reads `isConnected` + `document.hidden` + `offsetParent` + the viewport rect, and the countdown moves ONLY while that is true. `expireCheck()` is unchanged and still tallies — the visibility rule lives in what decides to CALL it — and its opposite number `withdrawCheck()` ends a check that has been unseen for `CHECK_ABANDON_MS` (60s) in silence: no tally, no log, no emit, and the cooldown brings the next one back when the player is looking at the panel. The window is now also **visible** (a `.calibration-countdown` in the head, `aria-hidden` so the reflex clock is not read out loud), **announced** (the node is `aria-live="polite"`/`aria-atomic` and is inserted into the page EMPTY and populated a beat later, because a live region only announces mutations that happen while it is already in the document) and **scrolled to** (`scrollIntoView({block:'nearest'})`, instant rather than smooth). `extendCheckWindow` adds to the remaining time rather than a deadline, so [A11Y-4] shows up on the countdown. `checkTick(forceDt)` takes a test-only elapsed override. Verified by Phase 8.104 (8 assertions). **HARD CONSTRAINT (accessibility):** T pins to 0 on any assistive-tech signal (IME composition, touch/pen/coarse pointer, Tab-driven nav, `click` with `detail===0`, focus long after any pointer, sustained uniform discrete-input dwell); T never derives from one modality or one session; the check window extends on any assistive signal; and **the inference is module-local only — never setState, never logged, never emitted, never rendered, never in `getPricingReport()`**. Do not add a surface for it. Loads after surface.js, before buildings.js.
 js/handover.js          — REPLACES js/prestige.js (deleted). Non-destructive succession: `handover()` subtracts NOTHING — EU, buildings, concessions, upgrades, clicks, lifetimeEU, phase, achievements, collectibles and the Archive all carry forward. What it does is seal the run into a compact Continuity Record (≤6 kept, record #1 never evicted), open a successor cohort designation, and pay a grant in TENURE. Tenure is paid for ATTENDANCE, not production: 1 per 10 attended minutes, +2 per narrator phase reached, +1 per streak day. 8 permanent `STANDING` entitlements are bought with it. Eligibility is a compound `Gates.all()` (phase ≥ 2 AND run attendance AND run interactions), escalating +50% per prior handover up to 5×. Each record carries a one-of-7 behavioural `tell`, rendered two ways: `memoryLine()` (ambient narrator) and `retentionQuote()` (Phase 7 confessions — same string|null contract as `Archive.retentionQuote()`). Keeps the log string `PROTOCOL ASCENSION:` verbatim (manifest-coupled) and writes `ascensionCount`/`lifetimeProtocolPoints` as compatibility mirrors. **Swept at iter 84** — the file's only timers were two bare `setTimeout`s that SPEAK: the ambient memory line, armed 9000ms off `returning` and 6000ms off `phaseChange`, with no handle, no owner and no guard read after the arm. `phaseChange` fires on the way INTO Phase 7 and nine seconds is long enough for the ending to land inside the wait; only `Narrator.queueMessage`'s own entry guard (iter 75) kept the line off the tombstone, which is a second module's guard doing this one's job. Both go through `armMemory(line, delay)` — the arm-and-refuse shape (ui.js's `armChaos`): it refuses once `Game.isQuiet()`, re-reads the guard at FIRE time and drops its own record first; `suspendMemory()` under a `handover-memory` Lifecycle subsystem (activeIn:['active'], registered in `init()`) drops every pending beat. **Nothing is put back here, so a suspend never RUNS one** (the traps.js iter-51 distinction cuts the other way for a beat that only speaks). The rest of the file audited CLEAN on all four shapes: no Surface mount, no DOM outside `render()`, and every write copies before it merges (`pushRecord`, `sampleAttendance`, `handover()`'s patch). Hooks `_memoryPending`/`_armMemory`/`_suspendMemory` are NON-ENUMERABLE (the five older `_classifyTell`-style names predate the convention and stay enumerable); verified by Phase 8.100 (8 assertions, shared with buildings.js).
 js/buildings.js         — The workforce: 12 tiers of PASSIVE EU generation + personalized pricing. Production is passive on purpose — pillar 1 of the redesign (yield gated on behaviour) was cut by two independent red-teams, and **nothing in this file may gate, modulate or floor yield by player behaviour**. Prices: standard `S(t,n) = B_t · n^1.62 · (1 + 0.09·ln(n+1))`, `B_t = 10 · 2.9^(t-1)`, n = owned+1; your price = `S × (1 + 0.35·T)` with `T` from attention.js (module delegates all of it: `getCost`/`getSingleCost` are YOUR price, `getStandardCost`/`getStandardSingleCost` the struck-through comparison, `quote()` returns both). Per-purchase delta cap 1.35× on the surcharge factor; a Tolerance Freeze bills at S. `purchase()` captures the hesitation sample that feeds `T` (`Attention.notePurchaseClick`/`notePurchase`) and keeps `BUILDING PURCHASED:` verbatim. The 36 ×2 synergies are now **Concessions** (`SYNERGIES`/`SYNERGY_ORDER` keep their names and the `'locked'/'available'/'purchased'` contract): additive own-share +35/50/70% plus a flat non-compounding +1.5% workforce-wide each, gated on a headcount quota that SHRINKS as building tier rises (never 1/25/50), a portfolio requirement, and a countersignature from an adjacent tier — no tier chain. **Signing costs headcount:** a concession retires `fee = max(1, round(quota·0.2))` workers of its own tier permanently (`state.buildingsRetired`), and `quote()` prices the next hire at `owned + retired + 1` so rehiring never gets cheaper — the one cost in the work that is never refunded (REVIEW.md §3). Nothing decrements `buildingsRetired`. Golden cookies/Wrath are deleted; `triggerCalibrationCheck`/`dismissCalibrationCheck` are a thin seam onto attention.js (the `triggerGCA`/`dismissGCA` aliases and the `GOLDEN COMPLIANCE AWARD:` log string survive because the manifest matches on them). Every tier carries an observational `axis` — the habit it metabolizes — which is display + narration ONLY. **Never read `axis` in a yield path.** **Swept at iter 84** — the file owns NO DOM and no Surface mount, and every state write already copied before merging (`purchase`, `purchaseSynergy`, `sampleCPSHistory`, `tickGeneration`), so the audit's only finding was `checkMilestones`' two bare `setTimeout`s (1500ms building beats, 2000ms generic beats) queueing narrator lines with no handle and no fire-time guard. They go through `armMilestone(line, delay)` — the arm-and-refuse shape: refuses once `Game.isQuiet()`, re-reads at FIRE time, drops its own record first — owned by a `buildings-milestones` Lifecycle subsystem (activeIn:['active']) registered in `init()`, so a reload onto a tombstone registers already-suspended. **The `MILESTONES`/`GENERIC_MILESTONES`/`MILESTONE_HEADLINES` tables and the `buildingMilestone` emit are untouched** — the headline path is an event, not a timer, and js/news-ticker.js owns its end. Hooks `_milestonesPending`/`_armMilestone`/`_suspendMilestones` are NON-ENUMERABLE; verified by Phase 8.100 (8 assertions).
 js/currencies.js        — EU only. The 5-tier exchange (EU→ST→CC→DB→TK), the bust mechanic and crown seizure were CUT (ECONOMY_REDESIGN.md §8, panel ruling 4-0). What remains: `spendEU` (the one spend path), `euPriceOf(amount, unit)` for content still quoted in retired units, `TERMINAL_PEG`, and the closure migration (economyVersion 2→3) which redeems every legacy holding into EU at the published peg (7 / 91 / 455 / 4550) and permanently deny-lists the 13 retired keys. Seeded per-player randomness still lives here.
@@ -223,7 +223,72 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects). The O
                           deliberately still bare:** the comparison toast is a toast by the
                           house rule, and `#analytics-eye` / `#sunk-cost-bar` are persistent
                           bars. Verified by Phase 8.71 (7 assertions).
-js/ui.js                — DOM manipulation, animations, button chaos. **Fully on the timer
+js/ui.js                — DOM manipulation, animations, button chaos. **The two prices RENDER
+                          apart since iter 90.** The strikethrough is the mechanic, and it only
+                          says anything if the two numbers come out as different strings —
+                          `Game.formatNumber` gives one decimal above 1000, so for any surcharge
+                          under ~8% the listed price and the price charged printed as the SAME
+                          STRING, `1.2K` struck through beside `1.2K`. That is the whole early
+                          ramp and the entire pity-valve decay tail rendering the one mechanic
+                          the player is supposed to be able to READ as a formatting glitch.
+                          **RULING (iter 90): the pair widens together until it separates.**
+                          `fmtPricePair(standard, your)` formats both, and while they match it
+                          re-formats BOTH at 1, 2, then 3 decimals (`PRICE_MAX_DECIMALS`) —
+                          both, because two prices are only comparable at a glance if they are
+                          the same shape, and it stops at the default when the default already
+                          shows the gap (`1.2K / 1.5K` is left alone). `formatNumber` takes an
+                          **optional** second argument `decimals`; omitted, every existing caller
+                          gets byte-identical output, and when passed the trailing zeros are
+                          KEPT (`1.20K`, not `1.2K`) for the same shape reason. Under 1000 the
+                          formatter is already exact and is not decorated. Hooks
+                          `_fmtPricePair`/`_renderPriceBlock` are NON-ENUMERABLE; verified by
+                          Phase 8.106 (8 assertions). **The pricing banner
+                          quotes what the CARDS quote since iter 89.** `pricingBannerSig()` read
+                          `Attention.getSurchargePct()` — the raw ceiling `T` is climbing toward
+                          — while every card eight lines below it read `q.surcharge`, which
+                          buildings.js delta-caps at `DELTA_CAP` (1.35x) of the last unit charged
+                          in that tier and then floors to whole EU. At full tolerance the strip
+                          announced **+56%** above twelve cards all reading **+35%**: two
+                          authoritative numbers disagreeing, in the one mechanic whose entire
+                          point is that the player can read what is being done to them. **RULING
+                          (iter 89): the honest number is the one that leaves the balance.** The
+                          sig is computed from the same `priceQuote(id, buyAmount)` calls the
+                          cards render from — `refreshBuildingAffordability` hands its per-tick
+                          map straight to `pricingBannerSig(quotes)`, so the strip and the cards
+                          cannot drift apart within a tick — with the pct rounded exactly the way
+                          `renderPriceBlock` rounds it, so the strip's ends are strings a player
+                          can find on a card. Every tier ramps its own cap independently, so the
+                          sig is `surcharge:LO-HI` and the strip states a **band** (`+35% to
+                          +56%`) rather than picking a winner; it collapses to one number when
+                          the tiers agree. The band is often wider than the factor alone implies
+                          because prices floor to whole EU — a fresh intern is 10 EU listed and
+                          16 EU charged, i.e. **+60%**, not +56% — and that is real money, so the
+                          strip is right to report it. **`Attention.getSurchargePct()`,
+                          `getPricingReport()`, the freeze banner and `renderPriceBlock` are
+                          untouched.** Hook `_pricingBannerSig` is NON-ENUMERABLE; verified by
+                          Phase 8.105 (8 assertions). **The DOM cache is
+                          refreshed on The Visit's rebuild since iter 85.** `cacheDom()` ran
+                          exactly once, at `init()`, and `walkAway()` then does
+                          `document.body.innerHTML = ''` (js/retention.js:368) — so by the time
+                          js/the-visit.js rebuilds a page every `els.*` handle points at a node
+                          that was destroyed, and the stats repaint, the button label escalation
+                          and the chaos styles all landed on a detached orphan. **RULING (iter
+                          85): ui.js RE-CACHES; the Visit does not reuse the original nodes,
+                          because there are none left to reuse.** The Visit emits `domRebuilt`
+                          (js/the-visit.js `announceRebuild()`) after it mounts the scaffold AND
+                          again after `Retention._enterPhase7()` — `transformClickButton()`
+                          CLONES `#click-button` to bind hold-to-tend, so one announcement is not
+                          enough — and `cacheDom(true)` refreshes. **A refresh NEVER demotes a
+                          live handle to null:** the scaffold is a minimum (narrator box,
+                          narrator text, click button), most ids are legitimately gone, and a
+                          null there would turn today's harmless write-into-an-orphan into a
+                          throw at the unguarded sites (`clickEffect`'s
+                          `els.clickButton.classList.add`). **`updateStats`' button-label
+                          escalation is now guarded on `chaosQuiet()`** — from Phase 7 on the
+                          button belongs to Retention's `Hold`/`Holding…`, and before iter 85
+                          that was safe only by accident, because the cached handle was stale.
+                          The Visit's `timers.sequence`/`timers.drift` split and `LINES` are
+                          untouched. Verified by Phase 8.101 (7 assertions). **Fully on the timer
                           contract since iter 81** — iter 72's `ui-narrator` owned two handles
                           out of twenty-one and the other nineteen were bare, with the live ones
                           all on the game's primary button. `buttonChaosEffect()` fires on every
@@ -234,7 +299,16 @@ js/ui.js                — DOM manipulation, animations, button chaos. **Fully 
                           handed the ONLY restore to a handle-less `setTimeout` of up to 2000ms,
                           so a teardown inside that window (WALK AWAY wipes the body,
                           `js/retention.js:325`) left the click button invisible, unclickable and
-                          locked for the life of the page. ONE `chaosTimers` record under a
+                          locked for the life of the page. **A suspend leaves NOTHING armed
+                          (iter 8-cut):** an `undo` runs arbitrary module code and the vanish
+                          restore called `forceButtonTeleport()`, which arms a fresh 3000ms
+                          restore — filed AFTER `suspendChaos` had cleared the set, so the
+                          suspend both MOVED the button as the mode left and leaked one pending
+                          timer (Phase 8.97 assertion 3 was red on 6 consecutive gate runs; the
+                          suite's exit code keys on manifest coverage, so it never turned the
+                          gate red). `suspendChaos` re-drains up to 5 passes, and every `undo`
+                          is handed **`fromSuspend`** — the vanish restore gives the button back
+                          but does not relocate it when the mode is what got there. ONE `chaosTimers` record under a
                           `ui-chaos` subsystem (activeIn:['active']) owns all of it: the vanish/
                           color/resize/wander restores, `forceButtonTeleport`'s 3000ms, the dodge
                           handler's 1000ms, `clickEffect`'s 150ms/200ms/`displayDelay` chain, the
@@ -578,6 +652,19 @@ js/traps.js             — The three attention traps: the evil button (a second
                           the timer record left the node on screen at opacity 0 with `.fading` on it
                           forever (Phase 8.51 caught it). **Nothing is charged, paid or logged onto a
                           tombstone:** the captcha and the ration both did
+                          **RULING (iter 87): the RATION WAITS.** The `popup` layer is EXCLUSIVE
+                          and `checkDailyBonus()` fires 2s after boot off a timer, so it closed
+                          whatever centred modal the player had already opened. It is a gift, it is
+                          owed for the day, and nothing about it is funnier for having destroyed the
+                          window someone was reading — `popupLayerBusy()` (`Surface.countLayer('popup')
+                          > 0`, which prunes first, the synchronicity shape of iter 59) defers it
+                          instead. Deferring costs NOTHING: `lastDailyBonus` is written inside the
+                          mount path, so the day is not spent and the ration is still owed at
+                          tomorrow's boot. Unbounded 10s retry, **exactly one pending at a time**
+                          (`rationRetry`), refusing to arm once `Game.isQuiet()` and re-reading the
+                          guard at fire time; the `traps` subsystem's suspend drops it. Hooks
+                          `_rationRetryPending`/`_clearRationRetry`/`_popupLayerBusy` are
+                          NON-ENUMERABLE; verified by Phase 8.103.
                           `if (typeof Surface !== 'undefined') Surface.mount(…) else appendChild`
                           and carried on regardless — a denied mount paid the bonus, logged
                           `DAILY BONUS:` and left no CLAIM button, and the captcha was worse (no
@@ -660,8 +747,31 @@ js/media.js             — The three media widgets: the YouTube StumbleUpon (ei
                           300ms `setTimeout`, orphaning the Surface registration for `prune()`;
                           every exit is `Surface.unmount` after the fade, with the fade timer
                           cancelled through `onClose`. The banner's "is one already up?" reads
-                          the DOM — it is a persistent bar, not a popup. Loads after ads.js,
-                          before features.js.
+                          the DOM — it is a persistent bar, not a popup. **The music player is a
+                          GIFT, not a dispatch (RULING, iter 3-cut).** `showMusicPlayer()` had
+                          no feature-pool entry and no in-game caller at all — the sealed suite
+                          was the only thing that had ever opened it, so three real
+                          public-domain recordings the file's own fine print calls "perhaps the
+                          most genuine thing in this entire program" were unreachable by a
+                          player. It does **not** become a pool entry: a 1-in-43 weighted coin
+                          flip beside the mortality calculator and the ad-block shakedown is
+                          just another dispatch, and the one honest gift in the work cannot
+                          arrive at random. It arrives ONCE per save (`state.musicGiftGiven`),
+                          from `offerMusicGift()` in js/features.js's reward section, on a
+                          compound `Gates.all` portrait — `phase(DEPENDENCE)` AND `sessions(2)`
+                          AND `calmClickStreak >= 100` — i.e. past the warm corporate opening,
+                          having come back at least once, and having clicked a hundred times
+                          without one rapid burst. Present, and not frantic. **It DEFERS rather
+                          than spends itself** whenever it cannot land well: `Game.isQuiet()`,
+                          a busy `popup` layer (the layer is EXCLUSIVE and the gift must never
+                          evict what the player opened — the synchronicity ruling, iter 59), or
+                          a denied mount; `musicGiftGiven` is written only after
+                          `showMusicPlayer()` returns true. `MUSIC PLAYER:` stays a manifest
+                          row, and `Media`'s Surface/`onClose` contract, the `musicAudio`
+                          one-track-at-a-time rule and the `media` Lifecycle subsystem are
+                          untouched. Hooks `_offerMusicGift`/`_musicGiftGate` (on `Features`)
+                          are NON-ENUMERABLE; verified by Phase 8.102 (8 assertions).
+                          Loads after ads.js, before features.js.
 js/subscription.js      — The roach motel: Protocol Plus (auto-enrolled free trial, a 60s
                           countdown, then 50 EU on a loop, with a cancel button that argues
                           four times and then schedules the auto-renewal anyway) and the
@@ -708,7 +818,18 @@ js/fomo.js              — The absence tax: the returning guilt trip (16 fabric
                           at mount, and the pending timer has an owner: a `fomo` Lifecycle subsystem
                           (activeIn:['active']) whose suspend cancels it. Only ONE guilt trip is
                           ever pending — `'returning'` is an event and nothing upstream promises it
-                          fires once. Both modals used inline `onclick="…remove()"` buttons that
+                          fires once. **RULING (iter 87): the guilt trip WAITS, but only for a
+                          minute.** The `popup` layer is EXCLUSIVE and this mounts off a 3s timer, so
+                          it closed whatever the player had open; `popupLayerBusy()` defers it. Unlike
+                          the daily ration it CANNOT defer indefinitely — it is the one bill in the
+                          work that is about a moment, and "while you were gone" stops being true once
+                          the player is ten minutes into playing. It retries every `WAIT_RETRY_MS`
+                          (3s) against a deadline of `LOAD_DELAY_MS + WAIT_MAX_MS` (60s) computed when
+                          the absence is billed, and then **drops the absence unbilled** — which is the
+                          right way to lose it: the screen the player chose to open outranks a
+                          fabricated grievance about leaving. Hooks
+                          `_popupLayerBusy`/`_cancelGuilt`/`_setWaitMax`/`_waitMax` are NON-ENUMERABLE;
+                          verified by Phase 8.103. Both modals used inline `onclick="…remove()"` buttons that
                           tore the node out from under its Surface registration; both now fade and
                           then `Surface.unmount`, with the fade timer cancelled through `onClose` so
                           it cannot outlive an evicted node. Loads after validation-booth.js, before
@@ -906,7 +1027,19 @@ js/plugin-popup.js      — The fake plugin popup and the ad-block shakedown: th
                           entry points are already covered (features.js arms `detectAdBlocker`
                           through its own quiet-refusing `armBoot`, and `recheckAdBlocker` is now
                           reached only from `armShame`), and gating it would cost the
-                          `AD BLOCKER DETECTED:` manifest row. `PLUGIN_POPUPS`/`getOSPlugins`, the
+                          `AD BLOCKER DETECTED:` manifest row. **RULING (iter 87): the GUILT MODAL waits too — and waiting is MORE
+                          in character, not less.** `showAdBlockModal()` mounts on the EXCLUSIVE
+                          `popup` layer off a 60s timer (and again off the "I'LL DISABLE IT" recheck),
+                          so it closed whatever the player had open. The nag's own voice is "The
+                          Enrichment Program also respects its right to never stop reminding you about
+                          it" — a deferral is that joke landing again a minute later, whereas a modal
+                          that silently destroys the window someone opened is not read as persistence,
+                          it is read as a bug. `popupLayerBusy()` re-arms it at the same 60s cadence
+                          through `armShame` (so it still refuses on a tombstone, still re-reads at
+                          fire time, still dies with the subsystem), with **one pending re-arm**
+                          (`modalRetry`, cleared by `clearShameTimers`) rather than a pile. The 30-minute
+                          nag was never a mount — it is a narrator line — and is untouched.
+                          `PLUGIN_POPUPS`/`getOSPlugins`, the
                           four log strings, the one-pending-`rearmTimer` rule and the `_adBlocked`
                           deny-list are untouched. The iter-80 hooks
                           (`_nodesLive`/`_nodeTimersPending`/`_shamePending`/`_dismiss`/`_armShame`/
@@ -1475,7 +1608,7 @@ js/cohort.js            — Behavioral Cohort Assignment. Tracks real player pat
                           a bare `.remove()`), the fade timer dies with the window, and both
                           buttons are looked up on the modal rather than on `document`.
                           Verified by Phase 8.59 (7 assertions); `COHORT:` is a manifest row.
-js/the-visit.js         — Phase 7.5: The Visit. If a player chose WALK AWAY and returns 1+ hour later, fade the tombstone, replay the six-line sequence, restore Hold-to-Tend mode with the WALK AWAY door SEALED (REVIEW.md §4 — it must read as a door closing, not a reconciliation). The button is not deleted: `sealChoices()` leaves it on screen, labelled, struck through and aria-disabled, rewrites Retention's two-option prompt, and lets the click through so refusal is something you experience — each attempt counted, the count quoted back. **Binding constraint in the module header:** no apology/forgiveness/reunion language in `LINES`, and the remaining option may never be described as a choice; Phase 8.2 of the suite asserts both. On the Surface/timer contract since iter 74: the module was a one-shot
+js/the-visit.js         — Phase 7.5: The Visit. **Announces its page rebuild since iter 85** — `announceRebuild()` emits `domRebuilt` after `mountScaffold()` and again after `Retention._enterPhase7()`, and js/ui.js re-caches off it; see the ruling in the js/ui.js entry. The two emits are not redundant: `transformClickButton()` clones `#click-button`. If a player chose WALK AWAY and returns 1+ hour later, fade the tombstone, replay the six-line sequence, restore Hold-to-Tend mode with the WALK AWAY door SEALED (REVIEW.md §4 — it must read as a door closing, not a reconciliation). The button is not deleted: `sealChoices()` leaves it on screen, labelled, struck through and aria-disabled, rewrites Retention's two-option prompt, and lets the click through so refusal is something you experience — each attempt counted, the count quoted back. **Binding constraint in the module header:** no apology/forgiveness/reunion language in `LINES`, and the remaining option may never be described as a choice; Phase 8.2 of the suite asserts both. On the Surface/timer contract since iter 74: the module was a one-shot
                           cinematic with 11 bare `setTimeout`s and no handle on any of them, so
                           nothing could stand the eighteen-second sequence down once it started.
                           ONE record, TWO scopes — `timers.sequence` belongs to the black overlay

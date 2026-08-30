@@ -11,87 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
-      cached.** Promoted from BACKLOG (iter 82 refill; found iter 81).
-      `js/the-visit.js:186` rebuilds `#the-visit-scaffold` with its own
-      `<button id="click-button">` and nothing re-caches, so after The Visit
-      every `els.*` handle in js/ui.js points at a detached orphan — the stats
-      repaint, the button label escalation and the chaos styles all land on a
-      node that is not in the page. **Make the call and record it** in
-      CLAUDE.md: either re-cache on the Visit's handoff (`UI.cacheDom()` is
-      already idempotent) or have the Visit reuse the original nodes. The
-      Visit's `timers.sequence`/`timers.drift` split and `LINES` are fenced —
-      whichever way it goes, do not merge the two timer scopes. Verify by
-      asserting `document.getElementById('click-button') === UI._clickButton()`
-      after a scaffold rebuild.
-
-- [ ] **The music player has no way in.** Promoted from BACKLOG (iter 83
-      refill; NOW was down to 3; found iter 26). `Media.showMusicPlayer()` has
-      no feature-pool entry and no in-game caller — the only caller anywhere is
-      `Features.showMusicPlayer()` in `test-playthrough.js`, i.e. the suite is
-      the only thing that has ever opened it. Three real public-domain
-      recordings, labelled in their own fine print as "perhaps the most genuine
-      thing in this entire program", and a player cannot receive them.
-      **Make the call and record it** in CLAUDE.md: either give it a
-      feature-pool entry (and say what gates it — the one honest gift should
-      not be a 1-in-43 coin flip) or CUT the widget outright and retire the
-      `MUSIC PLAYER:` manifest row with it. Whichever way: `Media`'s Surface /
-      `onClose` contract, the `musicAudio` one-track-at-a-time rule and the
-      `media` Lifecycle subsystem are fenced.
-
-- [ ] **Three popup mounts still interrupt whatever the player is reading.**
-      Promoted from BACKLOG (iter 84 refill; NOW was down to 3; found iter 59).
-      The `popup` layer is EXCLUSIVE, so anything mounting there off a TIMER
-      rather than off a player action closes the centred modal that is already
-      open. Synchronicity's 90s poller was taught to WAIT (`popupLayerBusy()`,
-      re-checked after its await, deferring rather than spending the firing);
-      the three that were never asked are `Traps.checkDailyBonus()` (2s after
-      init), `PluginPopup.armAdBlockShame()`'s 60s guilt modal + its 30-minute
-      nag, and `Fomo.showReturning()` (3s after the `returning` event).
-      **Make the call per module and record it** in CLAUDE.md — "wait for an
-      empty screen" is right for the daily ration, and may be wrong for an
-      ad-block nag, where interrupting IS the joke. Each module's existing
-      Surface/`onClose`/Lifecycle contract is fenced; SPLIT if all three do not
-      fit one iteration.
-
-- [ ] **The Calibration Check tallies people for ignoring something they were
-      never shown.** `js/attention.js:509-517, 597, 662`. It only renders when
-      `#buildings-panel` is the ACTIVE tab AND the player has not moved the
-      mouse for 45s — `mousemove` alone resets the timer. When the host is
-      missing it retries every 20s forever and still increments
-      `calibrationIgnored`, which Phase 7 cites back as retroactive consent.
-      The game is currently manufacturing evidence of a choice the player was
-      never offered. That is the one thing this work is not allowed to do by
-      accident. Make the tally only count checks that were actually rendered
-      and visible; give it a `scrollIntoView`, an `aria-live`, and a visible
-      countdown of the 15s window.
-
-- [ ] **The pricing banner and the cards quote different surcharges.**
-      `js/ui.js:723-733` reads the raw uncapped `Attention.getSurchargePct()`;
-      the cards read `q.surcharge`, which is delta-capped at 1.35x per building
-      (`js/buildings.js:800-807`). At full tolerance the banner says +56% while
-      every card says +35%. Two authoritative numbers eight lines apart,
-      disagreeing, in the one feature whose whole point is that the player can
-      read what is being done to them. Make one of them the truth.
-
-- [ ] **`formatNumber` collapses the comparison the mechanic exists to show.**
-      `js/game.js:976-994` + `js/ui.js:526-556`. Above 1000 it renders one
-      decimal, so for any surcharge under ~8% the struck-through standard and
-      the price charged render as the SAME STRING: `1.2K` beside `1.2K`. The
-      whole early ramp and the entire pity-valve decay tail show a strikethrough
-      that visibly changes nothing. `fmtRate` already solved this for sub-10
-      CPS; the price path needs the same treatment.
-
-- [ ] **De-flake the gate — it is failing a different test almost every run.**
-      Four consecutive full runs produced: stock-market overlay (terminal-mode
-      contamination), synergy-pill + ready-cue (state left zeroed by a
-      neighbour), the desk balance (live-tick drift), minigame `launch — overlay
-      not active`. Two are now fixed; find the rest. A flaky gate is worse than
-      a slow one here — a false red costs the loop an iteration and can block a
-      merge. The known causes are (a) tests asserting exact values against a
-      tick that never stops, and (b) blocks that leave `narratorPhase` or
-      `phase7*` set for whoever runs next.
-
 - [ ] **Body text is failing contrast, including the writing.** Measured on the
       real page: `.building-flavor` and `.synergy-flavor` at **2.16:1** and
       **2.29:1** (11px), `.chart-empty` 2.29:1, `.tab-button` 3.86:1,
@@ -209,7 +128,60 @@ The panel's rulings stand on their own authority. A human is not gating these.
 
 ## BACKLOG — new work, after the cutting
 
+- [ ] **The gate's exit code cannot see a failed assertion.** Found iter 8-cut
+      while de-flaking. `test-playthrough.js:19589` — `exitCode = report.totalPct
+      >= 85 ? 0 : 1`, i.e. FEATURE_MANIFEST coverage only, so a `fail()` in any
+      Phase 8.x block prints red and exits 0. That is how `a suspend mid-vanish
+      gives the button back` stayed broken across six consecutive accepted
+      iterations. Queued rather than fixed because flipping it is a real design
+      call with a real risk: the loop's own doctrine says a flaky gate is worse
+      than a slow one, and making assertions gate-fatal while any residual flake
+      is unproven would start throwing away good iterations. The honest sequence
+      is (1) run the suite N times and prove the assertion set is stable, then
+      (2) make `fails > 0` exit 1. Do not do (2) before (1).
+
+- [ ] **Audit the other side-by-side number pairs for the iter-90 collapse.**
+      Found while fixing the price pair; queued rather than fixed because it is a
+      different render path per site and each wants its own assertion. `formatNumber`
+      still flattens any two numbers within ~8% of each other above 1000, and the
+      building card is not the only place the work prints two of them next to each
+      other: the Concessions quota-vs-fee line, the handover Tenure grant beside the
+      cost, and the stock desk's P&L. `UI._fmtPricePair` is the shape to reuse.
+
+- [ ] **The `currencyConverted` reward listener is wired to a dead event.**
+      Found iter 3 (cut) while wiring the music gift; queued rather than fixed
+      because it is a different subsystem (the closed EU exchange) and wants its
+      own verification. `js/features.js` still binds
+      `Game.on('currencyConverted', …)` for a "FIRST CONVERSION REWARD" —
+      the 5-tier exchange was CUT (currencies.js / ECONOMY_REDESIGN.md §8), so
+      nothing emits that event and the reward is unreachable. Either delete the
+      listener and the log string, or point it at a live signal. Check the rest
+      of the reward section for the same shape while you are in there.
+
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
+
+- [ ] **Three `PAGE ERROR: Cannot read properties of null (reading 'classList')`
+      in every gate run.** Found iter 85 (pre-existing — the same three appear
+      at the same points in the iter-84 receipt, so this is not new). Two fire
+      inside Phase 8.94 (the popups ad block) and one just after it. The suite
+      passes anyway because the exit code derives from manifest coverage, not
+      from page errors, so an uncaught null deref has been riding along
+      unnoticed. **Queued rather than fixed** because it is a different module
+      from the one iter 85 claimed and needs its own commit and its own
+      verification — find the thrower (add a stack capture to the pageerror
+      handler), fix it, and assert 0 page errors.
+
+- [ ] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
+      Found iter 85, adjacent to the re-cache work. `Retention.dimChrome()`
+      sets every `.ticker-val` to an em-dash — "Numbers stop" is the phase's
+      thesis — and then `updateStats` writes `state.eu` straight back into
+      `els.tickerEU` on the very next `tick` (core-tick is
+      activeIn:['active','retention']). Unlike the button label this handle was
+      never stale, so the stomp is live in ordinary Phase 7 today. **Queued
+      rather than fixed** because it is Retention's chrome contract, not the
+      cache: the call is whether `updateStats` stands down wholesale once
+      `Game.isQuiet()` or whether Retention owns the blanking on a repaint,
+      and the suite reads ticker text in places. Record the ruling in CLAUDE.md.
 
 - [x] **Phase 8.67 assertions 5 and 6 are variant-dependent and red ~1 run in 3.**
       PROMOTED TO NOW (iter 54); this entry is kept only for the diagnosis.
@@ -343,6 +315,107 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 8) **De-flake the gate — it is failing a different test almost every run.**
+      Four consecutive full runs produced: stock-market overlay (terminal-mode
+      contamination), synergy-pill + ready-cue (state left zeroed by a
+      neighbour), the desk balance (live-tick drift), minigame `launch — overlay
+      not active`. Two are now fixed; find the rest. A flaky gate is worse than
+      a slow one here — a false red costs the loop an iteration and can block a
+      merge. The known causes are (a) tests asserting exact values against a
+      tick that never stops, and (b) blocks that leave `narratorPhase` or
+      `phase7*` set for whoever runs next.
+      **Fixed:** the one reproducible failure left, red on 6 of the 7 recorded
+      gate runs and invisible because the suite's exit code keys on manifest
+      coverage, not on assertion results: Phase 8.97 assertion 3, `a suspend
+      mid-vanish gives the button back` (`locked=false armed=1 opacity=1 pe=`).
+      `suspendChaos()` cleared `chaosTimers` and THEN ran the undos, and the
+      vanish restore calls `forceButtonTeleport()` at phase >= 5, which arms a
+      fresh 3000ms restore into the set the suspend had already drained — so a
+      suspend both relocated the button on its way out and leaked one owned
+      timer. `armRestore` bodies now take `fromSuspend`, the vanish restore
+      skips the teleport on that path, and `suspendChaos` re-drains (bounded,
+      5 passes) so nothing filed by an undo survives. Full run after: **0 FAIL**
+      lines, 289/289, 3 PAGE ERRORs (the carried baseline).
+
+- [x] (iter 90) **`formatNumber` collapses the comparison the mechanic exists to show.**
+      `js/game.js:976-994` + `js/ui.js:526-556`. Above 1000 it renders one
+      decimal, so for any surcharge under ~8% the struck-through standard and
+      the price charged render as the SAME STRING: `1.2K` beside `1.2K`. The
+      whole early ramp and the entire pity-valve decay tail show a strikethrough
+      that visibly changes nothing. `fmtRate` already solved this for sub-10
+      CPS; the price path needs the same treatment.
+      → `fmtPricePair` in js/ui.js widens both numbers together until they
+        separate; `Game.formatNumber` grew an optional `decimals` argument that
+        changes nothing when omitted. Phase 8.106, 8/8.
+
+- [x] (iter 89) **The pricing banner and the cards quote different surcharges.**
+      RULED: the honest number is the one that leaves the balance. The strip is
+      computed from the same `priceQuote` calls the cards render from and states
+      a band (`surcharge:LO-HI`) when tiers are on different cap ramps. Phase
+      8.105, 8/8. Note found on the way: whole-EU flooring widens the real band
+      past the factor (fresh intern = +60%, not +56%).
+
+- [x] **The Calibration Check tallied people for ignoring something they were
+      never shown.** (iter 5) RULED and recorded in CLAUDE.md: the 15s window
+      is 15s of BEING SEEN. `calibrationIgnored` is what Phase 7 reads back as
+      retroactive consent, and the single `setTimeout(expireCheck)` ran it down
+      wherever the dialog happened to be — scrolled past inside the panel, in a
+      tab pane the player had switched away from, in a backgrounded browser
+      tab. It is a 250ms poll now (`checkTick`); `checkVisible()` reads
+      `isConnected` + `document.hidden` + `offsetParent` + the viewport rect and
+      the clock only moves while that holds. `expireCheck()` is untouched and
+      still tallies — the rule lives in what decides to CALL it — and its
+      opposite number `withdrawCheck()` ends a check unseen for 60s in silence:
+      no tally, no log, no emit, cooldown brings the next one back when they are
+      looking. Also shipped, per the item: a visible `.calibration-countdown`
+      (`aria-hidden` — the reflex clock is not read out loud), an
+      `aria-live="polite"`/`aria-atomic` container that is inserted EMPTY and
+      populated a beat later so the region actually announces, and
+      `scrollIntoView({block:'nearest'})`, instant rather than smooth.
+      Verified: `.coldframe/verify` GREEN in 342s rc=0, OVERALL 289/289
+      (100.0%) unchanged, new Phase 8.104 block 8/8 PASS, 0 manifest collisions
+      against all 176 `pattern:` values.
+
+- [x] **Three popup mounts still interrupt whatever the player is reading.**
+      (iter 87) RULED per module and recorded in CLAUDE.md. All three now ask
+      `popupLayerBusy()` before mounting, and the difference is what waiting
+      costs: the DAILY RATION defers indefinitely on a 10s retry (the day is
+      not spent until it lands, so it is still owed tomorrow); the AD-BLOCK
+      GUILT MODAL re-arms at its own 60s cadence through `armShame`, because
+      persistence IS the joke and a deferral is the joke landing again rather
+      than a window silently dying; the FOMO GUILT TRIP retries every 3s
+      against a 60s deadline and then drops the absence unbilled, because
+      "while you were gone" expires. The 30-minute nag was never a mount.
+      Phase 8.103, 8/8 PASS.
+
+- [x] **The music player has no way in** (iter 3, cut). RULED: it is a GIFT,
+      not a dispatch. `Media.showMusicPlayer()` does NOT become a feature-pool
+      entry — a 1-in-43 weighted coin flip beside the mortality calculator is
+      just another dispatch, and the one honest gift in the work cannot arrive
+      at random. `offerMusicGift()` in js/features.js's reward section gives it
+      ONCE per save (`state.musicGiftGiven`) on a compound `Gates.all` portrait:
+      `phase(DEPENDENCE)` AND `sessions(2)` AND `calmClickStreak >= 100` —
+      present, and not frantic. It DEFERS rather than spends itself on quiet
+      mode, a busy `popup` layer (the synchronicity ruling, iter 59) or a denied
+      mount; the flag is written only after `showMusicPlayer()` returns true.
+      `MUSIC PLAYER:` kept; `Media`'s Surface/`onClose`, `musicAudio` and the
+      `media` subsystem untouched. Recorded in CLAUDE.md under js/media.js.
+      Phase 8.102, 8/8. Gate GREEN, 289/289.
+
+- [x] **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
+      cached** (iter 85, cut). RULED: ui.js RE-CACHES; the Visit cannot reuse
+      the original nodes because `walkAway()` does
+      `document.body.innerHTML = ''` (js/retention.js:368) and destroys them.
+      `announceRebuild()` emits `domRebuilt` after `mountScaffold()` and again
+      after `Retention._enterPhase7()` (`transformClickButton()` clones
+      `#click-button`, so one emit is not enough); `cacheDom(true)` refreshes
+      and **never demotes a live handle to null** — the scaffold is a minimum
+      and a null would throw at the unguarded sites. Found inside the item:
+      re-pointing the handle made `updateStats` able to stomp Retention's
+      `Hold` label every tick, so the button-label escalation is now guarded on
+      `chaosQuiet()`. `timers.sequence`/`timers.drift` and `LINES` untouched.
+      Verified by Phase 8.101 (7 assertions); gate 289/289 (100.0%), rc=0.
 
 - [x] **`js/buildings.js` and `js/handover.js` have never been swept** (iter 84,
       cut). Audited both against the four shapes. **buildings.js**: no DOM, no

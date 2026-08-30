@@ -158,6 +158,7 @@ const PluginPopup = (() => {
     // re-read the guard at FIRE time, and the `plugin-popup` suspend drains
     // the whole set.
     const shameTimers = new Set();
+    let modalRetry = null;   // the one pending guilt-modal re-arm (see showAdBlockModal)
 
     function armShame(fn, delay) {
         if (isQuiet()) return null;
@@ -173,6 +174,7 @@ const PluginPopup = (() => {
     function clearShameTimers() {
         shameTimers.forEach(clearTimeout);
         shameTimers.clear();
+        modalRetry = null;
     }
 
     // Detect user's OS for cross-platform trolling
@@ -416,6 +418,14 @@ const PluginPopup = (() => {
         return typeof Game !== 'undefined' && typeof Game.isQuiet === 'function' && Game.isQuiet();
     }
 
+    // Is a centred modal already holding the screen? The `popup` layer is
+    // EXCLUSIVE, so mounting there off a TIMER closes whatever the player
+    // opened. `countLayer` prunes first.
+    function popupLayerBusy() {
+        if (typeof Surface === 'undefined' || !Surface.countLayer) return false;
+        return Surface.countLayer('popup') > 0;
+    }
+
     // Looks at the ad space. Returns true/false, or null if there is no ad
     // space on this page at all (nothing to block, nothing to conclude).
     function probeAdBlocker() {
@@ -562,9 +572,27 @@ const PluginPopup = (() => {
         if (probeAdBlocker()) armAdBlockShame();
     }
 
+    // RULING (iter 87): the guilt modal WAITS — and waiting is MORE in
+    // character, not less. The nag's whole voice is "we also respect our
+    // right to never stop reminding you about it," so a deferral is the
+    // joke landing again a minute later rather than the joke being missed:
+    // a modal that silently destroys the window the player opened is not
+    // read as persistence, it is read as a bug. Unbounded re-arm at the
+    // same 60s cadence, one pending at a time, through `armShame` — so it
+    // still refuses on a tombstone and still dies with the subsystem.
+    const MODAL_RETRY_MS = 60000;
+
     function showAdBlockModal() {
         const existing = document.getElementById('adblock-modal');
         if (existing) return;
+
+        // Wait for an empty screen rather than evicting one.
+        if (popupLayerBusy()) {
+            if (!modalRetry) {
+                modalRetry = armShame(() => { modalRetry = null; showAdBlockModal(); }, MODAL_RETRY_MS);
+            }
+            return;
+        }
 
         const modal = document.createElement('div');
         modal.className = 'feature-modal';
@@ -751,6 +779,9 @@ const PluginPopup = (() => {
         _dismiss: { value: dismiss },
         _armShame: { value: armShame },
         _suspendModule: { value: suspendModule },
+        _showAdBlockModal: { value: showAdBlockModal },
+        _modalRetryPending: { value: () => modalRetry !== null },
+        _popupLayerBusy: { value: popupLayerBusy },
     });
 
     return api;

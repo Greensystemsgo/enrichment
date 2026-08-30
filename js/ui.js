@@ -12,7 +12,25 @@ const UI = (() => {
     // ── DOM References ─────────────────────────────────────────
     let els = {};
 
-    function cacheDom() {
+    // RULING (iter 85): ui.js RE-CACHES on The Visit's handoff; the Visit does
+    // NOT reuse the original nodes, because there are none left to reuse —
+    // `walkAway()` does `document.body.innerHTML = ''` (js/retention.js:368)
+    // and destroys every element cacheDom() captured at init(). So the handles
+    // are stale by construction the moment Phase 7.5 rebuilds a page, and the
+    // stats repaint, the button label and the chaos styles all land on a
+    // detached orphan. js/the-visit.js emits `domRebuilt` after it mounts the
+    // scaffold AND again after `Retention._enterPhase7()` (which CLONES
+    // #click-button to bind hold-to-tend, so one emit is not enough), and the
+    // listener below refreshes the cache.
+    //
+    // A refresh NEVER demotes a live handle to null. The scaffold is a
+    // minimum — narrator box, narrator text, click button — so most ids are
+    // legitimately gone, and writing null into `els` would turn today's
+    // harmless write-into-an-orphan into a throw at the unguarded sites
+    // (`clickEffect`'s `els.clickButton.classList.add`). A handle is replaced
+    // only when its id resolves to a node.
+    function cacheDom(refresh) {
+        const prev = els;
         els = {
             narratorBox: document.getElementById('narrator-box'),
             narratorText: document.getElementById('narrator-text'),
@@ -49,6 +67,9 @@ const UI = (() => {
             buildingsList: document.getElementById('buildings-list'),
             buildingsPane: document.querySelector('.tab-pane[data-tab="buildings"]'),
         };
+        if (refresh) {
+            for (const k in els) if (!els[k] && prev[k]) els[k] = prev[k];
+        }
     }
 
     // ── Narrator Display ───────────────────────────────────────
@@ -256,8 +277,13 @@ const UI = (() => {
             els.streakCount.textContent = state.streakDays;
         }
 
-        // Button label escalation
-        if (els.clickButton) {
+        // Button label escalation. NOT once the mode is quiet: from Phase 7 on
+        // the button belongs to Retention's hold-to-tend, which labels it
+        // 'Hold' / 'Holding…'. Before iter 85 this was safe only by accident —
+        // `transformClickButton()` clones the button, so the cached handle was
+        // stale and the write went nowhere. The Visit's re-cache makes the
+        // handle live again, so the guard has to be real.
+        if (els.clickButton && !chaosQuiet()) {
             els.clickButton.textContent = Mechanics.getButtonLabel();
         }
     }
@@ -286,11 +312,18 @@ const UI = (() => {
         return typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet();
     }
 
+    // The undo is handed `fromSuspend`: true when a Lifecycle suspend is
+    // running it early rather than the clock reaching it. A restore's JOB is
+    // to put something back, and a suspend must not let it also start
+    // something new — the vanish restore teleports the button on reappear,
+    // which on the suspend path both MOVES the button as the mode leaves and
+    // arms a fresh 3000ms restore into the set the suspend has already
+    // drained. See suspendChaos.
     function armRestore(fn, delay) {
         const rec = { id: null, undo: fn };
         rec.id = setTimeout(() => {
             chaosTimers.delete(rec);
-            fn();
+            fn(false);
         }, delay);
         chaosTimers.add(rec);
         return rec;
@@ -308,13 +341,20 @@ const UI = (() => {
         return rec;
     }
 
+    // Drains repeatedly rather than once: an undo runs arbitrary module code
+    // and may arm again, and a record filed AFTER the clear would otherwise
+    // survive the suspend as a pending timer nobody owns. Bounded, because a
+    // restore that re-arms on every pass is a bug that must not hang the
+    // mode change.
     function suspendChaos() {
-        const recs = Array.from(chaosTimers);
-        chaosTimers.clear();
-        recs.forEach((rec) => {
-            clearTimeout(rec.id);
-            if (rec.undo) rec.undo();
-        });
+        for (let pass = 0; pass < 5 && chaosTimers.size; pass++) {
+            const recs = Array.from(chaosTimers);
+            chaosTimers.clear();
+            recs.forEach((rec) => {
+                clearTimeout(rec.id);
+                if (rec.undo) rec.undo(true);
+            });
+        }
     }
 
     // ── Click Effects ──────────────────────────────────────────
@@ -683,6 +723,26 @@ const UI = (() => {
         return 0;
     }
 
+    // The strikethrough is the mechanic. It only says anything if the two
+    // numbers RENDER differently, and `formatNumber` gives one decimal above
+    // 1000 — so for any surcharge under ~8% the listed price and the price
+    // charged came out as the SAME STRING, `1.2K` beside `1.2K`. That is the
+    // whole early ramp and the entire pity-valve decay tail: a struck-through
+    // number that visibly changes nothing, which reads as a bug rather than as
+    // being overcharged. Widen the precision for BOTH numbers together (they
+    // are only comparable at the same shape) until they differ, or until three
+    // decimals says they honestly don't. fmtRate does the same for sub-10 CPS.
+    const PRICE_MAX_DECIMALS = 3;
+    function fmtPricePair(standard, your) {
+        let a = Game.formatNumber(standard);
+        let b = Game.formatNumber(your);
+        for (let d = 1; a === b && d <= PRICE_MAX_DECIMALS; d++) {
+            a = Game.formatNumber(standard, d);
+            b = Game.formatNumber(your, d);
+        }
+        return [a, b];
+    }
+
     // The buy button's price block. Three shapes:
     //   frozen        — billed at the listed rate; say so, count the relief down
     //   surcharged    — <s>list</s> + your price + the markup, named
@@ -701,10 +761,11 @@ const UI = (() => {
             `;
         }
         if (pct >= 1 && q.standard > 0 && q.your > q.standard) {
+            const [std, yours] = fmtPricePair(q.standard, q.your);
             return `
                 <span class="building-price surcharged">
-                    <s class="building-price-standard" title="Standard listed price">${fmt(q.standard)}</s>
-                    <span class="building-buy-amount">${fmt(q.your)} EU</span>
+                    <s class="building-price-standard" title="Standard listed price">${std}</s>
+                    <span class="building-buy-amount">${yours} EU</span>
                 </span>
                 <span class="building-price-note surcharge" title="Your price is the listed price plus a surcharge calculated from your own measured behaviour.">YOUR RATE +${pct}%</span>
             `;
@@ -728,17 +789,24 @@ const UI = (() => {
 
     function paintPricingBanner(node, sig) {
         const kind = sig.split(':')[0];
-        const n = parseInt(sig.split(':')[1], 10) || 0;
+        const val = sig.split(':')[1] || '';
         node.className = `pricing-banner corruptible${kind === 'freeze' ? ' frozen' : ''}`;
         node.dataset.bannersig = sig;
         node.dataset.bannerkind = kind;
-        node.innerHTML = kind === 'freeze'
-            ? `<span class="pricing-banner-tag">TOLERANCE FREEZE</span>
+        if (kind === 'freeze') {
+            const n = parseInt(val, 10) || 0;
+            node.innerHTML = `<span class="pricing-banner-tag">TOLERANCE FREEZE</span>
                <span class="pricing-banner-text">Personalized pricing suspended. Your next
-               <strong>${n}</strong> purchase${n === 1 ? '' : 's'} bill at the listed rate.</span>`
-            : `<span class="pricing-banner-tag">PRICING NOTICE</span>
+               <strong>${n}</strong> purchase${n === 1 ? '' : 's'} bill at the listed rate.</span>`;
+            return;
+        }
+        const parts = val.split('-');
+        const lo = parseInt(parts[0], 10) || 0;
+        const hi = parseInt(parts[1], 10) || lo;
+        const range = lo === hi ? `+${hi}%` : `+${lo}% to +${hi}%`;
+        node.innerHTML = `<span class="pricing-banner-tag">PRICING NOTICE</span>
                <span class="pricing-banner-text">Rates on this page are personalized to you.
-               Current adjustment <strong>+${n}%</strong> over the listed price.</span>`;
+               Current adjustment <strong>${range}</strong> over the listed price.</span>`;
     }
 
     function renderBuildings() {
@@ -845,11 +913,15 @@ const UI = (() => {
         const pane = els.buildingsPane;
         if (!pane || !pane.classList.contains('active')) return;
         const eu = Game.getState().eu;
+        // The banner below is computed from these same quotes — one set of
+        // numbers per tick, so the strip and the cards cannot drift apart.
+        const quotes = {};
 
         Buildings.BUILDING_ORDER.forEach(id => {
             const card = list.querySelector(`.building-item[data-bid="${id}"]`);
             if (!card) return;
             const q = priceQuote(id, buyAmount);
+            quotes[id] = q;
             const canAfford = eu >= q.your;
             card.classList.toggle('unaffordable', !canAfford);
             const costEl = card.querySelector('.building-cost');
@@ -883,7 +955,7 @@ const UI = (() => {
         // A full render also rebuilds the production chart; doing that once a
         // second because a percentage ticked would be a real cost.
         const banner = list.querySelector('.pricing-banner');
-        const want = pricingBannerSig();
+        const want = pricingBannerSig(quotes);
         const have = banner ? (banner.dataset.bannersig || '') : '';
         if (want === have) return;
         if (!banner || !want) { renderBuildings(); return; }
@@ -891,17 +963,41 @@ const UI = (() => {
         paintPricingBanner(banner, want);
     }
 
-    // '' = no banner. Otherwise 'freeze:N' or 'surcharge:N'.
-    function pricingBannerSig() {
+    // '' = no banner. Otherwise 'freeze:N' or 'surcharge:LO-HI'.
+    //
+    // RULING (iter 89): THE BANNER QUOTES WHAT THE CARDS QUOTE. It used to
+    // read `Attention.getSurchargePct()` — the raw ceiling T is climbing
+    // toward — but nobody is ever billed that number. buildings.js caps the
+    // surcharge factor at DELTA_CAP (1.35x) of the last unit charged in that
+    // tier, so at full tolerance the strip announced +56% eight lines above
+    // twelve cards all reading +35%. Two authoritative numbers disagreeing is
+    // fatal to the one mechanic whose entire point is that the player can read
+    // what is being done to them, and the honest one is the one that leaves
+    // the balance. Every tier ramps its own cap independently, so when they
+    // genuinely differ the strip states a RANGE rather than picking a winner —
+    // and the pct is rounded exactly the way renderPriceBlock rounds it, so
+    // the strip's ends are strings a player can find on a card. The band is
+    // often wider than the factor alone would suggest, because prices are
+    // floored to whole EU: a fresh intern is 10 EU listed and 16 EU charged,
+    // which is +60%, not the +56% the factor says. That is real money and the
+    // strip is right to report it.
+    //
+    // `quotes` is the map refreshBuildingAffordability already took this tick;
+    // absent one, quote afresh (renderBuildings paints the banner above the
+    // cards, so it has none to hand over).
+    function pricingBannerSig(quotes) {
         const frozen = freezeRemaining();
         if (frozen > 0) return 'freeze:' + frozen;
-        let pct = 0;
-        try {
-            if (typeof Attention !== 'undefined' && Attention.getSurchargePct) {
-                pct = Attention.getSurchargePct() || 0;
-            }
-        } catch (e) { pct = 0; }
-        return pct >= 1 ? 'surcharge:' + pct : '';
+        let lo = Infinity, hi = 0;
+        Buildings.BUILDING_ORDER.forEach(id => {
+            const q = (quotes && quotes[id]) || priceQuote(id, buyAmount);
+            if (!q || q.frozen || !(q.standard > 0) || !(q.your > q.standard)) return;
+            const pct = Math.round((q.surcharge - 1) * 100);
+            if (pct < 1) return;
+            if (pct < lo) lo = pct;
+            if (pct > hi) hi = pct;
+        });
+        return hi >= 1 ? 'surcharge:' + lo + '-' + hi : '';
     }
 
     function getSynergyStatusLine(buildingId, state) {
@@ -1502,15 +1598,16 @@ const UI = (() => {
             // The lock is released by this body and by NOTHING else, so it has
             // to be a restore: a suspend runs it, and it puts the button back
             // even if the node it captured has since left the page.
-            armRestore(() => {
+            armRestore((fromSuspend) => {
                 buttonChaosLocked = false;
                 if (!btn) return;
                 btn.style.opacity = '1';
                 btn.style.pointerEvents = '';
-                // Teleport on reappear (phase 5+). Stands down of its own
-                // accord once quiet, so a suspend running this restore does
-                // not move the button as it leaves.
-                if (phase >= 5 && btn.isConnected) forceButtonTeleport();
+                // Teleport on reappear (phase 5+) — but only when the clock
+                // got here. A suspend is the mode leaving, and it must give
+                // the button back without relocating it and without arming a
+                // fresh restore behind the drain.
+                if (!fromSuspend && phase >= 5 && btn.isConnected) forceButtonTeleport();
             }, duration);
         } else if (roll < c.vanish + c.color) {
             // Color shift
@@ -1594,6 +1691,9 @@ const UI = (() => {
 
         // Game events
         Game.on('narratorMessage', showNarratorMessage);
+        // js/the-visit.js rebuilds the page after WALK AWAY wiped it — see the
+        // ruling above cacheDom().
+        Game.on('domRebuilt', () => cacheDom(true));
         // updateStats is driven by 4 events that can all fire within one click
         // (stateChange fires multiple times per click). Coalesce into a single
         // DOM update per animation frame instead of ~4 redundant re-renders.
@@ -1726,6 +1826,14 @@ const UI = (() => {
     Object.defineProperty(api, '_forceButtonTeleport', { value: forceButtonTeleport });
     Object.defineProperty(api, '_armRestore', { value: armRestore });
     Object.defineProperty(api, '_armChaos', { value: armChaos });
+    // The strip's own view of the number, so a test can read it without
+    // parsing prose out of the banner.
+    Object.defineProperty(api, '_pricingBannerSig', { value: pricingBannerSig });
+    // The pair the card prints. Driving the real ladder to a sub-8% surcharge
+    // on demand is not something the suite can do; the collapse is a property
+    // of the two numbers, so test it on the two numbers.
+    Object.defineProperty(api, '_fmtPricePair', { value: fmtPricePair });
+    Object.defineProperty(api, '_renderPriceBlock', { value: renderPriceBlock });
     // The node the chaos actually paints: js/the-visit.js rebuilds the
     // scaffold with a NEW #click-button, so getElementById and the node
     // cached at init() are not always the same element.
