@@ -1567,3 +1567,41 @@ that owns a timer should set `overlay._cleanup` and nothing else — it is now
 reached by all three teardown paths (closePage, replacement, Surface eviction),
 so passing `opts.onClose` as well is only needed for state outside the node
 (js/settings-page.js's flashbang).
+
+## 39 — 2026-08-29 — cut — Audit js/cohort.js: the cluster report is off the Surface contract
+**Did:** Refilled NOW from 3 to 4 (audit `js/browser-audit.js` — two mounts,
+the same carry-on shape, three unowned timers), then took the claimed item. All
+three cohort marks fixed in the established shape: (1) `showPage()` ignored the
+mount result and then wired both buttons and logged `COHORT: Subject filed under
+Cluster …` — and the `cohortViewCount` tally was TWO statements above the mount,
+so a denied mount filed a view before a node existed; it returns `false` before a
+listener, a log or a tally, `true` on a live open, and the classification stays
+silent arithmetic that runs either way; (2) the reopen path (`old.remove()`) and
+CLOSE (a bare `modal.remove()` inside a 300ms `setTimeout`) both orphaned the
+registration for `prune()` — every exit is `Surface.unmount` after the fade, the
+fade owned and cancelled through `onClose`; (3) RE-RUN's 250ms reopen was owned by
+nobody, so a report evicted off the exclusive `popup` layer re-opened itself on top
+of whatever had evicted it — one module-level record now, cancelled through
+`onClose` and by a `cohort` Lifecycle subsystem (activeIn:['active']). Done inside
+the item: ONE re-run at a time (three clicks used to stack three reopens and three
+`cohortRerunCount` increments) and both buttons looked up on the modal instead of
+on `document`.
+**Verified:** `ENRICHMENT_TEST_PORT=8119 .coldframe/verify` — GREEN in 249s.
+Invariants "All promises intact."; new Phase 8.59 block **7 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = **0** over the whole
+run, exit 0. Manifest ceiling unchanged at 288 — new log label
+`COHORT CONTRACT TEST`, all 7 assertion names checked programmatically against all
+175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) The `trade refreshes the renamed id` assertion passed again this run
+(0 `[FAIL]` lines anywhere), so it is two greens after three reds — still
+intermittent, still worth reproducing before touching `js/stock-market.js`.
+(2) `Cohort._rerunPending()` is the probe AND the latch, same trick as
+`Gacha._spinPending()`/`BattlePass._payPending()` — reach for it first in the
+remaining audits (leaderboard, minigames, browser-audit) because it makes "the
+timer died with its window" assertable without waiting the timer out.
+(3) The suite tears `#cohort-modal` down with a bare `.remove()` in two places
+(`:3091`, the Phase-8 modal sweep) — that bypass is exactly why `closeLive()`
+reads the DOM rather than trusting a module-level handle. Leave it; the stale
+registration is reaped by `prune()`, which now fires `onClose` and clears the
+pending re-run.

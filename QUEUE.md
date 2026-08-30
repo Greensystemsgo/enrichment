@@ -11,19 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/cohort.js` — the cluster report is off the Surface contract.**
-      Refill (iter 36 — NOW was down to 3), from REVIEW.md §6 housekeeping and
-      the shape the gacha/battlepass items share. 355 ln, never audited by this
-      lane. (a) `:303` is the `if (typeof Surface !== 'undefined') Surface.mount(...)`
-      shape that carries on regardless, then wires listeners and logs
-      `COHORT: Subject filed under Cluster` at `:320` — a denied mount in
-      terminal announces the assignment onto the tombstone; (b) `:308` tears the
-      modal out with a bare `modal.remove()` inside a 300ms `setTimeout`,
-      orphaning the Surface registration for `prune()`; (c) `:316`'s RERUN
-      re-opens through an unowned 250ms `setTimeout` and `:262` reaches for the
-      old node by global id rather than deregistering it. Fix in the established
-      shape and add a Phase 8.x block. `COHORT:` is a manifest row — verbatim.
-
 - [ ] **Audit `js/leaderboard.js` — the ranking is off the Surface contract.**
       Refill (iter 37 — NOW was down to 2), from REVIEW.md §6 housekeeping and
       the shape the gacha/battlepass items share. 243 ln, never audited by this
@@ -53,6 +40,21 @@ The panel's rulings stand on their own authority. A human is not gating these.
       evicted overlay keeps painting and reaches its betrayal on a detached
       node. Fix in the established shape and add a Phase 8.x block.
       `MINIGAME:`, `INTERROGATION` and `CYOA:` are manifest rows — verbatim.
+
+- [ ] **Audit `js/browser-audit.js` — the pentest report is off the Surface
+      contract.** Refill (iter 39 — NOW was down to 3), from REVIEW.md §6
+      housekeeping and the shape gacha/battlepass/cohort share. 313 ln, audited
+      once (iter's extraction) but never against the Surface contract; two
+      separate mounts. (a) `:248` (the full report, `popup`) and `:283` (the
+      single-finding popup, `ambient`) are both the
+      `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that
+      carries on regardless, then wire the close listener and log
+      `SECURITY AUDIT:` at `:260` — a denied mount in terminal announces the
+      audit onto the tombstone; (b) both fades (`:254`, `:289`) are unowned
+      300ms `setTimeout`s, so an evicted node's teardown outlives it;
+      (c) `:303`'s auto-dismiss is another unowned `setTimeout`. Fix in the
+      established shape and add a Phase 8.x block. `SECURITY AUDIT:` is a
+      manifest row — verbatim.
 
 ## BACKLOG — new work, after the cutting
 
@@ -130,6 +132,23 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`js/cohort.js` is on the Surface contract** (iter 39, cut). `showPage()`
+      ignored what `Surface.mount` returned, so a mount denied by the terminal
+      suppressor still wired both buttons and logged `COHORT: Subject filed
+      under Cluster …` — and it had already moved `cohortViewCount` two
+      statements earlier, before the node existed. It returns `false` before a
+      listener, a log or a tally now, and `true` on a live open; the
+      classification itself is silent arithmetic and runs either way. The
+      reopen path (`old.remove()`) and CLOSE (a bare `modal.remove()` inside a
+      300ms `setTimeout`) both orphaned the registration for `prune()` — every
+      exit is `Surface.unmount` after the fade, with the fade owned and
+      cancelled through `onClose`. RE-RUN's 250ms reopen was owned by nobody: an
+      evicted report re-opened itself on top of whatever evicted it, and a
+      second click stacked a second reopen and a second `cohortRerunCount`. One
+      module-level record now, cancelled through `onClose` and by a `cohort`
+      Lifecycle subsystem (activeIn:['active']). Both buttons are looked up on
+      the modal, not on `document`. Phase 8.59, 7 assertions, 7/7.
 
 - [x] **`createPageOverlay` is on the Surface contract** (iter 38, cut). It
       handed back the overlay node unconditionally, so once

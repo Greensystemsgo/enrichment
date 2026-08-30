@@ -11697,6 +11697,181 @@ async function main() {
     for (const r of pageContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.59: the cluster report is on the Surface contract ──
+    // showPage() ignored what Surface.mount returned, so a mount denied by
+    // the terminal suppressor still wired both buttons, tallied a view and
+    // logged `COHORT: Subject filed under Cluster …` onto the tombstone. The
+    // reopen path and CLOSE both tore the node out with a bare .remove(), and
+    // RE-RUN's 250ms reopen was owned by nobody — an evicted report re-opened
+    // itself on top of whatever had evicted it, and a second click stacked a
+    // second reopen and a second cohortRerunCount.
+    console.log('\n  Phase 8.59: cohort report surface contract...');
+    const cohortContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const savedViews = before.cohortViewCount;
+        const savedReruns = before.cohortRerunCount;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+        const sweep = () => {
+            const n = document.getElementById('cohort-modal');
+            if (n) { try { Surface.unmount(n); } catch (e) {} if (n.isConnected) n.remove(); }
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live mount registers, reports true and files the subject.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Cohort.showPage();
+                const node = document.getElementById('cohort-modal');
+                const said = logged.some(l => l.includes('COHORT: Subject filed under Cluster'));
+                if (ret === true && node && registered(node) && said) {
+                    pass('a live report mounts, registers and reports true');
+                } else {
+                    fail('a live report mounts, registers and reports true',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said}`);
+                }
+            } catch (e) { fail('a live report mounts, registers and reports true', e.message); }
+
+            // 2. CLOSE deregisters through Surface instead of orphaning the node.
+            try {
+                sweep();
+                Cohort.showPage();
+                const node = document.getElementById('cohort-modal');
+                node.querySelector('#cohort-close').click();
+                await sleep(420);
+                if (!registered(node) && !node.isConnected) {
+                    pass('closing the report deregisters the window');
+                } else {
+                    fail('closing the report deregisters the window',
+                        `registered=${registered(node)} connected=${node.isConnected}`);
+                }
+            } catch (e) { fail('closing the report deregisters the window', e.message); }
+
+            // 3. A reopen deregisters the outgoing node rather than .remove()ing it.
+            try {
+                sweep();
+                Cohort.showPage();
+                const first = document.getElementById('cohort-modal');
+                Cohort.showPage();
+                const second = document.getElementById('cohort-modal');
+                if (second && second !== first && !registered(first) && !first.isConnected && registered(second)) {
+                    pass('a reopen deregisters the outgoing report');
+                } else {
+                    fail('a reopen deregisters the outgoing report',
+                        `same=${second === first} oldReg=${registered(first)} oldConn=${first.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('a reopen deregisters the outgoing report', e.message); }
+
+            // 4. ONE re-run at a time: a second click stacks nothing.
+            try {
+                sweep();
+                Game.setState({ cohortRerunCount: 0 });
+                Cohort.showPage();
+                const node = document.getElementById('cohort-modal');
+                const btn = node.querySelector('#cohort-rerun');
+                btn.click();
+                btn.click();
+                btn.click();
+                const pending = Cohort._rerunPending();
+                const count = Game.getState().cohortRerunCount;
+                if (pending === true && count === 1) pass('three RE-RUN clicks stack one re-run');
+                else fail('three RE-RUN clicks stack one re-run', `pending=${pending} count=${count}`);
+                await sleep(320);   // let the re-run land, then clear it
+                sweep();
+            } catch (e) { fail('three RE-RUN clicks stack one re-run', e.message); }
+
+            // 5. The pending re-run dies with its window.
+            try {
+                sweep();
+                Cohort.showPage();
+                const node = document.getElementById('cohort-modal');
+                node.querySelector('#cohort-rerun').click();
+                if (!Cohort._rerunPending()) throw new Error('no re-run was pending to cancel');
+                Surface.unmount(node);
+                const still = Cohort._rerunPending();
+                await sleep(320);
+                const reopened = !!document.getElementById('cohort-modal');
+                if (!still && !reopened) pass('an evicted report cancels its pending re-run');
+                else fail('an evicted report cancels its pending re-run', `pending=${still} reopened=${reopened}`);
+                sweep();
+            } catch (e) { fail('an evicted report cancels its pending re-run', e.message); }
+
+            // 6. Retention stands the report down (Lifecycle suspend).
+            try {
+                goActive();
+                sweep();
+                Cohort.showPage();
+                const node = document.getElementById('cohort-modal');
+                node.querySelector('#cohort-rerun').click();
+                goTerminal();
+                await sleep(320);
+                const live = !!document.getElementById('cohort-modal');
+                const pending = Cohort._rerunPending();
+                if (!live && !pending) pass('the tombstone stands the report down');
+                else fail('the tombstone stands the report down', `live=${live} pending=${pending}`);
+            } catch (e) { fail('the tombstone stands the report down', e.message); }
+
+            // 7. Nothing is filed onto the tombstone: no node, no log, no tally.
+            //    (Still terminal from assertion 6.)
+            try {
+                sweep();
+                Game.setState({ cohortViewCount: 0 });
+                logged = [];
+                const ret = Cohort.showPage();
+                const node = document.getElementById('cohort-modal');
+                const said = logged.some(l => l.includes('COHORT: Subject filed under Cluster'));
+                const views = Game.getState().cohortViewCount;
+                if (ret === false && !node && !said && views === 0) {
+                    pass('a denied report says nothing and tallies nothing');
+                } else {
+                    fail('a denied report says nothing and tallies nothing',
+                        `ret=${ret} node=${!!node} logged=${said} views=${views}`);
+                }
+            } catch (e) { fail('a denied report says nothing and tallies nothing', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            sweep();
+            Game.setState({
+                phase7Choice: savedChoice, phase7Triggered: savedTriggered,
+                cohortViewCount: savedViews, cohortRerunCount: savedReruns,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`COHORT CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Cohort contract tests: ${cohortContractResults.filter(r => r.ok).length} passed, ${cohortContractResults.filter(r => !r.ok).length} failed out of ${cohortContractResults.length}`);
+    for (const r of cohortContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
