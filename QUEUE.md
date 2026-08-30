@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit the Open Source Guilt banner in `js/mechanics.js` — it is off
+- [~] (iter 51) **Audit the Open Source Guilt banner in `js/mechanics.js` — it is off
       Surface entirely.** Refill (iter 48 — NOW was down to 3), found by
       sweeping `document.body.appendChild` for nodes that never reach the
       arbiter. `startOpenSourceGuilt()` at `:845` appends an INTERACTIVE banner
@@ -74,6 +74,24 @@ The panel's rulings stand on their own authority. A human is not gating these.
       through Surface's `onClose`; exit through `Surface.unmount`. Grep the
       manifest for `SYNCHRONICITY:` before believing it is a row. Add a Phase 8.x
       block.
+
+- [ ] **Audit `js/terms-of-service.js` — the gauntlet ignores its own mount.**
+      Refill (iter 51 — NOW was down to 3), from the same sweep. `:189` is
+      `if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });`
+      with the return **discarded**, so a terminal Phase 7 suppression still
+      wires `#tos-accept`/`#tos-decline` on a node that never surfaced — and
+      ACCEPT then writes `tosAcceptances` through `Game.setState` (read from
+      OUTSIDE: achievements.js and armory.js's compliance gate), narrates, and
+      logs `TOS ACCEPTED:` onto the tombstone. The accept exit is
+      `Surface.unmount(modal); modal.remove();` — one unmount is the house shape
+      (the chatbot goodbye, iter 46). The 300ms fade and the decline button's
+      500ms `tos-shake` are owned by nobody, and there is no "is one already up?"
+      check at all. Bail before a listener, a line, a log or the tally; ONE
+      module-level fade record (the `popup` layer is exclusive) cancelled through
+      Surface's `onClose`. `TOS ACCEPTED:` is claimed as a manifest row —
+      **grep the manifest before believing it.** `Features.showTermsOfService` /
+      `_TOS_TERMS` / `_TOS_VERSIONS` are called by name by the sealed suite and
+      must survive. Add a Phase 8.x block.
 
 ## BACKLOG — new work, after the cutting
 
