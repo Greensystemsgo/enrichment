@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`js/mechanics.js` pays and bills by direct live-object mutation.** Refill
+- [~] (iter 60) **`js/mechanics.js` pays and bills by direct live-object mutation.** Refill
       (iter 57 — NOW was down to 3), from JOURNAL iter 56 follow-up (2), which
       recorded it deliberately unfixed so a lifecycle change would not become an
       economy change. The wu wei tick writes `state.eu` / `state.lifetimeEU` and
@@ -57,6 +57,23 @@ The panel's rulings stand on their own authority. A human is not gating these.
       a tolerance and do not lengthen a wait**; if a site genuinely needs the
       balance to move, force it (`Game.setState`) rather than hoping for a tick.
       Report the count of sites found and the count fixed, even if it is zero.
+
+- [ ] **`js/collectibles.js` writes the tallies by direct live-object mutation.**
+      Refill (iter 60 — NOW was down to 3). Third module of the same house-rule
+      class as the two items above, and it needs its own commit and its own gate
+      run. `buy()` does `state.collectibles.push(...)` and
+      `state.totalCollectiblesBought = (…||0)+1` on the object `Game.getState()`
+      hands back, then leans on a bare `Game.save()`; the two death paths in the
+      degradation tick write `state.totalCollectiblesDead` the same way and emit
+      `collectibleDied` without ever calling `Game.setState`, so nothing emits
+      `stateChange` and the shop's owned-count / condition rows show the old
+      numbers until something else repaints. The EU side is already correct
+      (`Currencies.spendEU` is the one spend path) — **do not touch it**. Route
+      the tallies and the collectibles array through `Game.setState` (the array
+      is a nested object, so pass it whole per the shallow-merge rule), read at
+      fire time, and check the shop actually repaints. Do not touch the death
+      causes, the comment pools or the `collectibleBought`/`collectibleDied`
+      event names.
 
 ## BACKLOG — new work, after the cutting
 
