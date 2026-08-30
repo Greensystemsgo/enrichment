@@ -1526,3 +1526,44 @@ per-OPEN, not per-level: reopening the pass lets you claim the same level again.
 That is deliberate — it matches what every other one-signature latch in the work
 does (one signature per document, per grid, per assessment) and the reward is
 cosmetic, so nothing is billed twice.
+
+## 38 — 2026-08-29 — cut — createPageOverlay ignores what Surface.mount returns
+**Did:** Refilled NOW from 3 to 4 (audit `js/minigames.js` — three overlays, the
+same shape), then took the claimed item. `createPageOverlay` handed back the
+overlay unconditionally, so a mount denied by the terminal suppressor reached the
+caller as a live node: ten pages painted into it, wired listeners and logged their
+page row onto the tombstone. It returns `null` now, and all TWELVE entry points
+(eleven pages + `handleLogout`) create the overlay FIRST and bail before a line, a
+log, a visit or a listener — `false` on denial, `true` on a live open. Moving
+`trackPageVisit`/`UI.logAction` after the mount was the load-bearing half: they
+were the first two statements of most of these functions. Done inside the item:
+`overlay._cleanup` now also runs on the Surface-driven teardown path (the wrapper
+`createPageOverlay` hands to `onClose`), at most once, whichever path gets there
+first — it previously fired only through `closePage` and through
+`createPageOverlay` replacing the node, so an eviction off the exclusive `popup`
+layer left the logout page's sixteen-second status crawl writing `LOGOUT DENIED`
+into a node nobody could see; that interval and its 1s verdict timer are one
+`_cleanup` record with `isConnected` re-checked at fire time. `securityPageViews`
+moved off a direct mutation + hand-rolled `Game.emit('stateChange')` onto
+`Game.setState`. `js/settings-page.js`'s `isConnected` workaround stays as belt
+and braces; its header ruling was corrected to the new contract.
+**Verified:** `ENRICHMENT_TEST_PORT=8118 .coldframe/verify` — GREEN in 254s.
+Invariants "All promises intact."; new Phase 8.58 block **7 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = **0** over the whole
+run, exit 0. Manifest ceiling unchanged at 288 — new log label
+`PAGE CONTRACT TEST`, all 8 assertion names checked programmatically against all
+175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **The `trade refreshes the renamed id` assertion PASSED this run**
+(`[PASS] a trade refreshes the balance through the renamed id`), after three
+consecutive reds in gate-35/36/37 — so it is intermittent, not a hard regression.
+BACKLOG item updated; reproduce before changing `js/stock-market.js`.
+(2) **The gate log is written by the PREVIOUS iteration's number.** `ls -t
+.coldframe/logs` showed `gate-37.log` as the newest gate log after MY run — I
+measured it by mistake first. The whole-run numbers for the current iteration
+live in `.coldframe/verify.log`; use that, not `gate-N.log`.
+(3) `runCleanup(overlay)` in `js/pages.js` is the at-most-once helper. Any page
+that owns a timer should set `overlay._cleanup` and nothing else — it is now
+reached by all three teardown paths (closePage, replacement, Surface eviction),
+so passing `opts.onClose` as well is only needed for state outside the node
+(js/settings-page.js's flashbang).

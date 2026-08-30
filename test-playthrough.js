@@ -11522,6 +11522,181 @@ async function main() {
     for (const r of bpContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.58: the page chrome is on the Surface contract ──
+    // createPageOverlay handed back the overlay node unconditionally, so a
+    // mount denied by the terminal suppressor still reached the caller as if
+    // it were live: ten pages painted into a detached node, wired listeners
+    // and logged their page row onto the tombstone. It returns null now and
+    // every page bails on it. Also: a page's `_cleanup` only ever ran through
+    // closePage and through createPageOverlay replacing the node, so an
+    // eviction off the exclusive popup layer left the logout status crawl
+    // writing its verdict into a node nobody could see.
+    console.log('\n  Phase 8.58: page overlay surface contract...');
+    const pageContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const savedVisits = (before.pagesVisited || []).slice();
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+        const sweep = () => {
+            const n = document.querySelector('.page-overlay');
+            if (n) { try { Surface.unmount(n); } catch (e) {} if (n.isConnected) n.remove(); }
+        };
+
+        try {
+            // 1. A live mount hands back a registered node and reports true.
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false });
+                if (Game.refreshMode) Game.refreshMode();
+                sweep();
+                const ret = Pages.showCreditsPage();
+                const node = document.getElementById('credits-page');
+                if (ret === true && node && node.isConnected && registered(node)) {
+                    pass('a live page mounts, registers and reports true');
+                } else {
+                    fail('a live page mounts, registers and reports true',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'}`);
+                }
+                sweep();
+            } catch (e) { fail('a live page mounts, registers and reports true', e.message); }
+
+            // 2. Back deregisters through Surface instead of orphaning the node.
+            try {
+                sweep();
+                Pages.showFAQPage();
+                const node = document.getElementById('faq-page');
+                node.querySelector('#page-back').click();
+                await sleep(420);
+                if (!registered(node) && !node.isConnected) {
+                    pass('closing a page deregisters the window');
+                } else {
+                    fail('closing a page deregisters the window',
+                        `registered=${registered(node)} connected=${node.isConnected}`);
+                }
+            } catch (e) { fail('closing a page deregisters the window', e.message); }
+
+            // 3. The overlay factory returns NOTHING on a denied mount.
+            try {
+                sweep();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const overlay = Pages.createPageOverlay('faq-page');
+                const stray = document.getElementById('faq-page');
+                if (overlay === null && !stray) {
+                    pass('a denied mount hands the caller nothing');
+                } else {
+                    fail('a denied mount hands the caller nothing',
+                        `overlay=${overlay === null ? 'null' : typeof overlay} stray=${!!stray}`);
+                }
+            } catch (e) { fail('a denied mount hands the caller nothing', e.message); }
+
+            // 4. Every exported page bails before a line, a log or a visit.
+            //    (Still terminal from assertion 3.)
+            try {
+                const entries = [
+                    ['showProfilePage', 'PROFILE PAGE:'],
+                    ['showBillingPage', 'BILLING PAGE ACCESSED'],
+                    ['showCloudKeysPage', 'CLOUD KEYS PAGE ACCESSED'],
+                    ['showPrivacyPolicy', 'PRIVACY POLICY ACCESSED'],
+                    ['showAPIKeys', null],
+                    ['showContactUs', null],
+                    ['showSecurityPage', 'SECURITY PAGE:'],
+                    ['showFAQPage', 'FAQ PAGE:'],
+                    ['showCreditsPage', 'CREDITS PAGE:'],
+                    ['showDemocracyFeed', null],
+                    ['showSettingsPage', 'SETTINGS PAGE:'],
+                ];
+                const bad = [];
+                for (const [fn, marker] of entries) {
+                    logged = [];
+                    const ret = Pages[fn]();
+                    if (ret !== false) bad.push(`${fn}=>${ret}`);
+                    if (document.querySelector('.page-overlay')) bad.push(`${fn}:node`);
+                    if (marker && logged.some(l => l.includes(marker))) bad.push(`${fn}:logged`);
+                }
+                if (bad.length === 0) pass('no page announces itself on the tombstone');
+                else fail('no page announces itself on the tombstone', bad.join(' '));
+            } catch (e) { fail('no page announces itself on the tombstone', e.message); }
+
+            // 5. A denied page does not tally a visit either.
+            try {
+                Game.setState({ pagesVisited: [] });
+                Pages.showCreditsPage();
+                Pages.showFAQPage();
+                const after = (Game.getState().pagesVisited || []).length;
+                if (after === 0) pass('a denied page records no visit');
+                else fail('a denied page records no visit', `pagesVisited=${after}`);
+            } catch (e) { fail('a denied page records no visit', e.message); }
+
+            // 6. The logout crawl hears about a teardown it did not initiate.
+            //    Sixteen seconds of escalation on the exclusive popup layer;
+            //    _cleanup used to fire only through closePage.
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false, pagesVisited: [] });
+                if (Game.refreshMode) Game.refreshMode();
+                sweep();
+                // handleLogout is not exported; the dropdown is its only door.
+                const item = document.querySelector('.dropdown-item[data-action="logout"]');
+                if (!item) throw new Error('no logout entry point in the DOM');
+                item.click();
+                await sleep(80);
+                const node = document.getElementById('logout-page');
+                if (!node) throw new Error('logout page did not open');
+                const hadCleanup = typeof node._cleanup === 'function';
+                Surface.unmount(node);
+                const ran = node._cleanup === null;
+                if (hadCleanup && ran) pass('a Surface teardown runs the page cleanup');
+                else fail('a Surface teardown runs the page cleanup', `had=${hadCleanup} ran=${ran}`);
+                sweep();
+            } catch (e) { fail('a Surface teardown runs the page cleanup', e.message); }
+
+            // 7. Replacing a page also runs the outgoing page's cleanup, once.
+            try {
+                sweep();
+                let runs = 0;
+                const first = Pages.createPageOverlay('profile-page');
+                if (!first) throw new Error('mount denied while active');
+                first._cleanup = () => { runs++; };
+                Pages.showFAQPage();
+                await sleep(20);
+                const second = document.getElementById('faq-page');
+                if (second) { second.querySelector('#page-back').click(); await sleep(420); }
+                if (runs === 1 && first._cleanup === null) pass('replacing a page cleans it up exactly once');
+                else fail('replacing a page cleans it up exactly once', `runs=${runs} cleanup=${first._cleanup}`);
+                sweep();
+            } catch (e) { fail('replacing a page cleans it up exactly once', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            sweep();
+            Game.setState({
+                phase7Choice: savedChoice, phase7Triggered: savedTriggered,
+                pagesVisited: savedVisits,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`PAGE CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Page contract tests: ${pageContractResults.filter(r => r.ok).length} passed, ${pageContractResults.filter(r => !r.ok).length} failed out of ${pageContractResults.length}`);
+    for (const r of pageContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

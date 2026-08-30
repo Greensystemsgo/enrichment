@@ -596,6 +596,27 @@ js/pages.js             — 10 menu pages (profile, billing, security, FAQ, etc.
                           and `closePage` deregisters through `Surface.unmount` after the fade
                           instead of a bare `.remove()` that orphaned the registration for
                           `prune()` — both shared by all eleven pages.
+                          **`createPageOverlay` returns `null` on a denied mount** (iter 38): it
+                          used to hand back the overlay unconditionally, so once
+                          `Game.isTerminalPhase7()` the Surface suppressor denied the mount and
+                          ten pages painted into a detached node, wired listeners and logged
+                          their page row onto the tombstone. **Every one of the twelve entry
+                          points now creates the overlay FIRST and bails on null before a line,
+                          a log, a visit or a listener**, returning `false`; a live open returns
+                          `true`. Moving `trackPageVisit`/`UI.logAction` after the mount is the
+                          load-bearing half of that — they were the first statements of most of
+                          these functions. A page's `overlay._cleanup` is now run on the
+                          Surface-driven path too (the wrapper `createPageOverlay` hands to
+                          `onClose`), at most once, whichever teardown gets there first: it
+                          previously fired only through `closePage` and through
+                          `createPageOverlay` replacing the node, so an eviction off the
+                          exclusive `popup` layer left **the logout page's sixteen-second status
+                          crawl** writing `LOGOUT DENIED` into a node nobody could see — that
+                          interval and its 1s verdict timer are one `_cleanup` record now, with
+                          `isConnected` re-checked at fire time. `securityPageViews` went
+                          through a direct mutation on the object `getState()` hands back plus a
+                          hand-rolled `Game.emit('stateChange')`; it goes through `Game.setState`.
+                          Verified by Phase 8.58 (7 assertions).
 js/democracy-feed.js    — The Democracy Feed's six approved content zones (surveillance, productivity,
                           pacification, re-education, banned, propaganda), their YouTube embed plumbing and
                           the zone/channel switching. Extracted from pages.js (REVIEW.md §6). Public API

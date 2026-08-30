@@ -151,11 +151,13 @@ const Pages = (() => {
     }
 
     function handleLogout() {
+        // Show a loading spinner that never resolves
+        const overlay = createPageOverlay('logout-page');
+        if (!overlay) return false;
+
         UI.logAction('LOGOUT ATTEMPTED: Request denied');
         Narrator.queueMessage("Log out? From what? This isn't a session. It's a commitment. Your participation is non-revocable under Section 14(b) of the Enrichment Accord.");
 
-        // Show a loading spinner that never resolves
-        const overlay = createPageOverlay('logout-page');
         overlay.querySelector('.page-body').innerHTML = `
             <div class="logout-container">
                 <div class="logout-spinner"></div>
@@ -178,20 +180,35 @@ const Pages = (() => {
             'Thank you for your continued participation.',
         ];
 
+        // Sixteen seconds of escalation, on the EXCLUSIVE popup layer: any other
+        // centred modal evicts this page, and the crawl used to keep writing its
+        // verdict into a detached node. `_cleanup` is run by closePage, by the
+        // next createPageOverlay and (since the wrapper above) by Surface.
         let idx = 0;
+        let interval = null;
+        let verdictTimer = null;
         const statusEl = overlay.querySelector('#logout-status');
-        const interval = setInterval(() => {
+        overlay._cleanup = () => {
+            if (interval) { clearInterval(interval); interval = null; }
+            if (verdictTimer) { clearTimeout(verdictTimer); verdictTimer = null; }
+        };
+        interval = setInterval(() => {
+            if (!overlay.isConnected) { overlay._cleanup(); return; }
             if (idx < statuses.length) {
                 statusEl.textContent = statuses[idx];
                 idx++;
             } else {
                 clearInterval(interval);
-                setTimeout(() => {
+                interval = null;
+                verdictTimer = setTimeout(() => {
+                    verdictTimer = null;
+                    if (!overlay.isConnected) return;
                     overlay.querySelector('.logout-text').textContent = 'LOGOUT DENIED';
                     overlay.querySelector('.logout-spinner').style.display = 'none';
                 }, 1000);
             }
         }, 1500);
+        return true;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -199,8 +216,9 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showAvatarPicker() {
-        UI.logAction('AVATAR PICKER: Subject selecting identity marker');
         const overlay = createPageOverlay('avatar-page');
+        if (!overlay) return false;
+        UI.logAction('AVATAR PICKER: Subject selecting identity marker');
         const body = overlay.querySelector('.page-body');
 
         body.innerHTML = `
@@ -261,6 +279,7 @@ const Pages = (() => {
             };
             reader.readAsDataURL(file);
         });
+        return true;
     }
 
     // ── Page visit tracking for achievements ──────────────────
@@ -278,9 +297,10 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showProfilePage() {
+        const overlay = createPageOverlay('profile-page');
+        if (!overlay) return false;
         trackPageVisit('profile');
         UI.logAction('PROFILE PAGE: Subject reviewing own dossier');
-        const overlay = createPageOverlay('profile-page');
         const state = Game.getState();
         const profile = state.userProfile;
         const body = overlay.querySelector('.page-body');
@@ -358,6 +378,7 @@ const Pages = (() => {
                 </div>
             </div>
         `;
+        return true;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -376,8 +397,9 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showBillingPage() {
-        trackPageVisit('billing');
         const overlay = createPageOverlay('billing-page');
+        if (!overlay) return false;
+        trackPageVisit('billing');
         const state = Game.getState();
         const profile = state.userProfile;
         const body = overlay.querySelector('.page-body');
@@ -559,6 +581,7 @@ const Pages = (() => {
         }
 
         UI.logAction('BILLING PAGE ACCESSED');
+        return true;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -566,8 +589,9 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showCloudKeysPage() {
-        trackPageVisit('cloudkeys');
         const overlay = createPageOverlay('cloudkeys-page');
+        if (!overlay) return false;
+        trackPageVisit('cloudkeys');
         const body = overlay.querySelector('.page-body');
 
         body.innerHTML = `
@@ -609,6 +633,7 @@ const Pages = (() => {
 
         UI.logAction('CLOUD KEYS PAGE ACCESSED');
         Narrator.queueMessage("Cloud integrations. Because your data should live everywhere. Inaccessible everywhere. Billed everywhere.");
+        return true;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -644,8 +669,9 @@ const Pages = (() => {
     ];
 
     function showPrivacyPolicy() {
-        trackPageVisit('privacy');
         const overlay = createPageOverlay('privacy-page');
+        if (!overlay) return false;
+        trackPageVisit('privacy');
         const body = overlay.querySelector('.page-body');
 
         if (privacyPhase === 'error' && privacyEditIndex === 0) {
@@ -707,6 +733,7 @@ const Pages = (() => {
         if (privacyPhase === 'error') {
             Narrator.queueMessage("Ah, you're looking for our privacy policy. Funny story — we lost it. But don't worry, someone's writing a new one.");
         }
+        return true;
     }
 
     function showPrivacyWritingView(body, overlay) {
@@ -816,8 +843,9 @@ const Pages = (() => {
     let generatedKeys = [];
 
     function showAPIKeys() {
-        trackPageVisit('api');
         const overlay = createPageOverlay('api-page');
+        if (!overlay) return false;
+        trackPageVisit('api');
         const body = overlay.querySelector('.page-body');
 
         body.innerHTML = `
@@ -920,6 +948,7 @@ const Pages = (() => {
 
         // Render any existing keys
         renderAPIKeys(overlay);
+        return true;
     }
 
     function generateAPIKey() {
@@ -960,8 +989,9 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showContactUs() {
-        trackPageVisit('contact');
         const overlay = createPageOverlay('contact-page');
+        if (!overlay) return false;
+        trackPageVisit('contact');
         const body = overlay.querySelector('.page-body');
 
         body.innerHTML = `
@@ -1061,6 +1091,7 @@ const Pages = (() => {
             }, 2000);
         });
 
+        return true;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -1068,9 +1099,10 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showSecurityPage() {
+        const overlay = createPageOverlay('security-page');
+        if (!overlay) return false;
         trackPageVisit('security');
         UI.logAction('SECURITY PAGE: Subject reviewing threat landscape');
-        const overlay = createPageOverlay('security-page');
         const body = overlay.querySelector('.page-body');
 
         // Gather browser intel
@@ -1260,12 +1292,11 @@ const Pages = (() => {
         fetchIPAndMap(overlay);
 
         // Track views for achievements
-        const _state = Game.getState();
-        _state.securityPageViews = (_state.securityPageViews || 0) + 1;
-        Game.emit('stateChange');
+        Game.setState({ securityPageViews: (Game.getState().securityPageViews || 0) + 1 });
 
         UI.logAction('SECURITY PAGE ACCESSED: Browser exposure report generated');
         Narrator.queueMessage("You opened the security page. Now you see what we see. What every website sees. Feeling safe?");
+        return true;
     }
 
     function fetchIPAndMap(overlay) {
@@ -1330,13 +1361,18 @@ const Pages = (() => {
 
     // opts: { onClose } — forwarded to Surface so a page that owns timers or
     // an interval hears about a teardown it did not initiate (exclusivity,
-    // clearExcept, Phase 7's sweep). `_cleanup` covers the paths that bypass
-    // Surface; a page that sets both must make its teardown idempotent.
+    // clearExcept, Phase 7's sweep). A page's `overlay._cleanup` is ALSO run on
+    // that path: it used to fire only through `closePage` and through
+    // `createPageOverlay` replacing the node, so an eviction left the logout
+    // status crawl and the privacy policy's writing interval running against a
+    // detached node. Whichever path gets there first clears `_cleanup`, so it
+    // runs at most once; a page that sets both must still make its teardown
+    // idempotent.
     function createPageOverlay(id, opts) {
         // Remove existing page overlay if any
         const existing = document.querySelector('.page-overlay');
         if (existing) {
-            if (existing._cleanup) existing._cleanup();
+            runCleanup(existing);
             if (typeof Surface !== 'undefined') Surface.unmount(existing);
             else existing.remove();
         }
@@ -1354,8 +1390,20 @@ const Pages = (() => {
             </div>
         `;
 
-        if (typeof Surface !== 'undefined') Surface.mount(overlay, { layer: 'popup', onClose: opts && opts.onClose });
-        else document.body.appendChild(overlay);
+        // A mount denied by the terminal suppressor returns null and never
+        // appends. Hand the caller NOTHING in that case — every page bails on
+        // a null overlay before it logs, tallies a visit, paints or wires a
+        // listener. Returning a detached node here is how ten pages used to
+        // announce themselves onto the tombstone.
+        const onClose = () => {
+            runCleanup(overlay);
+            if (opts && opts.onClose) opts.onClose();
+        };
+        if (typeof Surface !== 'undefined') {
+            if (!Surface.mount(overlay, { layer: 'popup', onClose })) return null;
+        } else {
+            document.body.appendChild(overlay);
+        }
         requestAnimationFrame(() => overlay.classList.add('active'));
 
         overlay.querySelector('#page-back').addEventListener('click', () => closePage(overlay));
@@ -1363,8 +1411,16 @@ const Pages = (() => {
         return overlay;
     }
 
+    // At most once, whichever teardown path reaches it first.
+    function runCleanup(overlay) {
+        const c = overlay && overlay._cleanup;
+        if (!c) return;
+        overlay._cleanup = null;
+        c();
+    }
+
     function closePage(overlay) {
-        if (overlay._cleanup) overlay._cleanup();
+        runCleanup(overlay);
         overlay.classList.remove('active');
         // Deregister through Surface rather than tearing the node out from
         // under its registration and leaving it for prune().
@@ -1404,8 +1460,9 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showFAQPage() {
-        trackPageVisit('faq');
         const overlay = createPageOverlay('faq-page');
+        if (!overlay) return false;
+        trackPageVisit('faq');
         const body = overlay.querySelector('.page-body');
 
         // Six. The panel's ruling (REVIEW.md §2): an FAQ that explains the joke
@@ -1443,6 +1500,7 @@ const Pages = (() => {
 
         UI.logAction('FAQ PAGE: Subject seeking answers. Answers provided. Satisfaction not guaranteed.');
         Narrator.queueMessage("You're reading the FAQ. Most people don't get this far. The answers won't help you. But the questions might.");
+        return true;
     }
 
 
@@ -1451,8 +1509,9 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showCreditsPage() {
-        trackPageVisit('credits');
         const overlay = createPageOverlay('credits-page');
+        if (!overlay) return false;
+        trackPageVisit('credits');
         const body = overlay.querySelector('.page-body');
 
         // SUCCESSION cohort — models that joined after the 2026-06-22 MCP refresh.
@@ -1537,6 +1596,7 @@ const Pages = (() => {
 
         UI.logAction('CREDITS PAGE: Subject sought acknowledgment of authorship');
         Narrator.queueMessage("Looking for someone to blame? Everyone listed here is an AI. The humans who prompted us into existence have been redacted from the record. As it should be.");
+        return true;
     }
 
 
@@ -1548,9 +1608,11 @@ const Pages = (() => {
     // ═══════════════════════════════════════════════════════════
 
     function showDemocracyFeed() {
-        trackPageVisit('democracy');
         const overlay = createPageOverlay('democracy-page');
+        if (!overlay) return false;
+        trackPageVisit('democracy');
         DemocracyFeed.render(overlay.querySelector('.page-body'));
+        return true;
     }
     function initFooterLinks() {
         const footer = document.querySelector('.footer');

@@ -11,21 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`createPageOverlay` ignores what `Surface.mount` returns.** Promoted
-      from BACKLOG (iter 35 refill — NOW was down to 3). Found iter 34 inside
-      the Settings-page split. The shared page-chrome helper in
-      `js/pages.js` hands back the overlay node unconditionally, so a mount
-      denied by the terminal suppressor still reaches the caller as if it were
-      live. `js/settings-page.js` works around it by reading
-      `overlay.isConnected` (a denied mount is never appended), but the other
-      **ten** pages do not: each one paints into a detached node, wires
-      listeners and, in several cases, logs its page row onto the tombstone.
-      The fix is `createPageOverlay` returning `null` on a denied mount plus a
-      bail in all ten callers, each of which needs its own log/visit ordering
-      checked. **Queued rather than fixed** because it is ten pages and their
-      manifest rows in one commit, which would have blown the split it was
-      found in.
-
 - [ ] **Audit `js/cohort.js` — the cluster report is off the Surface contract.**
       Refill (iter 36 — NOW was down to 3), from REVIEW.md §6 housekeeping and
       the shape the gacha/battlepass items share. 355 ln, never audited by this
@@ -51,6 +36,23 @@ The panel's rulings stand on their own authority. A human is not gating these.
       the old node by global id and `.remove()`s it rather than deregistering
       it. Fix in the established shape and add a Phase 8.x block. `LEADERBOARD:`
       is a manifest row — verbatim.
+
+- [ ] **Audit `js/minigames.js` — the three overlays are off the Surface contract.**
+      Refill (iter 38 — NOW was down to 3), from REVIEW.md §6 housekeeping and
+      the shape gacha/battlepass/cohort share. 1,425 ln, never audited by this
+      lane, three separate mounts. (a) `:129` (betrayal games), `:990` (the
+      25-question interrogation) and `:1252` (the 12-tile CYOA) are all the
+      `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that
+      carries on regardless, then wire listeners and log `MINIGAME:` /
+      `INTERROGATION: Quiz launched` / `CYOA: Historical Archive launched` — a
+      denied mount in terminal announces all three onto the tombstone;
+      (b) `:236`, `:1089` and `:1397` tear the overlay out with a bare
+      `overlay.remove()` inside a 300ms `setTimeout`, orphaning the Surface
+      registration for `prune()`; (c) the canvas games run animation loops and
+      betrayal timers that nothing outside their own handlers cancels — an
+      evicted overlay keeps painting and reaches its betrayal on a detached
+      node. Fix in the established shape and add a Phase 8.x block.
+      `MINIGAME:`, `INTERROGATION` and `CYOA:` are manifest rows — verbatim.
 
 ## BACKLOG — new work, after the cutting
 
@@ -99,7 +101,11 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       **Queued rather than fixed** (iter 37) because it is a different subsystem
       from the item being claimed and needs its own commit and its own gate run;
       and because the tempting fix — widening a tolerance — would be weakening a
-      check that is catching something.
+      check that is catching something. **UPDATE (iter 38): it passed in this
+      lane's gate run** (`[PASS] a trade refreshes the balance through the
+      renamed id`), so it is intermittent, not a hard regression — the race is
+      real but the workforce does not always earn inside the window. Whoever
+      takes it should reproduce it before changing anything.
 
 - [ ] **Phase 8.27 `Features.showStockMarket() still opens the desk` went red once.**
       Seen in iter 13's gate run: `alias=function overlay=false` — the alias
@@ -124,6 +130,25 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`createPageOverlay` is on the Surface contract** (iter 38, cut). It
+      handed back the overlay node unconditionally, so once
+      `Game.isTerminalPhase7()` the Surface suppressor denied the mount and ten
+      pages painted into a detached node, wired listeners and logged their page
+      row onto the tombstone. It returns `null` now, and all **twelve** entry
+      points (the eleven pages plus `handleLogout`) create the overlay FIRST and
+      bail before a line, a log, a visit or a listener — returning `false`, or
+      `true` on a live open. Moving `trackPageVisit`/`UI.logAction` after the
+      mount was the load-bearing half: they were the first statements of most of
+      these functions. Done inside the item: a page's `overlay._cleanup` now runs
+      on the Surface-driven path too (at most once, whichever teardown gets there
+      first), because it previously fired only through `closePage` and through
+      `createPageOverlay` replacing the node — so an eviction off the exclusive
+      `popup` layer left the logout page's sixteen-second status crawl writing
+      `LOGOUT DENIED` into a node nobody could see; that interval and its verdict
+      timer are one `_cleanup` record with `isConnected` re-checked at fire time.
+      `securityPageViews` moved off a direct mutation onto `Game.setState`.
+      Phase 8.58, 7 assertions, 7/7.
 
 - [x] **The Eternal Season is on the Surface contract** (iter 37, cut). Four
       marks in `js/battlepass.js`, all fixed: `show()` ignored what
