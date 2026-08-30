@@ -11,22 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The CYOA finale pays +50 EU by direct live-object mutation.** Refill
-      (iter 62 — NOW was down to 3). Fifth path of the same house-rule class,
-      and the one iter 41 missed: CLAUDE.md records that the quiz reward and the
-      `minigamesPlayed` tally were routed through `Game.setState`, but the tile-12
-      finale handler in `js/minigames.js` (~ln 1403) still does
-      `const state = Game.getState(); state.eu += 50; state.lifetimeEU += 50;`
-      and then calls `Game.setState({ cyoaCompleted: true })` for a DIFFERENT key
-      — so the payout rides on the object `getState()` hands back and is only
-      saved because the unrelated `setState` happens to follow it. It is a
-      snapshot write on a modal that has been open for twelve tiles, so it also
-      rolls the balance back over everything the passive workforce earned while
-      the player read. Read the balance at CLICK time, write both keys through
-      the one `Game.setState`, and keep the `cyoaCompleted` latch (one payout per
-      save) and the `CYOA:` log strings verbatim. Verify the HUD moves on the
-      click, not on the next master tick.
-
 - [ ] **`js/pages.js` mutates the live `userProfile` object before handing it
       to `setState`.** Refill (iter 63 — NOW was down to 3). The settings-page
       shape, verbatim (CLAUDE.md records it fixed there at iter 34, and the same
@@ -1198,6 +1182,17 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       hook. New `#democracy-promo-modal` id so "is one up?" reads the DOM.
       RULING: no Lifecycle subsystem (leaderboard/stock-market precedent).
       Phase 8.70, 7/7.
+
+- [x] **The CYOA finale pays +50 EU by direct live-object mutation** (iter 65,
+      cut). The tile-12 handler read `Game.getState()`, did `state.eu += 50;
+      state.lifetimeEU += 50;` on it, and then called
+      `Game.setState({cyoaCompleted:true})` for a DIFFERENT key — so the payout
+      rode on an unrelated write and on a snapshot taken twelve tiles earlier.
+      Balance read at CLICK time; payout and latch in ONE `setState`. The
+      `cyoaCompleted` one-payout-per-save latch and every `CYOA:` log string are
+      verbatim. New Phase 8.81 block, 7 assertions, all green; the seventh pins
+      the `+50 EU` printed on the tile to the amount billed. Gate GREEN, 288/288,
+      0 `[FAIL]` across the whole run.
 
 - [x] **Delete Dead Internet Chat** (cut lane). `js/chat.js` (576 ln, 16
       personas) deleted whole, plus its script tag, its `DeadInternetChat.init()`

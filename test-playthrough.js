@@ -15666,6 +15666,161 @@ async function main() {
     for (const r of upgradeEffectResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.81: the CYOA finale pays through setState ──
+    // The tile-12 handler did `const state = Game.getState(); state.eu += 50;
+    // state.lifetimeEU += 50;` and then called setState for the UNRELATED
+    // `cyoaCompleted` key, so the payout rode on someone else's write — and on
+    // a snapshot taken twelve tiles ago, which rolled the balance back over
+    // everything the passive workforce earned while the player read.
+    console.log('\n  Phase 8.81: the CYOA finale pays through setState...');
+    const cyoaFinaleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const before = Game.getState();
+        const saved = {
+            eu: before.eu, lifetimeEU: before.lifetimeEU,
+            cyoaCompleted: before.cyoaCompleted,
+            minigamesPlayed: before.minigamesPlayed,
+        };
+
+        // Walk the archive to tile 12 and hand back the FINISH button. Every
+        // step is synchronous — choice, then continue, twelve tiles at most.
+        const walkToFinale = () => {
+            MiniGames._resetForTest();
+            if (MiniGames.launchCYOA() !== true) return null;
+            for (let step = 0; step < 14; step++) {
+                const finish = document.querySelector('#cyoa-finish');
+                if (finish) return finish;
+                const choice = document.querySelector('.cyoa-choice:not([disabled])');
+                if (choice) { choice.click(); continue; }
+                const cont = document.querySelector('.cyoa-continue');
+                if (cont) { cont.click(); continue; }
+                return null;
+            }
+            return null;
+        };
+
+        try {
+            // 1. THE ONE THAT MATTERS. Payout and latch are ONE setState.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 1000, cyoaCompleted: false });
+                const finish = walkToFinale();
+                const realSet = Game.setState;
+                const patches = [];
+                Game.setState = function (p) { patches.push(p); return realSet.apply(this, arguments); };
+                try { if (finish) finish.click(); } finally { Game.setState = realSet; }
+                const together = patches.some(p => p && p.eu !== undefined
+                    && p.lifetimeEU !== undefined && p.cyoaCompleted === true);
+                if (finish && together && Game.getState().eu === 1050)
+                    pass('the finale writes payout and latch through one setState');
+                else fail('the finale writes payout and latch through one setState',
+                    `finish=${!!finish} together=${together} eu=${Game.getState().eu}`);
+            } catch (e) { fail('the finale writes payout and latch through one setState', e.message); }
+
+            // 2. So the HUD moves on the click, not on the next master tick.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 1000, cyoaCompleted: false });
+                const finish = walkToFinale();
+                let changes = 0, sawPaid = false;
+                const spy = () => { changes++; if (Game.getState().eu >= 1050) sawPaid = true; };
+                Game.on('stateChange', spy);
+                try { if (finish) finish.click(); } finally { Game.off('stateChange', spy); }
+                if (finish && changes >= 1 && sawPaid)
+                    pass('the finale emits stateChange on the click');
+                else fail('the finale emits stateChange on the click',
+                    `finish=${!!finish} changes=${changes} sawPaid=${sawPaid}`);
+            } catch (e) { fail('the finale emits stateChange on the click', e.message); }
+
+            // 3. The balance is read at CLICK time. The workforce earns while
+            //    the player reads twelve tiles; a snapshot payout ate all of it.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 1000, cyoaCompleted: false });
+                const finish = walkToFinale();
+                Game.setState({ eu: 1777, lifetimeEU: 1777 });   // the workforce earns
+                if (finish) finish.click();
+                const st = Game.getState();
+                if (finish && st.eu === 1827)
+                    pass('the payout is read at click time, not at open time');
+                else fail('the payout is read at click time, not at open time',
+                    `finish=${!!finish} eu=${st.eu} expected=1827`);
+            } catch (e) { fail('the payout is read at click time, not at open time', e.message); }
+
+            // 4. lifetimeEU moves with it — both keys, one write.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 4000, cyoaCompleted: false });
+                const finish = walkToFinale();
+                if (finish) finish.click();
+                const st = Game.getState();
+                if (finish && st.eu === 1050 && st.lifetimeEU === 4050)
+                    pass('lifetimeEU moves with the payout');
+                else fail('lifetimeEU moves with the payout',
+                    `finish=${!!finish} eu=${st.eu} lifetime=${st.lifetimeEU}`);
+            } catch (e) { fail('lifetimeEU moves with the payout', e.message); }
+
+            // 5. The cyoaCompleted latch: one payout per save, and a second
+            //    finale writes nothing at all.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 1000, cyoaCompleted: true });
+                const finish = walkToFinale();
+                const realSet = Game.setState;
+                const patches = [];
+                Game.setState = function (p) { patches.push(p); return realSet.apply(this, arguments); };
+                try { if (finish) finish.click(); } finally { Game.setState = realSet; }
+                const paid = patches.some(p => p && p.eu !== undefined);
+                if (finish && !paid && Game.getState().eu === 1000)
+                    pass('a completed archive is not paid a second time');
+                else fail('a completed archive is not paid a second time',
+                    `finish=${!!finish} paid=${paid} eu=${Game.getState().eu}`);
+            } catch (e) { fail('a completed archive is not paid a second time', e.message); }
+
+            // 6. Billed once per click — the fifty is a single write, not a
+            //    write per key and not one per listener re-entry.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 1000, cyoaCompleted: false });
+                const finish = walkToFinale();
+                const realSet = Game.setState;
+                let euWrites = 0;
+                Game.setState = function (p) { if (p && p.eu !== undefined) euWrites++; return realSet.apply(this, arguments); };
+                try { if (finish) finish.click(); } finally { Game.setState = realSet; }
+                if (finish && euWrites === 1)
+                    pass('the finale is billed once per click');
+                else fail('the finale is billed once per click',
+                    `finish=${!!finish} euWrites=${euWrites}`);
+            } catch (e) { fail('the finale is billed once per click', e.message); }
+
+            // 7. The fifty printed on the tile is the fifty that is billed.
+            //    The label and the payout are two separate literals and can
+            //    drift apart silently; the player is told a number.
+            try {
+                Game.setState({ eu: 1000, lifetimeEU: 1000, cyoaCompleted: false });
+                const finish = walkToFinale();
+                const label = document.querySelector('#cyoa-narrative .cyoa-tile-reward');
+                const promised = label ? parseInt((label.textContent.match(/\+(\d+)\s*EU/) || [])[1], 10) : NaN;
+                const euBefore = Game.getState().eu;
+                if (finish) finish.click();
+                const paid = Game.getState().eu - euBefore;
+                if (finish && promised === 50 && paid === promised)
+                    pass('the reward printed on the finale is the reward billed');
+                else fail('the reward printed on the finale is the reward billed',
+                    `finish=${!!finish} promised=${promised} paid=${paid}`);
+            } catch (e) { fail('the reward printed on the finale is the reward billed', e.message); }
+
+        } finally {
+            MiniGames._resetForTest();
+            Game.setState(saved);
+        }
+
+        for (const r of results) {
+            UI.logAction(`CYOA FINALE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    CYOA finale tests: ${cyoaFinaleResults.filter(r => r.ok).length} passed, ${cyoaFinaleResults.filter(r => !r.ok).length} failed out of ${cyoaFinaleResults.length}`);
+    for (const r of cyoaFinaleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

@@ -947,7 +947,18 @@ js/minigames.js         — 5 canvas betrayal games + 25-question quiz + the 12-
                           `minigamesPlayed` tally likewise; both go through
                           `Game.setState`, read at click time. Verified by Phase 8.61
                           (7 assertions); `MINIGAME:`, `INTERROGATION` and `CYOA:` are
-                          manifest rows.
+                          manifest rows. **The CYOA finale was the one iter 41 missed**
+                          (iter 65): the tile-12 handler did `state.eu += 50;
+                          state.lifetimeEU += 50;` on the object `getState()` hands back
+                          and then called `setState({cyoaCompleted:true})` for a
+                          DIFFERENT key, so the fifty rode on an unrelated write — and on
+                          a snapshot taken twelve tiles ago, which rolled the balance back
+                          over everything the passive workforce earned while the player
+                          read. The balance is read at CLICK time and both keys plus the
+                          latch go through ONE `Game.setState`. Verified by Phase 8.81
+                          (7 assertions), one of which pins the `+50 EU` printed on the
+                          tile to the amount actually billed — the label and the payout
+                          are two separate literals and can drift apart silently.
 js/chaos.js             — 6 chaos events (subway surfers, matrix, 90s, etc.). On the Surface
                           contract since iter 44: all four mounts read what `Surface.mount`
                           returns and `triggerChaos()` returns **false** before a log, a state

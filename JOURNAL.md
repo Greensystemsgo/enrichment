@@ -2481,3 +2481,35 @@ pass the object whole like everywhere else.
 (3) Remaining hits from the iter-63 scan, unchanged: `js/minigames.js` CYOA finale (NOW),
 `js/pages.js` avatar + `trackPageVisit` (NOW), `js/transmissions.js:452/462`,
 `js/mechanics.js:610` (`sabotageHistory.push`).
+
+## 65 — 2026-08-30 — cut — the CYOA finale pays through setState
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/narrator.js:542`,
+`Game.getState().narratorMessagesShown.push(msg.text)` — the one-shot latch, and the only
+remaining hit of the INLINE mutation shape the iter-63 scan missed because it binds no
+`const`), committed, then took the top item. The tile-12 handler in `js/minigames.js` did
+`const state = Game.getState(); state.eu += 50; state.lifetimeEU += 50;` and then called
+`Game.setState({ cyoaCompleted: true })` for a DIFFERENT key, so the fifty rode on an
+unrelated write and was saved only because that write happened to follow it — and it was a
+snapshot taken twelve tiles ago, so paying out rolled the balance back over everything the
+passive workforce earned while the player read. The balance is read at CLICK time and both
+keys plus the latch go through ONE `Game.setState`. The `cyoaCompleted` one-payout-per-save
+latch, the narrator line and every `CYOA:` log string are verbatim.
+**Verified:** `.coldframe/verify` GREEN in 270s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), new Phase 8.81 block **7 passed / 0 failed**,
+`grep -c '[FAIL]'` = **0 for the entire run**. Manifest ceiling unchanged at 288 — the label
+`CYOA FINALE TEST` and all 7 assertion names checked programmatically against all 175
+`pattern:` values (**0 collisions**).
+**Result:** DONE
+**Next:** (1) **`Game.getState()` returns the LIVE object and `setState` merges into it in
+place, so top-level identity NEVER changes.** My first draft of assertion 7 was the iter-64
+"passed whole, not incremented in place" check applied to a top-level scalar and it went red
+(`same=true held=1050 now=1050`) — that assertion only holds for NESTED objects, which are
+replaced. Do not copy it onto a scalar. It was replaced with a real contract: the `+50 EU`
+printed on the tile and the amount billed are two separate literals and are now pinned to
+each other.
+(2) The CYOA walks itself in the suite with no timers at all — `MiniGames._resetForTest()`,
+`launchCYOA()`, then alternate `.cyoa-choice:not([disabled])` / `.cyoa-continue` clicks until
+`#cyoa-finish` appears (4 tiles on every branch). Reusable if anything else needs the finale.
+(3) Remaining direct-mutation hits, unchanged: `js/pages.js` avatar + `trackPageVisit` (NOW),
+`js/transmissions.js:452/462` + `js/mechanics.js:610` (NOW), `js/narrator.js:542` (NOW).
+That is the last of the class as far as two scan shapes can see it.

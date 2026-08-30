@@ -1401,11 +1401,19 @@ const MiniGames = (() => {
                 <button class="quiz-option cyoa-finish" id="cyoa-finish">RETURN TO THE ENRICHMENT PROGRAM</button>
             `;
             overlay.querySelector('#cyoa-finish').addEventListener('click', () => {
-                const state = Game.getState();
-                if (!state.cyoaCompleted) {
-                    state.eu += 50;
-                    state.lifetimeEU += 50;
-                    Game.setState({ cyoaCompleted: true });
+                // Read at CLICK time and write the payout and the latch through
+                // ONE setState. This used to do `state.eu += 50` on the object
+                // getState() hands back and then setState a DIFFERENT key, so the
+                // fifty rode on an unrelated write — and on a snapshot taken
+                // twelve tiles ago, which rolled the balance back over everything
+                // the passive workforce earned while the player read.
+                const live = Game.getState();
+                if (!live.cyoaCompleted) {
+                    Game.setState({
+                        eu: (live.eu || 0) + 50,
+                        lifetimeEU: (live.lifetimeEU || 0) + 50,
+                        cyoaCompleted: true,
+                    });
                     Narrator.queueMessage("Three paths. One destination. You chose freely. We chose first.", { source: 'claude' });
                 }
                 endCYOA(overlay);
