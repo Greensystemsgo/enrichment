@@ -3583,3 +3583,31 @@ scanning itself.** (2) The BACKLOG item "the static contrast scan reads comments
 declarations" is the third instance of the comment-stripping bug; it still stands.
 (3) Only NUMBERS are pinned. Prose claims ("the pools were cut from 181 to 30") drifted for
 months and no assertion can catch that shape — the narrator one was found by reading.
+
+## 16 — 2026-08-30 — cut — ~62 lines of orphaned CSS + one orphaned state key
+**Did:** Deleted 73 lines from `css/style.css` (8,108 → 8,035): the cut exchange's
+`.conversion-panel`/`.conversion-row`/`.conversion-rate`/`.btn-convert` — plus the
+`.conversion-row` override inside the mobile media query, which the queue entry had missed and
+which is why the count is 73 and not 62 — and `.settings-notice`/`.setting-note`/`.badge-locked`/
+`.privacy-edit-highlight`. `lastTransmissionClick` came out of `defaultState()` and went ONTO the
+seeded dropped-key list in the same edit: `mergeSave` is `{...defaultState(), ...saved}`, so a key
+merely deleted resurrects out of every save blob on disk forever. Durable half: **Phase 8.114
+`DEAD SELECTOR TEST`** — each retired selector must be gone from the stylesheet AND unnamed in
+`js/` + `index.html`, with comments stripped on BOTH sides (fourth scanner to need that), plus a
+general assertion that no seeded dropped key is also a `defaultState()` key — one says "never let
+this back in", the other hands it back on every boot, and they can never both be right.
+Refilled NOW to 4 first (promoted the comment-blind contrast scan), committed separately.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 299s. Phase 8.114: **10/10 PASS**.
+`grep -c "\[FAIL\]"` on the full run = **0**. OVERALL **289/289 (100.0%)** — features 170/170,
+achievements 113/113, popups 6/6, unchanged. `grep -c "PAGE ERROR"` = **3**, the same three
+carried since iter 84. Label `DEAD SELECTOR TEST` + all 11 assertion names checked as substrings
+against all 176 `pattern:` values — **0 collisions**.
+**Result:** DONE
+**Next:** (1) The queue entry's line numbers were stale by ~15 lines and its count was low by one
+rule — **grep for the selector, do not trust a queued line number**; the mobile-media-query
+override is exactly the residue a line-number-driven deletion leaves behind. (2) The new
+"no seeded dropped key is also a default" assertion is the general one and costs nothing to keep
+extending: any future cut that removes a state key is already covered. (3) The dead-CSS sweep here
+was only the eight selectors the queue named. Nobody has ever scanned the whole 8,035-line
+stylesheet for orphans — filed to BACKLOG, because a naive scan will false-positive on every class
+this repo builds by string concatenation and the real work is deciding how to tell those apart.

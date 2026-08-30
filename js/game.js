@@ -93,7 +93,6 @@ const Game = (() => {
             // Transmissions / milestones
             milestonesSeen: {},
             transmissionsShown: 0,
-            lastTransmissionClick: 0,
 
             // Collectibles
             collectibles: [],
@@ -343,6 +342,10 @@ const Game = (() => {
         'synchUnsubscribed',
         'synchBulletins',
         'synchLastBulletinDate',
+        // A transmission click stamp that nothing ever read or wrote — it was
+        // in defaultState() and nowhere else, so every save on disk carries it
+        // and mergeSave would resurrect it forever if it were merely deleted.
+        'lastTransmissionClick',
     ]);                               // keys that must never resurrect
 
     // Register a migration from `fromVersion` to `fromVersion + 1`.

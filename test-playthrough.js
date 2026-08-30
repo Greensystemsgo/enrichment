@@ -20734,6 +20734,71 @@ async function main() {
         }, docResults);
     } catch (e) {}
 
+    // ── Phase 8.114: the cut stays cut ──
+    // Deleting a feature leaves two kinds of residue, and both are invisible.
+    // CSS for a screen that no longer exists is dead weight nobody can tell
+    // from live weight (the exchange's `.conversion-*` panel outlived the
+    // 5-tier currency by an entire redesign), and a state key removed from
+    // `defaultState()` WITHOUT a `registerDroppedKeys` entry resurrects out of
+    // every save blob on disk forever, because `mergeSave` is
+    // `{...defaultState(), ...saved}`. This block pins both: the retired
+    // selectors stay unreachable, and the seeded deny-list and the defaults
+    // never both claim the same key.
+    console.log('\n  Phase 8.114: retired selectors and keys stay retired...');
+    const cutResults = [];
+    const cutOk = (name, cond, reason) => cutResults.push({ name, ok: !!cond, reason: cond ? '' : (reason || '') });
+    try {
+        // Comments stripped on BOTH sides — the iter-11/14/15 lesson, three
+        // scanners deep now: prose that names the thing it retired is not a
+        // use of it, and a scan that cannot tell them apart fails on writing.
+        const stripCss = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '');
+        const stripJs = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const cssSrc = stripCss(fs.readFileSync('css/style.css', 'utf8'));
+        const consumers = fs.readdirSync('js').filter(f => f.endsWith('.js'))
+            .map(f => stripJs(fs.readFileSync('js/' + f, 'utf8')))
+            .concat([fs.readFileSync('index.html', 'utf8')])
+            .join('\n');
+
+        // Retired with the 5-tier exchange (currencies.js / ECONOMY_REDESIGN
+        // §8) and with the settings/privacy/badge screens that were trimmed.
+        const RETIRED_SELECTORS = [
+            'conversion-panel', 'conversion-row', 'conversion-rate', 'btn-convert',
+            'settings-notice', 'setting-note', 'badge-locked', 'privacy-edit-highlight',
+        ];
+        for (const sel of RETIRED_SELECTORS) {
+            const styled = new RegExp('\\.' + sel + '(?![-\\w])').test(cssSrc);
+            const used = new RegExp('(?<![-\\w])' + sel + '(?![-\\w])').test(consumers);
+            cutOk(`.${sel} is gone and unreferenced`, !styled && !used,
+                styled ? 'still has a rule in css/style.css' : 'still named in js/ or index.html');
+        }
+
+        // The deny-list and the defaults may never both claim a key: one says
+        // "never let this back in", the other hands it back on every boot.
+        const gameSrc = fs.readFileSync('js/game.js', 'utf8');
+        const seedStart = gameSrc.indexOf('const droppedKeys = new Set([');
+        const seeded = stripJs(gameSrc.slice(seedStart, gameSrc.indexOf(']);', seedStart)))
+            .match(/'([^']+)'/g) || [];
+        const dsStart = gameSrc.indexOf('function defaultState');
+        const defaults = gameSrc.slice(dsStart, gameSrc.indexOf('\n    }\n', dsStart));
+        const contradictions = seeded.map(q => q.slice(1, -1))
+            .filter(k => new RegExp('^\\s*' + k + '\\s*:', 'm').test(defaults));
+        cutOk('no seeded dropped key is also a default', contradictions.length === 0,
+            'defaultState() hands back ' + contradictions.join(', '));
+
+        cutOk('lastTransmissionClick is deny-listed, not merely deleted',
+            seeded.includes("'lastTransmissionClick'"),
+            'removing a key without registerDroppedKeys lets every save resurrect it');
+    } catch (e) {
+        cutResults.push({ name: 'retired-selector scan', ok: false, reason: String(e && e.message || e) });
+    }
+    console.log(`    Dead selector tests: ${cutResults.filter(r => r.ok).length} passed, ${cutResults.filter(r => !r.ok).length} failed out of ${cutResults.length}`);
+    for (const r of cutResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    try {
+        await page.evaluate((rows) => {
+            for (const r of rows) UI.logAction(`DEAD SELECTOR TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }, cutResults);
+    } catch (e) {}
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

@@ -53,6 +53,14 @@ css/style.css           — Dark corporate aesthetic, category theming. **On WCA
                           Phase 8.107 (9 assertions, incl. a live walk of every visible text
                           node at the size-appropriate threshold, run twice — default palette
                           and Phase 6).
+                          **The retired screens take their CSS with them (iter 16-cut):**
+                          `.conversion-panel`/`.conversion-row`/`.conversion-rate`/
+                          `.btn-convert` outlived the 5-tier exchange by a whole redesign, and
+                          `.settings-notice`/`.setting-note`/`.badge-locked`/
+                          `.privacy-edit-highlight` outlived the screens that used them — dead
+                          weight nobody can tell from live weight. Phase 8.114 pins all eight as
+                          gone from the stylesheet AND unnamed in `js/` + `index.html`, comments
+                          stripped on both sides, so the deletion cannot quietly come back.
 js/game.js              — Core loop, event bus, state, save/load. **The idle emitter
                           is 45s then 135s since iter 13-cut** (`IDLE_FIRST_MS` /
                           `IDLE_SECOND_MS`): 30s/60s was sized for a 181-line narrator pool and

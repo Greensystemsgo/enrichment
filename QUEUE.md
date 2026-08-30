@@ -11,13 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **~62 lines of orphaned CSS** — `.conversion-panel`/`.conversion-row`/
-      `.conversion-rate`/`.btn-convert` (`css/style.css:362-400`, the cut
-      exchange), `.settings-notice` (618), `.setting-note` (640),
-      `.badge-locked` (3380), `.privacy-edit-highlight` (3713). Plus one
-      orphaned state key, `lastTransmissionClick` (`js/game.js:96`), with zero
-      readers or writers repo-wide.
-
 - [ ] **`--accent-yellow` is used and never defined.** (promoted from BACKLOG,
       iter 14-cut refill; found iter 9-cut.) `js/ads.js:225` sets
       `color:var(--accent-yellow)` on "HOT SINGLES NEAR <city>"; the token is
@@ -45,6 +38,16 @@ The panel's rulings stand on their own authority. A human is not gating these.
       READS, not what it forbids.
 
 ## BACKLOG — new work, after the cutting
+
+- [ ] **Nothing has ever swept the whole stylesheet for orphans.** Found
+      iter 16-cut, which deleted the eight selectors the queue happened to
+      name — out of 8,035 lines nobody has scanned. **Queued rather than
+      fixed** because a naive "class defined in CSS, named nowhere in js/"
+      scan will false-positive on every class this repo builds by string
+      concatenation (`.tier-${n}`, `.synergy-tier-badge.tier-1/3`,
+      `syn-group-<id>`, the phase/category theming), and the real work is
+      deciding how a scan tells a constructed name from a dead one. Phase
+      8.114's per-selector shape is the assertion to grow, not replace.
 
 - [ ] **Achievement setups that mirror their own check prove nothing.** Found
       iter 12-cut. `cookie_clicker` read `PASS` in every run for months while
@@ -246,6 +249,19 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **~62 lines of orphaned CSS** (iter 16, cut). 73 lines out of
+      `css/style.css` (8,108 -> 8,035): the exchange's `.conversion-panel`/
+      `.conversion-row`/`.conversion-rate`/`.btn-convert` (plus the
+      `.conversion-row` mobile override the queue entry had not spotted), and
+      `.settings-notice`/`.setting-note`/`.badge-locked`/
+      `.privacy-edit-highlight`. `lastTransmissionClick` left `defaultState()`
+      AND went onto the seeded dropped-key deny-list — deleting it alone would
+      have let `mergeSave` resurrect it out of every save on disk forever.
+      Phase 8.114 `DEAD SELECTOR TEST`, 10/10: each selector gone from the
+      stylesheet and unnamed in `js/` + `index.html` (comments stripped on both
+      sides), no seeded dropped key is also a default, and the new key is
+      deny-listed. Gate GREEN, 289/289, 0 `[FAIL]`, 0 pattern collisions.
 
 - [x] **CLAUDE.md drift** (iter 15-cut) — corrected and, more importantly, PINNED.
       Fixed: sabotage system 9 → **8** (the flashbang is settings-page.js's dark-mode
