@@ -53,6 +53,24 @@ css/style.css           — Dark corporate aesthetic, category theming. **On WCA
                           Phase 8.107 (9 assertions, incl. a live walk of every visible text
                           node at the size-appropriate threshold, run twice — default palette
                           and Phase 6).
+                          **`--accent-yellow` was never a token (iter 17-cut).** Eight
+                          `color: var(--accent-yellow)` sites — six Credits headings, the
+                          Paradox of Choice title and the HOT SINGLES headline — named a
+                          custom property that is in no `:root` block, so the declaration
+                          was invalid at computed-value time and every one of them silently
+                          INHERITED its parent's colour. **RULING (iter 17-cut): the
+                          phantom was a misspelling, not a missing colour** — the palette
+                          already holds that hue as `--accent-gold` (#c4a035, 7.93:1 on
+                          `--bg-primary`, already used as text at four sites), so all eight
+                          point at it and NO ninth token was minted; this lane subtracts.
+                          `.foreign-ad-content` re-points `--accent-gold` to **#7a5c00**
+                          alongside the three tokens it already re-points, because #c4a035
+                          on cream is 2.4:1 — the light card inherits the near-black page's
+                          palette and always needs its own answer. Phase 8.115 pins the
+                          GENERAL rule rather than the one name: every `var(--x)` in
+                          css/, js/ and index.html resolves to a definition (comments
+                          stripped on both sides, the fifth scanner to need it), plus the
+                          gold's contrast on both surfaces.
                           **The retired screens take their CSS with them (iter 16-cut):**
                           `.conversion-panel`/`.conversion-row`/`.conversion-rate`/
                           `.btn-convert` outlived the 5-tier exchange by a whole redesign, and

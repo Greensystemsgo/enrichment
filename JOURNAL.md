@@ -3611,3 +3611,32 @@ extending: any future cut that removes a state key is already covered. (3) The d
 was only the eight selectors the queue named. Nobody has ever scanned the whole 8,035-line
 stylesheet for orphans — filed to BACKLOG, because a naive scan will false-positive on every class
 this repo builds by string concatenation and the real work is deciding how to tell those apart.
+
+## 17 — 2026-08-30 — cut — `--accent-yellow` is used and never defined
+**Did:** NOW was at 3, so it was refilled to 4 first (promoted the Phase 7 ticker stomp) in its
+own commit. Then: the queue said one site; there were **eight** — six Credits headings
+(js/pages.js), the Paradox of Choice title (js/existential.js) and the HOT SINGLES headline
+(js/ads.js), every one of them silently inheriting its parent's colour because the name is in no
+`:root` block. Ruled a **misspelling, not a missing colour**: the palette already holds that hue
+as `--accent-gold` (#c4a035, 7.93:1 on `--bg-primary`, already used as text at four sites), so
+all eight point at it and no ninth token was minted. `.foreign-ad-content` — the one LIGHT
+surface in the work — re-points `--accent-gold` to **#7a5c00** (5.64:1 on cream) alongside the
+three tokens it already re-points, because #c4a035 on #fff8e1 is 2.4:1. Durable half:
+**Phase 8.115 `TOKEN DEFINITION TEST`** — the GENERAL rule, not the one name: every `var(--x)`
+in css/ + js/ + index.html resolves to a definition (comments stripped on both sides), the scan
+states its own reach so a dead regex cannot pass by finding nothing, and the gold is measured on
+both surfaces. Ruling recorded in CLAUDE.md.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 299s. Phase 8.115: **5/5 PASS**
+(`used=22 defined=22`, 0 orphans). `grep -c "\[FAIL\]"` on the full run = **0**. OVERALL
+**289/289 (100.0%)** — features 170/170, achievements 113/113, popups 6/6, unchanged.
+`grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84. Label
+`TOKEN DEFINITION TEST` + all 5 assertion names checked as substrings against every `pattern:`
+value — **0 collisions**. Re-run green after the CLAUDE.md edit, since Phase 8.113 reads the
+guide.
+**Next:** (1) The used/defined sets are **22 and 22** — the whole palette is smaller than it
+looks, and the scan's reach floor is 15, so deleting seven tokens would start failing on reach
+rather than on orphans. Raise the floor if the palette grows. (2) A `var()` naming an undefined
+token is INVISIBLE at runtime — the element inherits and looks plausible — so this shape can
+only ever be found by a scan. Any future palette work should run Phase 8.115 rather than
+eyeballing. (3) Comment stripping was needed for the fifth time (iters 11/14/15/16/17). The NOW
+item about the contrast scan is the one place that still lacks it.

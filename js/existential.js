@@ -322,7 +322,7 @@ const Existential = (function () {
         modal.innerHTML = `
             <div class="feature-overlay"></div>
             <div class="feature-modal-content" style="max-width:400px;text-align:center;">
-                <h3 style="color:var(--accent-yellow);">THE PARADOX OF CHOICE</h3>
+                <h3 style="color:var(--accent-gold);">THE PARADOX OF CHOICE</h3>
                 <p style="font-size:10px;color:var(--text-muted);margin-bottom:16px;">Three doors. One bounty. One blight. One void.</p>
                 <div style="display:flex;gap:12px;justify-content:center;">
                     <button class="paradox-btn" data-idx="0" style="padding:20px 24px;font-size:14px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);cursor:pointer;">CLICK ME</button>

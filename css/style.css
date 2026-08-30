@@ -2238,6 +2238,9 @@ body.chaos-90s #narrator-box {
     --accent-red: #a02828;
     --accent-red-text: #a02828;
     --accent-blue-text: #2c4c7a;
+    /* Gold is a heading colour on a near-black page and unreadable on cream
+       (#c4a035 is 2.4:1 here). Same re-point as the three above. */
+    --accent-gold: #7a5c00;
     color: var(--text-primary);
     background: linear-gradient(135deg, #fff8e1, #fff3cd);
     border: 2px solid #ff6b00;

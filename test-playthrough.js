@@ -20799,6 +20799,114 @@ async function main() {
         }, cutResults);
     } catch (e) {}
 
+    // ── Phase 8.115: a token that is used and never defined ──
+    // `color: var(--accent-yellow)` looks like a colour and is not one: the
+    // name is in no `:root` block, so the declaration is invalid at
+    // computed-value time and the element silently INHERITS whatever its
+    // parent had. It rendered as *something* on all eight sites — six credits
+    // headings, the paradox modal's title and the HOT SINGLES headline — so
+    // nothing ever looked broken enough to find. The palette already had that
+    // colour under a real name (`--accent-gold`); the phantom was never a
+    // missing token, it was a misspelling nobody could see. This block pins
+    // the general rule rather than the one name: every `var(--x)` in the work
+    // resolves to a definition.
+    console.log('\n  Phase 8.115: every custom property used is defined...');
+    const tokResults = [];
+    const tokOk = (name, cond, reason) => tokResults.push({ name, ok: !!cond, reason: cond ? '' : (reason || '') });
+    try {
+        // Comments stripped on BOTH sides — fifth scanner to need it (iter
+        // 11/14/15/16). Prose that quotes a declaration is not a declaration,
+        // and leading-marker-only means a real one can never hide behind it.
+        const stripCss = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '');
+        const stripJs = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const cssSrc = stripCss(fs.readFileSync('css/style.css', 'utf8'));
+        const jsSrcs = fs.readdirSync('js').filter(f => f.endsWith('.js'))
+            .map(f => stripJs(fs.readFileSync('js/' + f, 'utf8')));
+        const htmlSrc = stripCss(fs.readFileSync('index.html', 'utf8'));
+        const all = [cssSrc, htmlSrc].concat(jsSrcs).join('\n');
+
+        // Defined: any `--x:` declaration anywhere (the stylesheet, an inline
+        // style attribute, a local re-point like `.foreign-ad-content`), plus
+        // anything handed to setProperty at runtime (`--dx`/`--dy`).
+        const defined = new Set();
+        for (const m of all.matchAll(/(--[a-zA-Z][\w-]*)\s*:/g)) defined.add(m[1]);
+        for (const m of all.matchAll(/setProperty\(\s*['"](--[\w-]+)['"]/g)) defined.add(m[1]);
+
+        const used = new Map();
+        const sources = [['css/style.css', cssSrc], ['index.html', htmlSrc]]
+            .concat(fs.readdirSync('js').filter(f => f.endsWith('.js')).map((f, i) => ['js/' + f, jsSrcs[i]]));
+        for (const [name, body] of sources) {
+            for (const m of body.matchAll(/var\(\s*(--[\w-]+)/g)) {
+                if (!used.has(m[1])) used.set(m[1], name);
+            }
+        }
+        const orphans = Array.from(used.keys()).filter(t => !defined.has(t));
+
+        // A regex that quietly stops matching passes this block by finding
+        // nothing wrong, so the scan states its own reach.
+        tokOk('the token scan actually read the work', used.size >= 15 && defined.size >= 15,
+            `used=${used.size} defined=${defined.size}`);
+        tokOk('every var(--x) resolves to a definition', orphans.length === 0,
+            orphans.map(t => `${t} (${used.get(t)})`).slice(0, 5).join(', '));
+        tokOk('--accent-yellow never comes back', !used.has('--accent-yellow') && !defined.has('--accent-yellow'),
+            'the palette calls that colour --accent-gold');
+    } catch (e) {
+        tokResults.push({ name: 'token-definition scan', ok: false, reason: String(e && e.message || e) });
+    }
+    try {
+        const live = await page.evaluate(() => {
+            const toRGB = (c) => {
+                if (!c) return null;
+                if (c[0] === '#') {
+                    let h = c.slice(1);
+                    if (h.length === 3) h = h.split('').map(x => x + x).join('');
+                    return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
+                }
+                const m = c.match(/rgba?\(([^)]+)\)/);
+                if (!m) return null;
+                const p = m[1].split(',').map(x => parseFloat(x));
+                return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+            };
+            const lum = (c) => {
+                const f = [c.r, c.g, c.b].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+                return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2];
+            };
+            const cr = (a, b) => {
+                const x = toRGB(a), y = toRGB(b);
+                if (!x || !y) return 0;
+                const l1 = lum(x), l2 = lum(y);
+                return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+            };
+            const tok = (n, el) => getComputedStyle(el || document.documentElement).getPropertyValue(n).trim();
+            // The dark page: gold is a heading colour on eight sites now.
+            const dark = cr(tok('--accent-gold'), tok('--bg-primary'));
+            // The cream ad card: the same token, re-pointed locally. #c4a035
+            // on #fff8e1 is 2.4:1, so inheriting the global here is the bug
+            // that lifting the palette for a near-black page always creates.
+            const probe = document.createElement('div');
+            probe.className = 'foreign-ad';
+            probe.style.cssText = 'position:absolute;left:-9999px;top:0;opacity:1';
+            probe.innerHTML = '<div class="foreign-ad-content">'
+                + '<div class="probe-gold" style="color:var(--accent-gold)">HOT SINGLES</div></div>';
+            (document.body || document.documentElement).appendChild(probe);
+            const gold = getComputedStyle(probe.querySelector('.probe-gold')).color;
+            const cream = cr(gold, '#fff8e1');
+            probe.remove();
+            return { dark, cream, gold };
+        });
+        tokOk('--accent-gold clears AA as text on the dark page', live.dark >= 4.5, `${live.dark.toFixed(2)}:1`);
+        tokOk('the cream ad card re-points gold too', live.cream >= 4.5, `${live.cream.toFixed(2)}:1 (${live.gold})`);
+    } catch (e) {
+        tokResults.push({ name: 'gold contrast probe', ok: false, reason: String(e && e.message || e) });
+    }
+    console.log(`    Token definition tests: ${tokResults.filter(r => r.ok).length} passed, ${tokResults.filter(r => !r.ok).length} failed out of ${tokResults.length}`);
+    for (const r of tokResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    try {
+        await page.evaluate((rows) => {
+            for (const r of rows) UI.logAction(`TOKEN DEFINITION TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }, tokResults);
+    } catch (e) {}
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

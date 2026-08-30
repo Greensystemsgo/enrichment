@@ -11,13 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`--accent-yellow` is used and never defined.** (promoted from BACKLOG,
-      iter 14-cut refill; found iter 9-cut.) `js/ads.js:225` sets
-      `color:var(--accent-yellow)` on "HOT SINGLES NEAR <city>"; the token is
-      in no `:root` block, so the declaration is invalid at computed-value
-      time and the element silently INHERITS. Grep for other users before
-      deciding whether to define it or delete the reference.
-
 - [ ] **The `currencyConverted` reward listener is wired to a dead event.**
       (promoted from BACKLOG, iter 14-cut refill; found iter 3-cut.)
       `js/features.js` still binds `Game.on('currencyConverted', …)` for a
@@ -261,6 +254,16 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`--accent-yellow` is used and never defined** (iter 17, cut). Not one
+      site but **eight** — six Credits headings in `js/pages.js`, the Paradox of
+      Choice title in `js/existential.js` and the HOT SINGLES headline in
+      `js/ads.js` — all silently inheriting. Ruled a misspelling rather than a
+      missing colour: the palette already holds that hue as `--accent-gold`
+      (7.93:1 on `--bg-primary`), so all eight point at it and no ninth token
+      was minted. `.foreign-ad-content` re-points it to #7a5c00 like the three
+      tokens it already re-points, because gold on cream is 2.4:1. Phase 8.115
+      pins the general rule: every `var(--x)` resolves to a definition.
 
 - [x] **~62 lines of orphaned CSS** (iter 16, cut). 73 lines out of
       `css/style.css` (8,108 -> 8,035): the exchange's `.conversion-panel`/
