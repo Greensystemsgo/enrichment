@@ -1698,11 +1698,11 @@ const UI = (() => {
         screenShake,
         updateStats,
         renderBuildings,
-        refreshBuildingAffordability,
     };
 
     // Test hooks — NON-ENUMERABLE, the house shape. The suite asserts the
     // public surface of UI is exactly the seven names above.
+    Object.defineProperty(api, '_refreshBuildingAffordability', { value: refreshBuildingAffordability });
     Object.defineProperty(api, '_showRewardModal', { value: showRewardModal });
     Object.defineProperty(api, '_rewardTimersPending', {
         value: () => (rewardTimers.reveal ? 1 : 0) + (rewardTimers.nearMiss ? 1 : 0),

@@ -2027,7 +2027,7 @@ async function main() {
                 const b0 = document.querySelector('.building-item[data-bid="intern"] .building-cost');
                 const wasDisabled = !!(b0 && b0.disabled);
                 Game.setState({ eu: 1000000 });
-                UI.refreshBuildingAffordability();
+                UI._refreshBuildingAffordability();
                 const b1 = document.querySelector('.building-item[data-bid="intern"] .building-cost');
                 const nowEnabled = !!(b1 && !b1.disabled);
                 if (wasDisabled && nowEnabled) pass('buy-enable: affordability re-enables the button, not just its class');
