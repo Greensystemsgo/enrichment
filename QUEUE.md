@@ -58,6 +58,22 @@ The panel's rulings stand on their own authority. A human is not gating these.
       side must stay on the one spend path. Verify the shop repaints on the
       click, not on the tick.
 
+- [ ] **The CYOA finale pays +50 EU by direct live-object mutation.** Refill
+      (iter 62 — NOW was down to 3). Fifth path of the same house-rule class,
+      and the one iter 41 missed: CLAUDE.md records that the quiz reward and the
+      `minigamesPlayed` tally were routed through `Game.setState`, but the tile-12
+      finale handler in `js/minigames.js` (~ln 1403) still does
+      `const state = Game.getState(); state.eu += 50; state.lifetimeEU += 50;`
+      and then calls `Game.setState({ cyoaCompleted: true })` for a DIFFERENT key
+      — so the payout rides on the object `getState()` hands back and is only
+      saved because the unrelated `setState` happens to follow it. It is a
+      snapshot write on a modal that has been open for twelve tiles, so it also
+      rolls the balance back over everything the passive workforce earned while
+      the player read. Read the balance at CLICK time, write both keys through
+      the one `Game.setState`, and keep the `cyoaCompleted` latch (one payout per
+      save) and the `CYOA:` log strings verbatim. Verify the HUD moves on the
+      click, not on the next master tick.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
