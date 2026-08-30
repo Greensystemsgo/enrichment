@@ -41,6 +41,16 @@ The panel's rulings stand on their own authority. A human is not gating these.
       every repaint. Record it in CLAUDE.md; the suite reads ticker text in
       places, so check those before choosing.
 
+- [ ] **Three `PAGE ERROR: Cannot read properties of null (reading 'classList')`
+      in every gate run.** (promoted from BACKLOG, iter 18-cut refill; found
+      iter 85, pre-existing since at least iter 84.) Two fire inside Phase 8.94
+      (the popups ad block) and one just after it. The suite passes anyway
+      because the exit code derives from manifest coverage, not from page
+      errors, so an uncaught null deref has been riding along unnoticed since
+      before anyone counted. Find the thrower (add a stack capture to the
+      `pageerror` handler), fix it, and assert 0 page errors so it cannot come
+      back silently.
+
 ## BACKLOG — new work, after the cutting
 
 - [ ] **Nothing has ever swept the whole stylesheet for orphans.** Found
@@ -98,16 +108,10 @@ The panel's rulings stand on their own authority. A human is not gating these.
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
 
-- [ ] **Three `PAGE ERROR: Cannot read properties of null (reading 'classList')`
-      in every gate run.** Found iter 85 (pre-existing — the same three appear
-      at the same points in the iter-84 receipt, so this is not new). Two fire
-      inside Phase 8.94 (the popups ad block) and one just after it. The suite
-      passes anyway because the exit code derives from manifest coverage, not
-      from page errors, so an uncaught null deref has been riding along
-      unnoticed. **Queued rather than fixed** because it is a different module
-      from the one iter 85 claimed and needs its own commit and its own
-      verification — find the thrower (add a stack capture to the pageerror
-      handler), fix it, and assert 0 page errors.
+- [x] **Three `PAGE ERROR: … (reading 'classList')` in every gate run.**
+      PROMOTED TO NOW (iter 18-cut); this entry is kept only for the diagnosis.
+      Found iter 85; the same three appear at the same points in the iter-84
+      receipt, so this is not new.
 
 - [x] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
       PROMOTED TO NOW (iter 17-cut); this entry is kept only for the diagnosis.
