@@ -36,3 +36,4 @@ node_modules
 .coldframe/*.pid
 .coldframe/merge-daemon.log
 .coldframe/MERGE_STOP
+.coldframe/push.log
