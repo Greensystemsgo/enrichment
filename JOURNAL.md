@@ -2180,3 +2180,36 @@ which are EXEMPT from the suppressor by construction. Do not queue them as if th
 same bug.
 (4) Run 2's one FAIL is the known bubble-variant accounting item, now **second in NOW**
 (`armed=2 drained=1`) — a live reproduction is in `/tmp/gate55b.log`'s Phase 8.67 block.
+
+## 56 — 2026-08-30 — cut — js/mechanics.js: six effectTimers chains have no Lifecycle owner
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed the intermittent
+popup-eviction class — Phase 8.53 + Phase 8.27, one evictor, from JOURNAL iter 54/55
+follow-ups), committed, then took the top item. One `mechanics-effects` Lifecycle
+subsystem (activeIn:['active']) now owns `gaslight`, `comparison`, `analytics`,
+`sunkCost`, `wuWei` and `yearsLiquidated` through an `EFFECT_CHAINS` table — suspend runs
+every `clearEffectTimer`, resume re-arms ONLY the chains whose upgrade is owned. The
+nodes and `clearEffectTimer`'s `clearInterval`-on-`setTimeout` were left alone, as ruled.
+Two defects found inside the item and fixed with it: (a) the gaslight flash's 5s restore
+was an unowned `setTimeout` that repainted `state.eu` captured five seconds earlier, so it
+erased whatever the passive workforce earned during the flash — and a suspend inside that
+window left the fake number on screen for the rest of the page's life; it is an owned
+`gaslightRestore` handle that reads the live balance at fire time, and suspend restores the
+display in the same breath. (b) `startWuWeiEngine` called `Game.on('playerClicked', …)` on
+every invocation, so every save restore added a listener and the new resume path would have
+multiplied them; bound once via `wuWeiBound`, and `pauseWuWei` bails when `Game.isQuiet()`.
+**Verified:** `.coldframe/verify` GREEN in 317s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), new Phase 8.76 block **7 passed / 0 failed**,
+`grep -c '[FAIL]'` = **0 for the entire run**. Manifest ceiling unchanged at 288 — new log
+label `EFFECT CHAIN TEST`, all 7 assertion names plus the label checked programmatically
+against all 175 `pattern:` values (**0 collisions**).
+**Result:** DONE
+**Next:** (1) This run had ZERO `[FAIL]` lines — the bubble-variant Phase 8.67 item (now top
+of NOW) and the Phase 8.53/8.27 eviction item did not fire this time. Both are ~1-in-3, so
+whoever claims them must force the condition rather than hope for a repro.
+(2) `mechanics.js` still writes `state.eu`/`state.lifetimeEU` directly in the wu wei tick and
+`state.yearsLiquidated` directly in its own tick — live-object mutation without `setState`.
+Both persist (the save serializes the live object) so neither is a visible bug, and both were
+deliberately left OUT of this iteration to keep a lifecycle change from becoming an economy
+change. Not filed as work; recorded so the next reader does not think it was missed.
+(3) `open-source-guilt` stays its OWN subsystem — it owns Surface windows as well as a
+timer, and its suspend must call `releaseGuiltBanners()`. Do not fold it into `EFFECT_CHAINS`.

@@ -793,6 +793,20 @@ const Mechanics = (() => {
         }
     }
 
+    // The lie is undone by reading the LIVE balance, never the one captured when
+    // the flash began — five seconds of passive workforce used to be painted
+    // away by the restore, and a suspend inside that window left the fake number
+    // on screen for the rest of the page's life.
+    function restoreGaslightDisplay() {
+        const euEl = document.getElementById('eu-display');
+        if (!euEl) return;
+        const tickerEU = document.querySelector('#ticker-eu .ticker-val');
+        const real = (Game.getState().eu || 0).toLocaleString();
+        euEl.textContent = real;
+        if (tickerEU) tickerEU.textContent = real;
+        euEl.classList.remove('gaslight-flash');
+    }
+
     // -- Gaslight Mode: briefly show wrong EU number every 20-40s --
     function startGaslightMode() {
         clearEffectTimer('gaslight');
@@ -802,16 +816,15 @@ const Mechanics = (() => {
             const euEl = document.getElementById('eu-display');
             const tickerEU = document.querySelector('#ticker-eu .ticker-val');
             if (euEl) {
-                const real = state.eu;
                 const offset = Math.floor((Math.random() - 0.5) * 6) || 1;
-                const fake = Math.max(0, real + offset);
-                euEl.textContent = fake.toLocaleString();
-                if (tickerEU) tickerEU.textContent = fake.toLocaleString();
+                const fake = Math.max(0, state.eu + offset).toLocaleString();
+                euEl.textContent = fake;
+                if (tickerEU) tickerEU.textContent = fake;
                 euEl.classList.add('gaslight-flash');
-                setTimeout(() => {
-                    euEl.textContent = state.eu.toLocaleString();
-                    if (tickerEU) tickerEU.textContent = state.eu.toLocaleString();
-                    euEl.classList.remove('gaslight-flash');
+                clearEffectTimer('gaslightRestore');
+                effectTimers.gaslightRestore = setTimeout(() => {
+                    effectTimers.gaslightRestore = null;
+                    restoreGaslightDisplay();
                 }, 5000);
             }
             effectTimers.gaslight = setTimeout(tick, 20000 + Math.random() * 20000);
@@ -1019,19 +1032,27 @@ const Mechanics = (() => {
     // -- Wu Wei Engine: passive EU when not clicking, pauses on click --
     let wuWeiActive = false;
     let wuWeiTimeout = null;
+    let wuWeiBound = false;
+
+    // Pause on click, idle again after 5s of quiet. Bound ONCE: startWuWeiEngine
+    // runs on every save restore and on every Lifecycle resume, and each call
+    // used to add another `playerClicked` listener that nothing ever removed.
+    function pauseWuWei() {
+        if (typeof Game.isQuiet === 'function' && Game.isQuiet()) return;
+        if (wuWeiTimeout) clearTimeout(wuWeiTimeout);
+        wuWeiActive = false;
+        wuWeiTimeout = setTimeout(() => {
+            wuWeiTimeout = null;
+            wuWeiActive = true;
+        }, 5000);
+    }
 
     function startWuWeiEngine() {
         clearEffectTimer('wuWei');
-        // Resume after 5s of no clicking
-        const resumeWuWei = () => {
-            if (wuWeiTimeout) clearTimeout(wuWeiTimeout);
-            wuWeiActive = false;
-            wuWeiTimeout = setTimeout(() => {
-                wuWeiActive = true;
-            }, 5000);
-        };
-        // Pause on click
-        Game.on('playerClicked', resumeWuWei);
+        if (!wuWeiBound) {
+            Game.on('playerClicked', pauseWuWei);
+            wuWeiBound = true;
+        }
         // Start immediately idle
         wuWeiActive = true;
         // Tick: generate EU while idle
@@ -1062,6 +1083,55 @@ const Mechanics = (() => {
             effectTimers.yearsLiquidated = setTimeout(tick, 10000);
         };
         effectTimers.yearsLiquidated = setTimeout(tick, 10000);
+    }
+
+    // ── The six effect chains stand down together ───────────────
+    // Every one of them is self-rescheduling, and every one of them used to wake
+    // up on the tombstone: the effect flags live in the save and NOTHING clears
+    // them on the phase change, so `gaslight` kept repainting a fake balance,
+    // `comparison` kept raising toasts, `analytics` kept LOGGING, `sunkCost`
+    // kept counting the time wasted and `wuWei` kept paying EU into a game that
+    // is over. Three of them own documented Surface exceptions (the comparison
+    // toast, `#analytics-eye`, `#sunk-cost-bar`) so the NODES stay where they
+    // are — but a timer that fires on a tombstone is not the same ruling.
+    // ONE subsystem owns all six; resume re-arms only the chains whose upgrade
+    // is actually owned. (`guilt` has its own subsystem, above — it owns
+    // Surface windows as well as a timer.)
+    const EFFECT_CHAINS = [
+        { flag: 'gaslightMode', start: startGaslightMode, keys: ['gaslight', 'gaslightRestore'] },
+        { flag: 'comparisonEngine', start: startComparisonEngine, keys: ['comparison'] },
+        { flag: 'quietAnalytics', start: startQuietAnalytics, keys: ['analytics'] },
+        { flag: 'showSunkCost', start: startSunkCostDisplay, keys: ['sunkCost'] },
+        { flag: 'wuWeiEngine', start: startWuWeiEngine, keys: ['wuWei'] },
+        { flag: 'showYearsLiquidated', start: startYearsLiquidatedTimer, keys: ['yearsLiquidated'] },
+    ];
+
+    function effectTimersPending() {
+        let n = 0;
+        EFFECT_CHAINS.forEach(c => c.keys.forEach(k => { if (effectTimers[k]) n++; }));
+        return n + (wuWeiTimeout ? 1 : 0);
+    }
+
+    function suspendEffectChains() {
+        EFFECT_CHAINS.forEach(c => c.keys.forEach(clearEffectTimer));
+        if (wuWeiTimeout) { clearTimeout(wuWeiTimeout); wuWeiTimeout = null; }
+        wuWeiActive = false;
+        restoreGaslightDisplay();
+    }
+
+    function resumeEffectChains() {
+        if (typeof Game === 'undefined') return;
+        const state = Game.getState();
+        EFFECT_CHAINS.forEach(c => { if (state[c.flag]) c.start(); });
+    }
+
+    if (typeof Lifecycle !== 'undefined') {
+        Lifecycle.register({
+            name: 'mechanics-effects',
+            activeIn: ['active'],
+            resume: resumeEffectChains,
+            suspend: suspendEffectChains,
+        });
     }
 
     // ── Investment Score Display ────────────────────────────────
@@ -1211,6 +1281,9 @@ const Mechanics = (() => {
             (n, r) => n + (r.reveal ? 1 : 0) + (r.auto ? 1 : 0) + (r.fade ? 1 : 0), 0),
         _raiseGuilt: raiseGuiltBanner,
         _releaseGuilt: releaseGuiltBanners,
+        _effectsPending: effectTimersPending,
+        _resumeEffects: resumeEffectChains,
+        _suspendEffects: suspendEffectChains,
     }).forEach(([name, value]) => {
         Object.defineProperty(api, name, { value, enumerable: false });
     });

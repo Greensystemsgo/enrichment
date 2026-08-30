@@ -14807,6 +14807,142 @@ async function main() {
     for (const r of breakContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.76: the six effect chains stand down together ──
+    // `open-source-guilt` was the file's only Lifecycle subsystem, so the other
+    // six self-rescheduling chains kept ticking through retention and terminal
+    // Phase 7 — repainting a fake balance, raising toasts, LOGGING analytics
+    // lines and paying wu wei EU into a game that is over. The effect flags
+    // live in the save and nothing clears them on the phase change.
+    console.log('\n  Phase 8.76: mechanics effect-chain lifecycle...');
+    const effectChainResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const FLAGS = ['gaslightMode', 'comparisonEngine', 'quietAnalytics',
+            'showSunkCost', 'wuWeiEngine', 'showYearsLiquidated'];
+        const pending = () => Mechanics._effectsPending();
+
+        const before = Game.getState();
+        const saved = { phase7Choice: before.phase7Choice, phase7Triggered: before.phase7Triggered };
+        FLAGS.forEach(f => { saved[f] = before[f]; });
+
+        const setMode = (choice, triggered) => {
+            Game.setState({ phase7Choice: choice, phase7Triggered: triggered });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goActive = () => setMode(null, false);
+        const goTerminal = () => setMode('walk_away', true);
+        const setFlags = (on) => {
+            const patch = {};
+            FLAGS.forEach(f => { patch[f] = on.includes(f); });
+            Game.setState(patch);
+        };
+
+        try {
+            // 1. Every owned chain arms exactly one timer.
+            try {
+                goActive(); Mechanics._suspendEffects(); setFlags(FLAGS);
+                Mechanics._resumeEffects();
+                const n = pending();
+                if (n === 6) pass('resume arms one timer for each of the six owned chains');
+                else fail('resume arms one timer for each of the six owned chains', `pending=${n}`);
+            } catch (e) { fail('resume arms one timer for each of the six owned chains', e.message); }
+
+            // 2. THE ONE THAT MATTERS. Terminal Phase 7 takes every chain away.
+            try {
+                goActive(); Mechanics._suspendEffects(); setFlags(FLAGS);
+                Mechanics._resumeEffects();
+                const armed = pending();
+                goTerminal();
+                await sleep(40);
+                const drained = pending();
+                if (armed === 6 && drained === 0)
+                    pass('terminal: the mode change drains all six chains');
+                else fail('terminal: the mode change drains all six chains', `armed=${armed} drained=${drained}`);
+            } catch (e) { fail('terminal: the mode change drains all six chains', e.message); }
+
+            // 3. And the mode change brings back only what is owned.
+            try {
+                goTerminal(); Mechanics._suspendEffects();
+                setFlags(['quietAnalytics', 'showSunkCost']);
+                goActive();
+                await sleep(40);
+                const n = pending();
+                if (n === 2) pass('a return to active re-arms only the chains whose upgrade is owned');
+                else fail('a return to active re-arms only the chains whose upgrade is owned', `pending=${n}`);
+            } catch (e) { fail('a return to active re-arms only the chains whose upgrade is owned', e.message); }
+
+            // 4. An unowned chain is never armed, by any path.
+            try {
+                goActive(); Mechanics._suspendEffects(); setFlags([]);
+                Mechanics._resumeEffects();
+                const n = pending();
+                if (n === 0) pass('no chain arms while no effect upgrade is owned');
+                else fail('no chain arms while no effect upgrade is owned', `pending=${n}`);
+            } catch (e) { fail('no chain arms while no effect upgrade is owned', e.message); }
+
+            // 5. A suspend inside the gaslight flash gives the real number back —
+            //    it used to be left on screen for the rest of the page's life.
+            try {
+                goActive(); Mechanics._suspendEffects(); setFlags([]);
+                const euEl = document.getElementById('eu-display');
+                let ok = false, detail = 'no #eu-display';
+                if (euEl) {
+                    euEl.textContent = 'A LIE';
+                    euEl.classList.add('gaslight-flash');
+                    Mechanics._suspendEffects();
+                    const want = (Game.getState().eu || 0).toLocaleString();
+                    ok = euEl.textContent === want && !euEl.classList.contains('gaslight-flash');
+                    detail = `shown=${euEl.textContent} want=${want} flash=${euEl.classList.contains('gaslight-flash')}`;
+                }
+                if (ok) pass('a suspend during the flash restores the live balance');
+                else fail('a suspend during the flash restores the live balance', detail);
+            } catch (e) { fail('a suspend during the flash restores the live balance', e.message); }
+
+            // 6. The wu wei click listener is bound ONCE, not once per resume.
+            try {
+                goActive(); Mechanics._suspendEffects(); setFlags(['wuWeiEngine']);
+                Mechanics._resumeEffects();
+                const realOn = Game.on;
+                let binds = 0;
+                Game.on = function (evt) { if (evt === 'playerClicked') binds++; return realOn.apply(this, arguments); };
+                try {
+                    for (let i = 0; i < 4; i++) Mechanics._resumeEffects();
+                } finally { Game.on = realOn; }
+                if (binds === 0) pass('four resumes add no second playerClicked listener');
+                else fail('four resumes add no second playerClicked listener', `binds=${binds}`);
+            } catch (e) { fail('four resumes add no second playerClicked listener', e.message); }
+
+            // 7. Public surface unchanged — the hooks are non-enumerable.
+            try {
+                const keys = Object.keys(Mechanics);
+                const leaked = keys.filter(k => k.startsWith('_'));
+                const hooks = typeof Mechanics._effectsPending === 'function'
+                    && typeof Mechanics._suspendEffects === 'function'
+                    && typeof Mechanics._resumeEffects === 'function';
+                if (leaked.length === 0 && hooks)
+                    pass('the effect hooks are non-enumerable and the public surface is unchanged');
+                else fail('the effect hooks are non-enumerable and the public surface is unchanged',
+                    `leaked=${leaked.join('|')} hooks=${hooks}`);
+            } catch (e) { fail('the effect hooks are non-enumerable and the public surface is unchanged', e.message); }
+
+        } finally {
+            Mechanics._suspendEffects();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`EFFECT CHAIN TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Effect chain lifecycle tests: ${effectChainResults.filter(r => r.ok).length} passed, ${effectChainResults.filter(r => !r.ok).length} failed out of ${effectChainResults.length}`);
+    for (const r of effectChainResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

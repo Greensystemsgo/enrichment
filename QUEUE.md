@@ -11,22 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`js/mechanics.js` — six `effectTimers` chains have no Lifecycle owner.**
-      Refill (iter 54 — NOW was down to 2), from JOURNAL iter 51 follow-up (3).
-      `open-source-guilt` is the only Lifecycle subsystem in the file, so the
-      other six self-rescheduling chains — `gaslight` (20–40s), `comparison`
-      (30–60s), `analytics` (15–90s), `sunkCost` (5s), `wuWei` (2–5s) and
-      `yearsLiquidated` (10s) — keep ticking through retention and terminal
-      Phase 7, waking up and writing into the tombstone's DOM. Three of them
-      own documented Surface exceptions (the comparison toast, `#analytics-eye`,
-      `#sunk-cost-bar`), which is why the NODES were left alone — but a timer
-      that fires on a tombstone is not the same ruling. Give the file ONE
-      `mechanics-effects` subsystem (activeIn:['active']) whose suspend runs
-      every `clearEffectTimer` and whose resume re-arms only the chains whose
-      upgrade is actually owned. **Do not "fix" `clearEffectTimer` calling
-      `clearInterval` on `setTimeout` handles** — it works (shared id space) and
-      was left alone deliberately (iter 51 note 4). Add a Phase 8.x block.
-
 - [ ] **Phase 8.67 assertions 5 and 6 are variant-dependent and red ~1 run in 3.**
       Promoted from BACKLOG (iter 54 refill — NOW was down to 2); full diagnosis
       and the forbidden shortcut are in the BACKLOG entry below, which this
@@ -163,6 +147,19 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`js/mechanics.js` — six `effectTimers` chains have no Lifecycle owner.**
+      DONE iter 56. ONE `mechanics-effects` subsystem (activeIn:['active']) now owns
+      `gaslight`, `comparison`, `analytics`, `sunkCost`, `wuWei` and `yearsLiquidated`
+      through the `EFFECT_CHAINS` table: suspend runs every `clearEffectTimer`, resume
+      re-arms only the chains whose upgrade is owned. The NODES were left alone as ruled
+      (the comparison toast, `#analytics-eye`, `#sunk-cost-bar` stay documented Surface
+      exceptions) and `clearEffectTimer` was left alone as ruled. Two things found inside
+      the item and fixed with it: the gaslight flash's 5s restore was an UNOWNED timer that
+      repainted a balance captured five seconds earlier (a suspend inside the window left
+      the fake number up for good — it is `gaslightRestore` now, reads live at fire time,
+      and suspend restores it), and `startWuWeiEngine` added a `playerClicked` listener on
+      EVERY call, which a resume path would have multiplied. Phase 8.76, 7/7.
 
 - [x] **Audit `js/forced-break.js` — `mountModal()` discards its own mount.**
       DONE iter 55. The lock is taken AFTER the mount now: `mountModal()` returns

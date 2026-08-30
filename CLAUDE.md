@@ -51,7 +51,30 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects). The O
                           manifest row** (the only `openSourceGuilt` row is the upgrade
                           activation test) — the string moved verbatim anyway. The test hooks
                           (`_guiltLive`/`_guiltPending`/`_raiseGuilt`/`_releaseGuilt`) are
-                          NON-ENUMERABLE, the house shape. **The three neighbours are
+                          NON-ENUMERABLE, the house shape. Since iter 56 the file's
+                          OTHER six self-rescheduling chains — `gaslight` (20–40s),
+                          `comparison` (30–60s), `analytics` (15–90s), `sunkCost` (5s),
+                          `wuWei` (2–5s) and `yearsLiquidated` (10s) — have ONE
+                          `mechanics-effects` Lifecycle subsystem (activeIn:['active'])
+                          between them: the effect flags live in the save and NOTHING
+                          clears them on the phase change, so every chain woke up on the
+                          tombstone (repainting a fake balance, raising toasts, LOGGING
+                          `ANALYTICS:` lines, paying wu wei EU into a game that is over).
+                          `EFFECT_CHAINS` is the table; suspend runs every
+                          `clearEffectTimer`, resume re-arms **only the chains whose
+                          upgrade is actually owned**. The gaslight flash's 5s restore is
+                          an owned handle (`gaslightRestore`) that reads the LIVE balance
+                          at fire time — it used to paint away five seconds of passive
+                          workforce, and a suspend inside the window left the fake number
+                          up for the rest of the page's life — so suspend restores it in
+                          the same breath. `playerClicked` is bound ONCE for wu wei
+                          (`wuWeiBound`): `startWuWeiEngine` runs on every save restore
+                          and every resume and each call used to add another listener.
+                          **Do not "fix" `clearEffectTimer` calling `clearInterval` on
+                          `setTimeout` handles** — shared id space, deliberate. Hooks
+                          `_effectsPending`/`_suspendEffects`/`_resumeEffects` are
+                          NON-ENUMERABLE; verified by Phase 8.76 (7 assertions).
+                          **The three neighbours are
                           deliberately still bare:** the comparison toast is a toast by the
                           house rule, and `#analytics-eye` / `#sunk-cost-bar` are persistent
                           bars. Verified by Phase 8.71 (7 assertions).
