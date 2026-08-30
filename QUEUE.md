@@ -41,6 +41,22 @@ The panel's rulings stand on their own authority. A human is not gating these.
       node. Fix in the established shape and add a Phase 8.x block.
       `MINIGAME:`, `INTERROGATION` and `CYOA:` are manifest rows — verbatim.
 
+- [ ] **Audit `js/archive.js` — the export ceremony is off the Surface contract.**
+      Refill (iter 40 — NOW was down to 3), from REVIEW.md §6 housekeeping and
+      the shape gacha/battlepass/cohort/leaderboard share. 535 ln; the capture
+      side has been audited, the CEREMONY never has. (a) `:374` is the
+      `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that carries
+      on regardless — and `ARCHIVE EXPORT REQUESTED:` is logged at `:292`, more
+      than eighty lines ABOVE the mount, so a denied mount in terminal announces
+      the GDPR export onto the tombstone and then queues a narrator line at
+      `:389` thanking the player for exercising their rights; (b) `:382` tears
+      the overlay out with a bare `overlay.remove()` inside a 400ms
+      `setTimeout`, orphaning the Surface registration for `prune()`, and the
+      fade timer is owned by nobody; (c) `:299`'s reopen path reaches for the
+      old node by global id and `.remove()`s it rather than deregistering it.
+      Fix in the established shape and add a Phase 8.x block.
+      `ARCHIVE EXPORT REQUESTED:` and `ARCHIVE:` are manifest rows — verbatim.
+
 - [ ] **Audit `js/browser-audit.js` — the pentest report is off the Surface
       contract.** Refill (iter 39 — NOW was down to 3), from REVIEW.md §6
       housekeeping and the shape gacha/battlepass/cohort share. 313 ln, audited
