@@ -3672,3 +3672,32 @@ iter 17's undefined `var()`. (3) Comment stripping was needed for the sixth time
 (iters 11/14/15/16/17/18) — and my own two ruling comments quote the forbidden names verbatim, so
 the block would have failed on itself without it. The NOW item about the CSS contrast scan is
 still the one place that lacks it.
+
+## 19 — 2026-08-30 — cut — the static contrast scan read comments as declarations
+**Did:** Phase 8.107's two SOURCE-TEXT assertions now strip comments before matching — the
+seventh scanner in this repo to need it (iters 11/14/15/16/17/18). `no-raw-accent-as-text` reads
+56 sources: `stripCss` for the stylesheet, `stripJs` (leading-marker-only `//`) for the 55 script
+srcs, so a comment quoting `color: var(--accent-blue)` is no longer a use of it. The neighbour
+`inverted-chips-use-lifted-fill` was stripped in the same edit — it walks `{...}` rule bodies with
+a regex, and a CSS comment containing a brace desynchronises the whole walk, which nobody had
+noticed because no such comment exists yet. Stripping can only ever make a scan read LESS, so two
+guards went in with it: a **reach floor** (fail if <10 sources or <200KB; it actually reads 56 /
+1,297,402 bytes) and a paired **positive/negative control**, the new
+`contrast-scan-ignores-comments` — the regex must still catch a real declaration after stripping,
+must not catch one inside `/* */` or a leading `//`, and must still catch one on a line that
+merely ENDS with `// note`. Ruling recorded in CLAUDE.md (and its "9 assertions" corrected to 10).
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 297s. Contrast tests **10 passed, 0 failed out
+of 10** (was 9). `grep -c "\[FAIL\]"` on the full run = **0**. OVERALL **289/289 (100.0%)** —
+features 170/170, achievements 113/113, popups 6/6, unchanged. `grep -c "PAGE ERROR"` = **3**, the
+same three carried since iter 84. `contrast-scan-ignores-comments` and `no-raw-accent-as-text`
+checked as substrings against all 176 `pattern:` values — **0 collisions**.
+**Result:** DONE
+**Next:** (1) Comment stripping is now in seven places and each one reimplemented it. It is four
+lines, so duplication is cheap, but the two shapes are worth remembering exactly: `stripCss` kills
+`/* */` only; `stripJs` is `stripCss` plus **leading-marker-only** `//`, never a trailing one, or a
+real declaration hides behind `x(); // note`. (2) The pairing generalises and the older six
+scanners lack half of it: **stripping without a reach floor and a positive control is how a scan
+goes quietly blind.** 8.115/8.116 have the floor; none of them has a control that proves the regex
+still MATCHES. Cheap to add if a later iteration is already in one. (3) The scan reads css/, js/
+and index.html — **CLAUDE.md is not scanned**, which is why the ruling there can quote the
+forbidden bytes freely.

@@ -19650,19 +19650,50 @@ async function main() {
         // 5. The regression guard. `color: var(--accent-blue)` is 3.86:1 and
         //    was the whole `.tab-button.active` finding; the twin exists so
         //    that declaration never comes back.
+        //    Comments are stripped before matching — the seventh scanner to
+        //    need it (iter 11/14/15/16/17/18). Prose that quotes a
+        //    declaration is not a declaration, and the ruling in CLAUDE.md
+        //    plus the comments in this very block quote the forbidden bytes
+        //    verbatim. Leading-marker-only on the `//` side, so a real
+        //    declaration can never hide behind one: this narrows what the
+        //    scan READS, never what it forbids.
+        const stripCss = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '');
+        const stripJs = (t) => stripCss(t).split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const rawAccentRe = () => /(?<![-a-zA-Z])color:\s*var\(--accent-(blue|red|green)[),]/g;
         try {
             const srcs = ['css/style.css'].concat(
                 Array.from(document.querySelectorAll('script[src]')).map(s => s.getAttribute('src')));
-            const re = /(?<![-a-zA-Z])color:\s*var\(--accent-(blue|red|green)[),]/g;
             const hits = [];
+            let bytes = 0, read = 0;
             for (const src of srcs) {
                 let body;
                 try { body = await (await fetch(src)).text(); } catch (e) { continue; }
-                for (const h of (body.match(re) || [])) hits.push(`${src}:${h}`);
+                body = src.endsWith('.css') ? stripCss(body) : stripJs(body);
+                read++; bytes += body.length;
+                for (const h of (body.match(rawAccentRe()) || [])) hits.push(`${src}:${h}`);
             }
-            if (!hits.length) pass(`no-raw-accent-as-text: ${srcs.length} sources, every color: reaches for the -text twin`);
-            else fail('no-raw-accent-as-text', `${hits.length} raw uses: ${hits.slice(0, 3).join(' ')}`);
+            if (hits.length) fail('no-raw-accent-as-text', `${hits.length} raw uses: ${hits.slice(0, 3).join(' ')}`);
+            else if (read < 10 || bytes < 200000) fail('no-raw-accent-as-text', `scan starved: ${read} sources, ${bytes} bytes`);
+            else pass(`no-raw-accent-as-text: ${read} sources, ${bytes} bytes, every color: reaches for the -text twin`);
         } catch (e) { fail('no-raw-accent-as-text', e.message); }
+
+        // 5b. The stripping is the load-bearing half, so it is proved both
+        //     ways on a synthetic source: a real declaration must still be
+        //     caught after stripping, and one quoted inside a comment must
+        //     not. A scan that reads nothing passes trivially; this is what
+        //     stops that.
+        try {
+            const live = '.x { color: var(--accent-blue); }';
+            const quoted = '/* color: var(--accent-red) is now a bug */\n// color: var(--accent-green);\n';
+            const caught = (stripJs(quoted + live).match(rawAccentRe()) || []).length;
+            const leaked = (stripJs('const a = 1;\n' + quoted).match(rawAccentRe()) || []).length;
+            const cssLeak = (stripCss('/* color: var(--accent-blue) */\n.y { color: red; }').match(rawAccentRe()) || []).length;
+            // A trailing `//` is not a comment marker for this scan: the line
+            // is kept whole, so a real declaration cannot hide behind one.
+            const hidden = (stripJs('  x(); // note\n' + live).match(rawAccentRe()) || []).length;
+            if (caught === 1 && leaked === 0 && cssLeak === 0 && hidden === 1) pass('contrast-scan-ignores-comments: prose is not a declaration, a declaration is not prose');
+            else fail('contrast-scan-ignores-comments', `caught=${caught} leaked=${leaked} cssLeak=${cssLeak} hidden=${hidden}`);
+        } catch (e) { fail('contrast-scan-ignores-comments', e.message); }
 
         // 6. The inverted chips: a dark `--bg-primary` label on an accent
         //    FILL. `.building-count` sat at 2.92:1 once the palette drained,
@@ -19670,7 +19701,7 @@ async function main() {
         //    be relied on to find the next one. The fill has to be the
         //    lifted twin; the label stays dark, which is the look.
         try {
-            const css = await (await fetch('css/style.css')).text();
+            const css = stripCss(await (await fetch('css/style.css')).text());
             const bad = [];
             for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
                 const body = m[2];

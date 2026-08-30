@@ -50,9 +50,18 @@ css/style.css           — Dark corporate aesthetic, category theming. **On WCA
                           the card re-points `--text-*`/`--accent-*-text` locally and declares
                           its own `color:`, because a descendant with no `color` of its own
                           inherits body's COMPUTED colour, not the card's `var()`. Verified by
-                          Phase 8.107 (9 assertions, incl. a live walk of every visible text
+                          Phase 8.107 (10 assertions, incl. a live walk of every visible text
                           node at the size-appropriate threshold, run twice — default palette
-                          and Phase 6).
+                          and Phase 6). **Its two SOURCE-TEXT assertions strip comments before
+                          they match (iter 19-cut)** — the seventh scanner in this repo to need
+                          it — because prose that quotes a banned declaration is not that
+                          declaration, and the ruling three paragraphs up quotes those exact
+                          bytes. Stripping is leading-marker-only on the `//` side, so a real
+                          declaration can never hide behind a trailing comment; a paired
+                          positive/negative control proves the scan still CATCHES after
+                          stripping, and a reach floor (10 sources, 200KB) fails it if it ever
+                          starts reading nothing. **This narrows what the scan reads, never
+                          what it forbids.**
                           **`--accent-yellow` was never a token (iter 17-cut).** Eight
                           `color: var(--accent-yellow)` sites — six Credits headings, the
                           Paradox of Choice title and the HOT SINGLES headline — named a

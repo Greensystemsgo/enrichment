@@ -11,16 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The static contrast scan reads comments as declarations.** (promoted
-      from BACKLOG, iter 16-cut refill; found iter 11-cut, seen a third time in
-      iter 15-cut.) `no-raw-accent-as-text` is a plain regex over the CSS file
-      body, so a comment quoting the forbidden declaration verbatim fails it.
-      Two later scanners hit the same shape (Phase 8.112 assertion 9 strips
-      whole-line `//` comments; the `pattern:` count had to stop scanning
-      itself). Strip comments before matching, leading-marker-only so a real
-      declaration can never hide behind one — this is narrowing what the scan
-      READS, not what it forbids.
-
 - [ ] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
       (promoted from BACKLOG, iter 17-cut refill; found iter 85.)
       `Retention.dimChrome()` sets every `.ticker-val` to an em-dash —
@@ -249,6 +239,20 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **The static contrast scan read comments as declarations** (iter 19, cut).
+      Phase 8.107's two source-text assertions strip comments before they
+      match — `stripCss` for the stylesheet, `stripJs` (leading-marker-only)
+      for the 55 script sources — so prose that quotes a banned declaration is
+      no longer that declaration. The rule-body walk behind
+      `inverted-chips-use-lifted-fill` was stripped too: a CSS comment
+      containing a brace desynchronises it. Because stripping can only ever
+      make a scan read LESS, two guards were added in the same edit: a reach
+      floor (10 sources / 200KB — it actually reads 56 / 1,297,402) and a
+      paired positive/negative control (`contrast-scan-ignores-comments`)
+      proving the regex still catches a real declaration after stripping,
+      still ignores one inside a comment on both syntaxes, and still catches
+      one on a line that merely ENDS with `//`. 10/10, was 9/9.
 
 - [x] **Two listeners wired to events nobody sends** (iter 18, cut). The
       `currencyConverted` reward in js/features.js was deleted whole — the
