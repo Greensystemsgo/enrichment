@@ -64,6 +64,20 @@ The panel's rulings stand on their own authority. A human is not gating these.
       asserting `document.getElementById('click-button') === UI._clickButton()`
       after a scaffold rebuild.
 
+- [ ] **The music player has no way in.** Promoted from BACKLOG (iter 83
+      refill; NOW was down to 3; found iter 26). `Media.showMusicPlayer()` has
+      no feature-pool entry and no in-game caller — the only caller anywhere is
+      `Features.showMusicPlayer()` in `test-playthrough.js`, i.e. the suite is
+      the only thing that has ever opened it. Three real public-domain
+      recordings, labelled in their own fine print as "perhaps the most genuine
+      thing in this entire program", and a player cannot receive them.
+      **Make the call and record it** in CLAUDE.md: either give it a
+      feature-pool entry (and say what gates it — the one honest gift should
+      not be a 1-in-43 coin flip) or CUT the widget outright and retire the
+      `MUSIC PLAYER:` manifest row with it. Whichever way: `Media`'s Surface /
+      `onClose` contract, the `musicAudio` one-track-at-a-time rule and the
+      `media` Lifecycle subsystem are fenced.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
@@ -131,13 +145,6 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       question — is "wait for an empty screen" the right rule for an ad-block nag,
       or is interrupting the joke? — is a design call per module, not a cleanup.
 
-- [ ] **The music player has no way in.** Found iter 26 while extracting it.
-      `Media.showMusicPlayer()` has no feature-pool entry and no in-game caller
-      — grepped `js/`, `index.html`, `test-playthrough.js`: the only caller is
-      `Features.showMusicPlayer()` at `test-playthrough.js:1055`, i.e. the suite
-      is the only thing that has ever opened it. Three real public-domain
-      recordings, labelled in their own fine print as "perhaps the most genuine
-      thing in this entire program", and a player cannot receive them.
       **Queued rather than fixed** because giving it a trigger is content, and
       this lane subtracts; the honest options are a pool entry (a reward gated
       on something earned, not a random dispatch) or deleting it outright, and
