@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/popups.js` — the six fact modals are off the Surface contract.**
+- [~] **Audit `js/popups.js` — the six fact modals are off the Surface contract.** (iter 45)
       Refill (iter 42 — NOW was down to 3), from REVIEW.md §6 housekeeping and
       the shape gacha/battlepass/cohort/leaderboard/minigames share. 1,070 ln;
       the popup AD path was already put on the contract (`:275` reads the mount
@@ -52,6 +52,36 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `Surface.unmount` on every exit, a `chatbot` Lifecycle subsystem
       activeIn:['active']) and add a Phase 8.x block. `CHATBOT:` is a manifest
       row — verbatim.
+
+- [ ] **Audit `js/taxes.js` — the assessment and the inflation events ignore the
+      mount result.** Refill (iter 45 — NOW was down to 2), from REVIEW.md §6
+      housekeeping and the house shape. The module was audited in the economy
+      pass for its *arithmetic* (the bill is charged against the live balance,
+      one signature per assessment, the 30s bubble burst stands down if
+      `Game.isQuiet()`) but never for its *surface*: `present()` at `:79` is the
+      `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
+      shape and returns nothing, so both `showSeason()` and `showInflation()`
+      carry on regardless of a denied mount — listeners wired, `TAXES PAID:`
+      reachable, and the inflation modal's own timers armed against a node that
+      never surfaced. Make `present()` return the mount result, bail before a
+      line, a log or a listener, and confirm every exit goes through `dismiss()`
+      (which already unmounts) with the 300ms fade owned. `TAXES PAID:` is a
+      manifest row — verbatim.
+
+- [ ] **Audit `js/stock-market.js` — the desk ignores the mount result and the
+      Back button orphans the registration.** Refill (iter 45), same source.
+      Smaller than the others: `releaseDesk` is already wired as `onClose` at
+      `:115` and it owns `priceUpdateInterval`, so the 30s poller is fine. Two
+      marks left. (a) `:115` ignores what `Surface.mount` returns, so a denied
+      mount in terminal still calls `requestAnimationFrame`, wires `#stock-back`,
+      fires `fetchCryptoPrices()` (a real network call), arms the 30s interval
+      and logs `STOCK MARKET OPENED` onto the tombstone — `show()` should return
+      `false` before any of it. (b) `:122`'s `setTimeout(() => overlay.remove(), 300)`
+      is a bare `.remove()` that orphans the Surface registration for `prune()`
+      and the fade timer is owned by nobody; it should be `Surface.unmount` after
+      the fade, cancelled through `onClose`. `STOCK MARKET OPENED` is a manifest
+      row — verbatim. Note `Features.showStockMarket` is a delegating alias the
+      suite calls by name.
 
 ## BACKLOG — new work, after the cutting
 
