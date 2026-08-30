@@ -52,6 +52,25 @@ The panel's rulings stand on their own authority. A human is not gating these.
       tolerance** — the check is catching something. Reproduce it first (a tall
       CPS makes the window wide).
 
+- [ ] **The intermittent popup-eviction class: Phase 8.53 and Phase 8.27 both go
+      red ~1 run in 3, on the same shape.** Refill (iter 56 — NOW was down to 3),
+      from JOURNAL iter 54 follow-up (2) and iter 55 follow-up (4). Two
+      assertions in two different blocks fail the same way: something evicts a
+      just-mounted modal off the EXCLUSIVE `popup` layer inside the few hundred
+      ms the assertion waits. Iter 54 logged `[FAIL] sweep closes the TOS through
+      its own button - matched=null modal=false` while an isolated 6x repro of
+      the exact steps returned `ret=true nodes=1` six times out of six; iter 13
+      logged `[FAIL] Features.showStockMarket() still opens the desk -
+      alias=function overlay=false` with the very next assertion passing. The
+      suite runs its blocks against a LIVE page, so an ambient dispatch, a
+      feature-pool tick or a leftover `popup` window from an earlier block can
+      land between the mount and the read. **Find the evictor before changing
+      anything** — instrument `Surface` to log what displaced the node
+      (`setExclusiveLayers` closes the incumbent, so the arbiter knows), then fix
+      the block that leaks, not the assertion. **Do NOT widen a wait or relax a
+      check**; both are catching a real eviction, and the gate is exit 0 either
+      way because the exit code derives from manifest coverage.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
