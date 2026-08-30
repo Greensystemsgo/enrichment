@@ -76,7 +76,31 @@ js/save-export.js       — The data-portability joke: the fake `.enrichment` fi
                           bare `modal.remove()`, orphaning the Surface registration; every exit
                           is `Surface.unmount` after the fade, with the fade timer cancelled
                           through `onClose`. Loads after media.js, before features.js.
-js/existential.js       — The existential features, pass 1 of 3: the three MODALS on the
+js/existential.js       — The existential features, passes 1–2 of 3. Pass 2 added the three
+                          GLOBAL MUTATORS — `dopamineRecalibration()` (the click surge and the
+                          YOU ARE VALUED banner), `semanticShift()` (every tab button, heading
+                          and label in the document turned to runes for 45s) and
+                          `algorithmicSymbiosis()` (a ghost cursor on a `document` mousemove
+                          listener for 60s). `DOPAMINE RECALIBRATION:`, `SEMANTIC SHIFT:` and
+                          `ALGORITHMIC SYMBIOSIS:` are manifest rows and moved verbatim; the
+                          pool entries and ids stayed in features.js. **The surge was writing a
+                          key nothing reads** — `clickMultiplier` is in no `defaultState()` and
+                          in no yield path (`computeClickValue()` reads `_gcaClickMultiplier`),
+                          so the feature never tripled anything, and the direct write put the
+                          key into the save blob where `mergeSave` resurrects it forever; it
+                          writes the live channel through `Game.setState` now and the dead key
+                          is **deny-listed** in features.js. **Every restoration is a registry
+                          record, not a bare `setTimeout`** — a mode change used to lose all
+                          three, and losing the semantic shift's leaves the interface unreadable
+                          for the rest of the page's life. **A second dispatch never captures the
+                          changed value as its baseline** (×3 then ×9 then restored-to-×3
+                          forever; runes re-encoded as "originals"): the live effect stands down
+                          first, and the outgoing node leaves immediately rather than fading
+                          beside its replacement (`raise`'s dismiss takes an `immediate` flag and
+                          `hold` forwards it). The banner and `#ghost-cursor` went straight to
+                          `document.body` and are on the `effect` layer now, so the terminal
+                          suppressor sees them; the semantic shift has no node at all, so it
+                          reads `Game.isQuiet()` itself. Pass 1 was the three MODALS on the
                           exclusive `popup` layer. The Turing Sincerity Test (fifty words,
                           and an analysis that admits it may have been a cache flush), the
                           Human-Centric Validation Buffer (stay twenty seconds, that's all I

@@ -7623,12 +7623,15 @@ async function main() {
                 frame.innerHTML = '';
                 PluginPopup.detectAdBlocker();
                 await sleep(60);
-                let opened = 0;
-                const origSetInterval = window.setInterval;
-                window.setInterval = function (...a) { opened++; return origSetInterval.apply(window, a); };
+                // Read the module's OWN handles, not a wrapped global
+                // setInterval — that counted every other subsystem's timer
+                // that happened to fire inside the window and went red on
+                // timing alone.
+                const before = PluginPopup._shameHandles();
                 for (let i = 0; i < 5; i++) PluginPopup.detectAdBlocker();
                 await sleep(60);
-                window.setInterval = origSetInterval;
+                const after = PluginPopup._shameHandles();
+                const opened = after.filter((h, i) => h !== before[i]).length;
                 const banners = document.querySelectorAll('.adblock-shame-banner').length;
                 if (PluginPopup._armed() && opened === 0 && banners <= 1)
                     pass('five more detector calls open 0 new timers and leave 1 shame banner (old code: 2 timers per call)');
@@ -9801,6 +9804,219 @@ async function main() {
     });
     console.log(`    Existential module tests: ${existModResults.filter(r => r.ok).length} passed, ${existModResults.filter(r => !r.ok).length} failed out of ${existModResults.length}`);
     for (const r of existModResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.49: js/existential.js — the existential GLOBAL MUTATORS
+    // ════════════════════════════════════════════════════════
+    // Extracted from js/features.js (REVIEW.md §6), pass 2 of 3. These three
+    // build no window worth the name; they change something GLOBAL and put it
+    // back on a timer. What this asserts: the pool entries kept their ids and
+    // reach the module, features.js carries none of the implementation, the
+    // click surge writes the key `computeClickValue()` actually reads
+    // (`_gcaClickMultiplier`, through setState) and the dead `clickMultiplier`
+    // is deny-listed, a second dispatch inside the window never captures the
+    // boosted value or the runes as its baseline, every restoration is
+    // idempotent and reachable from Lifecycle `suspend`, and a suppressed
+    // surface means no node, no line and no global change at all.
+    console.log('\n  Phase 8.49: Existential global-mutator module...');
+    const mutatorModResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const logText = () => {
+            const el = document.getElementById('action-log-text');
+            return el ? el.textContent : '';
+        };
+        const countLog = (needle) => logText().split(needle).length - 1;
+        const setActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const wipe = () => {
+            Existential._releaseAll();
+            ['dopamine-banner', 'ghost-cursor'].forEach(id => {
+                const n = document.getElementById(id);
+                if (n) { try { Surface.unmount(n); } catch (e) {} n.remove(); }
+            });
+        };
+
+        const savedMult = Game.getState()._gcaClickMultiplier;
+        setActive();
+        wipe();
+
+        try {
+            // ── The module exists; the pool entries kept their ids ──
+            try {
+                const mod = typeof Existential !== 'undefined'
+                    && typeof Existential.dopamineRecalibration === 'function'
+                    && typeof Existential.semanticShift === 'function'
+                    && typeof Existential.algorithmicSymbiosis === 'function';
+                const pool = (Features.getPoolState() || {}).pool || [];
+                const ids = ['dopamine-recalibration', 'semantic-shift', 'algorithmic-symbiosis'];
+                const entries = ids.every(id => pool.some(f => f.id === id));
+                if (mod && entries) pass('module present and all three pool entries kept their ids');
+                else fail('module present', `module=${mod} entries=${entries} pool=${pool.length}`);
+            } catch (e) { fail('module present', e.message); }
+
+            // ── features.js carries none of the implementation ──
+            try {
+                const src = await fetch('js/features.js').then(r => r.text());
+                const leaked = ['ghost-cursor', 'YOU ARE VALUED', 'toRune']
+                    .filter(n => src.includes(n));
+                // `clickMultiplier` survives in features.js only as prose and
+                // as the deny-list registration that keeps the dead key from
+                // resurrecting out of every old save blob. What must NOT
+                // survive is a live write to it.
+                const denyOnly = src.includes("registerDroppedKeys(['exchangeDigits', 'clickMultiplier'])")
+                    && !/Game\.getState\(\)\.clickMultiplier\s*=/.test(src);
+                if (leaked.length === 0 && denyOnly) pass('features.js kept the pool entries and none of the bodies');
+                else fail('no implementation left behind', `leaked=${leaked.join()} denyOnly=${denyOnly}`);
+            } catch (e) { fail('no implementation left behind', e.message); }
+
+            // ── The dead key is denied ──
+            try {
+                const denied = (Game.getDroppedKeys() || []).includes('clickMultiplier');
+                if (denied) pass('the dead clickMultiplier key is deny-listed and cannot resurrect');
+                else fail('dead key denied', `dropped=${(Game.getDroppedKeys() || []).length}`);
+            } catch (e) { fail('dead key denied', e.message); }
+
+            // ── The surge writes the key the click pipeline reads ──
+            try {
+                Game.setState({ _gcaClickMultiplier: 1 });
+                const seen = [];
+                const realSet = Game.setState;
+                Game.setState = function (patch) {
+                    if (patch && Object.prototype.hasOwnProperty.call(patch, '_gcaClickMultiplier')) seen.push(patch._gcaClickMultiplier);
+                    return realSet.call(Game, patch);
+                };
+                let opened, mult, node, layer;
+                try {
+                    opened = Existential.dopamineRecalibration();
+                    mult = Game.getState()._gcaClickMultiplier;
+                    node = document.getElementById('dopamine-banner');
+                    layer = node ? node.getAttribute('data-surface-layer') : null;
+                } finally { Game.setState = realSet; }
+                if (opened === true && mult === 3 && seen.length === 1 && seen[0] === 3 && layer === 'effect') {
+                    pass('the surge writes _gcaClickMultiplier through setState and the banner is on the effect layer');
+                } else {
+                    fail('surge writes the live channel', `opened=${opened} mult=${mult} seen=${seen.join()} layer=${layer}`);
+                }
+            } catch (e) { fail('surge writes the live channel', e.message); }
+
+            // ── A second dispatch does not capture the boosted value ──
+            try {
+                const again = Existential.dopamineRecalibration();
+                const mult = Game.getState()._gcaClickMultiplier;
+                const banners = document.querySelectorAll('#dopamine-banner').length;
+                if (again === true && mult === 3 && banners === 1) pass('a second surge inside the window does not stack (x3, not x9)');
+                else fail('surge does not stack', `again=${again} mult=${mult} banners=${banners}`);
+            } catch (e) { fail('surge does not stack', e.message); }
+
+            // ── suspend restores it, once ──
+            try {
+                Existential._releaseAll();
+                const after = Game.getState()._gcaClickMultiplier;
+                Existential._releaseAll();               // idempotent
+                const again = Game.getState()._gcaClickMultiplier;
+                await sleep(400);
+                const node = document.getElementById('dopamine-banner');
+                if (after === 1 && again === 1 && !node) pass('a mode change restores the multiplier and takes the banner down, idempotently');
+                else fail('suspend restores the surge', `after=${after} again=${again} node=${!!node}`);
+            } catch (e) { fail('suspend restores the surge', e.message); }
+
+            // ── The semantic shift restores every label it took ──
+            try {
+                wipe();
+                const sample = Array.from(document.querySelectorAll('.tab-button, .panel-title, h3, h4, label'))
+                    .filter(el => !el.closest('.feature-modal')).slice(0, 12);
+                const before = sample.map(el => el.textContent);
+                const opened = Existential.semanticShift();
+                const changed = sample.filter((el, i) => el.textContent !== before[i]).length;
+                Existential.semanticShift();             // second dispatch inside the window
+                Existential._releaseAll();
+                Existential._releaseAll();               // idempotent
+                const restored = sample.every((el, i) => el.textContent === before[i]);
+                if (opened === true && changed > 0 && restored) pass('the runes come off every label, even after a second shift inside the window');
+                else fail('semantic shift restores', `opened=${opened} changed=${changed}/${sample.length} restored=${restored}`);
+            } catch (e) { fail('semantic shift restores', e.message); }
+
+            // ── One ghost, and it dies with its registry record ──
+            try {
+                wipe();
+                const first = Existential.algorithmicSymbiosis();
+                const second = Existential.algorithmicSymbiosis();
+                const ghosts = document.querySelectorAll('#ghost-cursor').length;
+                const layer = (document.getElementById('ghost-cursor') || {}).getAttribute
+                    ? document.getElementById('ghost-cursor').getAttribute('data-surface-layer') : null;
+                Existential._releaseAll();
+                await sleep(400);
+                const left = document.querySelectorAll('#ghost-cursor').length;
+                if (first === true && second === true && ghosts === 1 && layer === 'effect' && left === 0) {
+                    pass('one ghost cursor at a time, on the effect layer, gone on suspend');
+                } else {
+                    fail('ghost cursor is owned', `first=${first} second=${second} ghosts=${ghosts} layer=${layer} left=${left}`);
+                }
+            } catch (e) { fail('ghost cursor is owned', e.message); }
+
+            // ── Nothing in flight survives releaseAll ──
+            try {
+                wipe();
+                Existential.dopamineRecalibration();
+                Existential.semanticShift();
+                Existential.algorithmicSymbiosis();
+                const held = Existential._liveCount();
+                Existential._releaseAll();
+                const after = Existential._liveCount();
+                if (held >= 3 && after === 0) pass('every mutator in flight is one registry record and suspend clears them all');
+                else fail('registry drains', `held=${held} after=${after}`);
+            } catch (e) { fail('registry drains', e.message); }
+
+            // ── A suppressed surface changes nothing and says nothing ──
+            try {
+                wipe();
+                Game.setState({ _gcaClickMultiplier: 1 });
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const needles = ['DOPAMINE RECALIBRATION:', 'SEMANTIC SHIFT:', 'ALGORITHMIC SYMBIOSIS:'];
+                const before = needles.map(countLog);
+                const sample = Array.from(document.querySelectorAll('.tab-button, h3, label')).slice(0, 8);
+                const text = sample.map(el => el.textContent);
+                const opened = [
+                    Existential.dopamineRecalibration(),
+                    Existential.semanticShift(),
+                    Existential.algorithmicSymbiosis(),
+                ];
+                await sleep(60);
+                const nodes = ['dopamine-banner', 'ghost-cursor'].filter(id => !!document.getElementById(id)).length;
+                const grew = needles.some((n, i) => countLog(n) > before[i]);
+                const mult = Game.getState()._gcaClickMultiplier;
+                const intact = sample.every((el, i) => el.textContent === text[i]);
+                const refused = opened.every(o => o === false);
+                if (refused && nodes === 0 && !grew && mult === 1 && intact) {
+                    pass('on the tombstone: no banner, no ghost, no runes, no surge and no line on the log');
+                } else {
+                    fail('terminal silence for the mutators', `opened=${opened.join()} nodes=${nodes} grew=${grew} mult=${mult} intact=${intact}`);
+                }
+            } catch (e) { fail('terminal silence for the mutators', e.message); }
+            finally { setActive(); wipe(); }
+
+        } finally {
+            setActive();
+            wipe();
+            Game.setState({ _gcaClickMultiplier: savedMult });
+        }
+
+        for (const r of results) {
+            UI.logAction(`MUTATOR MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Mutator module tests: ${mutatorModResults.filter(r => r.ok).length} passed, ${mutatorModResults.filter(r => !r.ok).length} failed out of ${mutatorModResults.length}`);
+    for (const r of mutatorModResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════

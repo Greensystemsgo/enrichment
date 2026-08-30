@@ -604,6 +604,10 @@ const PluginPopup = (() => {
         _probe: probeAdBlocker,
         _armed: () => shameArmed,
         _rearmHandle: () => rearmTimer,
+        // The module's OWN two intervals. Phase 8.36 used to prove "arms
+        // once" by wrapping window.setInterval and counting, which counted
+        // every OTHER subsystem's timer too and went red on timing alone.
+        _shameHandles: () => [revenueTimer, nagTimer],
     };
 })();
 

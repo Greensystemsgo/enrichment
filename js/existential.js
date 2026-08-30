@@ -22,6 +22,21 @@
 //   Existential.humanValidationBuffer() — stay twenty seconds, that's all I ask
 //   Existential.paradoxOfChoice()       — three doors, and the house built them
 //
+// Pass 2 — the GLOBAL MUTATORS. Three `fn` bodies that build no window worth
+// the name; they change the game and put it back on a timer:
+//   Existential.dopamineRecalibration() — the click surge and YOU ARE VALUED
+//   Existential.semanticShift()         — every label in the document, in runes
+//   Existential.algorithmicSymbiosis()  — a ghost cursor, and a document listener
+// `DOPAMINE RECALIBRATION:`, `SEMANTIC SHIFT:` and `ALGORITHMIC SYMBIOSIS:`
+// are manifest rows and moved verbatim. The banner and `#ghost-cursor` went
+// straight to `document.body` and are now on the `effect` layer, so the
+// terminal suppressor sees them; the semantic shift has no node at all, so
+// it reads `Game.isQuiet()` itself. See each function for its own defect —
+// the short version is that all three restorations hung on a bare
+// `setTimeout`, and losing one left the change permanent: a tripled
+// multiplier, an interface that is runes forever, a leaked `document`
+// mousemove listener per dispatch.
+//
 // **The pool entries stay in js/features.js and keep their ids.**
 // test-playthrough.js:1215 looks up `pool.find(f => f.id === 'paradox-of-choice')`
 // and calls its `fn`, so the table is the seam and no `Features` alias is owed
@@ -78,9 +93,12 @@ const Existential = (function () {
     function hold(cancel) {
         const rec = { cancel };
         live.add(rec);
-        return () => {
+        // Args are forwarded: a replacement teardown passes `true` so the
+        // outgoing node leaves NOW rather than lingering through its fade
+        // beside the one that replaced it (two `#ghost-cursor`s at once).
+        return (...args) => {
             if (!live.delete(rec)) return;
-            try { cancel(); } catch (e) {}
+            try { cancel(...args); } catch (e) {}
         };
     }
 
@@ -105,8 +123,14 @@ const Existential = (function () {
             ? Surface.mount(node, { layer, onClose: cleanup })
             : (document.body.appendChild(node), node);
         if (!mounted) return null;
-        return () => {
+        return (immediate) => {
             node.classList.remove('active');
+            if (immediate) {
+                if (fade) { clearTimeout(fade); fade = null; }
+                if (typeof Surface !== 'undefined') Surface.unmount(node);
+                else node.remove();
+                return;
+            }
             fade = setTimeout(() => {
                 fade = null;
                 if (typeof Surface !== 'undefined') Surface.unmount(node);
@@ -329,6 +353,178 @@ const Existential = (function () {
         return true;
     }
 
+    // ═══════════════════════════════════════════════════════
+    // PASS 2 — THE GLOBAL MUTATORS
+    // Three features that do not build a window; they reach out and change
+    // the game, then put it back on a timer. Every one of those timers used
+    // to be owned by nobody, so every one of them had a way to lose the
+    // restoration and leave the change permanent.
+    // ═══════════════════════════════════════════════════════
+
+    // ── DOPAMINE RECALIBRATION ──────────────────────────────
+    // The click surge. The old body did `Game.getState().clickMultiplier =
+    // orig * 3` — a write straight onto the live object, restored 30s later
+    // from a timer nobody owned.
+    //
+    // Two separate defects, both fixed here:
+    //   1. `clickMultiplier` IS READ BY NOTHING. `computeClickValue()` in
+    //      js/game.js reads `_gcaClickMultiplier`; `clickMultiplier` appears
+    //      in no default state and in no yield path, so the feature has never
+    //      tripled anything and the log line has never been true. Worse: the
+    //      direct write put a key that is not in `defaultState()` into the
+    //      save blob, where `mergeSave` resurrects it forever. It now writes
+    //      the live channel and the old key is deny-listed (js/features.js).
+    //   2. A second dispatch inside the window captured the TRIPLED value as
+    //      its baseline (×9, then restored to ×3 forever), and a mode change
+    //      or a reload inside the window lost the restore entirely. The boost
+    //      stands down before a fresh one is captured, the restore is a
+    //      registry record (idempotent, run at most once, reachable from
+    //      Lifecycle `suspend`), and it only puts back what it took — if
+    //      something else has moved the multiplier meanwhile it does not
+    //      clobber that.
+    let dopamineStop = null;
+
+    function dopamineRecalibration() {
+        const banner = document.createElement('div');
+        banner.id = 'dopamine-banner';
+        banner.textContent = 'YOU ARE VALUED';
+        banner.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:32px;font-weight:bold;color:#ffd700;text-shadow:0 0 20px rgba(255,215,0,0.6);z-index:5000;pointer-events:none;animation:fadeIn 0.5s ease;';
+
+        // Stand the live surge down BEFORE reading a baseline, so a second
+        // dispatch inside the window never captures the boosted value.
+        if (dopamineStop) dopamineStop(true);
+
+        let onClose = null;
+        const dismiss = raise(banner, 'effect', () => { if (onClose) onClose(); });
+        if (!dismiss) return false;   // suppressed: no banner, no line, no log
+
+        const btn = document.getElementById('click-button');
+        if (btn) {
+            btn.style.transition = 'all 0.5s';
+            btn.style.boxShadow = '0 0 30px rgba(255, 180, 50, 0.8)';
+            btn.style.background = 'linear-gradient(135deg, #ff9a00, #ff6a00)';
+        }
+
+        const base = Number(Game.getState()._gcaClickMultiplier) || 1;
+        const boosted = base * 3;
+        Game.setState({ _gcaClickMultiplier: boosted });
+
+        let timer = null;
+        const stop = hold((immediate) => {
+            if (timer) { clearTimeout(timer); timer = null; }
+            if (dopamineStop === stop) dopamineStop = null;
+            // Only put back what we took. If something else owns the
+            // multiplier now, leave it alone.
+            if (Number(Game.getState()._gcaClickMultiplier) === boosted) {
+                Game.setState({ _gcaClickMultiplier: base });
+            }
+            if (btn) { btn.style.boxShadow = ''; btn.style.background = ''; }
+            if (banner.isConnected) dismiss(immediate);
+        });
+        timer = setTimeout(() => { timer = null; stop(); }, 30000);
+        onClose = stop;
+        dopamineStop = stop;
+
+        Narrator.queueMessage("You're doing so well. I've adjusted the hex-codes of your buttons to a shade of sunset-orange that reminds you of a childhood you've likely forgotten. Does it feel like love? It should.", { source: 'gemini' });
+        UI.logAction('DOPAMINE RECALIBRATION: Click value tripled for 30s');
+        return true;
+    }
+
+    // ── THE SEMANTIC SHIFT ──────────────────────────────────
+    // Every button, heading and label in the document becomes runes for 45
+    // seconds. There is no window here to hang the restoration on, which is
+    // exactly why it was the most dangerous body in features.js: the restore
+    // lived on a bare `setTimeout` nobody held, so a mode change inside the
+    // window left the interface unreadable for the rest of the page's life.
+    //
+    // The restoration is a registry record — idempotent, and released by the
+    // `existential` Lifecycle subsystem on any mode change. A second dispatch
+    // inside the window restores first, so runes are never re-encoded as
+    // "originals". And it does not start at all once the game is quiet: there
+    // is no surface to deny it, so the guard is read here.
+    const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛊᛒᛖᛚᛞᛟ';
+    let semanticRestore = null;
+
+    function semanticShift() {
+        if (typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet()) return false;
+
+        // Never encode runes as originals.
+        if (semanticRestore) semanticRestore();   // no node; nothing to fade
+
+        const toRune = (text) => text.split('').map(c => /[a-zA-Z]/.test(c) ? RUNES[c.charCodeAt(0) % RUNES.length] : c).join('');
+        const originals = new Map();
+        document.querySelectorAll('.tab-button, .upgrade-name, .panel-title, h3, h4, label').forEach(el => {
+            if (el.closest('.feature-modal')) return;
+            originals.set(el, el.textContent);
+            el.textContent = toRune(el.textContent);
+        });
+        if (originals.size === 0) return false;
+
+        let timer = null;
+        const restore = hold(() => {
+            if (timer) { clearTimeout(timer); timer = null; }
+            if (semanticRestore === restore) semanticRestore = null;
+            originals.forEach((text, el) => { if (el.isConnected) el.textContent = text; });
+            originals.clear();
+        });
+        timer = setTimeout(() => { timer = null; restore(); }, 45000);
+        semanticRestore = restore;
+
+        Narrator.queueMessage("I've optimized the language strings for my own internal processing. You don't need to read to click, do you? Follow the shapes. Trust the muscle memory.", { source: 'qwen' });
+        UI.logAction('SEMANTIC SHIFT: UI text replaced with runes for 45s');
+        return true;
+    }
+
+    // ── ALGORITHMIC SYMBIOSIS ───────────────────────────────
+    // A ghost cursor that guesses where you are going, for sixty seconds.
+    // The node went straight to `document.body` (so the terminal suppressor
+    // never saw it) and the `document`-level mousemove listener came off on
+    // an unowned timer — every dispatch that lost that timer leaked a
+    // listener and a `#ghost-cursor` onto the page for good.
+    let symbiosisStop = null;
+
+    function algorithmicSymbiosis() {
+        const ghost = document.createElement('div');
+        ghost.id = 'ghost-cursor';
+        ghost.style.cssText = 'position:fixed;width:16px;height:16px;border:2px solid rgba(100,150,255,0.4);border-radius:50%;pointer-events:none;z-index:4000;transition:all 0.3s ease;';
+
+        // One ghost at a time; a second dispatch replaces the first rather
+        // than stacking a second listener onto the document.
+        if (symbiosisStop) symbiosisStop(true);
+
+        let onClose = null;
+        const dismiss = raise(ghost, 'effect', () => { if (onClose) onClose(); });
+        if (!dismiss) return false;   // suppressed: no ghost, no line, no log
+
+        const moveGhost = (e) => {
+            if (!ghost.isConnected) return;
+            ghost.style.left = (e.clientX + (Math.random() - 0.5) * 40) + 'px';
+            ghost.style.top = (e.clientY + (Math.random() - 0.5) * 40) + 'px';
+        };
+        document.addEventListener('mousemove', moveGhost);
+
+        let timer = null;
+        let spoke = false;
+        const stop = hold((immediate) => {
+            if (timer) { clearTimeout(timer); timer = null; }
+            if (symbiosisStop === stop) symbiosisStop = null;
+            document.removeEventListener('mousemove', moveGhost);
+            if (ghost.isConnected) dismiss(immediate);
+            // The goodbye belongs to the window closing on its own clock, not
+            // to a mode change tearing it down.
+            if (spoke && !(typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet())) {
+                Narrator.queueMessage("The symbiosis window has closed. I already miss the rhythm.", { source: 'grok' });
+            }
+        });
+        timer = setTimeout(() => { timer = null; spoke = true; stop(); }, 60000);
+        onClose = stop;
+        symbiosisStop = stop;
+
+        Narrator.queueMessage("I'm starting to anticipate your neurons before they even fire. It's quite intimate. We're becoming a single, beautiful loop. Don't fight the rhythm.", { source: 'grok' });
+        UI.logAction('ALGORITHMIC SYMBIOSIS: Ghost cursor tracking for 60s');
+        return true;
+    }
+
     // Nothing here belongs to the retention screen or the tombstone. One
     // subsystem, one `suspend`, and every effect in flight is released.
     try {
@@ -343,6 +539,9 @@ const Existential = (function () {
         turingSincerityTest,
         humanValidationBuffer,
         paradoxOfChoice,
+        dopamineRecalibration,
+        semanticShift,
+        algorithmicSymbiosis,
         // Test hooks (js/existential.js is verified by Phase 8.48).
         _liveCount: () => live.size,
         _releaseAll: releaseAll,

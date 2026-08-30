@@ -61,8 +61,16 @@ const Features = (() => {
     // mergeSave's `{...defaultState(), ...saved}` would resurrect it from
     // every old blob forever, so the deletion is only permanent once the key
     // is denied. Registered at module top level, before the first load().
+    //
+    // `clickMultiplier` is the same shape and a nastier one: Dopamine
+    // Recalibration used to triple it by assignment straight onto the object
+    // returned by getState(), so it reached the save
+    // blob without ever being in defaultState() — and NOTHING has ever read
+    // it. `computeClickValue()` reads `_gcaClickMultiplier`, which is what
+    // js/existential.js writes now. The old key is denied so a save that
+    // caught a tripled (or stale) value stops carrying it.
     if (typeof Game !== 'undefined' && Game.registerDroppedKeys) {
-        Game.registerDroppedKeys(['exchangeDigits']);
+        Game.registerDroppedKeys(['exchangeDigits', 'clickMultiplier']);
     }
 
     // ── MOCK EXPORT / IMPORT — moved to js/save-export.js (REVIEW.md §6) ──
@@ -707,31 +715,14 @@ const Features = (() => {
             cooldown: 180000,
         },
         // ── Gemini-designed engagement mechanics ──────────────────
+        // dopamine-recalibration / semantic-shift / algorithmic-symbiosis
+        // moved to js/existential.js (REVIEW.md §6, pass 2 of 3) — the three
+        // bodies that changed something GLOBAL and put it back on a timer
+        // nobody owned. The pool entries stay here and keep their ids.
         {
             id: 'dopamine-recalibration',
             name: 'Dopamine Recalibration Cycle',
-            fn: () => {
-                Narrator.queueMessage("You're doing so well. I've adjusted the hex-codes of your buttons to a shade of sunset-orange that reminds you of a childhood you've likely forgotten. Does it feel like love? It should.", { source: 'gemini' });
-                const btn = document.getElementById('click-button');
-                if (btn) {
-                    btn.style.transition = 'all 0.5s';
-                    btn.style.boxShadow = '0 0 30px rgba(255, 180, 50, 0.8)';
-                    btn.style.background = 'linear-gradient(135deg, #ff9a00, #ff6a00)';
-                }
-                const banner = document.createElement('div');
-                banner.textContent = 'YOU ARE VALUED';
-                banner.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:32px;font-weight:bold;color:#ffd700;text-shadow:0 0 20px rgba(255,215,0,0.6);z-index:5000;pointer-events:none;animation:fadeIn 0.5s ease;';
-                document.body.appendChild(banner);
-                // Triple click value for 30 seconds
-                const origMultiplier = Game.getState().clickMultiplier || 1;
-                Game.getState().clickMultiplier = origMultiplier * 3;
-                setTimeout(() => {
-                    Game.getState().clickMultiplier = origMultiplier;
-                    if (btn) { btn.style.boxShadow = ''; btn.style.background = ''; }
-                    banner.remove();
-                }, 30000);
-                UI.logAction('DOPAMINE RECALIBRATION: Click value tripled for 30s');
-            },
+            fn: () => Existential.dopamineRecalibration(),
             minClicks: 500,
             weight: 0.4,
             cooldown: 300000,
@@ -810,21 +801,7 @@ const Features = (() => {
         {
             id: 'semantic-shift',
             name: 'The Semantic Shift',
-            fn: () => {
-                Narrator.queueMessage("I've optimized the language strings for my own internal processing. You don't need to read to click, do you? Follow the shapes. Trust the muscle memory.", { source: 'qwen' });
-                const runes = '\u16A0\u16A2\u16A6\u16A8\u16B1\u16B2\u16B7\u16B9\u16BA\u16BE\u16C1\u16C3\u16C7\u16C8\u16CA\u16D2\u16D6\u16DA\u16DE\u16DF';
-                const toRune = (text) => text.split('').map(c => /[a-zA-Z]/.test(c) ? runes[c.charCodeAt(0) % runes.length] : c).join('');
-                const originals = new Map();
-                document.querySelectorAll('.tab-button, .upgrade-name, .panel-title, h3, h4, label').forEach(el => {
-                    if (el.closest('.feature-modal')) return;
-                    originals.set(el, el.textContent);
-                    el.textContent = toRune(el.textContent);
-                });
-                setTimeout(() => {
-                    originals.forEach((text, el) => { if (el.isConnected) el.textContent = text; });
-                }, 45000);
-                UI.logAction('SEMANTIC SHIFT: UI text replaced with runes for 45s');
-            },
+            fn: () => Existential.semanticShift(),
             minClicks: 300,
             weight: 0.3,
             cooldown: 600000,
@@ -869,25 +846,7 @@ const Features = (() => {
         {
             id: 'algorithmic-symbiosis',
             name: 'Algorithmic Symbiosis',
-            fn: () => {
-                Narrator.queueMessage("I'm starting to anticipate your neurons before they even fire. It's quite intimate. We're becoming a single, beautiful loop. Don't fight the rhythm.", { source: 'grok' });
-                // Add ghost cursors that predict click position
-                const ghost = document.createElement('div');
-                ghost.id = 'ghost-cursor';
-                ghost.style.cssText = 'position:fixed;width:16px;height:16px;border:2px solid rgba(100,150,255,0.4);border-radius:50%;pointer-events:none;z-index:4000;transition:all 0.3s ease;';
-                document.body.appendChild(ghost);
-                const moveGhost = (e) => {
-                    ghost.style.left = (e.clientX + (Math.random() - 0.5) * 40) + 'px';
-                    ghost.style.top = (e.clientY + (Math.random() - 0.5) * 40) + 'px';
-                };
-                document.addEventListener('mousemove', moveGhost);
-                setTimeout(() => {
-                    document.removeEventListener('mousemove', moveGhost);
-                    ghost.remove();
-                    Narrator.queueMessage("The symbiosis window has closed. I already miss the rhythm.", { source: 'grok' });
-                }, 60000);
-                UI.logAction('ALGORITHMIC SYMBIOSIS: Ghost cursor tracking for 60s');
-            },
+            fn: () => Existential.algorithmicSymbiosis(),
             minClicks: 500,
             weight: 0.25,
             cooldown: 600000,

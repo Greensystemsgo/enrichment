@@ -11,34 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the existential GLOBAL MUTATORS (2/3).**
-      REVIEW.md §6; part 2 of the split. Move the three `fn` bodies that mutate
-      global state or the live DOM and restore it on an unowned timer, into the
-      `js/existential.js` created by item 1: `dopamine-recalibration`
-      (`js/features.js` ~710–738) → `Existential.dopamineRecalibration()`,
-      `semantic-shift` (~846–868) → `semanticShift()`, `algorithmic-symbiosis`
-      (~995–1030) → `algorithmicSymbiosis()`. Pool entries and ids stay.
-      `DOPAMINE RECALIBRATION:`, `SEMANTIC SHIFT:` and `ALGORITHMIC SYMBIOSIS:`
-      are manifest rows and move verbatim.
-      **These are the dangerous three and the fixes ARE the item:** (a) dopamine
-      writes `Game.getState().clickMultiplier = orig * 3` straight onto the live
-      object and restores it 30s later from a timer nobody owns — a mode change,
-      a reload or a second dispatch inside the window leaves the multiplier
-      permanently tripled or permanently reset to a stale `orig`; the restore
-      must be idempotent, reachable from Lifecycle `suspend`, and must not
-      stack (a second dispatch inside the window must not capture the boosted
-      value as its baseline); (b) semantic-shift rewrites `textContent` on every
-      `.tab-button, .upgrade-name, .panel-title, h3, h4, label` in the document
-      and restores from a 45s timer nobody owns — if that timer is lost the UI
-      is runes FOREVER, which is also the worst gate failure available, since
-      the sealed suite reads button and label text; (c) symbiosis adds a
-      `document`-level `mousemove` listener and removes it 60s later from an
-      unowned timer, leaking a listener + a `#ghost-cursor` node per dispatch.
-      All three also append their node (`YOU ARE VALUED` banner, `#ghost-cursor`)
-      straight to `document.body`, never through Surface, so the terminal
-      suppressor never sees them; mount on `effect`/`ambient` and bail on a
-      denied mount before a line, a log or a listener. Verify.
-
 - [ ] **Split `js/features.js` — extract the existential DECORATIONS (3/3).**
       REVIEW.md §6; part 3 of the split, and the one real leak. Move into
       `js/existential.js`: `heat-death-paradox` (`js/features.js` ~790–816) →
@@ -210,6 +182,8 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 29) **Split `js/features.js` — extract the existential GLOBAL MUTATORS (2/3).** The three bodies that changed something global and put it back on a timer nobody owned, moved into `js/existential.js` (features.js 1,418 → 1,365 ln; existential.js 352 → 547 ln). Pool entries and ids stayed. **The surge was writing a dead key** — `clickMultiplier` is read by nothing (`computeClickValue()` reads `_gcaClickMultiplier`), was in no `defaultState()`, and the direct write put it into the save blob where `mergeSave` resurrects it forever: it writes the live channel through `setState` now and the old key is deny-listed. All three restorations are registry records (idempotent, released by the `existential` Lifecycle subsystem); a second dispatch stands the live effect down before capturing a baseline; the banner and `#ghost-cursor` are on the `effect` layer so the terminal suppressor sees them, and the semantic shift (no node) reads `Game.isQuiet()` itself. `raise`'s dismiss took an `immediate` flag so a replaced node leaves instead of fading beside its replacement. Phase 8.49: 10/10. Adjacent: Phase 8.36's "arms once" wrapped the GLOBAL `window.setInterval` and counted every other subsystem's timer — went red on timing alone; it reads `PluginPopup._shameHandles()` now. Gate GREEN, OVERALL 288/288, 0 FAIL.
 
 - [x] (iter 28) **Split `js/features.js` — extract the existential MODALS (1/3)** → `js/existential.js` (352 ln); features.js 1,544 → 1,418. Pool entries and ids stayed put (the table is the seam); no `Features` alias owed. All four queue-named bugs fixed inside the item: every entry point bails on a denied mount before a line, a log or a listener (two of the three narrated BEFORE mounting); every exit is `Surface.unmount` after the fade with the fade timer cancelled through `onClose`; all three payouts go through `Game.setState` read at click time instead of `Game.getState().eu += bonus` with a hand-rolled emit; the connection interval is in the module's `hold()`/`releaseAll()` registry, scoped to its own node, re-checking `isConnected` at fire time. Plus one signature per modal (paradox let you open all three doors). Stood up the shared plumbing items 2/3 extend: `raise()`, the registry, and ONE `existential` Lifecycle subsystem. Phase 8.48: 8/8. Gate GREEN, OVERALL 288/288.
 - [x] (iter 30) **Split `js/features.js` — extract the slider calibration challenge** → `js/slider-challenge.js` (233 ln); features.js 1,658 → 1,544. `Features.showSliderChallenge` kept as a thin delegate (the sealed suite calls it by name); the pool entry calls the module. All four queue-named bugs fixed inside the item: the `SLIDER CHALLENGE:` log moved after the mount, the 1s preview timeout and the 100ms tick got an owner + Surface `onClose` + a `slider-challenge` Lifecycle subsystem + an `isConnected` check at fire time (they used to reach a VERDICT and pay EU against a detached node), the reward is re-read off the live balance at award time instead of the open-time snapshot, and both exits go through `Surface.unmount` after the fade with "is one already up?" reading the DOM. Phase 8.47: 10/10. Gate GREEN, OVERALL 288/288.

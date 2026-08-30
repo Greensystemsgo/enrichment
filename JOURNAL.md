@@ -1152,3 +1152,47 @@ a direct mutation reaches disk too — only the missing `stateChange` and the
 snapshot rollback are observable). (4) Items 2/3 of the split are next and both
 now have a module to land in; item 2 (semantic-shift's rune swap) is still the
 riskiest thing in NOW — its restore must be reachable from `releaseAll`.
+
+## 33 — 2026-08-29 — cut — Split js/features.js — extract the existential GLOBAL MUTATORS (2/3) (harness called this invocation "iteration 29 of cut"; numbered 33 to keep the journal monotonic)
+**Did:** Moved the three global-mutator `fn` bodies out of `js/features.js`
+(1,418 → 1,365 ln) into `js/existential.js` (352 → 547 ln) as
+`Existential.dopamineRecalibration()` / `semanticShift()` /
+`algorithmicSymbiosis()`; pool entries and ids stayed, no alias owed. **Found
+inside the item and fixed inside it: the click surge has never tripled
+anything.** `clickMultiplier` is read by no yield path — `computeClickValue()`
+reads `_gcaClickMultiplier`, which nothing has written since the golden cookie
+was cut — and it was not in `defaultState()`, so the direct write onto the live
+object put a key into the save blob that `mergeSave` resurrects forever. It
+writes the live channel through `Game.setState` now, and `clickMultiplier` is
+deny-listed in features.js. All three queue-named bugs fixed: (a) every
+restoration is a `hold()` registry record — idempotent, released by the
+`existential` Lifecycle subsystem — instead of a bare `setTimeout` nobody owned,
+and a second dispatch stands the live effect down BEFORE capturing a baseline
+(x3 then x9 then restored-to-x3 forever; runes re-encoded as "originals");
+(b) the banner and `#ghost-cursor` went to `document.body` and are on the
+`effect` layer now, bailing before a line, a log or a listener on a denied
+mount; the semantic shift has no node at all, so it reads `Game.isQuiet()`
+itself; (c) the ghost's `document` mousemove listener comes off with its record,
+so no dispatch can leak one. `raise`'s dismiss grew an `immediate` flag (and
+`hold` forwards args) so a replaced node leaves at once instead of fading beside
+the one that replaced it — two `#ghost-cursor`s at a time was a real assertion
+failure, not a hypothetical.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 253s.
+Sealed invariants "All promises intact."; new Phase 8.49 block **10 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0 over the
+whole run, exit 0. Manifest ceiling unchanged at 288 — new log label `MUTATOR
+MODULE TEST`, all 20 assertion names checked programmatically against all 175
+manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **Phase 8.36's "ad-block shame arms once" was flaky and I fixed it
+in passing** — it wrapped the GLOBAL `window.setInterval` for 60ms and counted
+every subsystem's timer, so it went red on run 3 of 4 for timing alone with no
+related code change. It reads the module's own `PluginPopup._shameHandles()`
+now, which is a strictly stronger claim. **Do not assert by wrapping a global
+timer function; ask the module for its handles.** (2) A source-text assertion
+that greps a module for a forbidden pattern will match your own COMMENT — my
+"no live write to `clickMultiplier`" check failed twice because the comment
+explaining the fix quoted the old line. Either keep the snippet out of the
+comment or anchor the regex. (3) Item 3/3 (DECORATIONS) is next and lands in the
+same module; the `hold()`/`raise()` plumbing now carries an `immediate` flag it
+can use for the guilt meter.
