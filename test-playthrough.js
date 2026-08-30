@@ -17053,6 +17053,143 @@ async function main() {
     for (const r of visitTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.91: the narrator's queue stops at the source ──
+    // js/narrator.js had exactly one mode guard and it was on the wrong end of
+    // the pump: `queueMessage` refused new lines once quiet, but `processQueue`
+    // had no guard at all and re-armed `currentTimeout` every 4-10s, and
+    // nothing in the file ever called clearTimeout. Up to MAX_QUEUE_SIZE
+    // already-queued lines survived WALK AWAY and kept emitting
+    // `narratorMessage` onto the tombstone.
+    console.log('\n  Phase 8.91: the narrator queue stands down at fire time...');
+    const narratorQueueResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+        };
+        const goQuiet = () => { Game.setState({ phase7Choice: 'walk_away' }); };
+        const goActive = () => { Game.setState({ phase7Choice: saved.choice || null, phase7Triggered: false }); };
+
+        try {
+            goActive();
+            Narrator._suspendQueue();
+
+            // 1. The entry guard still holds: nothing NEW is enqueued when quiet.
+            try {
+                goQuiet();
+                Narrator.queueMessage('a line for the tombstone');
+                if (Narrator._queueLength() === 0 && Narrator._queuePending() === 0)
+                    pass('queueMessage still refuses to enqueue once the game is quiet');
+                else fail('queueMessage still refuses to enqueue once the game is quiet',
+                    `len=${Narrator._queueLength()} pending=${Narrator._queuePending()}`);
+            } catch (e) { fail('queueMessage still refuses to enqueue once the game is quiet', e.message); }
+
+            // 2. While active, the pump re-arms itself (the chain is intact).
+            try {
+                goActive();
+                Narrator._suspendQueue();
+                Narrator.queueMessage('one');
+                Narrator.queueMessage('two');
+                if (Narrator._queuePending() === 1 && Narrator._queueLength() === 1)
+                    pass('the pump re-arms itself while the game is active');
+                else fail('the pump re-arms itself while the game is active',
+                    `pending=${Narrator._queuePending()} len=${Narrator._queueLength()}`);
+            } catch (e) { fail('the pump re-arms itself while the game is active', e.message); }
+
+            // 3. THE BUG: a line already in the queue when the mode flips must
+            //    not be dispatched. processQueue re-checks at FIRE time.
+            let heard = 0;
+            const listener = () => { heard++; };
+            try {
+                goActive();
+                Narrator._suspendQueue();
+                Narrator.queueMessage('queued a second before the ending');
+                Narrator.queueMessage('and another');
+                Narrator.queueMessage('and a third');
+                Game.on('narratorMessage', listener);
+                goQuiet();
+                heard = 0;
+                Narrator._processQueue();
+                if (heard === 0 && Narrator._queueLength() === 0 && Narrator._queuePending() === 0)
+                    pass('a queued line is not dispatched after the mode flips');
+                else fail('a queued line is not dispatched after the mode flips',
+                    `heard=${heard} len=${Narrator._queueLength()} pending=${Narrator._queuePending()}`);
+            } catch (e) { fail('a queued line is not dispatched after the mode flips', e.message); }
+
+            // 4. ...and it does not re-arm the chain on its way out.
+            try {
+                if (Narrator._queuePending() === 0)
+                    pass('standing down does not re-arm the 4-10s chain');
+                else fail('standing down does not re-arm the 4-10s chain',
+                    `pending=${Narrator._queuePending()}`);
+            } catch (e) { fail('standing down does not re-arm the 4-10s chain', e.message); }
+
+            // 5. The Lifecycle suspend drains the queue AND the pending timer.
+            try {
+                goActive();
+                Narrator._suspendQueue();
+                Narrator.queueMessage('alpha');
+                Narrator.queueMessage('beta');
+                Narrator._armBoot(() => {}, 60000);
+                const armed = Narrator._queuePending();
+                Narrator._suspendQueue();
+                if (armed === 2 && Narrator._queuePending() === 0 && Narrator._queueLength() === 0)
+                    pass('the narrator-queue suspend drains every pending timer');
+                else fail('the narrator-queue suspend drains every pending timer',
+                    `armed=${armed} pending=${Narrator._queuePending()} len=${Narrator._queueLength()}`);
+            } catch (e) { fail('the narrator-queue suspend drains every pending timer', e.message); }
+
+            // 6. armBoot refuses to arm once quiet, and re-checks at fire time.
+            try {
+                goQuiet();
+                const refused = Narrator._armBoot(() => {}, 50);
+                goActive();
+                let ran = false;
+                Narrator._armBoot(() => { ran = true; }, 60);
+                goQuiet();
+                await sleep(160);
+                if (refused === null && ran === false && Narrator._queuePending() === 0)
+                    pass('a boot timer refuses to arm and stands down at fire time');
+                else fail('a boot timer refuses to arm and stands down at fire time',
+                    `refused=${refused} ran=${ran} pending=${Narrator._queuePending()}`);
+            } catch (e) { fail('a boot timer refuses to arm and stands down at fire time', e.message); }
+
+            // 7. The subsystem is registered in the house shape.
+            try {
+                const mod = Lifecycle._mods.filter(m => m.name === 'narrator-queue')[0];
+                if (mod && mod.activeIn.length === 1 && mod.activeIn[0] === 'active' && typeof mod.suspend === 'function')
+                    pass('narrator-queue is registered activeIn active');
+                else fail('narrator-queue is registered activeIn active', `mod=${mod ? JSON.stringify(mod.activeIn) : 'missing'}`);
+            } catch (e) { fail('narrator-queue is registered activeIn active', e.message); }
+
+            // 8. The hooks are non-enumerable and the public API is unchanged.
+            try {
+                const keys = Object.keys(Narrator).sort().join(',');
+                if (keys === 'getDialogue,init,queueMessage,setVeilActive' && typeof Narrator._queuePending === 'function')
+                    pass('the narrator queue hooks are non-enumerable');
+                else fail('the narrator queue hooks are non-enumerable', `keys=${keys}`);
+            } catch (e) { fail('the narrator queue hooks are non-enumerable', e.message); }
+
+            try { Game.off && Game.off('narratorMessage', listener); } catch (e) {}
+        } finally {
+            Game.setState({ phase7Choice: saved.choice || null, phase7Triggered: saved.triggered });
+            try { Narrator._suspendQueue(); } catch (e) {}
+            try { if (Game.refreshMode) Game.refreshMode(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`NARRATOR QUEUE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Narrator queue tests: ${narratorQueueResults.filter(r => r.ok).length} passed, ${narratorQueueResults.filter(r => !r.ok).length} failed out of ${narratorQueueResults.length}`);
+    for (const r of narratorQueueResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

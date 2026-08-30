@@ -2808,3 +2808,38 @@ the same global lookup retention.js uses; that agreement IS the contract.
 outlive the overlay that armed it.
 (4) Still unswept in this shape: `js/narrator.js` (queued), `js/retention.js` (queued),
 `js/pages.js` (queued), `js/buildings.js`, `js/handover.js`.
+
+## 75 — 2026-08-30 — cut — the three lines that kept talking after the ending
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/popups.js`: the ad
+chain reschedules itself from three unowned sites and the denied-mount path bails without
+re-arming, so the loop wakes every 2–5 min for the life of a tombstone, and `dismissAd()`
+tears the node out with a bare `.remove()` that orphans its `ambient` registration for
+`prune()`), committed, then took the top item. `js/narrator.js` now has ONE `narrator-queue`
+Lifecycle subsystem (activeIn:['active']): suspend clears `currentTimeout` — the file had no
+`clearTimeout` at all — drains the `bootTimers` set, empties `messageQueue` and drops
+`isTyping`. `processQueue` re-checks `Game.isQuiet()` at FIRE time and stands down rather
+than re-arming the 4–10s chain, so the up-to-3 lines already queued when WALK AWAY lands are
+never dispatched. The firstVisit +3s and tabHidden +5s boot timers go through `armBoot`
+(refuses when quiet, re-checks at fire time, drops its own record first). Dialogue tables,
+`MIN_INTERVAL`, the `narratorMessage` payload and `queueMessage`'s guard position untouched.
+**Verified:** `.coldframe/verify` GREEN in 288s RC=0. Playthrough OVERALL 288/288 (100.0%),
+new Phase 8.91 block **8 passed / 0 failed**, `grep -c '[FAIL]'` = **0 for the entire run**.
+Label `NARRATOR QUEUE TEST` + all 8 assertion names checked against all 175 `pattern:` values
+(**0 collisions**), so the manifest ceiling is unchanged at 288.
+**Result:** DONE
+**Next:** (1) **RULING, recorded in CLAUDE.md and at the site — this one is not narrator-local.**
+`Narrator.init()` runs BEFORE `Game.startSession()`, and `state.mode` IS persisted (the save
+serializer keeps every non-`_`, non-dropped key), so on a reload straight onto a tombstone
+`refreshMode()` early-returns at `next === state.mode` and emits **no** `modeChange` — every
+subsystem that registered before the load stays synced to the pre-load mode ('active') forever.
+game.js dodged this by registering `core-chains` inside `startSession` after `refreshMode()`;
+`sounds` and `narrator-queue` could not. The `sessionStart` handler now calls
+`Lifecycle.syncAll(Game.getMode())` once. `sync()` is a no-op when `running` already matches, so
+it is free, and it repairs every pre-load registration rather than just this file's.
+(2) `processQueue` CLEARS rather than nulls `currentTimeout`, because it is also reachable
+synchronously from `queueMessage` — nulling a live handle would make it un-cancellable, which is
+the exact bug this item existed to remove.
+(3) Still unswept in this shape: `js/retention.js` (queued), `js/pages.js` (queued),
+`js/popups.js` (queued this iteration), `js/buildings.js`, `js/handover.js` — the last two are
+thin (2 timers each, both `Narrator.queueMessage` milestone delays, now covered by the entry
+guard plus the queue suspend).
