@@ -137,19 +137,28 @@ The panel's rulings stand on their own authority. A human is not gating these.
       through `setState`. Add the script tag before features.js, run the
       cross-module leak check, verify.
 
+- [ ] **The desk still speaks Tickets.** Promoted from BACKLOG (found iter 29).
+      `js/stock-market.js` renders `🎫` beside three values in
+      `renderPortfolio()` (`:356`, `:362`, `:364`) and the EU balance carries the
+      id `#stock-balance-tk` (`:101`, re-read at `:327`) — both name Tickets, the
+      terminal tier of the EU→ST→CC→DB→TK chain the panel closed 4-0
+      (`ECONOMY_REDESIGN.md` §8). The module's own header comment at `:16–19`
+      already says the desk was re-listed in EU, so the file contradicts itself
+      on screen: the label beside the balance reads `EU` and the portfolio rows
+      beneath it read `🎫`. Replace the three glyphs with `EU` and rename the id
+      to `#stock-balance-eu` (**both sites, `:101` and `:327` — the refresh path
+      queries it by that exact string**). Grep first: `stock-balance-tk` appears
+      **nowhere** outside those two lines (checked `js/`, `css/`, `index.html`,
+      `test-playthrough.js`, `test-invariants.js`, `tools/`), and `🎫` appears
+      nowhere else in `js/`; confirm that still holds before renaming, and if the
+      sealed suite has since grown a reference, keep the id and cut only the
+      glyphs. No log string moves and no manifest row is touched. Add a
+      Phase 8.x assertion that the open desk shows no `🎫` anywhere in
+      `#stock-market-page` and that the balance element resolves, then verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
-
-- [ ] **The desk still speaks Tickets.** Found in iter 29 while cutting the
-      exchange storefront. `js/stock-market.js` renders `🎫` beside every value
-      in `renderPortfolio()` (`:355–365`) and the EU balance carries the id
-      `#stock-balance-tk` — both name Tickets, the currency retired with the
-      five-tier exchange (`ECONOMY_REDESIGN.md` §8). The label beside it already
-      says EU, so the desk contradicts itself on screen. **Queued rather than
-      fixed** because it is a different subsystem from the storefront that was
-      deleted, and the id is read by the desk's own refresh path — a rename
-      wants its own commit and its own gate run.
 
 - [ ] **The Digest** — submitted text cited the way a paper cites a corpus:
       tokenised on screen, ugly splits, then a narrator sentence that is your
