@@ -3049,3 +3049,35 @@ release both float text through the same record, so only a synchronous span is q
 back off; the refusal belongs on the effect starter, not on the undo. (4) Still unswept in this
 shape: `js/mechanics.js` sabotages (queued, now top of NOW), `js/game.js` escrow (queued),
 `js/buildings.js`, `js/handover.js`.
+
+## 82 — 2026-08-30 — cut — The sabotages never stop, and their restores are owned by nobody
+**Did:** `js/mechanics.js` had no mode guard anywhere near the sabotage: the five self-arming
+chains (`pixelDrift`/`textCorruption`/`fontChaos`/`zScramble`/`humDetune`) were cleared ONLY by
+`fixSabotage` — i.e. by the player paying — the two nested restores (500ms `textContent`, 3000ms
+`fontFamily`) and `applySabotage`'s 10000ms `sabotageFixAvailable` emit were owned by nobody, and
+`state.sabotages` is a save key nothing clears on the phase change, so a sabotage live when the
+ending landed kept drifting, corrupting, re-fonting and re-z-indexing forever — and
+`restoreFromSave` re-armed the lot onto a reloaded retention screen. ONE `mechanics-sabotage`
+subsystem (activeIn:`['active']`): suspend runs every `SABOTAGES[id].remove()` (each `stop*`
+already undoes its own styles) then drains one timer record; resume puts back exactly what the
+save still holds. **Two shapes:** `armSabRestore` always arms and a suspend clears it AND RUNS it;
+`armSabotage` refuses once `Game.isQuiet()` and re-checks at fire time. `applySabotage` (public
+export, so the guard is in the function) and `checkSabotageSchedule` refuse once quiet;
+`restoreFromSave`'s branch widened from `isTerminalPhase7()` to `isQuiet()`. `clearAllSabotages()`
+stays retention's harder entry point and delegates the teardown. Table, ids, `fixCost`,
+`sabotageHistory`, the `sabotageFixAvailable` name and the iter-56 `EFFECT_CHAINS` fence untouched.
+**Verified:** `.coldframe/verify` GREEN in 298s RC=0. Playthrough OVERALL **288/288 (100.0%)**,
+new Phase 8.98 block **8 passed / 0 failed**, `grep -c '[FAIL]'` = **0 for the entire run**. Label
+`SABOTAGE TIMER TEST` + all 8 assertion names checked against all 175 `pattern:` values (**0
+collisions**), so the manifest ceiling is unchanged at 288.
+**Result:** DONE
+**Next:** (1) The item's premise was half-stale and worth knowing: `clearAllSabotages()` and the
+`terminal()` guards in `init()` already existed (retention.js `quiesce()` calls the former at
+Phase 7 entry), so the tombstone was mostly covered — **the uncovered screen was RETENTION**,
+which is quiet but not terminal, and where the 120th-tick backstop happily applied NEW sabotages.
+Check `isQuiet()` vs `isTerminalPhase7()` before believing a guard. (2) `resumeSabotages` is
+called at module scope through `Lifecycle.register`, so the registration had to be moved down
+beside `mechanics-effects` — the five interval `let`s are declared after the SABOTAGES table and a
+register-time resume would have hit their TDZ. (3) NOW refilled to 4 (was 2): added the
+`js/buildings.js`/`js/handover.js` sweep — the last two modules never audited in this shape — and
+promoted the iter-81 `UI.cacheDom()` staleness finding out of BACKLOG.

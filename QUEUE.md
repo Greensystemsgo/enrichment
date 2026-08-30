@@ -11,34 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The sabotages never stop, and their restores are owned by nobody.**
-      Refill (iter 79 — NOW was down to 3). The panel ruled sabotage stops in
-      Phase 7 (the iter-44 chaos ruling, and Retention's own copy says
-      "Sabotages stop"), but `js/mechanics.js` has **no mode guard anywhere near
-      them**: `maybeApplySabotage`/`applySabotage` (`:604`) read only phase and
-      chance, and the nine effect runners own five self-arming chains
-      (`pixelDriftInterval` `:398`, `textCorruptionInterval` `:414`,
-      `fontChaosInterval` `:458`, `zScrambleInterval` `:483`,
-      `humDetuneInterval` `:543`) that are cleared ONLY by `fixSabotage`, i.e. by
-      the player paying. `state.sabotages` is a save key nothing clears on the
-      phase change, so a sabotage live when WALK AWAY lands keeps drifting,
-      corrupting, re-fonting and re-z-indexing forever — on the one screen whose
-      whole point is that the sabotage stopped — and `startSabotageEffects()` on
-      boot re-arms every one of them straight onto a reloaded tombstone. Two
-      nested restores are bare as well (`:431` the 500ms `textContent` put-back,
-      `:464` the 3000ms `fontFamily` put-back), as is `applySabotage`'s 10000ms
-      `sabotageFixAvailable` emit (`:624`) — which offers to sell the player a
-      fix for a sabotage the ending has already made moot. Give the file ONE
-      `mechanics-sabotage` Lifecycle subsystem (activeIn:`['active']`) whose
-      suspend runs every `stop*` — **and note that each `stop*` must undo its
-      styles as `stopPixelDrift` already does**, the traps.js iter-51 lesson —
-      have both entry points refuse once `Game.isQuiet()`, own the two restores
-      and the fix-offer, and re-check at fire time. **Do not touch the
-      `SABOTAGES` table, any sabotage `id`, `fixCost`, the `sabotageHistory`
-      rows the `sabotaged` achievement counts, the `sabotageFixAvailable` event
-      name, or the iter-56 `EFFECT_CHAINS`/`clearEffectTimer` fence** — the
-      manifest, the achievement wall and CLAUDE.md bind all six.
-
 - [ ] **Escrowed EU pays out onto the tombstone.** Refill (iter 80 — NOW was
       down to 3). `js/game.js:635` is the last bare timer in the core file:
       when the `suspiciousActivity` sabotage escrows a click, `handleClick`
@@ -64,6 +36,34 @@ The panel's rulings stand on their own authority. A human is not gating these.
       payload, `clickVal.escrowed`, or the `suspiciousActivity` upgrade entry** —
       ui.js, sounds.js and the manifest bind them.
 
+- [ ] **`js/buildings.js` and `js/handover.js` have never been swept.** Refill
+      (iter 82 — NOW was down to 2). Every other module in the work has been
+      through the timer/Lifecycle/`setState` contract; these two have not been
+      looked at once. Audit both for the four known shapes — a bare
+      `setTimeout`/`setInterval` with no owner, a mount that carries on
+      regardless of what `Surface.mount` returned, a write onto the object
+      `Game.getState()` hands back, and a chain that keeps firing once
+      `Game.isQuiet()` — and fix what is there in ONE commit per file if the
+      findings are small, or SPLIT if they are not. **Do not touch** the price
+      curve `S(t,n)`, `B_t`, the 1.35× per-purchase delta cap, the
+      `'locked'/'available'/'purchased'` concession contract, `buildingsRetired`,
+      the `BUILDING PURCHASED:`/`SYNERGY PURCHASED:`/`PROTOCOL ASCENSION:` log
+      strings, or the `axis` display-only rule.
+
+- [ ] **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
+      cached.** Promoted from BACKLOG (iter 82 refill; found iter 81).
+      `js/the-visit.js:186` rebuilds `#the-visit-scaffold` with its own
+      `<button id="click-button">` and nothing re-caches, so after The Visit
+      every `els.*` handle in js/ui.js points at a detached orphan — the stats
+      repaint, the button label escalation and the chaos styles all land on a
+      node that is not in the page. **Make the call and record it** in
+      CLAUDE.md: either re-cache on the Visit's handoff (`UI.cacheDom()` is
+      already idempotent) or have the Visit reuse the original nodes. The
+      Visit's `timers.sequence`/`timers.drift` split and `LINES` are fenced —
+      whichever way it goes, do not merge the two timer scopes. Verify by
+      asserting `document.getElementById('click-button') === UI._clickButton()`
+      after a scaffold rebuild.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
@@ -83,21 +83,6 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       would stop catching a genuinely leaked auto-dismiss. **Queued rather than
       fixed** because it is another module's sealed-adjacent test block and needs
       its own commit plus a run that actually rolls a bubble to prove the fix.
-
-- [ ] **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
-      cached.** Found iter 81 while writing Phase 8.97: assertions 2 and 3 were
-      red because `document.getElementById('click-button')` and
-      `els.clickButton` are DIFFERENT elements by the time the suite gets
-      there — `js/the-visit.js:186` rebuilds `#the-visit-scaffold` with its own
-      `<button id="click-button">`, and nothing re-caches. So after The Visit
-      every `els.*` handle in js/ui.js points at a detached orphan: the stats
-      repaint, the button label escalation and the chaos styles all land on a
-      node that is not in the page. The test now reads `UI._clickButton()` so
-      it asserts against the node the module actually paints, which is honest
-      but does not fix the staleness. **Queued rather than fixed** because the
-      answer is a design call — re-cache on the Visit's handoff, or have the
-      Visit reuse the original nodes instead of rebuilding them — and it
-      reaches into js/the-visit.js, whose sequence timers CLAUDE.md fences.
 
 - [ ] **The Digest** — submitted text cited the way a paper cites a corpus:
       tokenised on screen, ugly splits, then a narrator sentence that is your
@@ -221,6 +206,21 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **The sabotages never stop, and their restores are owned by nobody**
+      (iter 82, cut). `js/mechanics.js`: ONE `mechanics-sabotage` Lifecycle
+      subsystem (activeIn:`['active']`) whose suspend runs every
+      `SABOTAGES[id].remove()` — each `stop*` already undoes its own styles —
+      and then drains one timer record; resume puts back exactly what the save
+      still holds. The two nested restores go through `armSabRestore` (always
+      arms; a suspend clears it AND RUNS it), the 10s `sabotageFixAvailable`
+      emit through `armSabotage` (refuses once quiet, re-checks at fire time).
+      `applySabotage` (a public export) and `checkSabotageSchedule` refuse once
+      `Game.isQuiet()`, and `restoreFromSave`'s branch widened from terminal to
+      quiet so a reload onto the retention screen re-arms nothing. Table, ids,
+      `fixCost`, `sabotageHistory`, the `sabotageFixAvailable` name and the
+      iter-56 `EFFECT_CHAINS` fence untouched. Phase 8.98, 8/8; gate 288/288.
+
 
 - [x] **The click button's own sabotage has no owner and no mode guard.** (iter 81)
       ONE `chaosTimers` record under a `ui-chaos` Lifecycle subsystem covering all

@@ -155,6 +155,41 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects). The O
                           a NESTED object must still pass it whole; the view sees the property
                           read, not the mutation underneath it. Verified by Phase 8.80
                           (7 assertions). Hooks
+                          **Since iter 82 the SABOTAGES have an owner too.** The panel
+                          ruled sabotage stops in Phase 7 (the iter-44 chaos ruling; Retention's
+                          own copy says so), but the file had no mode guard anywhere near it:
+                          the five self-arming chains (`pixelDriftInterval`,
+                          `textCorruptionInterval`, `fontChaosInterval`, `zScrambleInterval`,
+                          `humDetuneInterval`) were cleared ONLY by `fixSabotage` — i.e. by the
+                          player paying — the two nested restores (the 500ms `textContent`
+                          put-back, the 3000ms `fontFamily` put-back) and `applySabotage`'s
+                          10000ms `sabotageFixAvailable` emit were owned by nobody, and
+                          `state.sabotages` is a save key nothing clears on the phase change,
+                          so a sabotage live when the ending landed kept drifting, corrupting,
+                          re-fonting and re-z-indexing forever. ONE `mechanics-sabotage`
+                          subsystem (activeIn:['active']): `suspendSabotage()` runs every
+                          `SABOTAGES[id].remove()` — **each `stop*` already undoes its own
+                          styles, and must keep doing so** (the traps.js iter-51 lesson) — then
+                          drains the record; `resumeSabotages()` puts back exactly what the save
+                          still holds. **Two timer shapes, and the difference is load-bearing:**
+                          `armSabRestore` puts something back so it ALWAYS arms and a suspend
+                          **clears it and RUNS it**; `armSabotage` SPEAKS (the fix offer), so it
+                          refuses once `Game.isQuiet()` and re-checks at fire time — ten seconds
+                          is long enough for the ending to land inside it. `applySabotage` is a
+                          public export, so its refusal lives in the function, not at the call
+                          sites, and `checkSabotageSchedule` refuses too; `restoreFromSave`'s
+                          branch widened from `isTerminalPhase7()` to `isQuiet()`, so a reload
+                          onto the retention screen re-arms nothing. `clearAllSabotages()` is
+                          still the harder version retention.js calls (it also wipes the state)
+                          and now delegates the teardown to `suspendSabotage()`. **The
+                          `SABOTAGES` table, every sabotage `id`, `fixCost`, the
+                          `sabotageHistory` rows the `sabotaged` achievement counts, the
+                          `sabotageFixAvailable` event name and the iter-56
+                          `EFFECT_CHAINS`/`clearEffectTimer` fence are untouched.** Hooks
+                          `_sabotagePending`/`_sabotageLive`/`_suspendSabotage`/
+                          `_resumeSabotages`/`_armSabRestore`/`_armSabotage` are
+                          NON-ENUMERABLE; verified by Phase 8.98 (8 assertions).
+                          Hooks
                           `_effectsPending`/`_suspendEffects`/`_resumeEffects` and
                           `_wuWeiTick`/`_yearsLiquidatedTick`/`_wuWeiIdle` are
                           NON-ENUMERABLE; verified by Phase 8.76 and Phase 8.77

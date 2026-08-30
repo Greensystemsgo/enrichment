@@ -366,6 +366,73 @@ const Mechanics = (() => {
         },
     };
 
+    // ── Sabotage Timer Ownership ───────────────────────────────
+    // The panel ruled the sabotage stops in Phase 7 (the iter-44 chaos ruling,
+    // and Retention's own copy says so). It did not: `state.sabotages` is a
+    // save key nothing clears on the phase change, the five self-arming chains
+    // below were cleared ONLY by `fixSabotage` — i.e. by the player paying —
+    // and the two nested restores plus `applySabotage`'s 10s fix offer were
+    // owned by nobody at all. ONE record, one `mechanics-sabotage` subsystem.
+    //
+    // Two shapes, and the difference is load-bearing (the traps.js iter-51
+    // lesson, restated by ui.js at iter 81): a RESTORE puts something back — a
+    // corrupted label, a mangled font — so it ALWAYS arms and a suspend CLEARS
+    // IT AND RUNS IT, because dropping the timer without undoing its effect
+    // strands the node in its sabotaged state forever. Anything that SPEAKS or
+    // SPAWNS refuses once the mode is quiet, re-checks at fire time (ten
+    // seconds is long enough for the ending to land inside it) and a suspend
+    // simply drops it.
+    const sabotageTimers = new Set();
+
+    function sabotageQuiet() {
+        return typeof Game !== 'undefined' && typeof Game.isQuiet === 'function' && Game.isQuiet();
+    }
+
+    function armSabRestore(fn, delay) {
+        const rec = { id: null, undo: fn };
+        rec.id = setTimeout(() => {
+            sabotageTimers.delete(rec);
+            fn();
+        }, delay);
+        sabotageTimers.add(rec);
+        return rec;
+    }
+
+    function armSabotage(fn, delay) {
+        if (sabotageQuiet()) return null;
+        const rec = { id: null, undo: null };
+        rec.id = setTimeout(() => {
+            sabotageTimers.delete(rec);
+            if (sabotageQuiet()) return;
+            fn();
+        }, delay);
+        sabotageTimers.add(rec);
+        return rec;
+    }
+
+    // Stand every sabotage down without forgetting it: each `remove()` clears
+    // its own chain AND undoes its styles, so the screen comes back clean and
+    // `resumeSabotages()` can put back exactly what the save still says is on.
+    // (`clearAllSabotages()` is the harder version — it also wipes the state —
+    // and stays the entry point retention.js calls at Phase 7.)
+    function suspendSabotage() {
+        Object.keys(SABOTAGES).forEach(id => { try { SABOTAGES[id].remove(); } catch (e) {} });
+        const recs = Array.from(sabotageTimers);
+        sabotageTimers.clear();
+        recs.forEach((rec) => {
+            clearTimeout(rec.id);
+            if (rec.undo) { try { rec.undo(); } catch (e) {} }
+        });
+    }
+
+    function resumeSabotages() {
+        if (typeof Game === 'undefined' || sabotageQuiet()) return;
+        const live = Game.getState().sabotages || {};
+        Object.keys(live).forEach(id => {
+            if (SABOTAGES[id]) { try { SABOTAGES[id].apply(); } catch (e) {} }
+        });
+    }
+
     // ── Sabotage Implementation ────────────────────────────────
     let pixelDriftInterval = null;
     let textCorruptionInterval = null;
@@ -428,7 +495,7 @@ const Mechanics = (() => {
                         }
                     }
                     el.textContent = corrupted;
-                    setTimeout(() => { el.textContent = text; }, 500);
+                    armSabRestore(() => { el.textContent = text; }, 500);
                 }
             });
         }, 2000);
@@ -461,7 +528,7 @@ const Mechanics = (() => {
             if (el) {
                 el.style.fontFamily = chaotFonts[Math.floor(Math.random() * chaotFonts.length)];
                 fontChaosTouched.push(el);
-                setTimeout(() => { el.style.fontFamily = ''; }, 3000);
+                armSabRestore(() => { el.style.fontFamily = ''; }, 3000);
             }
         }, 1500);
     }
@@ -576,6 +643,9 @@ const Mechanics = (() => {
     // Phase 1: NOTHING. Clean, pleasant experience.
     // Phase 2+: progressively more aggressive sabotage.
     function checkSabotageSchedule() {
+        // The sabotage stops when the endgame takes the screen — retention as
+        // well as terminal. Nothing new is scheduled once the mode is quiet.
+        if (sabotageQuiet()) return;
         const state = Game.getState();
         const phase = state.narratorPhase;
         const active = state.sabotages || {};
@@ -604,6 +674,9 @@ const Mechanics = (() => {
     function applySabotage(id) {
         const sabotage = SABOTAGES[id];
         if (!sabotage) return;
+        // Public export — three call sites, so the refusal lives in the
+        // function, not at them.
+        if (sabotageQuiet()) return;
 
         // `sabotages` and `sabotageHistory` are both NESTED, so both go through
         // `Game.setState` WHOLE — the old code set the flag and pushed the row
@@ -620,8 +693,9 @@ const Mechanics = (() => {
         sabotage.apply();
         Narrator.queueMessage(sabotage.applyNarrator);
 
-        // After a beat, offer the fix
-        setTimeout(() => {
+        // After a beat, offer the fix — but not onto a screen where the
+        // ending has already made the sabotage moot.
+        armSabotage(() => {
             Game.emit('sabotageFixAvailable', {
                 id,
                 cost: sabotage.fixCost,
@@ -1195,6 +1269,15 @@ const Mechanics = (() => {
 
     if (typeof Lifecycle !== 'undefined') {
         Lifecycle.register({
+            name: 'mechanics-sabotage',
+            activeIn: ['active'],
+            resume: resumeSabotages,
+            suspend: suspendSabotage,
+        });
+    }
+
+    if (typeof Lifecycle !== 'undefined') {
+        Lifecycle.register({
             name: 'mechanics-effects',
             activeIn: ['active'],
             resume: resumeEffectChains,
@@ -1236,7 +1319,7 @@ const Mechanics = (() => {
     // (body classes + timers) and forget them so they don't restore on reload
     // and bleed onto the tombstone / stay screen.
     function clearAllSabotages() {
-        Object.keys(SABOTAGES).forEach(id => { try { SABOTAGES[id].remove(); } catch (e) {} });
+        suspendSabotage();
         // Defensive: strip the body effect classes directly in case state drifted.
         ['sabotage-drift', 'sabotage-dodge', 'sabotage-desat', 'sabotage-corrupt',
          'sabotage-tilt', 'sabotage-fontchaos', 'sabotage-zscramble']
@@ -1282,7 +1365,7 @@ const Mechanics = (() => {
 
             // Sabotages — but NOT in a terminal state, where the screen must
             // stay clean (no desaturation/drift on the tomb).
-            if (terminal()) {
+            if (sabotageQuiet()) {
                 clearAllSabotages();
             } else {
                 Object.keys(state.sabotages || {}).forEach(id => {
@@ -1355,6 +1438,13 @@ const Mechanics = (() => {
         _wuWeiTick: wuWeiTick,
         _yearsLiquidatedTick: yearsLiquidatedTick,
         _wuWeiIdle: (v) => { if (v !== undefined) wuWeiActive = !!v; return wuWeiActive; },
+        _sabotagePending: () => sabotageTimers.size,
+        _sabotageLive: () => (pixelDriftInterval ? 1 : 0) + (textCorruptionInterval ? 1 : 0)
+            + (fontChaosInterval ? 1 : 0) + (zScrambleInterval ? 1 : 0) + (humDetuneInterval ? 1 : 0),
+        _suspendSabotage: suspendSabotage,
+        _resumeSabotages: resumeSabotages,
+        _armSabRestore: armSabRestore,
+        _armSabotage: armSabotage,
     }).forEach(([name, value]) => {
         Object.defineProperty(api, name, { value, enumerable: false });
     });

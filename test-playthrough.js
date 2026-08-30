@@ -18177,6 +18177,152 @@ async function main() {
     for (const r of uiChaosResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.98: the sabotage stops when the game does ──
+    // The panel ruled sabotage stops in Phase 7 (the iter-44 chaos ruling, and
+    // Retention's own copy says so), but js/mechanics.js had no mode guard
+    // anywhere near it: the five self-arming chains were cleared ONLY by
+    // fixSabotage — i.e. by the player paying — the two nested restores and
+    // the 10s fix offer were owned by nobody, and state.sabotages is a save
+    // key nothing clears on the phase change.
+    console.log('\n  Phase 8.98: the sabotage stops when the game does...');
+    const sabotageTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const CLASSES = ['sabotage-drift', 'sabotage-dodge', 'sabotage-desat', 'sabotage-corrupt',
+                         'sabotage-tilt', 'sabotage-fontchaos', 'sabotage-zscramble'];
+        const bodyMarked = () => CLASSES.filter(c => document.body.classList.contains(c)).length;
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+            phase: Game.getState().narratorPhase,
+            sabotages: { ...(Game.getState().sabotages || {}) },
+        };
+        const quiet = (on) => Game.setState({
+            phase7Triggered: on ? true : !!saved.triggered,
+            phase7Choice: on ? 'walk_away' : (saved.choice || null),
+        });
+
+        try {
+            // 1 — the chains and the fix offer are armed and COUNTED
+            try {
+                quiet(false);
+                Mechanics.clearAllSabotages();
+                ['pixelDrift', 'textCorruption', 'fontChaos', 'zIndexScramble']
+                    .forEach(id => Mechanics.applySabotage(id));
+                const live = Mechanics._sabotageLive();
+                const pending = Mechanics._sabotagePending();
+                const marked = bodyMarked();
+                if (live === 4 && pending >= 4 && marked === 4)
+                    pass('four sabotages arm four chains, four offers and four body classes');
+                else fail('four sabotages arm four chains, four offers and four body classes',
+                    `live=${live} pending=${pending} marked=${marked}`);
+            } catch (e) { fail('four sabotages arm four chains, four offers and four body classes', e.message); }
+
+            // 2 — a suspend stops every chain
+            try {
+                const before = Mechanics._sabotageLive();
+                Mechanics._suspendSabotage();
+                const after = Mechanics._sabotageLive();
+                const pending = Mechanics._sabotagePending();
+                if (before === 4 && after === 0 && pending === 0)
+                    pass('a suspend stops every self-arming chain and drains the record');
+                else fail('a suspend stops every self-arming chain and drains the record',
+                    `before=${before} after=${after} pending=${pending}`);
+            } catch (e) { fail('a suspend stops every self-arming chain and drains the record', e.message); }
+
+            // 3 — and takes the styles off with them (the traps.js iter-51 lesson)
+            try {
+                const marked = bodyMarked();
+                if (marked === 0) pass('a suspend undoes the body classes it left applied');
+                else fail('a suspend undoes the body classes it left applied', `marked=${marked}`);
+            } catch (e) { fail('a suspend undoes the body classes it left applied', e.message); }
+
+            // 4 — a pending RESTORE is not dropped, it is RUN
+            try {
+                let restored = false;
+                Mechanics._armSabRestore(() => { restored = true; }, 60000);
+                const armed = Mechanics._sabotagePending();
+                Mechanics._suspendSabotage();
+                if (armed === 1 && restored === true && Mechanics._sabotagePending() === 0)
+                    pass('a suspend RUNS the pending put-back rather than dropping it');
+                else fail('a suspend RUNS the pending put-back rather than dropping it',
+                    `armed=${armed} restored=${restored} left=${Mechanics._sabotagePending()}`);
+            } catch (e) { fail('a suspend RUNS the pending put-back rather than dropping it', e.message); }
+
+            // 5 — the fix offer refuses once quiet; the put-back still arms
+            try {
+                quiet(true);
+                const offer = Mechanics._armSabotage(() => {}, 60000);
+                const afterOffer = Mechanics._sabotagePending();
+                const back = Mechanics._armSabRestore(() => {}, 60000);
+                const afterBack = Mechanics._sabotagePending();
+                Mechanics._suspendSabotage();
+                if (offer === null && afterOffer === 0 && back && afterBack === 1)
+                    pass('the fix offer refuses once quiet and the put-back still arms');
+                else fail('the fix offer refuses once quiet and the put-back still arms',
+                    `offer=${offer} afterOffer=${afterOffer} afterBack=${afterBack}`);
+            } catch (e) { fail('the fix offer refuses once quiet and the put-back still arms', e.message); }
+
+            // 6 — nothing new is applied onto the tombstone
+            try {
+                quiet(true);
+                Mechanics.clearAllSabotages();
+                Mechanics.applySabotage('pixelDrift');
+                const live = Mechanics._sabotageLive();
+                const held = Object.keys(Game.getState().sabotages || {}).length;
+                if (live === 0 && held === 0 && bodyMarked() === 0)
+                    pass('no new degradation is applied once the ending has landed');
+                else fail('no new degradation is applied once the ending has landed',
+                    `live=${live} held=${held} marked=${bodyMarked()}`);
+            } catch (e) { fail('no new degradation is applied once the ending has landed', e.message); }
+
+            // 7 — a quiet resume re-applies nothing either
+            try {
+                quiet(true);
+                Game.setState({ sabotages: { pixelDrift: true, fontChaos: true } });
+                Mechanics._resumeSabotages();
+                const live = Mechanics._sabotageLive();
+                if (live === 0) pass('a resume onto a quiet screen puts nothing back');
+                else fail('a resume onto a quiet screen puts nothing back', `live=${live}`);
+            } catch (e) { fail('a resume onto a quiet screen puts nothing back', e.message); }
+
+            // 8 — but an ACTIVE resume puts back exactly what the save still holds
+            try {
+                quiet(false);
+                Game.setState({ sabotages: { pixelDrift: true, fontChaos: true } });
+                Mechanics._resumeSabotages();
+                const live = Mechanics._sabotageLive();
+                const marked = bodyMarked();
+                Mechanics.clearAllSabotages();
+                const after = Mechanics._sabotageLive();
+                if (live === 2 && marked === 2 && after === 0)
+                    pass('an active resume restores exactly what the save still holds');
+                else fail('an active resume restores exactly what the save still holds',
+                    `live=${live} marked=${marked} after=${after}`);
+            } catch (e) { fail('an active resume restores exactly what the save still holds', e.message); }
+        } finally {
+            try { Mechanics.clearAllSabotages(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+                narratorPhase: saved.phase,
+                sabotages: saved.sabotages,
+            });
+            try { Mechanics.clearAllSabotages(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`SABOTAGE TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Sabotage timer tests: ${sabotageTimerResults.filter(r => r.ok).length} passed, ${sabotageTimerResults.filter(r => !r.ok).length} failed out of ${sabotageTimerResults.length}`);
+    for (const r of sabotageTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
