@@ -2738,3 +2738,37 @@ exact references `els` holds, so the block re-attaches THOSE rather than buildin
 otherwise every `isConnected` check in the module short-circuits and the block is vacuous.
 (3) Still unswept in this shape: `js/narrator.js` (queued), `js/features.js` (queued),
 `js/the-visit.js` (queued), `js/buildings.js`, `js/handover.js`.
+
+## 73 — 2026-08-30 — cut — the boot cluster that armed itself onto the tombstone
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/retention.js`: 15
+timers, `clearAllTimers()` owns only the four intervals, every receipt exits with a bare
+`r.remove()` that orphans its Surface registration on the one screen designed to be left
+open forever, plus two dead seams — `confessionIntervalId` is never assigned and
+`showLine()` prefers `Narrator.show`, which does not exist), committed, then took the top
+item. `js/features.js` now has ONE `features-boot` Lifecycle subsystem (activeIn
+`['active']`, registered as the second statement of `init()`, before anything is armed):
+`armBoot(fn, delay)` refuses once `Game.isQuiet()`, re-checks at fire time and drops its own
+record, and suspend drains the whole `bootTimers` set. All nine unowned `init()` timers go
+through it — the 15-minute SESSION LOYALTY reward and the 2s/5s/5s/3s/500ms/3s boot cluster
+plus the 1s footer-links and 500ms export-row timers on `sessionStart`. `dispatchFeature`,
+the pool table, the click wiring and every log string are untouched.
+**Verified:** `.coldframe/verify` GREEN in 281s RC=0. "All promises intact.", playthrough
+OVERALL 288/288 (100.0%), new Phase 8.89 block **10 passed / 0 failed**, `grep -c '[FAIL]'`
+= **0 for the entire run**. Label `BOOT CLUSTER TEST` + all 10 assertion names checked
+against all 175 `pattern:` values (**0 collisions**), so the manifest ceiling is unchanged
+at 288.
+**Result:** DONE
+**Next:** (1) **`features.js` returned an object literal with ENUMERABLE underscore hooks
+already** (`_TOS_TERMS`, `_promoPending`, …). Nothing pins `Object.keys(Features)` — I
+checked — so the file now has an `api` local and the three new hooks are non-enumerable
+while the older names stay put. Do not "tidy" the old ones into `defineProperty`: the suite
+reads them by name and the churn buys nothing.
+(2) The fire-time re-check is testable without `refreshMode()` — `deriveMode()` reads state
+directly, so `setState({phase7Choice:'walk_away'})` alone makes `isQuiet()` true mid-wait,
+which is exactly the loyalty-reward bug with the wait shortened to 80ms. Assertion 6 is that.
+(3) `screaminSunGag`'s 8s audio stop (`js/features.js:169`) is the file's one remaining bare
+timer of consequence, but it is reachable only through `dispatchFeature`, which is
+click-driven — and the click button is replaced by hold-to-tend before quiet mode. Left
+alone deliberately.
+(4) Still unswept in this shape: `js/the-visit.js` (queued), `js/narrator.js` (queued),
+`js/retention.js` (queued), `js/buildings.js`, `js/handover.js`.

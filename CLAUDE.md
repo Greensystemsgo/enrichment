@@ -233,6 +233,40 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           leaderboard/stock-market precedent) — retention's `clearExcept` sweeps
                           the `popup` layer and the promo owns no other timer. Verified by
                           Phase 8.70 (7 assertions).
+                          **On the Lifecycle contract since iter 73** — the file held 15
+                          timers, ZERO subsystems and ZERO mode guards, because the
+                          extractions hollowed it out and what is left is the SCHEDULER,
+                          which was never swept. The live one was the 15-minute SESSION
+                          LOYALTY reward armed at `init()` with no handle: Phase 7 needs
+                          3500 clicks AND 30min **cumulative**, so a returning player
+                          reaches the ending minutes into a session and a quarter of an
+                          hour later the corporate voice thanked them for their continuous
+                          enrichment on the tombstone (`Popups.showWholesomeDispatch()` is
+                          on Surface and was denied; the log and the narrator line were
+                          not). The boot cluster was the same shape — 2s
+                          `Traps.checkDailyBonus`, 5s `PluginPopup.detectAdBlocker`, 5s
+                          `Media.show90sBanner`, 3s `NewsTicker.show`, 500ms
+                          `updateNothingDisplay`, 3s `spawnNotificationDots` (which LOGS
+                          `NOTIFICATION DOTS:` and narrates), plus the 1s footer-links and
+                          500ms export-row timers on `sessionStart` — all armed
+                          unconditionally, so a reload straight onto a tombstone armed all
+                          of them. ONE `features-boot` Lifecycle subsystem
+                          (activeIn:['active']) owns every one: `armBoot(fn, delay)`
+                          **refuses to arm once `Game.isQuiet()`**, re-checks at FIRE time
+                          (the mode can flip inside a fifteen-minute wait — that IS the
+                          bug), and drops its own record before the body runs; suspend
+                          drains the whole `bootTimers` set. `registerLifecycle()` runs as
+                          the second statement of `init()`, before anything is armed, so a
+                          boot onto a tombstone registers already-suspended (the game.js
+                          iter-71 shape). **`dispatchFeature`'s cooldown/rate logic, the
+                          feature-pool table, the `Game.on('click'…)` wiring and every log
+                          string are untouched** — `SESSION LOYALTY REWARD:`,
+                          `CLICK MILESTONE:`, `CALM CLICKING REWARD:` and
+                          `NOTIFICATION DOTS:` move verbatim. The new hooks
+                          (`_bootPending`/`_armBoot`/`_suspendBoot`) are NON-ENUMERABLE, the
+                          house shape; the older enumerable `_TOS_*`/`_promoPending` names
+                          predate the convention and stay where they are (nothing pins
+                          `Object.keys(Features)`). Verified by Phase 8.89 (10 assertions).
                           Exchange (the `#topup-exchange` shopfront that still quoted
                           "1 CC =" after the market closed, and wrote `virtualPortfolio`
                           in a shape js/stock-market.js does not use) was CUT outright —

@@ -16767,6 +16767,148 @@ async function main() {
     for (const r of narratorTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.89: features.js's boot cluster stands down at the ending ──
+    // init() armed six bare setTimeouts with no handle and no guard, and the
+    // fifteen-minute SESSION LOYALTY reward was the live one: Phase 7 needs
+    // 3500 clicks AND 30min CUMULATIVE, so a returning player reaches the
+    // ending minutes into a session and a quarter of an hour later the
+    // corporate voice thanked them for their continuous enrichment on the
+    // tombstone. The wholesome dispatch was denied by Surface; the log line
+    // and the narrator line were not.
+    console.log('\n  Phase 8.89: the boot cluster and the loyalty reward stand down...');
+    const featuresBootResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const savedChoice = Game.getState().phase7Choice;
+        const savedTriggered = Game.getState().phase7Triggered;
+        const active = () => Game.setState({ phase7Choice: null, phase7Triggered: false });
+        const terminal = () => Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+
+        try {
+            // 1. ONE subsystem, in the house shape.
+            try {
+                const m = (Lifecycle._mods || []).filter(x => x.name === 'features-boot');
+                if (m.length === 1 && m[0].activeIn.join(',') === 'active')
+                    pass('one features-boot subsystem, active only');
+                else fail('one features-boot subsystem, active only',
+                    `n=${m.length} activeIn=${m[0] && m[0].activeIn.join(',')}`);
+            } catch (e) { fail('one features-boot subsystem, active only', e.message); }
+
+            // 2/3. While active it arms, and the body really runs (so the rest
+            //      of this block is not vacuous).
+            try {
+                active();
+                Features._suspendBoot();
+                let ran = 0;
+                const before = Features._bootPending();
+                Features._armBoot(() => { ran++; }, 60);
+                const armed = Features._bootPending();
+                await new Promise(r => setTimeout(r, 140));
+                if (before === 0 && armed === 1) pass('armBoot holds a pending record while active');
+                else fail('armBoot holds a pending record while active', `before=${before} armed=${armed}`);
+                if (ran === 1 && Features._bootPending() === 0)
+                    pass('an armed body fires while active and drops its record');
+                else fail('an armed body fires while active and drops its record',
+                    `ran=${ran} pending=${Features._bootPending()}`);
+            } catch (e) {
+                fail('armBoot holds a pending record while active', e.message);
+                fail('an armed body fires while active and drops its record', e.message);
+            }
+
+            // 4/5. Suspend drains every record, and a suspended body never runs.
+            try {
+                active();
+                let ran = 0;
+                Features._armBoot(() => { ran++; }, 60);
+                Features._armBoot(() => { ran++; }, 80);
+                const armed = Features._bootPending();
+                Features._suspendBoot();
+                const drained = Features._bootPending();
+                await new Promise(r => setTimeout(r, 160));
+                if (armed === 2 && drained === 0) pass('suspend drains every pending boot record');
+                else fail('suspend drains every pending boot record', `armed=${armed} drained=${drained}`);
+                if (ran === 0) pass('a suspended boot body never runs');
+                else fail('a suspended boot body never runs', `ran=${ran}`);
+            } catch (e) {
+                fail('suspend drains every pending boot record', e.message);
+                fail('a suspended boot body never runs', e.message);
+            }
+
+            // 6. The mode flipping INSIDE the wait silences the body — this is
+            //    the fifteen-minute loyalty reward, with the wait shortened.
+            try {
+                active();
+                Features._suspendBoot();
+                let ran = 0;
+                Features._armBoot(() => { ran++; }, 80);
+                terminal();   // deriveMode reads state directly; no refreshMode needed
+                await new Promise(r => setTimeout(r, 180));
+                if (ran === 0 && Features._bootPending() === 0)
+                    pass('a mode flip inside the wait silences the body');
+                else fail('a mode flip inside the wait silences the body',
+                    `ran=${ran} pending=${Features._bootPending()}`);
+            } catch (e) { fail('a mode flip inside the wait silences the body', e.message); }
+
+            // 7. The tombstone arms nothing at all.
+            try {
+                terminal();
+                Features._suspendBoot();
+                const id = Features._armBoot(() => {}, 50);
+                if (id === null && Features._bootPending() === 0)
+                    pass('the tombstone arms no boot timer');
+                else fail('the tombstone arms no boot timer', `id=${id} pending=${Features._bootPending()}`);
+            } catch (e) { fail('the tombstone arms no boot timer', e.message); }
+
+            // 8. Retention is quiet too — the ending has not been chosen yet,
+            //    but the numbers are already off.
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: true });
+                const id = Features._armBoot(() => {}, 50);
+                if (id === null && Features._bootPending() === 0)
+                    pass('retention arms no boot timer either');
+                else fail('retention arms no boot timer either', `id=${id} pending=${Features._bootPending()}`);
+            } catch (e) { fail('retention arms no boot timer either', e.message); }
+
+            // 9. A real modeChange drains it — not just calling suspend by hand.
+            try {
+                active();
+                if (Game.refreshMode) Game.refreshMode();
+                Features._suspendBoot();
+                Features._armBoot(() => {}, 5000);
+                const armed = Features._bootPending();
+                terminal();
+                if (Game.refreshMode) Game.refreshMode();
+                const drained = Features._bootPending();
+                if (armed === 1 && drained === 0) pass('a real modeChange drains the boot record');
+                else fail('a real modeChange drains the boot record', `armed=${armed} drained=${drained}`);
+            } catch (e) { fail('a real modeChange drains the boot record', e.message); }
+
+            // 10. The hooks are non-enumerable.
+            try {
+                const keys = Object.keys(Features);
+                const leaked = keys.filter(k => k === '_bootPending' || k === '_armBoot' || k === '_suspendBoot');
+                if (leaked.length === 0 && typeof Features._bootPending === 'function')
+                    pass('the boot test hooks are non-enumerable');
+                else fail('the boot test hooks are non-enumerable', `leaked=${leaked.join(',')}`);
+            } catch (e) { fail('the boot test hooks are non-enumerable', e.message); }
+
+        } finally {
+            try { Features._suspendBoot(); } catch (e) {}
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            try { if (Game.refreshMode) Game.refreshMode(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`BOOT CLUSTER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Boot cluster tests: ${featuresBootResults.filter(r => r.ok).length} passed, ${featuresBootResults.filter(r => !r.ok).length} failed out of ${featuresBootResults.length}`);
+    for (const r of featuresBootResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

@@ -967,17 +967,67 @@ const Features = (() => {
     // SCHEDULING & INIT
     // ═══════════════════════════════════════════════════════════
 
+    // ── The boot cluster and the loyalty reward — ONE record ────
+    // Everything init() schedules was a bare setTimeout with no handle and no
+    // guard. This file holds fifteen timers, had zero Lifecycle subsystems and
+    // zero mode guards: it was hollowed out by the extractions (REVIEW.md §6)
+    // and what is left is the scheduler, which was never swept. The live one
+    // was SESSION LOYALTY — fifteen minutes armed unconditionally at init(),
+    // and Phase 7 needs 3500 clicks AND 30min CUMULATIVE, so a returning player
+    // reaches the ending minutes into a session and a quarter of an hour later
+    // the corporate voice thanked them for their continuous enrichment on the
+    // tombstone. (Popups.showWholesomeDispatch() is on Surface and is denied;
+    // the log and the narrator line were not.) The boot cluster is the same
+    // shape, so a reload straight onto a tombstone armed all six.
+    // ONE `features-boot` subsystem owns every one of them.
+    const bootTimers = new Set();
+
+    function quiet() {
+        return typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet();
+    }
+
+    // Refuses to arm once the game is quiet, and re-checks at FIRE time — the
+    // mode can flip inside a fifteen-minute wait, which is the whole bug.
+    function armBoot(fn, delay) {
+        if (quiet()) return null;
+        const id = setTimeout(() => {
+            bootTimers.delete(id);
+            if (quiet()) return;
+            fn();
+        }, delay);
+        bootTimers.add(id);
+        return id;
+    }
+
+    function clearBootTimers() {
+        bootTimers.forEach(id => clearTimeout(id));
+        bootTimers.clear();
+    }
+
+    function registerLifecycle() {
+        if (typeof Lifecycle === 'undefined' || !Lifecycle.register) return;
+        Lifecycle.register({
+            name: 'features-boot',
+            activeIn: ['active'],
+            suspend: clearBootTimers,
+        });
+    }
+
     function init() {
         const state = Game.getState();
 
         // Achievement system
         Achievements.init();
 
+        // Registered before anything is armed, so a boot straight onto a
+        // tombstone registers already-suspended (the game.js iter-71 shape).
+        registerLifecycle();
+
         // Daily bonus check
-        setTimeout(() => Traps.checkDailyBonus(), 2000);
+        armBoot(() => Traps.checkDailyBonus(), 2000);
 
         // Ad blocker detection — check if our AADS iframe loaded
-        setTimeout(() => PluginPopup.detectAdBlocker(), 5000);
+        armBoot(() => PluginPopup.detectAdBlocker(), 5000);
 
         // Sound effects on click — now handled by SoundEngine.init()
 
@@ -994,23 +1044,23 @@ const Features = (() => {
 
         // Restore persistent UI elements if past threshold
         if (state.totalClicks >= 40) {
-            setTimeout(() => Media.show90sBanner(), 5000);
+            armBoot(() => Media.show90sBanner(), 5000);
         }
         if (state.totalClicks >= 100) {
-            setTimeout(() => NewsTicker.show(), 3000);
+            armBoot(() => NewsTicker.show(), 3000);
         }
         // Restore Nothing display if they have any
         if (state.nothingCount > 0) {
-            setTimeout(() => updateNothingDisplay(state.nothingCount), 500);
+            armBoot(() => updateNothingDisplay(state.nothingCount), 500);
         }
         // Restore notification dots
         if (state.notificationDotsActive) {
-            setTimeout(() => spawnNotificationDots(), 3000);
+            armBoot(() => spawnNotificationDots(), 3000);
         }
 
         // Footer links (leaderboard + security)
         Game.on('sessionStart', () => {
-            setTimeout(() => {
+            armBoot(() => {
                 const footer = document.querySelector('.footer');
                 if (!footer) return;
 
@@ -1087,7 +1137,7 @@ const Features = (() => {
         });
 
         // Session loyalty — 15 minutes of continuous play
-        setTimeout(() => {
+        armBoot(() => {
             if (Game.getState().sessionClicks > 50 && typeof Popups !== 'undefined') {
                 Popups.showWholesomeDispatch();
                 UI.logAction('SESSION LOYALTY REWARD: 15 minutes of continuous enrichment');
@@ -1136,7 +1186,7 @@ const Features = (() => {
 
     function addExportImportButtons() {
         // Wait for settings to be rendered
-        setTimeout(() => {
+        armBoot(() => {
             const settingsContent = document.querySelector('.settings-content');
             if (!settingsContent || settingsContent.querySelector('.export-row')) return;
 
@@ -1182,7 +1232,7 @@ const Features = (() => {
     // Note the counter it writes is `yearsSold` — `yearsLiquidated` belongs to
     // mechanics.js's Temporal Liquidation Module and meant something else.
 
-    return {
+    const api = {
         init,
         showMathCaptcha: (onSuccess, onFail) => Traps.showMathCaptcha(onSuccess, onFail),
         // Aliases: the sealed suite calls both of these by name (js/media.js).
@@ -1212,4 +1262,13 @@ const Features = (() => {
         _promoPending: () => (promoFade ? 1 : 0),
         _closePromo: () => { closeLivePromo(); clearPromoFade(); },
     };
+
+    // Boot-timer test hooks. NON-ENUMERABLE (the house shape) — they are not
+    // part of the public API. The older underscore names above predate the
+    // convention and stay where they are; the suite reads them by name.
+    Object.defineProperty(api, '_bootPending', { value: () => bootTimers.size });
+    Object.defineProperty(api, '_armBoot', { value: armBoot });
+    Object.defineProperty(api, '_suspendBoot', { value: clearBootTimers });
+
+    return api;
 })();

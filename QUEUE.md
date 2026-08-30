@@ -11,32 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`features.js` init() schedules six unowned timers, and one of them
-      speaks.** Refill (iter 70 — NOW was down to 3). `js/features.js` holds 15
-      timers, **zero** Lifecycle subsystems and **zero** mode guards; it was
-      hollowed out by the extractions (REVIEW.md §6) and what is left is the
-      scheduler, which was never swept. The live one is the SESSION LOYALTY
-      reward (`js/features.js:1090`): a bare 15-minute `setTimeout` armed at
-      `init()` with no handle and no guard, whose body logs
-      `SESSION LOYALTY REWARD: 15 minutes of continuous enrichment` and queues a
-      narrator line. Phase 7 needs 3500 clicks AND 30min **cumulative**, so a
-      returning player reaches the ending minutes into a session — and a quarter
-      hour later the corporate voice thanks them for their continuous enrichment
-      on the tombstone. (`Popups.showWholesomeDispatch()` is on Surface and is
-      denied; the log and the line are not.) The boot cluster is the same shape:
-      2s `Traps.checkDailyBonus`, 5s `PluginPopup.detectAdBlocker`, 5s
-      `Media.show90sBanner`, 3s `NewsTicker.show`, 3s `spawnNotificationDots`
-      (which logs `NOTIFICATION DOTS:` and narrates) — all armed unconditionally
-      at boot, so a reload straight onto a tombstone arms all six. Give
-      `js/features.js` ONE `features-boot` Lifecycle subsystem in the house shape
-      (activeIn:`['active']`) whose suspend clears every pending record, make
-      each body re-check `Game.isQuiet()` at fire time, and refuse to arm the
-      boot cluster when the mode is already quiet. **Do not touch
-      `dispatchFeature`'s cooldown/rate logic, the feature-pool table, the
-      `Game.on('click'…)` wiring, or the log strings** — `SESSION LOYALTY
-      REWARD:`, `CLICK MILESTONE:`, `CALM CLICKING REWARD:` and
-      `NOTIFICATION DOTS:` are manifest-adjacent and move verbatim.
-
 - [ ] **The Visit's eighteen-second sequence has no owner, and its last three
       lines stomp the confessions.** Refill (iter 71 — NOW was down to 3).
       `js/the-visit.js` holds 11 timers, **zero** Lifecycle subsystems and
@@ -257,6 +231,32 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 73) **`features.js` init() schedules six unowned timers, and one of them
+      speaks.** Refill (iter 70 — NOW was down to 3). `js/features.js` holds 15
+      timers, **zero** Lifecycle subsystems and **zero** mode guards; it was
+      hollowed out by the extractions (REVIEW.md §6) and what is left is the
+      scheduler, which was never swept. The live one is the SESSION LOYALTY
+      reward (`js/features.js:1090`): a bare 15-minute `setTimeout` armed at
+      `init()` with no handle and no guard, whose body logs
+      `SESSION LOYALTY REWARD: 15 minutes of continuous enrichment` and queues a
+      narrator line. Phase 7 needs 3500 clicks AND 30min **cumulative**, so a
+      returning player reaches the ending minutes into a session — and a quarter
+      hour later the corporate voice thanks them for their continuous enrichment
+      on the tombstone. (`Popups.showWholesomeDispatch()` is on Surface and is
+      denied; the log and the line are not.) The boot cluster is the same shape:
+      2s `Traps.checkDailyBonus`, 5s `PluginPopup.detectAdBlocker`, 5s
+      `Media.show90sBanner`, 3s `NewsTicker.show`, 3s `spawnNotificationDots`
+      (which logs `NOTIFICATION DOTS:` and narrates) — all armed unconditionally
+      at boot, so a reload straight onto a tombstone arms all six. Give
+      `js/features.js` ONE `features-boot` Lifecycle subsystem in the house shape
+      (activeIn:`['active']`) whose suspend clears every pending record, make
+      each body re-check `Game.isQuiet()` at fire time, and refuse to arm the
+      boot cluster when the mode is already quiet. **Do not touch
+      `dispatchFeature`'s cooldown/rate logic, the feature-pool table, the
+      `Game.on('click'…)` wiring, or the log strings** — `SESSION LOYALTY
+      REWARD:`, `CLICK MILESTONE:`, `CALM CLICKING REWARD:` and
+      `NOTIFICATION DOTS:` are manifest-adjacent and move verbatim.
 
 - [x] (iter 72) **The typewriter finishes its sentence on the tombstone.** Refill (iter 69
       — NOW was down to 3). `js/ui.js` owns 21 timers, **zero** Lifecycle
