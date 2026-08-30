@@ -11,18 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The Calibration Check tallies people for ignoring something they were
-      never shown.** `js/attention.js:509-517, 597, 662`. It only renders when
-      `#buildings-panel` is the ACTIVE tab AND the player has not moved the
-      mouse for 45s — `mousemove` alone resets the timer. When the host is
-      missing it retries every 20s forever and still increments
-      `calibrationIgnored`, which Phase 7 cites back as retroactive consent.
-      The game is currently manufacturing evidence of a choice the player was
-      never offered. That is the one thing this work is not allowed to do by
-      accident. Make the tally only count checks that were actually rendered
-      and visible; give it a `scrollIntoView`, an `aria-live`, and a visible
-      countdown of the 15s window.
-
 - [ ] **The pricing banner and the cards quote different surcharges.**
       `js/ui.js:723-733` reads the raw uncapped `Attention.getSurchargePct()`;
       the cards read `q.surcharge`, which is delta-capped at 1.35x per building
@@ -333,6 +321,27 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **The Calibration Check tallied people for ignoring something they were
+      never shown.** (iter 5) RULED and recorded in CLAUDE.md: the 15s window
+      is 15s of BEING SEEN. `calibrationIgnored` is what Phase 7 reads back as
+      retroactive consent, and the single `setTimeout(expireCheck)` ran it down
+      wherever the dialog happened to be — scrolled past inside the panel, in a
+      tab pane the player had switched away from, in a backgrounded browser
+      tab. It is a 250ms poll now (`checkTick`); `checkVisible()` reads
+      `isConnected` + `document.hidden` + `offsetParent` + the viewport rect and
+      the clock only moves while that holds. `expireCheck()` is untouched and
+      still tallies — the rule lives in what decides to CALL it — and its
+      opposite number `withdrawCheck()` ends a check unseen for 60s in silence:
+      no tally, no log, no emit, cooldown brings the next one back when they are
+      looking. Also shipped, per the item: a visible `.calibration-countdown`
+      (`aria-hidden` — the reflex clock is not read out loud), an
+      `aria-live="polite"`/`aria-atomic` container that is inserted EMPTY and
+      populated a beat later so the region actually announces, and
+      `scrollIntoView({block:'nearest'})`, instant rather than smooth.
+      Verified: `.coldframe/verify` GREEN in 342s rc=0, OVERALL 289/289
+      (100.0%) unchanged, new Phase 8.104 block 8/8 PASS, 0 manifest collisions
+      against all 176 `pattern:` values.
 
 - [x] **Three popup mounts still interrupt whatever the player is reading.**
       (iter 87) RULED per module and recorded in CLAUDE.md. All three now ask

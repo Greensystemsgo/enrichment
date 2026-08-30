@@ -3233,3 +3233,38 @@ coin flip. Anything that re-tightens that constant re-arms the flake. (2) The th
 unattributed, still filed to BACKLOG since iter 85; three iterations now. Worth a stack
 capture on the `pageerror` handler soon — the gate's exit code is manifest coverage, so
 these are invisible to it by construction.
+
+## 88 — 2026-08-30 — cut — The Calibration Check tallies people for ignoring what it never showed
+**Did:** RULED (recorded in CLAUDE.md under js/attention.js): the 15s window is 15s of BEING
+SEEN, and `calibrationIgnored` — the number Phase 7 reads back as retroactive consent — may only
+count a question the player was actually asked. The one `setTimeout(expireCheck)` ran the clock
+down wherever the dialog happened to be: scrolled past inside `#buildings-panel`, in a tab pane
+the player had switched away from, in a backgrounded browser tab. It is a 250ms poll now
+(`checkTick`, with a test-only `forceDt`); `checkVisible()` reads `isConnected` +
+`document.hidden` + `offsetParent` + the viewport rect and the countdown only moves while that
+holds. **`expireCheck()` is deliberately untouched and still tallies unconditionally** — the
+visibility rule lives in what decides to CALL it, which is also what keeps the sealed 8.22 / A11Y
+blocks that drive `_expireCheck()` directly honest. Its opposite number `withdrawCheck()` ends a
+check unseen for `CHECK_ABANDON_MS` (60s) in silence: no tally, no log, no emit; the cooldown
+brings the next one back when they are looking at the panel. Also shipped, all three named in the
+item: a visible `.calibration-countdown` in the head (`aria-hidden` — the reflex clock is not
+read out loud), an `aria-live="polite"`/`aria-atomic` container **inserted EMPTY and populated a
+beat later**, because a live region only announces mutations that happen while it is already in
+the document, and `scrollIntoView({block:'nearest'})` — instant, not smooth, because a check can
+open while someone is reading. `extendCheckWindow` adds to remaining time rather than to a
+deadline, so [A11Y-4]'s +30s now shows on the countdown.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 342s. OVERALL **289/289 (100.0%)** — unchanged
+from the iter-87 receipt, so the manifest ceiling did not move. New Phase 8.104 block: **8/8
+PASS** (`15S -> 10S` on the countdown, `40S` after the assistive extension). Label
+`CALIBRATION SEEN TEST` + all 8 assertion names checked against all 176 `pattern:` values
+(**0 collisions**). `grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84.
+**Result:** DONE
+**Next:** (1) The item's claim that the host-missing path "still increments `calibrationIgnored`"
+was already false — `openCheck()` returns before the node exists and tallies nothing; the real
+hole was the window running down on a rendered-but-unseen check, which is what got fixed. (2)
+`_checkTick(forceDt)` is the only way to test any of this: the poll is wall clock and the suite
+cannot wait out a 15s window, let alone 60s of abandonment. (3) Assertion 4 stubs
+`document.hidden` with a configurable own property and `delete`s it to fall back to the prototype
+getter — do not switch it to a writable value, `document.hidden` has no setter. (4) The block
+does no `await` between assertions on purpose: the real 250ms interval is live the whole time and
+any yield would let it move the numbers the assertions read.

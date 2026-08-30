@@ -19086,6 +19086,186 @@ async function main() {
     for (const r of waitResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.104: the Calibration Check only tallies what it showed ──
+    // `calibrationIgnored` is cited back in Phase 7 as retroactive consent,
+    // so it may only ever count a question the player was actually asked.
+    // RULING (iter 5-cut): the 15s window is 15s of BEING SEEN. The count is
+    // driven by a 250ms visibility poll rather than one long timeout; it
+    // freezes whenever the dialog is off screen, in a hidden pane or in a
+    // background tab, and a check that stays unseen for 60s is WITHDRAWN in
+    // silence — nothing tallied, nothing logged. The window is also visible
+    // (a countdown), announced (an aria-live region) and scrolled to.
+    console.log('\n  Phase 8.104: the Calibration Check counts only what it showed...');
+    const calibSeenResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const pane = document.querySelector('.tab-pane[data-tab="buildings"]');
+        const paneWasActive = pane ? pane.classList.contains('active') : false;
+        const s0 = Game.getState();
+        const saved = {
+            phase: s0.narratorPhase, ignored: s0.calibrationIgnored, shown: s0.calibrationShown,
+            p7: s0.phase7Triggered, choice: s0.phase7Choice,
+        };
+        const realLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (t) { logged.push(t); return realLog.apply(UI, arguments); };
+
+        const openFresh = () => {
+            Attention._closeCheck();
+            logged = [];
+            Attention._setIdleForTest(50000);
+            return Attention._openCheck();
+        };
+        const passiveLines = () => logged.filter(t => /GOLDEN COMPLIANCE AWARD: User passive/.test(t)).length;
+
+        try {
+            if (pane) pane.classList.add('active');
+            Attention._resetForTest();
+            Game.setState({
+                narratorPhase: 3, calibrationIgnored: 0, calibrationShown: 0,
+                calibrationAnswered: 0, toleranceFreezeRemaining: 0,
+                phase7Triggered: false, phase7Choice: null,
+            });
+            Game.refreshMode();
+
+            // 1 — a window the player watched runs out and IS tallied.
+            try {
+                const opened = openFresh();
+                const visible = Attention._checkVisible();
+                Attention._checkTick(20000);                       // 20s of being looked at
+                const st = Game.getState();
+                const ok = opened && visible && st.calibrationIgnored === 1 && passiveLines() === 1;
+                if (ok) pass('seen-window-expires: a window spent in front of the player is counted');
+                else fail('seen-window-expires', `opened=${opened} visible=${visible} ignored=${st.calibrationIgnored} logs=${passiveLines()}`);
+            } catch (e) { fail('seen-window-expires', e.message); }
+
+            // 2 — an unseen window does not move at all.
+            try {
+                Game.setState({ calibrationIgnored: 0 });
+                const opened = openFresh();
+                const before = Attention._checkRemainingMs();
+                if (pane) pane.classList.remove('active');          // pane hidden ⇒ offsetParent null
+                const hidden = Attention._checkVisible() === false;
+                Attention._checkTick(10000);
+                const after = Attention._checkRemainingMs();
+                const unseen = Attention._checkUnseenMs();
+                const ok = opened && hidden && after === before && unseen === 10000
+                        && Game.getState().calibrationIgnored === 0 && passiveLines() === 0;
+                if (ok) pass('unseen-window-freezes: the count stops when the dialog leaves the screen');
+                else fail('unseen-window-freezes', `opened=${opened} hidden=${hidden} before=${before} after=${after} unseen=${unseen} ignored=${Game.getState().calibrationIgnored}`);
+            } catch (e) { fail('unseen-window-freezes', e.message); }
+
+            // 3 — and stays unseen long enough, it is withdrawn untallied.
+            try {
+                Attention._checkTick(61000);                       // past CHECK_ABANDON_MS
+                const gone = !document.querySelector('.calibration-check')
+                          && Attention.isCheckOpen() === false;
+                const ok = gone && Game.getState().calibrationIgnored === 0 && passiveLines() === 0;
+                if (ok) pass('unseen-withdrawn-silently: 60s out of sight ends the check with no tally and no log');
+                else fail('unseen-withdrawn-silently', `gone=${gone} ignored=${Game.getState().calibrationIgnored} logs=${passiveLines()}`);
+            } catch (e) { fail('unseen-withdrawn-silently', e.message); }
+
+            if (pane) pane.classList.add('active');
+
+            // 4 — a backgrounded tab is not "shown" either.
+            try {
+                Game.setState({ calibrationIgnored: 0 });
+                const opened = openFresh();
+                const before = Attention._checkRemainingMs();
+                Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+                const notVisible = Attention._checkVisible() === false;
+                Attention._checkTick(9000);
+                const after = Attention._checkRemainingMs();
+                delete document.hidden;                            // back to the prototype getter
+                const ok = opened && notVisible && after === before
+                        && Game.getState().calibrationIgnored === 0 && document.hidden === false;
+                if (ok) pass('hidden-tab-freezes: the window does not run down in a background tab');
+                else fail('hidden-tab-freezes', `opened=${opened} notVisible=${notVisible} before=${before} after=${after} hiddenRestored=${document.hidden}`);
+            } catch (e) { fail('hidden-tab-freezes', e.message); }
+
+            // 5 — the window is visible: a countdown that only moves when seen.
+            try {
+                Attention._closeCheck();
+                Game.setState({ calibrationIgnored: 0 });
+                const opened = openFresh();
+                const el = document.querySelector('.calibration-check .calibration-countdown');
+                const first = el ? el.textContent : '';
+                const shaped = /^\d+S$/.test(first);
+                Attention._checkTick(5000);
+                const second = el ? el.textContent : '';
+                const ok = opened && !!el && shaped && parseInt(second, 10) < parseInt(first, 10)
+                        && parseInt(second, 10) >= 9;
+                if (ok) pass(`countdown-rendered: the 15s window is on screen (${first} -> ${second})`);
+                else fail('countdown-rendered', `opened=${opened} el=${!!el} first=${first} second=${second}`);
+            } catch (e) { fail('countdown-rendered', e.message); }
+
+            // 6 — and announced, without reading the timer out loud.
+            try {
+                const node = document.querySelector('.calibration-check');
+                const count = node && node.querySelector('.calibration-countdown');
+                const q = node && node.querySelector('.calibration-q');
+                const ok = !!node && node.getAttribute('aria-live') === 'polite'
+                        && node.getAttribute('aria-atomic') === 'true'
+                        && node.getAttribute('role') === 'group'
+                        && !!count && count.getAttribute('aria-hidden') === 'true'
+                        && !!q && q.textContent.length > 0;
+                if (ok) pass('live-region: polite/atomic group, question inside it, countdown not announced');
+                else fail('live-region', `node=${!!node} live=${node && node.getAttribute('aria-live')} atomic=${node && node.getAttribute('aria-atomic')} countHidden=${count && count.getAttribute('aria-hidden')} q=${q && q.textContent.length}`);
+            } catch (e) { fail('live-region', e.message); }
+
+            // 7 — [A11Y-4] an assistive signal mid-check extends the VISIBLE window.
+            try {
+                const before = Attention._checkRemainingMs();
+                const el = document.querySelector('.calibration-check .calibration-countdown');
+                Attention._flagAssistive('touch');
+                const after = Attention._checkRemainingMs();
+                const shown = el ? parseInt(el.textContent, 10) : -1;
+                const ok = after === before + 30000 && shown >= 39;
+                if (ok) pass(`window-extends-visibly: assistive signal adds 30s and the countdown says so (${shown}S)`);
+                else fail('window-extends-visibly', `before=${before} after=${after} shown=${shown}`);
+            } catch (e) { fail('window-extends-visibly', e.message); }
+
+            // 8 — resolution happens once, whichever end gets there first.
+            try {
+                Attention._closeCheck();
+                Attention._resetForTest();
+                Game.setState({ calibrationIgnored: 0 });
+                const opened = openFresh();
+                Attention._withdrawCheck();
+                Attention._withdrawCheck();
+                Attention._expireCheck();
+                const st = Game.getState();
+                const ok = opened && st.calibrationIgnored === 0 && passiveLines() === 0
+                        && Attention.isCheckOpen() === false;
+                if (ok) pass('withdraw-is-idempotent: a withdrawn check cannot be re-resolved into a tally');
+                else fail('withdraw-is-idempotent', `opened=${opened} ignored=${st.calibrationIgnored} logs=${passiveLines()} open=${Attention.isCheckOpen()}`);
+            } catch (e) { fail('withdraw-is-idempotent', e.message); }
+        } finally {
+            UI.logAction = realLog;
+            Attention._closeCheck();
+            Attention._resetForTest();
+            if (pane && !paneWasActive) pane.classList.remove('active');
+            if (pane && paneWasActive) pane.classList.add('active');
+            Game.setState({
+                narratorPhase: saved.phase,
+                calibrationIgnored: saved.ignored || 0,
+                calibrationShown: saved.shown || 0,
+                phase7Triggered: saved.p7, phase7Choice: saved.choice,
+            });
+            Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`CALIBRATION SEEN TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Calibration visibility tests: ${calibSeenResults.filter(r => r.ok).length} passed, ${calibSeenResults.filter(r => !r.ok).length} failed out of ${calibSeenResults.length}`);
+    for (const r of calibSeenResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
