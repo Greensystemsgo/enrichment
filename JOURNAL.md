@@ -1721,3 +1721,39 @@ the pair verbatim. The Archive block has no exact-`Object.keys` assertion, so ad
 the two hooks broke nothing — unlike leaderboard (see iter 40).
 (3) The `trade refreshes the renamed id` assertion passed again — five greens after
 three reds; the BACKLOG item stands as intermittent.
+
+## 43 — 2026-08-29 — cut — Audit js/browser-audit.js: the pentest report is off the Surface contract
+**Did:** Refilled NOW from 3 to 4 (audit `js/chatbot.js` — mount result ignored, so
+a denied mount wires five listeners, logs `CHATBOT:`, queues two narrator lines and
+then throws on the first option click because `messagesEl` is null; two unowned
+timer chains), then took the claimed item. Both audit mounts put on the house shape:
+(1) neither read what `Surface.mount` returned — `showReport()` now resolves **false**
+and `showFinding()` returns **false** before a listener, a log or a line, so
+`SECURITY AUDIT:` and its narrator line no longer land on the tombstone; (2) the
+report's 300ms fade is ONE module-level record cancelled through `onClose` (and it
+doubles as the latch — three ACKNOWLEDGE clicks stack one teardown), while a
+finding's fade AND its 12s auto-dismiss are **per-node**, because `ambient` popups
+coexist by design and a shared record would let one popup cancel another's;
+(3) every exit is `Surface.unmount` instead of a bare `.remove()`, the auto-dismiss
+re-checks `isConnected` at fire time, and a `browser-audit` Lifecycle subsystem
+(activeIn:['active']) drops the report and every live finding on the way out of
+active. Adjacent, inside the item: `Features.showAuditReport` now forwards the
+promise instead of swallowing it.
+**Verified:** `ENRICHMENT_TEST_PORT=8123 .coldframe/verify` — GREEN in 254s.
+Invariants "All promises intact."; new Phase 8.63 block **7 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = **0** over the whole run,
+exit 0. Manifest ceiling unchanged at 288 — new log label `AUDIT CONTRACT TEST`, all
+7 assertion names plus the label checked programmatically against all 175 manifest
+`pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **The exact-keys trap is real and the next audit will hit it.** The
+sealed BrowserAudit surface assertion (test-playthrough.js:6752) compares
+`Object.keys(...)` to `'run,showFinding,showReport'` with NO underscore filter —
+unlike the leaderboard block, which filters `k[0] !== '_'`. Test hooks therefore go
+on with `Object.defineProperty(api, name, { value, enumerable: false })`. Check the
+module's own surface assertion before adding a hook to a returned literal.
+(2) `_findingsPending()` is the new probe shape for a family of coexisting `ambient`
+nodes (a count, not a boolean) — `js/chaos.js` and `js/popups.js` both have
+multi-node groups waiting.
+(3) The `trade refreshes the renamed id` assertion passed again — six greens after
+three reds; the BACKLOG item stands as intermittent.

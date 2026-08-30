@@ -11,21 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/browser-audit.js` — the pentest report is off the Surface
-      contract.** Refill (iter 39 — NOW was down to 3), from REVIEW.md §6
-      housekeeping and the shape gacha/battlepass/cohort share. 313 ln, audited
-      once (iter's extraction) but never against the Surface contract; two
-      separate mounts. (a) `:248` (the full report, `popup`) and `:283` (the
-      single-finding popup, `ambient`) are both the
-      `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that
-      carries on regardless, then wire the close listener and log
-      `SECURITY AUDIT:` at `:260` — a denied mount in terminal announces the
-      audit onto the tombstone; (b) both fades (`:254`, `:289`) are unowned
-      300ms `setTimeout`s, so an evicted node's teardown outlives it;
-      (c) `:303`'s auto-dismiss is another unowned `setTimeout`. Fix in the
-      established shape and add a Phase 8.x block. `SECURITY AUDIT:` is a
-      manifest row — verbatim.
-
 - [ ] **Audit `js/chaos.js` — the six chaos events are off the Surface contract.**
       Refill (iter 41 — NOW was down to 3), from REVIEW.md §6 housekeeping and
       the shape gacha/battlepass/cohort/leaderboard share. 374 ln, four separate
@@ -161,6 +146,29 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Audit `js/browser-audit.js` — the pentest report is on the Surface
+      contract.** (iter 43) Both mounts read what `Surface.mount` returns:
+      `showReport()` resolves **false** and `showFinding()` returns **false**
+      before a listener, a log or a narrator line — a denied report used to wire
+      `#audit-close` and announce `SECURITY AUDIT:` with a line behind it, and a
+      denied finding armed a 12s auto-dismiss against a node that never
+      surfaced. The report keeps ONE module-level fade record (one node on the
+      exclusive `popup` layer; it doubles as the one-fade-per-click latch, so
+      three ACKNOWLEDGE clicks stack one teardown); a finding's fade AND its
+      auto-dismiss are **per-node**, because `ambient` popups coexist by design
+      and a module-level record would let one popup cancel another's. Everything
+      is cancelled through Surface's `onClose` and by a `browser-audit`
+      Lifecycle subsystem (activeIn:['active']); every exit is `Surface.unmount`
+      after the fade; the auto-dismiss re-checks `isConnected` at fire time.
+      **RULING (iter 43) — the test hooks are NON-ENUMERABLE.** The sealed suite
+      asserts `Object.keys(BrowserAudit).sort().join(',') === 'run,showFinding,
+      showReport'` EXACTLY, with none of the `k[0] !== '_'` filtering the
+      leaderboard block does, so `_fadePending`/`_findingsPending`/`_closeLive`
+      are attached with `Object.defineProperty(..., { enumerable: false })`.
+      Adding them to the returned literal would have turned a green sealed
+      assertion red; weakening the assertion was not an option. Verified:
+      Phase 8.63 7/7, playthrough 288/288, 0 `[FAIL]`.
 
 - [x] **Audit `js/archive.js` — the export ceremony is off the Surface contract.**
       DONE iter 42. All three marks fixed in the established shape: the ceremony

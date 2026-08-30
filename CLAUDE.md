@@ -525,7 +525,19 @@ js/browser-audit.js     — The browser security audit: twelve genuine readings 
                           because the sealed suite calls it by that name. The `SECURITY AUDIT:` log string and the
                           `#audit-close` selector are load-bearing and moved verbatim. Its "is the report up?" check
                           reads the DOM, never a latched flag — the report sits on the EXCLUSIVE popup layer, so any
-                          other centred modal closes it out from under a boolean. Loads before chatbot.js.
+                          other centred modal closes it out from under a boolean. On the Surface contract since iter 43:
+                          both mounts were the `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that carried on
+                          regardless, so a denied report still wired `#audit-close`, logged `SECURITY AUDIT:` and narrated onto
+                          the tombstone, and a denied finding armed a 12s auto-dismiss against a node that never surfaced;
+                          `showReport()` resolves **false** and `showFinding()` returns **false** before a listener, a log or a
+                          line. Both 300ms fades were owned by nobody — the report keeps ONE module-level record (one node, one
+                          at a time, and it doubles as the one-fade-per-click latch), while a finding's fade + auto-dismiss are
+                          **per-node** because `ambient` popups coexist by design; all of it is cancelled through Surface's
+                          `onClose` and by a `browser-audit` Lifecycle subsystem (activeIn:['active']). Every exit is
+                          `Surface.unmount` instead of a bare `.remove()`. **The test hooks are NON-ENUMERABLE**
+                          (`_fadePending`/`_findingsPending`/`_closeLive` via `Object.defineProperty`): the sealed suite asserts
+                          `Object.keys(BrowserAudit)` equals `run,showFinding,showReport` EXACTLY, without the underscore filter
+                          the leaderboard block uses. Verified by Phase 8.63 (7 assertions). Loads before chatbot.js.
 js/chatbot.js           — AI customer service: two potatoes and some wire. The three agents, their canned
                           escalating uselessness and the ambient widget. Extracted from features.js
                           (REVIEW.md §6). Public API is one name, `Chatbot.show()` — no outside caller ever

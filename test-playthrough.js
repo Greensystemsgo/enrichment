@@ -12396,6 +12396,181 @@ async function main() {
     for (const r of archContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.63: the security audit is on the Surface contract ──
+    // Both mounts were the `if (typeof Surface !== 'undefined') Surface.mount()`
+    // shape that carries on regardless: a denied report still wired #audit-close
+    // and logged `SECURITY AUDIT:` with a narrator line behind it, and a denied
+    // finding armed a 12s auto-dismiss against a node that never surfaced. Both
+    // fades were unowned 300ms setTimeouts, so an evicted node's teardown
+    // outlived it and tore it out with a bare .remove() past the registration.
+    console.log('\n  Phase 8.63: browser audit surface contract...');
+    const auditContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+
+        const FINDING = { category: 'Test', severity: 'high', finding: 'A single finding, surfaced alone.' };
+        const sweep = () => {
+            BrowserAudit._closeLive();
+            document.querySelectorAll('#audit-modal, .audit-popup').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.isConnected) n.remove();
+            });
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live report mounts, registers, reports true and speaks.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = await BrowserAudit.showReport();
+                const node = document.getElementById('audit-modal');
+                const said = logged.some(l => l.includes('SECURITY AUDIT:'));
+                if (ret === true && node && registered(node) && said) {
+                    pass('a live report mounts, registers and logs its findings');
+                } else {
+                    fail('a live report mounts, registers and logs its findings',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said}`);
+                }
+                sweep();
+            } catch (e) { fail('a live report mounts, registers and logs its findings', e.message); }
+
+            // 2. ACKNOWLEDGE leaves through Surface, not a bare .remove().
+            try {
+                sweep();
+                await BrowserAudit.showReport();
+                const node = document.getElementById('audit-modal');
+                node.querySelector('#audit-close').click();
+                await sleep(420);
+                if (!registered(node) && !node.isConnected) {
+                    pass('acknowledging the audit deregisters the window');
+                } else {
+                    fail('acknowledging the audit deregisters the window',
+                        `registered=${registered(node)} connected=${node.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('acknowledging the audit deregisters the window', e.message); }
+
+            // 3. The pending fade dies with its window, and three clicks stack one.
+            try {
+                sweep();
+                await BrowserAudit.showReport();
+                const node = document.getElementById('audit-modal');
+                const btn = node.querySelector('#audit-close');
+                btn.click(); btn.click(); btn.click();
+                if (!BrowserAudit._fadePending()) throw new Error('no fade was pending to cancel');
+                Surface.unmount(node);
+                const still = BrowserAudit._fadePending();
+                await sleep(420);
+                if (!still && !node.isConnected) pass('an evicted report cancels its pending fade');
+                else fail('an evicted report cancels its pending fade', `pending=${still} conn=${node.isConnected}`);
+                sweep();
+            } catch (e) { fail('an evicted report cancels its pending fade', e.message); }
+
+            // 4. A finding popup registers, arms one auto-dismiss, and lets it go.
+            try {
+                sweep();
+                const ret = BrowserAudit.showFinding(FINDING);
+                const node = document.querySelector('.audit-popup');
+                const armed = BrowserAudit._findingsPending();
+                Surface.unmount(node);
+                const after = BrowserAudit._findingsPending();
+                if (ret === true && node && armed === 1 && after === 0) {
+                    pass('an evicted finding drops its auto-dismiss');
+                } else {
+                    fail('an evicted finding drops its auto-dismiss',
+                        `ret=${ret} node=${!!node} armed=${armed} after=${after}`);
+                }
+                sweep();
+            } catch (e) { fail('an evicted finding drops its auto-dismiss', e.message); }
+
+            // 5. Two ambient findings coexist and each owns its own timers.
+            try {
+                sweep();
+                BrowserAudit.showFinding(FINDING);
+                BrowserAudit.showFinding(FINDING);
+                const both = BrowserAudit._findingsPending();
+                const nodes = document.querySelectorAll('.audit-popup');
+                nodes[0].querySelector('.audit-popup-close').click();
+                await sleep(420);
+                const left = BrowserAudit._findingsPending();
+                const stillUp = document.querySelectorAll('.audit-popup').length;
+                if (both === 2 && left === 1 && stillUp === 1 && !registered(nodes[0])) {
+                    pass('two findings coexist and dismissing one leaves the other');
+                } else {
+                    fail('two findings coexist and dismissing one leaves the other',
+                        `both=${both} left=${left} up=${stillUp} oldReg=${registered(nodes[0])}`);
+                }
+                sweep();
+            } catch (e) { fail('two findings coexist and dismissing one leaves the other', e.message); }
+
+            // 6. Nothing is audited onto the tombstone: no node, no log, no line.
+            try {
+                goTerminal();
+                sweep();
+                logged = [];
+                const ret = await BrowserAudit.showReport();
+                const node = document.getElementById('audit-modal');
+                const said = logged.some(l => l.includes('SECURITY AUDIT:'));
+                if (ret === false && !node && !said) {
+                    pass('a denied report says nothing at all');
+                } else {
+                    fail('a denied report says nothing at all', `ret=${ret} node=${!!node} logged=${said}`);
+                }
+            } catch (e) { fail('a denied report says nothing at all', e.message); }
+
+            // 7. A denied finding arms no auto-dismiss.
+            try {
+                sweep();
+                const ret = BrowserAudit.showFinding(FINDING);
+                const node = document.querySelector('.audit-popup');
+                const armed = BrowserAudit._findingsPending();
+                if (ret === false && !node && armed === 0) {
+                    pass('a denied finding arms nothing');
+                } else {
+                    fail('a denied finding arms nothing', `ret=${ret} node=${!!node} armed=${armed}`);
+                }
+            } catch (e) { fail('a denied finding arms nothing', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            goActive();
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`AUDIT CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Browser audit contract tests: ${auditContractResults.filter(r => r.ok).length} passed, ${auditContractResults.filter(r => !r.ok).length} failed out of ${auditContractResults.length}`);
+    for (const r of auditContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

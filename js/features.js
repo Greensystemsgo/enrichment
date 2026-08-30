@@ -229,7 +229,7 @@ const Features = (() => {
     // live in `BrowserAudit` now. The feature-pool entry and the Security
     // footer link below call it directly; this one alias stays because the
     // sealed suite calls `Features.showAuditReport()` by name.
-    function showAuditReport() { BrowserAudit.showReport(); }
+    function showAuditReport() { return BrowserAudit.showReport(); }
 
 
     // The Enrichment Exchange lives in js/stock-market.js (REVIEW.md §6). The
