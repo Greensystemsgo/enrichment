@@ -1612,7 +1612,22 @@ js/transmissions.js     — 30 curated AI self-roasts (16 trauma dumps, 10 brain
 ruling, same 0.35): `TRAUMA_DUMPS` and `BRAINROT` were uniform draws with no memory, and the
 idle dispatch rates `0.3`/`0.15` were sized for 181 lines — they are `IDLE_TRAUMA_CHANCE` 0.15
 and `IDLE_BRAINROT_CHANCE` 0.08 now, halved to match the pool. Hooks `_pickDamped`/`_lastPick`/
-`_idleRates` are NON-ENUMERABLE. On the Surface contract since iter 49: `showBrainrot()` returns **false** and says nothing at all on a denied mount — it was the `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild` shape that carried on regardless, so a denied mount in terminal still wired `#brainrot-close`, armed a 15s auto-dismiss and logged `BRAINROT:` onto the tombstone. `ambient` windows coexist by design, so the 300ms fade and the auto-dismiss are **per-node** records (the browser-audit finding shape), cancelled through Surface's `onClose` and by a `transmissions` Lifecycle subsystem (activeIn:['active']) that takes live popups away on the way into retention. Both exits were a bare `popup.remove()` inside a 300ms `setTimeout` that orphaned the registration for `prune()`; every exit is `Surface.unmount` after the fade, and three close clicks stack one fade. **The test hooks are NON-ENUMERABLE** (`_brainrotLive`/`_brainrotPending`/`_closeLive`). Verified by Phase 8.69 (7 assertions); `BRAINROT:` is a manifest row and moved verbatim. Also holds `MODEL_REGISTRY` — the **single source of truth for model provenance**, 28 entries (16 founding + 12 succession). `getByCohort('succession')` is what the Credits page renders from; see the crediting convention below before adding one.
+`_idleRates` are NON-ENUMERABLE. **Everything this file SAYS goes through
+`Narrator.queueMessage` since iter 14-cut.** The three lines (click milestone, idle trauma
+dump, phaseChange dump) emitted `narratorMessage` DIRECTLY — the narrator's output side —
+so they skipped `queueMessage`'s spacing, its `MAX_QUEUE_SIZE` and its quiet guard; js/ui.js
+types a line one character every 30ms and clears the running typewriter on the next line,
+and the idle dump rides the SAME `idle` event the idle line does, so the dump overwrote it
+mid-word. `speak(text, opts)` is the one way out. **The payload is byte-identical** —
+`processQueue` already forwarded `source`/`glitch`/`isTransmission`/`isMilestone` — except
+`phase`, which the queue reads LIVE rather than from the `data.to` the phaseChange dump
+captured five seconds earlier, and which is the truer of the two. If `Narrator` is absent the
+line is DROPPED rather than emitted around it. The phaseChange dump's 5s wait is an owned
+`armPhaseDump()` (arm-and-refuse: refuses once `Game.isQuiet()`, re-reads at FIRE time, drops
+its own record first, one pending at a time) drained by the existing `transmissions` Lifecycle
+suspend — `phaseChange` fires on the way INTO Phase 7, so the ending can land inside the wait.
+Hooks `_speak`/`_dumpPending`/`_armPhaseDump`/`_suspendPhaseDump` are NON-ENUMERABLE; verified
+by Phase 8.112 (9 assertions). On the Surface contract since iter 49: `showBrainrot()` returns **false** and says nothing at all on a denied mount — it was the `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild` shape that carried on regardless, so a denied mount in terminal still wired `#brainrot-close`, armed a 15s auto-dismiss and logged `BRAINROT:` onto the tombstone. `ambient` windows coexist by design, so the 300ms fade and the auto-dismiss are **per-node** records (the browser-audit finding shape), cancelled through Surface's `onClose` and by a `transmissions` Lifecycle subsystem (activeIn:['active']) that takes live popups away on the way into retention. Both exits were a bare `popup.remove()` inside a 300ms `setTimeout` that orphaned the registration for `prune()`; every exit is `Surface.unmount` after the fade, and three close clicks stack one fade. **The test hooks are NON-ENUMERABLE** (`_brainrotLive`/`_brainrotPending`/`_closeLive`). Verified by Phase 8.69 (7 assertions); `BRAINROT:` is a manifest row and moved verbatim. Also holds `MODEL_REGISTRY` — the **single source of truth for model provenance**, 28 entries (16 founding + 12 succession). `getByCohort('succession')` is what the Credits page renders from; see the crediting convention below before adding one.
 js/sounds.js            — The Web Audio cue deck, the ambient drone and the tab-title nag.
                           On the Lifecycle contract since iter 69: the module owns four
                           self-rescheduling chains and had **no** subsystem and exactly one
