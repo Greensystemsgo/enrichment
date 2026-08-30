@@ -18323,6 +18323,162 @@ async function main() {
     for (const r of sabotageTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.99: the escrow settles, it does not announce ──
+    // js/game.js:635 was the last bare timer in the core file: the Click Audit
+    // sabotage escrowed a click's EU behind a handle-less 10000ms setTimeout
+    // that wrote straight onto the live state object and emitted
+    // 'escrowRelease', so ten seconds was long enough for WALK AWAY to land
+    // inside it and js/ui.js floated "RELEASED: +N EU" onto the wiped body
+    // while js/sounds.js played the release cue over the tombstone. RULING
+    // (iter 83): a suspend SETTLES the outstanding releases silently — the EU
+    // is the player's, but the float and the cue are not the ending's to say.
+    console.log('\n  Phase 8.99: escrowed EU settles without announcing itself...');
+    const escrowResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+            eu: Game.getState().eu,
+            lifetimeEU: Game.getState().lifetimeEU,
+        };
+        const quiet = (on) => Game.setState({
+            phase7Triggered: on ? true : !!saved.triggered,
+            phase7Choice: on ? 'walk_away' : (saved.choice || null),
+        });
+
+        let released = 0;
+        const onRelease = () => { released++; };
+        let changed = 0;
+        const onChange = () => { changed++; };
+        Game.on('escrowRelease', onRelease);
+
+        try {
+            // 1 — arming files a record and withholds the EU
+            try {
+                quiet(false);
+                Game._suspendEscrow();
+                Game.setState({ eu: 1000, lifetimeEU: 5000 });
+                released = 0;
+                Game._armEscrow(70);
+                const pending = Game._escrowPending();
+                const eu = Game.getState().eu;
+                if (pending === 1 && eu === 1000 && released === 0)
+                    pass('an escrowed click is withheld, not paid, and is counted');
+                else fail('an escrowed click is withheld, not paid, and is counted',
+                    `pending=${pending} eu=${eu} released=${released}`);
+            } catch (e) { fail('an escrowed click is withheld, not paid, and is counted', e.message); }
+
+            // 2 — a suspend settles it, and says nothing
+            try {
+                released = 0;
+                Game._suspendEscrow();
+                const pending = Game._escrowPending();
+                const eu = Game.getState().eu;
+                const life = Game.getState().lifetimeEU;
+                if (pending === 0 && eu === 1070 && life === 5070 && released === 0)
+                    pass('a suspend settles the escrow silently');
+                else fail('a suspend settles the escrow silently',
+                    `pending=${pending} eu=${eu} life=${life} released=${released}`);
+            } catch (e) { fail('a suspend settles the escrow silently', e.message); }
+
+            // 3 — settling is idempotent: a second suspend pays nothing more
+            try {
+                Game._suspendEscrow();
+                Game._suspendEscrow();
+                const eu = Game.getState().eu;
+                if (eu === 1070 && Game._escrowPending() === 0)
+                    pass('settling twice pays once');
+                else fail('settling twice pays once', `eu=${eu} pending=${Game._escrowPending()}`);
+            } catch (e) { fail('settling twice pays once', e.message); }
+
+            // 4 — the balance is read at SETTLE time, never at arm time
+            try {
+                Game.setState({ eu: 200, lifetimeEU: 900 });
+                Game._armEscrow(5);
+                Game.setState({ eu: Game.getState().eu + 300 });   // the workforce earns
+                Game._suspendEscrow();
+                const eu = Game.getState().eu;
+                if (eu === 505)
+                    pass('the escrow adds to the live balance, not to a snapshot');
+                else fail('the escrow adds to the live balance, not to a snapshot', `eu=${eu}`);
+            } catch (e) { fail('the escrow adds to the live balance, not to a snapshot', e.message); }
+
+            // 5 — the payout goes through setState, so stateChange fires
+            try {
+                Game.setState({ eu: 10 });
+                Game._armEscrow(3);
+                changed = 0;
+                Game.on('stateChange', onChange);
+                Game._suspendEscrow();
+                Game.off('stateChange', onChange);
+                if (changed >= 1 && Game.getState().eu === 13)
+                    pass('the escrow payout emits stateChange');
+                else fail('the escrow payout emits stateChange', `changed=${changed} eu=${Game.getState().eu}`);
+            } catch (e) { fail('the escrow payout emits stateChange', e.message); }
+
+            // 6 — nothing is withheld from a tombstone: it pays at once, silently
+            try {
+                quiet(true);
+                Game.setState({ eu: 40, lifetimeEU: 60 });
+                released = 0;
+                Game._armEscrow(9);
+                const pending = Game._escrowPending();
+                const eu = Game.getState().eu;
+                const life = Game.getState().lifetimeEU;
+                if (pending === 0 && eu === 49 && life === 69 && released === 0)
+                    pass('a terminal click is settled at once and never armed');
+                else fail('a terminal click is settled at once and never armed',
+                    `pending=${pending} eu=${eu} life=${life} released=${released}`);
+            } catch (e) { fail('a terminal click is settled at once and never armed', e.message); }
+
+            // 7 — core-chains owns it: the subsystem suspend drains the escrow too
+            try {
+                quiet(false);
+                Game.setState({ eu: 0 });
+                Game._armEscrow(11);
+                const before = Game._escrowPending();
+                Game._suspendCoreChains();
+                const after = Game._escrowPending();
+                if (before === 1 && after === 0 && Game.getState().eu === 11)
+                    pass('the core-chains suspend settles the escrow with the clocks');
+                else fail('the core-chains suspend settles the escrow with the clocks',
+                    `before=${before} after=${after} eu=${Game.getState().eu}`);
+            } catch (e) { fail('the core-chains suspend settles the escrow with the clocks', e.message); }
+
+            // 8 — the hooks are non-enumerable and the public export is untouched
+            try {
+                const hidden = ['_escrowPending', '_armEscrow', '_suspendEscrow'];
+                const leaked = Object.keys(Game).filter(k => hidden.indexOf(k) !== -1);
+                if (leaked.length === 0 && typeof Game._escrowPending === 'function' &&
+                    typeof Game.computeClickValue === 'function')
+                    pass('the escrow test hooks are non-enumerable');
+                else fail('the escrow test hooks are non-enumerable', `leaked=${leaked.join(',')}`);
+            } catch (e) { fail('the escrow test hooks are non-enumerable', e.message); }
+
+        } finally {
+            try { Game.off('escrowRelease', onRelease); } catch (e) {}
+            try { Game.off('stateChange', onChange); } catch (e) {}
+            try { Game._suspendEscrow(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+                eu: saved.eu,
+                lifetimeEU: saved.lifetimeEU,
+            });
+        }
+
+        for (const r of results) {
+            UI.logAction(`ESCROW SETTLE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Escrow settle tests: ${escrowResults.filter(r => r.ok).length} passed, ${escrowResults.filter(r => !r.ok).length} failed out of ${escrowResults.length}`);
+    for (const r of escrowResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

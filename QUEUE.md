@@ -11,31 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Escrowed EU pays out onto the tombstone.** Refill (iter 80 — NOW was
-      down to 3). `js/game.js:635` is the last bare timer in the core file:
-      when the `suspiciousActivity` sabotage escrows a click, `handleClick`
-      arms a handle-less 10000ms `setTimeout` that does
-      `state.eu += clickVal.gross; state.lifetimeEU += clickVal.gross;`
-      **straight onto the object `getState()` hands back** and then emits
-      `escrowRelease`. Two faults in one shape. (1) It is a direct mutation of
-      the kind iter 60/63/65 swept everywhere else — no `setState`, so nothing
-      emits `stateChange` and nothing is merged; the balance rides to disk only
-      because the serializer happens to read the same object. (2) It is owned by
-      NOBODY. Iter 71 put the master tick, the auto-clicker and the idle chain
-      under `core-tick`/`core-chains`, but this one was missed, and ten seconds
-      is long enough for WALK AWAY to land inside it: the payout still fires,
-      `js/ui.js:1535` floats "+N EU RELEASED" onto the wiped body and
-      `js/sounds.js:655` plays the release cue on the tombstone. Escrow is a
-      SABOTAGE payout, so it must stop with the sabotage (the iter-44 chaos
-      ruling). Put every pending release in ONE record owned by the existing
-      `core-chains` subsystem — but decide and RECORD which way a suspend
-      settles them (paying immediately on suspend keeps the player's EU, which
-      is the fair reading, versus dropping it) — write through `Game.setState`
-      read at FIRE time, and refuse to arm once `isTerminalPhase7()`. **Do not
-      touch `computeClickValue`, the `escrowHeld`/`escrowRelease` event names or
-      payload, `clickVal.escrowed`, or the `suspiciousActivity` upgrade entry** —
-      ui.js, sounds.js and the manifest bind them.
-
 - [ ] **`js/buildings.js` and `js/handover.js` have never been swept.** Refill
       (iter 82 — NOW was down to 2). Every other module in the work has been
       through the timer/Lifecycle/`setState` contract; these two have not been
@@ -1504,6 +1479,22 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       visit array; `AVATAR CHANGED:` / `AVATAR UPLOADED:` and the `all_pages`
       contract verbatim; a repeat visit still writes nothing. Phase 8.82,
       7 assertions, 0 collisions against all 175 manifest patterns.
+
+- [x] **Escrowed EU pays out onto the tombstone** (iter 83, cut).
+      `js/game.js`'s last bare timer: the Click Audit sabotage withheld a
+      click's EU behind a handle-less 10000ms `setTimeout` that wrote
+      `state.eu`/`state.lifetimeEU` straight onto the live object and emitted
+      `escrowRelease`, so WALK AWAY landing inside those ten seconds floated
+      `RELEASED: +N EU` onto the wiped body and played the cue on the
+      tombstone. ONE `escrowPending` record owned by the existing `core-chains`
+      subsystem. **RULING: a suspend SETTLES, it does not drop** — the EU is
+      the player's, withheld not forfeited — and it settles **silently**: the
+      write goes through `Game.setState` read at FIRE time and `escrowRelease`
+      fires only on the path the player watched. `armEscrow` refuses on a
+      tombstone and pays at once; the 10s body re-checks `isTerminalPhase7()`;
+      `settleEscrow` drops the record before it pays, so a double suspend pays
+      once. `computeClickValue`, `clickVal.escrowed`, both event names and the
+      `suspiciousActivity` entry untouched. Phase 8.99, 8/8; gate 288/288.
 
 - [x] **The achievement toast queue has no owner** (iter 79, cut).
       `js/achievements.js`: ONE per-toast `{node, hide, fade}` record and one

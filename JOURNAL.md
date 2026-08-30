@@ -3081,3 +3081,31 @@ beside `mechanics-effects` — the five interval `let`s are declared after the S
 register-time resume would have hit their TDZ. (3) NOW refilled to 4 (was 2): added the
 `js/buildings.js`/`js/handover.js` sweep — the last two modules never audited in this shape — and
 promoted the iter-81 `UI.cacheDom()` staleness finding out of BACKLOG.
+
+## 83 — 2026-08-30 — cut — Escrowed EU pays out onto the tombstone
+**Did:** `js/game.js`'s last bare timer. The Click Audit sabotage escrowed a click's EU behind a
+handle-less 10000ms `setTimeout` that wrote `state.eu`/`state.lifetimeEU` straight onto the live
+object and emitted `escrowRelease` — no `setState`, no owner — so ten seconds was long enough for
+WALK AWAY to land inside it and js/ui.js floated `RELEASED: +N EU` onto the wiped body while
+js/sounds.js played the release cue over the tombstone. ONE `escrowPending` Set owned by the
+existing `core-chains` subsystem. **RULING (recorded in CLAUDE.md): a suspend SETTLES the
+outstanding releases, it does not drop them** — the EU is the player's, earned by their click and
+merely withheld, and confiscating it at the moment the game ends is the sabotage keeping the money
+— and it settles **SILENTLY**: `settleEscrow(rec, announce)` writes through `Game.setState` read
+at FIRE time, and `escrowRelease` fires only on the path the player actually watched, because the
+float and the cue are not the ending's to say. `armEscrow` refuses on a tombstone and pays at once
+instead; the 10s body re-checks `isTerminalPhase7()` and settles quietly if it slipped;
+`settleEscrow` deletes the record BEFORE it pays, so a double suspend pays once. Also refilled NOW
+to 4 (promoted the iter-26 music-player finding out of BACKLOG) in a separate commit.
+**Verified:** `.coldframe/verify` GREEN in 289s RC=0. Playthrough OVERALL **288/288 (100.0%)**,
+new Phase 8.99 block **8 passed / 0 failed**, `grep -c '[FAIL]'` = **0 for the entire run**. Label
+`ESCROW SETTLE TEST` + all 8 assertion names checked against all 175 `pattern:` values (**0
+collisions**), so the manifest ceiling is unchanged at 288.
+**Result:** DONE
+**Next:** (1) The whole 8.99 block is deliberately ONE synchronous turn with no `await` — the
+master tick adds EU every second by this point in the run, so any exact-equality assertion on
+`state.eu` that yields is a race. Keep it synchronous. (2) `ESCROW RELEASE:` (js/ui.js) is NOT a
+manifest row, so the silent path costs no coverage. (3) `emit('escrowHeld')` is still ungated in
+`click()` — sounds.js plays a cue off it — but a click cannot reach it on a tombstone (no button),
+so it was left alone rather than widened past the item's fence. (4) Remaining unswept in this
+shape: `js/buildings.js` and `js/handover.js` (now top of NOW).

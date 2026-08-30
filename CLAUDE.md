@@ -33,6 +33,31 @@ js/game.js              — Core loop, event bus, state, save/load. On the Lifec
                           not at the call sites — and the interval re-checks at fire time.
                           Registered inside `startSession` AFTER `refreshMode()`, so a reload
                           straight onto a tombstone registers already-suspended.
+                          **Since iter 83 `core-chains` owns the CLICK ESCROW too.** The
+                          `suspiciousActivity` / Click Audit sabotage withheld a click's EU
+                          behind a handle-less 10000ms `setTimeout` that wrote
+                          `state.eu`/`state.lifetimeEU` straight onto the live object and
+                          emitted `escrowRelease` — the last bare timer in the core file, and
+                          ten seconds is long enough for WALK AWAY to land inside it, so
+                          js/ui.js floated `RELEASED: +N EU` onto the wiped body and
+                          js/sounds.js played the release cue on the tombstone. Escrow is a
+                          SABOTAGE payout, so it stops when the sabotage does (the iter-44
+                          chaos ruling). **RULING (iter 83): a suspend SETTLES the outstanding
+                          releases, it does not drop them** — the EU is the player's, earned by
+                          their click and merely withheld, and confiscating it at the exact
+                          moment the game ends is the sabotage keeping the money. It settles
+                          SILENTLY: `settleEscrow(rec, announce)` writes through `Game.setState`
+                          read at FIRE time, and `escrowRelease` is emitted only on the path the
+                          player actually watched — the float and the cue are not the ending's
+                          to say. `armEscrow` refuses on a tombstone and pays at once instead
+                          (nothing is withheld from a tombstone), the 10s body re-checks
+                          `isTerminalPhase7()` at fire time and settles quietly if it has
+                          slipped, and `settleEscrow` deletes the record BEFORE it pays so a
+                          double suspend pays once. **`computeClickValue`, `clickVal.escrowed`,
+                          the `escrowHeld`/`escrowRelease` event names and payload and the
+                          `suspiciousActivity` upgrade entry are untouched.** Hooks
+                          `_escrowPending`/`_armEscrow`/`_suspendEscrow` are NON-ENUMERABLE;
+                          verified by Phase 8.99 (8 assertions).
                           **`state.autoClickRate`, the `autoClick`/`idle` event names and
                           `updateAutoClicker`'s export are untouched.** The test hooks
                           (`_autoClickLive`/`_idleLive`/`_suspendCoreChains`/`_resumeCoreChains`)
