@@ -15521,6 +15521,151 @@ async function main() {
     for (const r of collectibleTallyResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.80: upgrade effects commit through setState ──
+    // `purchaseUpgrade` did `const state = Game.getState(); upgrade.effect(state)`
+    // and all 18 effect bodies write their flags straight onto the object they
+    // are handed, so nothing emitted `stateChange` and the HUD, the upgrade
+    // shop and the owned list sat on the old numbers until the next master
+    // tick. This is a player-action path — the stale paint was visible the
+    // moment you clicked BUY.
+    console.log('\n  Phase 8.80: upgrade effects commit through setState...');
+    const upgradeEffectResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const before = Game.getState();
+        const saved = {
+            eu: before.eu, lifetimeEU: before.lifetimeEU, upgrades: before.upgrades,
+            streakShieldActive: before.streakShieldActive,
+            autoClickRate: before.autoClickRate,
+            yearsLiquidated: before.yearsLiquidated,
+            showYearsLiquidated: before.showYearsLiquidated,
+            efficiencyParadox: before.efficiencyParadox,
+            totalSessionTime: before.totalSessionTime,
+        };
+        const realAuto = Game.updateAutoClicker;
+        const reset = (over) => Game.setState(Object.assign({
+            eu: 5000000, upgrades: {}, efficiencyParadox: false,
+            streakShieldActive: false, autoClickRate: 0,
+            yearsLiquidated: 0, showYearsLiquidated: false,
+        }, over || {}));
+
+        try {
+            // 1. THE ONE THAT MATTERS. The flag reaches state through setState.
+            try {
+                reset();
+                const realSet = Game.setState;
+                const patches = [];
+                Game.setState = function (p) { patches.push(p); return realSet.apply(this, arguments); };
+                let bought;
+                try { bought = Mechanics.purchaseUpgrade('streakShield'); } finally { Game.setState = realSet; }
+                const flagged = patches.some(p => p && p.streakShieldActive === true);
+                if (bought === true && flagged && Game.getState().streakShieldActive === true)
+                    pass('an effect flag is written through Game.setState');
+                else fail('an effect flag is written through Game.setState',
+                    `bought=${bought} flagged=${flagged} live=${Game.getState().streakShieldActive}`);
+            } catch (e) { fail('an effect flag is written through Game.setState', e.message); }
+
+            // 2. And that is what the upgrade shop listens to.
+            try {
+                reset();
+                let changes = 0, sawFlag = false;
+                const spy = () => { changes++; if (Game.getState().streakShieldActive) sawFlag = true; };
+                Game.on('stateChange', spy);
+                try { Mechanics.purchaseUpgrade('streakShield'); } finally { Game.off('stateChange', spy); }
+                if (changes >= 1 && sawFlag)
+                    pass('an upgrade purchase emits stateChange on the click');
+                else fail('an upgrade purchase emits stateChange on the click',
+                    `changes=${changes} sawFlag=${sawFlag}`);
+            } catch (e) { fail('an upgrade purchase emits stateChange on the click', e.message); }
+
+            // 3. `upgrades` is nested, so it is passed WHOLE — the object the
+            //    caller was holding is never incremented in place.
+            try {
+                reset();
+                const held = Game.getState().upgrades;
+                Mechanics.purchaseUpgrade('streakShield');
+                const now = Game.getState().upgrades;
+                if (now !== held && now.streakShield === 1 && held.streakShield === undefined)
+                    pass('the owned tally is passed whole, not incremented in place');
+                else fail('the owned tally is passed whole, not incremented in place',
+                    `same=${now === held} now=${now.streakShield} held=${held.streakShield}`);
+            } catch (e) { fail('the owned tally is passed whole, not incremented in place', e.message); }
+
+            // 4. The commit happens BEFORE the body's own starter reads it.
+            //    autoClicker re-times its interval off the live rate, and
+            //    nothing else ever calls updateAutoClicker again.
+            try {
+                reset();
+                let seen = null;
+                Game.updateAutoClicker = function () { seen = Game.getState().autoClickRate; };
+                try { Mechanics.purchaseUpgrade('autoClicker'); } finally { Game.updateAutoClicker = realAuto; }
+                if (seen === 1 && Game.getState().autoClickRate === 1)
+                    pass('the rate is committed before updateAutoClicker reads it');
+                else fail('the rate is committed before updateAutoClicker reads it',
+                    `seen=${seen} live=${Game.getState().autoClickRate}`);
+            } catch (e) { fail('the rate is committed before updateAutoClicker reads it', e.message); }
+
+            // 5. A two-key effect commits both keys, and reads the live state
+            //    for the value it derives.
+            try {
+                reset({ totalSessionTime: 63072 });
+                const realSet = Game.setState;
+                const keys = new Set();
+                Game.setState = function (p) { Object.keys(p || {}).forEach(k => keys.add(k)); return realSet.apply(this, arguments); };
+                try { Mechanics.purchaseUpgrade('yearsLiquidator'); } finally { Game.setState = realSet; }
+                const st = Game.getState();
+                if (keys.has('yearsLiquidated') && keys.has('showYearsLiquidated')
+                    && st.showYearsLiquidated === true && st.yearsLiquidated > 0)
+                    pass('a two-key effect commits both keys through setState');
+                else fail('a two-key effect commits both keys through setState',
+                    `keys=${[...keys].join('|')} show=${st.showYearsLiquidated} years=${st.yearsLiquidated}`);
+            } catch (e) { fail('a two-key effect commits both keys through setState', e.message); }
+
+            // 6. A refused purchase moves nothing at all.
+            try {
+                reset({ eu: 0 });
+                let changes = 0;
+                const spy = () => { changes++; };
+                Game.on('stateChange', spy);
+                let bought;
+                try { bought = Mechanics.purchaseUpgrade('streakShield'); } finally { Game.off('stateChange', spy); }
+                const st = Game.getState();
+                if (bought === false && changes === 0 && !st.upgrades.streakShield && st.streakShieldActive !== true)
+                    pass('a refused purchase writes no flag and no tally');
+                else fail('a refused purchase writes no flag and no tally',
+                    `bought=${bought} changes=${changes} owned=${st.upgrades.streakShield} flag=${st.streakShieldActive}`);
+            } catch (e) { fail('a refused purchase writes no flag and no tally', e.message); }
+
+            // 7. The spend side stays on the one spend path — billed once.
+            try {
+                reset();
+                const cost = Mechanics.getUpgradeCost('streakShield');
+                const euBefore = Game.getState().eu;
+                const bought = Mechanics.purchaseUpgrade('streakShield');
+                const euAfter = Game.getState().eu;
+                if (bought === true && cost > 0 && euBefore - euAfter === cost)
+                    pass('the purchase is billed once at the quoted cost');
+                else fail('the purchase is billed once at the quoted cost',
+                    `bought=${bought} cost=${cost} spent=${euBefore - euAfter}`);
+            } catch (e) { fail('the purchase is billed once at the quoted cost', e.message); }
+
+        } finally {
+            Game.updateAutoClicker = realAuto;
+            Game.setState(saved);
+            if (typeof Game.updateAutoClicker === 'function') Game.updateAutoClicker();
+        }
+
+        for (const r of results) {
+            UI.logAction(`UPGRADE EFFECT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Upgrade effect tests: ${upgradeEffectResults.filter(r => r.ok).length} passed, ${upgradeEffectResults.filter(r => !r.ok).length} failed out of ${upgradeEffectResults.length}`);
+    for (const r of upgradeEffectResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

@@ -80,8 +80,24 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects). The O
                           until the next master tick (the traps.js ration bug, verbatim).
                           Both ticks are module-level functions rather than closures inside
                           their starters so the payout can be driven and asserted; the
-                          `upgrade.effect(state)` table is a DIFFERENT path and was not
-                          touched. Hooks
+                          `upgrade.effect(state)` table was a DIFFERENT path, swept at iter 64.
+                          **`purchaseUpgrade` hands the 18 effect bodies a COMMITTING VIEW**
+                          rather than `Game.getState()`: a Proxy whose reads fall through to
+                          the live state and whose every write goes through `Game.setState`,
+                          so a BUY click repaints the HUD, the shop and the owned list instead
+                          of waiting for the next master tick. It commits PER WRITE, not once
+                          at the end, because a body can read back what it just wrote —
+                          `autoClicker` calls `Game.updateAutoClicker()` in the same breath and
+                          that re-times the interval off the LIVE `state.autoClickRate`, and
+                          nothing else ever calls it again, so a deferred commit would leave
+                          the old rate armed until reload. The nested `upgrades` tally is
+                          passed whole instead of incremented in place. **This changed how the
+                          flags are written, never what they are called** — the iter-56 fence
+                          around `EFFECT_CHAINS`, `clearEffectTimer` and the flag names stands,
+                          and the spend stays on `Currencies.spendEU`. A body that writes into
+                          a NESTED object must still pass it whole; the view sees the property
+                          read, not the mutation underneath it. Verified by Phase 8.80
+                          (7 assertions). Hooks
                           `_effectsPending`/`_suspendEffects`/`_resumeEffects` and
                           `_wuWeiTick`/`_yearsLiquidatedTick`/`_wuWeiIdle` are
                           NON-ENUMERABLE; verified by Phase 8.76 and Phase 8.77

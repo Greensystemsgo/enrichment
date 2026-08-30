@@ -697,6 +697,37 @@ const Mechanics = (() => {
         Game.emit('rewardClaimed', { reward });
     }
 
+    // ── The committing view ────────────────────────────────────
+    // All 18 `effect(state)` bodies write their flags straight onto the object
+    // they are handed, and they used to be handed `Game.getState()` — so every
+    // one of those writes landed on the live object with NOTHING emitting
+    // `stateChange`. The HUD, the upgrade shop and the owned list sat on the
+    // old numbers until the next master tick, and this is a PLAYER-ACTION
+    // path: the stale paint is visible the moment you click BUY.
+    //
+    // The bodies are handed this view instead. Reads fall through to the live
+    // state; every write goes through the one `Game.setState`. It commits PER
+    // WRITE rather than once at the end because a body can read back what it
+    // just wrote in the same breath — `autoClicker` calls
+    // `Game.updateAutoClicker()`, which re-times the interval off the LIVE
+    // `state.autoClickRate` synchronously, and nothing else ever calls it
+    // again, so a deferred commit would leave the old rate armed until reload.
+    // At most two keys are written per upgrade, so that is at most two emits.
+    //
+    // The effect FLAG NAMES are fenced (iter 56): this changes how they are
+    // written, never what they are called. A body that writes into a NESTED
+    // object must still pass it whole, exactly as everywhere else — the view
+    // sees the property read, not the mutation underneath it.
+    function committingView() {
+        return new Proxy(Game.getState(), {
+            set(target, key, value) {
+                if (typeof key === 'symbol') return Reflect.set(target, key, value);
+                Game.setState({ [key]: value });
+                return true;
+            },
+        });
+    }
+
     // ── Upgrade Purchase ───────────────────────────────────────
     function purchaseUpgrade(upgradeId, overrideCost) {
         const upgrade = UPGRADES[upgradeId];
@@ -724,8 +755,13 @@ const Mechanics = (() => {
             return false;
         }
 
-        state.upgrades[upgradeId] = (state.upgrades[upgradeId] || 0) + 1;
-        upgrade.effect(state);
+        // `upgrades` is a nested object, so it goes through setState whole
+        // (the shallow-merge rule) rather than being incremented in place on
+        // the object getState() hands back.
+        Game.setState({
+            upgrades: { ...state.upgrades, [upgradeId]: (state.upgrades[upgradeId] || 0) + 1 },
+        });
+        upgrade.effect(committingView());
 
         Narrator.queueMessage(upgrade.narratorComment);
         Game.emit('upgradePurchased', { upgrade });

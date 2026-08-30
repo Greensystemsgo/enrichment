@@ -2449,3 +2449,35 @@ is: `js/mechanics.js` (18 `upgrade.effect(state)` bodies — already the next NO
 LOCAL per-game objects, not Game state — do not file them.
 (2) `js/handover.js:363-395` writes a dozen keys onto a live `s` — that is the migration
 path and runs before any listener exists; leave it.
+
+## 64 — 2026-08-30 — cut — upgrade effects commit through setState
+**Did:** `purchaseUpgrade` handed `Game.getState()` to all 18 `effect(state)` bodies, so
+every flag they write landed on the live object with nothing emitting `stateChange` — and
+this is a PLAYER-ACTION path, so the HUD, the upgrade shop and the owned list visibly sat
+on the old numbers until the next master tick. The bodies are handed a **committing view**
+now: a Proxy whose reads fall through to the live state and whose every write goes through
+`Game.setState`. It commits PER WRITE rather than once at the end (which is what the queue
+item proposed) because a body can read back what it just wrote — `autoClicker` calls
+`Game.updateAutoClicker()` in the same breath, that re-times the interval off the LIVE
+`state.autoClickRate`, and **nothing else ever calls it again**, so a deferred commit would
+have left the old rate armed until reload. At most two keys are written per upgrade, so
+that is at most two emits. The nested `upgrades` tally is passed whole instead of
+incremented in place (shallow-merge rule). Zero of the 18 bodies were rewritten; the
+iter-56 fence (`EFFECT_CHAINS`, `clearEffectTimer`, the flag names) is untouched and the
+spend stays on `Currencies.spendEU`.
+**Verified:** `.coldframe/verify` GREEN in 274s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), new Phase 8.80 block **7 passed / 0 failed**,
+`grep -c '[FAIL]'` = **0 for the entire run**. Manifest ceiling unchanged at 288 — the label
+`UPGRADE EFFECT TEST` and all 7 assertion names checked programmatically against all 175
+`pattern:` values (**0 collisions**).
+**Result:** DONE
+**Next:** (1) The committing view is reusable but deliberately NOT exported — it only makes
+sense where a caller hands a mutable state object to third-party bodies it does not own.
+Do not reach for it at the remaining direct-mutation sites; those are single writes that
+want a plain `setState`.
+(2) The view cannot see writes THROUGH a property (`view.buildings.x = 1` mutates the live
+nested object silently). No current effect body does that; if one is ever added it has to
+pass the object whole like everywhere else.
+(3) Remaining hits from the iter-63 scan, unchanged: `js/minigames.js` CYOA finale (NOW),
+`js/pages.js` avatar + `trackPageVisit` (NOW), `js/transmissions.js:452/462`,
+`js/mechanics.js:610` (`sabotageHistory.push`).

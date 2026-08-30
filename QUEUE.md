@@ -11,22 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`js/mechanics.js` `purchaseUpgrade` applies all 18 upgrade effects by
-      direct live-object mutation.** Refill (iter 61 — NOW was down to 3), from
-      JOURNAL iter 60 follow-up (1). Fourth module-path of the same house-rule
-      class, and it needs its own commit and its own gate run. `purchaseUpgrade`
-      does `const state = Game.getState(); upgrade.effect(state); Game.save();`
-      — every one of the 18 `effect(state)` bodies writes onto the object
-      `getState()` hands back, so nothing emits `stateChange` and the HUD, the
-      upgrade shop and the owned list show the old numbers until the next master
-      tick. It is a PLAYER-ACTION path, not a timer, so the stale paint is
-      visible the moment you click BUY. **The fix is ONE `setState` at the end of
-      `purchaseUpgrade` over a patch the effects fill — not eighteen rewrites**;
-      the iter-56 ruling fenced the effect FLAGS off and that stands (do not
-      touch `EFFECT_CHAINS`, `clearEffectTimer` or the flag names). The spend
-      side must stay on the one spend path. Verify the shop repaints on the
-      click, not on the tick.
-
 - [ ] **The CYOA finale pays +50 EU by direct live-object mutation.** Refill
       (iter 62 — NOW was down to 3). Fifth path of the same house-rule class,
       and the one iter 41 missed: CLAUDE.md records that the quiz reward and the
@@ -192,6 +176,21 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`js/mechanics.js` upgrade effects commit through `Game.setState`**
+      (iter 64, cut). `purchaseUpgrade` handed `Game.getState()` to all 18
+      `effect(state)` bodies, so every flag they write landed on the live object
+      with nothing emitting `stateChange` — on a PLAYER-ACTION path, so the HUD,
+      the shop and the owned list sat on the old numbers until the next master
+      tick. The bodies are handed a **committing view** now (a Proxy: reads fall
+      through to the live state, every write goes through `Game.setState`), and
+      it commits per write rather than once at the end because `autoClicker`
+      calls `Game.updateAutoClicker()` in the same breath and that re-times the
+      interval off the LIVE rate — nothing else ever calls it again, so a
+      deferred commit would have left the old rate armed until reload. The
+      nested `upgrades` tally is passed whole instead of incremented in place.
+      Effect flag names, `EFFECT_CHAINS`, `clearEffectTimer` and the spend path
+      untouched. Phase 8.80, 7/7.
 
 - [x] **`js/collectibles.js` tallies through `Game.setState`** (iter 63, cut).
       `buy()` pushed into the live `state.collectibles` and bumped
