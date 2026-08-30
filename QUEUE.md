@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/mortality.js` — the appraisal is off the Surface contract.**
+- [~] (iter 52) **Audit `js/mortality.js` — the appraisal is off the Surface contract.**
       Refill (iter 49 — NOW was down to 3), from the same
       `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
       sweep that found the brainrot popup. `js/mortality.js:113` carries on
@@ -69,6 +69,30 @@ The panel's rulings stand on their own authority. A human is not gating these.
       **grep the manifest before believing it.** `Features.showTermsOfService` /
       `_TOS_TERMS` / `_TOS_VERSIONS` are called by name by the sealed suite and
       must survive. Add a Phase 8.x block.
+
+- [ ] **Audit `js/forced-break.js` — `mountModal()` discards its own mount.**
+      Refill (iter 52 — NOW was down to 3), from the same sweep. `:89` is
+      `if (typeof Surface !== 'undefined') Surface.mount(modal, {...});` with the
+      return **discarded**, and this file is the one where that matters most:
+      `showForcedBreak()` **LOCKS the primary click button** (`:47`) before the
+      modal exists, so a terminal Phase 7 suppression kills the button and puts
+      no task on screen to release it. It self-heals only because the 500ms
+      watchdog notices `!modal.isConnected` — a lock released by a heartbeat, not
+      by a contract, and the file's own header calls a stuck lock "the worst
+      failure available in this file". Below that, a denied mount still logs
+      `FORCED BREAK: Button locked, compliance task required` (`:336`, the LAST
+      statement — so it fires after everything), wires every task's listeners,
+      and arms the per-variant timers: the wait-timer's 1s `setInterval` (`:141`),
+      the hold task's `setInterval` (`:266`) which LOGS `PATIENCE CALIBRATION:` on
+      overshoot/early-release, and four `setTimeout(unlockButton, …)` — all owned
+      by nobody, so an eviction off the exclusive `popup` layer leaves them
+      writing into a detached node and logging against it. Bail before the LOCK,
+      a listener, a timer or a log; own every timer in ONE module-level record
+      (the `popup` layer is exclusive) cancelled through the existing `onClose`
+      alongside `releaseButton`, and re-check `isConnected` at fire time. Keep
+      the watchdog as a watchdog. `FORCED BREAK:` and `PATIENCE CALIBRATION:` are
+      claimed as manifest rows — **grep the manifest before believing it.**
+      Add a Phase 8.x block.
 
 ## BACKLOG — new work, after the cutting
 
