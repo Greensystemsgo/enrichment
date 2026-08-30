@@ -11,21 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit the `democracy-promo` modal in `js/features.js` — the last
-      carry-on mount left in the file.** Refill (iter 47 — NOW was down to 3),
-      from the iter 46 follow-up. `js/features.js:699` is the
-      `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
-      shape that carries on regardless: a denied mount in terminal still calls
-      `requestAnimationFrame`, wires `#democracy-promo-go`/`#democracy-promo-close`,
-      logs `DEMOCRACY PROMO: Broadcast invitation displayed` and — on GO — opens
-      the Democracy Feed page off a node that never surfaced. Both exits are a
-      bare `modal.remove()` inside a 300ms `setTimeout` owned by nobody,
-      orphaning the registration for `prune()`. It lives in the feature-pool
-      table rather than its own module, which is why every module sweep has
-      missed it. Bail before a line, a log or a listener; both exits
-      `Surface.unmount` after an owned fade; keep the log string verbatim
-      (grep the manifest before believing it is a row).
-
 - [ ] **Audit the Open Source Guilt banner in `js/mechanics.js` — it is off
       Surface entirely.** Refill (iter 48 — NOW was down to 3), found by
       sweeping `document.body.appendChild` for nodes that never reach the
@@ -70,6 +55,25 @@ The panel's rulings stand on their own authority. A human is not gating these.
       Surface's `onClose`. `MORTALITY CALCULATOR:` is claimed as a manifest row
       in CLAUDE.md — **grep the manifest before believing it** (the entry has
       been wrong 3 times, iters 42/44/45). Add a Phase 8.x block.
+
+- [ ] **Audit `js/synchronicity.js` — the one-shot is spent on a denied mount.**
+      Refill (iter 50 — NOW was down to 3), from the same
+      `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
+      sweep. `render()` (`:100`) carries on regardless, and because `show()`
+      ignores what `render()` returns it then bumps `synchSeen`, logs
+      `SYNCHRONICITY: one correlation sought, none found` and calls
+      `stopPoller()` — so a suppressed mount **permanently burns the
+      once-per-save firing** (the iter-48 latched-flag shape, but worse: the
+      flag is on disk). The eligibility gate excludes Phase 7 at POLL time, but
+      the USGS fetch is async and the mode can change inside it. `render()` also
+      evicts a previous node with a bare `old.remove()` and closes with
+      `setTimeout(() => modal.remove(), 300)` owned by nobody, orphaning the
+      registration for `prune()`. Make `render()` return null on a denial and
+      `show()` return false before the state write, the log and `stopPoller()`;
+      one module-level fade record (the `popup` layer is exclusive), cancelled
+      through Surface's `onClose`; exit through `Surface.unmount`. Grep the
+      manifest for `SYNCHRONICITY:` before believing it is a row. Add a Phase 8.x
+      block.
 
 ## BACKLOG — new work, after the cutting
 
@@ -949,6 +953,19 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       `onClose` alongside the poller, and the async render and the poller
       re-check `isConnected`. Ruling recorded in the file header and CLAUDE.md:
       **no Lifecycle subsystem** — the leaderboard precedent. Phase 8.68, 7/7.
+
+- [x] **Audit the `democracy-promo` modal in `js/features.js`** (iter 50, cut).
+      The last carry-on mount in the file, hiding as an anonymous `fn` in the
+      feature-pool table. Now `showDemocracyPromo()`: returns false and says
+      nothing at all on a denied mount (no reveal frame, no listeners, no
+      `DEMOCRACY PROMO:` log — manifest row 56, verbatim), so GO can no longer
+      open the Democracy Feed page off a node that never surfaced. Both bare
+      `modal.remove()` exits are `Surface.unmount` after ONE module-level fade
+      record (exclusive `popup` layer) cancelled through `onClose`, which is
+      also the one-fade-per-click latch; GO's page open is the fade's `after`
+      hook. New `#democracy-promo-modal` id so "is one up?" reads the DOM.
+      RULING: no Lifecycle subsystem (leaderboard/stock-market precedent).
+      Phase 8.70, 7/7.
 
 - [x] **Delete Dead Internet Chat** (cut lane). `js/chat.js` (576 ln, 16
       personas) deleted whole, plus its script tag, its `DeadInternetChat.init()`

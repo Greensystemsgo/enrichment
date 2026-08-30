@@ -13708,6 +13708,170 @@ async function main() {
     for (const r of brainrotContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.70: the democracy promo is on the Surface contract ──
+    // The last carry-on mount in js/features.js: an anonymous `fn` in the
+    // feature-pool table that did `if (typeof Surface !== 'undefined')
+    // Surface.mount(...) else appendChild` and carried on regardless, so a
+    // denied mount in terminal still wired both buttons, logged
+    // `DEMOCRACY PROMO:` onto the tombstone and — on GO — opened the whole
+    // Democracy Feed page off a node that never surfaced. Both exits were a
+    // bare `modal.remove()` inside a 300ms setTimeout owned by nobody.
+    console.log('\n  Phase 8.70: democracy promo surface contract...');
+    const promoContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const live = () => document.getElementById('democracy-promo-modal');
+        const before = Game.getState();
+        const saved = { phase7Choice: before.phase7Choice, phase7Triggered: before.phase7Triggered };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = () => Features._closePromo();
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live open returns true, registers on Surface and speaks.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Features._showDemocracyPromo();
+                const node = live();
+                const spoke = logged.some(l => l.includes('DEMOCRACY PROMO:'));
+                if (ret === true && node && registered(node) && spoke) {
+                    pass('a live democracy promo mounts through Surface and logs');
+                } else {
+                    fail('a live democracy promo mounts through Surface and logs',
+                        `ret=${ret} node=${!!node} reg=${node ? registered(node) : 'n/a'} spoke=${spoke}`);
+                }
+            } catch (e) { fail('a live democracy promo mounts through Surface and logs', e.message); }
+
+            // 2. Only one invitation at a time — the popup layer is exclusive.
+            try {
+                const first = live();
+                const ret = Features._showDemocracyPromo();
+                const count = document.querySelectorAll('#democracy-promo-modal').length;
+                if (ret === false && count === 1 && live() === first) {
+                    pass('a second promo is refused while one is up');
+                } else {
+                    fail('a second promo is refused while one is up', `ret=${ret} count=${count}`);
+                }
+                sweep();
+            } catch (e) { fail('a second promo is refused while one is up', e.message); }
+
+            // 3. MAYBE LATER leaves through Surface, not a bare remove().
+            try {
+                goActive();
+                sweep();
+                Features._showDemocracyPromo();
+                const node = live();
+                node.querySelector('#democracy-promo-close').click();
+                const armed = Features._promoPending() === 1;
+                await sleep(450);
+                if (node && armed && !node.isConnected && !registered(node) && Features._promoPending() === 0) {
+                    pass('MAYBE LATER fades and deregisters through Surface');
+                } else {
+                    fail('MAYBE LATER fades and deregisters through Surface',
+                        `armed=${armed} conn=${node ? node.isConnected : 'n/a'} reg=${node ? registered(node) : 'n/a'} timers=${Features._promoPending()}`);
+                }
+            } catch (e) { fail('MAYBE LATER fades and deregisters through Surface', e.message); }
+
+            // 4. Three close clicks stack ONE fade, not three.
+            try {
+                goActive();
+                sweep();
+                Features._showDemocracyPromo();
+                const node = live();
+                const btn = node.querySelector('#democracy-promo-close');
+                btn.click(); btn.click(); btn.click();
+                const armed = Features._promoPending();
+                await sleep(450);
+                if (armed === 1 && !node.isConnected && Features._promoPending() === 0) {
+                    pass('three refusals stack one fade');
+                } else {
+                    fail('three refusals stack one fade', `armed=${armed} conn=${node.isConnected}`);
+                }
+            } catch (e) { fail('three refusals stack one fade', e.message); }
+
+            // 5. Surface's onClose cancels the pending fade when something
+            //    else evicts the promo off the exclusive popup layer.
+            try {
+                goActive();
+                sweep();
+                Features._showDemocracyPromo();
+                const node = live();
+                node.querySelector('#democracy-promo-close').click();
+                const armed = Features._promoPending() === 1;
+                Surface.unmount(node);
+                if (armed && Features._promoPending() === 0 && !node.isConnected) {
+                    pass('an eviction cancels the pending fade through onClose');
+                } else {
+                    fail('an eviction cancels the pending fade through onClose',
+                        `armed=${armed} timers=${Features._promoPending()}`);
+                }
+                await sleep(400);
+            } catch (e) { fail('an eviction cancels the pending fade through onClose', e.message); }
+
+            // 6. A denied mount in terminal says nothing at all.
+            try {
+                sweep();
+                goTerminal();
+                logged = [];
+                const ret = Features._showDemocracyPromo();
+                const node = live();
+                const spoke = logged.some(l => l.includes('DEMOCRACY PROMO:'));
+                if (ret === false && !node && !spoke) {
+                    pass('a denied promo mounts nothing and logs nothing');
+                } else {
+                    fail('a denied promo mounts nothing and logs nothing',
+                        `ret=${ret} node=${!!node} spoke=${spoke}`);
+                }
+            } catch (e) { fail('a denied promo mounts nothing and logs nothing', e.message); }
+
+            // 7. A denial does not latch the promo shut for the session.
+            try {
+                goActive();
+                sweep();
+                const ret = Features._showDemocracyPromo();
+                const node = live();
+                if (ret === true && node && registered(node)) {
+                    pass('a denial does not latch the promo shut');
+                } else {
+                    fail('a denial does not latch the promo shut', `ret=${ret} node=${!!node}`);
+                }
+                sweep();
+            } catch (e) { fail('a denial does not latch the promo shut', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`BROADCAST CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Broadcast contract tests: ${promoContractResults.filter(r => r.ok).length} passed, ${promoContractResults.filter(r => !r.ok).length} failed out of ${promoContractResults.length}`);
+    for (const r of promoContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

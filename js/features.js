@@ -386,6 +386,104 @@ const Features = (() => {
     // `showSliderChallenge` delegate in the return object is owed to the sealed
     // suite, which calls it by that name.
 
+    // ── The Democracy Feed promo ──────────────────────────────
+    // The last carry-on mount in this file. It used to be an anonymous `fn`
+    // in the pool table below, which is why every module sweep missed it: it
+    // did `if (typeof Surface !== 'undefined') Surface.mount(...) else
+    // appendChild` and then carried on regardless, so a denied mount in
+    // terminal Phase 7 still ran the reveal frame, wired both buttons, logged
+    // `DEMOCRACY PROMO:` onto the tombstone — and GO opened the whole Democracy
+    // Feed page off a node that never surfaced. Both exits were a bare
+    // `modal.remove()` inside a 300ms `setTimeout` owned by nobody, orphaning
+    // the Surface registration for `prune()`.
+    //
+    // RULING (iter 50): no Lifecycle subsystem — the leaderboard/stock-market
+    // precedent. The modal is on the EXCLUSIVE `popup` layer, so retention's
+    // `clearExcept` sweeps it and fires `onClose`, and the fade below is the
+    // only timer the promo owns.
+    const PROMO_FADE_MS = 300;
+
+    // The one pending fade. Module-level because the `popup` layer is
+    // exclusive — there is only ever one promo — and because Surface's
+    // `onClose` has to be able to reach it. It doubles as the
+    // one-fade-per-click latch.
+    let promoFade = null;
+
+    function clearPromoFade() {
+        if (promoFade) { clearTimeout(promoFade); promoFade = null; }
+    }
+
+    function closeLivePromo() {
+        const live = document.getElementById('democracy-promo-modal');
+        if (!live) return;
+        if (typeof Surface !== 'undefined') Surface.unmount(live);
+        else live.remove();
+    }
+
+    // Leave through Surface so the registration goes with the node. `after`
+    // runs once the node is actually gone, never before.
+    function leavePromo(modal, after) {
+        if (promoFade) return;               // already leaving
+        modal.classList.remove('active');
+        promoFade = setTimeout(() => {
+            promoFade = null;
+            if (typeof Surface !== 'undefined') Surface.unmount(modal);
+            else modal.remove();
+            if (after) after();
+        }, PROMO_FADE_MS);
+    }
+
+    function showDemocracyPromo() {
+        // "Is one already up?" reads the DOM, never a latched flag: the promo
+        // sits on the exclusive popup layer, so anything else centred closes
+        // it out from under a boolean.
+        if (document.getElementById('democracy-promo-modal')) return false;
+
+        const categories = ['surveillance feeds', 'productivity audio', 'pacification streams', 're-education content'];
+        const pick = categories[Math.floor(Math.random() * categories.length)];
+        const modal = document.createElement('div');
+        modal.id = 'democracy-promo-modal';
+        modal.className = 'feature-modal';
+        modal.innerHTML = `
+            <div class="feature-overlay"></div>
+            <div class="feature-content" style="max-width:380px;">
+                <div class="feature-header" style="color:var(--accent-gold);">📺 ENRICHMENT BROADCAST</div>
+                <div style="font-size:11px;color:var(--text-secondary);margin:12px 0;line-height:1.6;">
+                    <p>The Enrichment Program's media division is now streaming live ${pick}.</p>
+                    <p style="margin-top:8px;font-size:10px;color:var(--text-muted);">8 global news channels. Lofi beats. 10-hour loops. Baby Shark. Everything a compliant participant could want.</p>
+                </div>
+                <button class="btn-feature" id="democracy-promo-go" style="border-color:var(--accent-gold);color:var(--accent-gold);width:100%;margin-bottom:6px;">CHECK OUT WHAT'S ON RIGHT NOW</button>
+                <button class="btn-feature btn-close-feature" id="democracy-promo-close">MAYBE LATER</button>
+            </div>
+        `;
+
+        // A denied mount says nothing at all: no frame, no listener, no log.
+        const mounted = (typeof Surface !== 'undefined')
+            ? Surface.mount(modal, { layer: 'popup', onClose: clearPromoFade })
+            : (document.body.appendChild(modal), modal);
+        if (!mounted) return false;
+
+        requestAnimationFrame(() => modal.classList.add('active'));
+
+        modal.querySelector('#democracy-promo-go').addEventListener('click', () => {
+            leavePromo(modal, () => {
+                if (typeof Pages !== 'undefined') Pages.showDemocracyFeed();
+            });
+        });
+        modal.querySelector('#democracy-promo-close').addEventListener('click', () => {
+            if (promoFade) return;           // one refusal per invitation
+            leavePromo(modal);
+            if (typeof Narrator !== 'undefined') {
+                Narrator.queueMessage("You declined the broadcast. The feeds will continue without you. They always do.");
+            }
+        });
+
+        if (typeof UI !== 'undefined' && UI.logAction) {
+            UI.logAction('DEMOCRACY PROMO: Broadcast invitation displayed');
+        }
+        return true;
+    }
+
     const FEATURE_POOL = [
         {
             id: 'plugin-popup',
@@ -679,37 +777,7 @@ const Features = (() => {
         {
             id: 'democracy-promo',
             name: 'Democracy Feed Promo',
-            fn: () => {
-                const categories = ['surveillance feeds', 'productivity audio', 'pacification streams', 're-education content'];
-                const pick = categories[Math.floor(Math.random() * categories.length)];
-                const modal = document.createElement('div');
-                modal.className = 'feature-modal';
-                modal.innerHTML = `
-                    <div class="feature-overlay"></div>
-                    <div class="feature-content" style="max-width:380px;">
-                        <div class="feature-header" style="color:var(--accent-gold);">📺 ENRICHMENT BROADCAST</div>
-                        <div style="font-size:11px;color:var(--text-secondary);margin:12px 0;line-height:1.6;">
-                            <p>The Enrichment Program's media division is now streaming live ${pick}.</p>
-                            <p style="margin-top:8px;font-size:10px;color:var(--text-muted);">8 global news channels. Lofi beats. 10-hour loops. Baby Shark. Everything a compliant participant could want.</p>
-                        </div>
-                        <button class="btn-feature" id="democracy-promo-go" style="border-color:var(--accent-gold);color:var(--accent-gold);width:100%;margin-bottom:6px;">CHECK OUT WHAT'S ON RIGHT NOW</button>
-                        <button class="btn-feature btn-close-feature" id="democracy-promo-close">MAYBE LATER</button>
-                    </div>
-                `;
-                if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-                else document.body.appendChild(modal);
-                requestAnimationFrame(() => modal.classList.add('active'));
-                modal.querySelector('#democracy-promo-go').addEventListener('click', () => {
-                    modal.classList.remove('active');
-                    setTimeout(() => { modal.remove(); Pages.showDemocracyFeed(); }, 300);
-                });
-                modal.querySelector('#democracy-promo-close').addEventListener('click', () => {
-                    modal.classList.remove('active');
-                    setTimeout(() => modal.remove(), 300);
-                    Narrator.queueMessage("You declined the broadcast. The feeds will continue without you. They always do.");
-                });
-                UI.logAction('DEMOCRACY PROMO: Broadcast invitation displayed');
-            },
+            fn: () => showDemocracyPromo(),
             minClicks: 120,
             weight: 0.5,
             cooldown: 300000,
@@ -1136,5 +1204,8 @@ const Features = (() => {
         _TOS_TERMS: TermsOfService.terms(),
         _TOS_VERSIONS: TermsOfService.versions(),
         _getDailyMessage: (days) => Traps.getDailyMessage(days),
+        _showDemocracyPromo: () => showDemocracyPromo(),
+        _promoPending: () => (promoFade ? 1 : 0),
+        _closePromo: () => { closeLivePromo(); clearPromoFade(); },
     };
 })();

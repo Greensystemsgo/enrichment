@@ -1969,3 +1969,33 @@ coexists ⇒ per-node `Set`; `popup` is exclusive ⇒ one module-level record. B
 remaining NOW audits are `popup`-layer except the mechanics guilt banner, which is `ambient`.
 (4) The `trade refreshes the renamed id` race has now been red in gate-35/36/37 and gate-48;
 it is still intermittent and still not blocking.
+
+## 50 — 2026-08-30 — cut — Audit the `democracy-promo` modal in js/features.js
+**Did:** Refilled NOW from 3 to 4 (audit `js/synchronicity.js` — the same carry-on mount, and
+because `show()` ignores what `render()` returns a denied mount still bumps `synchSeen`, logs
+and calls `stopPoller()`, permanently burning the once-per-save firing — the iter-48
+latched-flag shape, but the flag is on disk), then took the claimed item. The promo was an
+anonymous `fn` in the FEATURE_POOL table, which is why nine module sweeps missed it; it is a
+named `showDemocracyPromo()` above the table now. A denied mount returns false before the
+reveal frame, both listeners and the `DEMOCRACY PROMO:` log, so GO can no longer open the
+Democracy Feed page off a node that never surfaced. Both bare `modal.remove()` exits are
+`Surface.unmount` after ONE module-level fade record (the `popup` layer is exclusive),
+cancelled through `onClose`; the record doubles as the one-fade-per-click latch, and GO's
+page open is the fade's `after` hook so the feed arrives only once the promo is really gone.
+New `#democracy-promo-modal` id: "is one already up?" reads the DOM. **RULING: no Lifecycle
+subsystem** — the leaderboard/stock-market precedent, recorded in CLAUDE.md and the queue.
+**Verified:** `ENRICHMENT_TEST_PORT=8130 .coldframe/verify` — GREEN in 270s. Invariants
+"All promises intact."; new Phase 8.70 block **7 passed / 0 failed**; playthrough OVERALL
+288/288 (100.0%), `grep -c '[FAIL]'` over gate-49.log = **0**, exit 0. Manifest ceiling
+unchanged at 288 — new log label `BROADCAST CONTRACT TEST`, all 7 assertion names plus the
+label checked programmatically against all 175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) The queue's manifest claim was RIGHT — `DEMOCRACY PROMO:` is row 56 — but note
+row 113 is a DIFFERENT string (`DEMOCRACY FEED:`, the page); do not conflate them.
+(2) **The feature-pool table is a hiding place.** This was the last inline `fn` big enough to
+own a node, but `grep -n "fn: () => {" js/features.js` is the cheap way to check for more
+before assuming the file is clean.
+(3) `js/features.js` still has no Lifecycle subsystem of its own and now needs none for the
+promo; if anything in that file ever grows a repeating timer, that ruling has to be revisited.
+(4) The `trade refreshes the renamed id` race did NOT fire in this run (0 FAILs) — still
+intermittent, still open in BACKLOG.

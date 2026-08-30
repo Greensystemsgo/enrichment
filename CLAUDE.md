@@ -66,6 +66,25 @@ js/features.js          — Feature pool (43 entries), rewards. Achievements wer
                           ads to js/ads.js, Protocol Plus + the CAPTCHA labor mines to
                           js/subscription.js, the three media widgets to js/media.js, the save export /
                           import gauntlet to js/save-export.js. The Virtual Currency
+                          **The `democracy-promo` modal is on the Surface contract since
+                          iter 50** — the last carry-on mount left in the file, and it hid in
+                          the feature-pool table as an anonymous `fn`, which is why every module
+                          sweep missed it. It is `showDemocracyPromo()` now: a denied mount
+                          returns **false** before the reveal frame, the
+                          `#democracy-promo-go`/`#democracy-promo-close` listeners and the
+                          `DEMOCRACY PROMO:` log (manifest row 56, moved verbatim), so terminal
+                          Phase 7 can no longer be sold a broadcast — and GO can no longer open
+                          the whole Democracy Feed page off a node that never surfaced. Both
+                          exits were a bare `modal.remove()` inside a 300ms `setTimeout` owned by
+                          nobody; both are `Surface.unmount` after ONE module-level fade record
+                          (the `popup` layer is exclusive) cancelled through Surface's `onClose`,
+                          and that record is the one-fade-per-click latch. GO's page open is the
+                          fade's `after` hook, so the feed arrives only once the promo is really
+                          gone. `#democracy-promo-modal` is a new id: "is one already up?" reads
+                          the DOM. **RULING (iter 50): no Lifecycle subsystem** (the
+                          leaderboard/stock-market precedent) — retention's `clearExcept` sweeps
+                          the `popup` layer and the promo owns no other timer. Verified by
+                          Phase 8.70 (7 assertions).
                           Exchange (the `#topup-exchange` shopfront that still quoted
                           "1 CC =" after the market closed, and wrote `virtualPortfolio`
                           in a shape js/stock-market.js does not use) was CUT outright —
