@@ -13355,6 +13355,170 @@ async function main() {
     for (const r of fiscalContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.68: the trading desk is on the Surface contract ──
+    // `show()` ignored what `Surface.mount` returned, so a denied mount in
+    // terminal still wired `#stock-back`, fired a real CoinGecko request, armed
+    // the 30s poller and logged `STOCK MARKET OPENED` onto the tombstone. Back
+    // faded and then called a bare `overlay.remove()`, orphaning the Surface
+    // registration, and the fade was owned by nobody.
+    console.log('\n  Phase 8.68: stock market surface contract...');
+    const deskContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const before = Game.getState();
+        const saved = { phase7Choice: before.phase7Choice, phase7Triggered: before.phase7Triggered };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = () => StockMarket._closeLive();
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live open returns true and registers on Surface.
+            try {
+                goActive();
+                sweep();
+                const ret = StockMarket.show();
+                const node = document.getElementById('stock-market-page');
+                if (ret === true && node && registered(node) && StockMarket._live() === node) {
+                    pass('a live desk returns true and registers on Surface');
+                } else {
+                    fail('a live desk returns true and registers on Surface',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'}`);
+                }
+                sweep();
+            } catch (e) { fail('a live desk returns true and registers on Surface', e.message); }
+
+            // 2. A denied mount opens nothing, wires nothing, arms nothing and
+            //    says nothing — no node, no poller, no `STOCK MARKET OPENED`.
+            try {
+                sweep();
+                goTerminal();
+                logged = [];
+                const ret = StockMarket.show();
+                const node = document.getElementById('stock-market-page');
+                const spoke = logged.some(l => /STOCK MARKET OPENED/.test(l));
+                if (ret === false && !node && !spoke && StockMarket._timersPending() === 0) {
+                    pass('a denied desk returns false and opens no market at all');
+                } else {
+                    fail('a denied desk returns false and opens no market at all',
+                        `ret=${ret} node=${!!node} spoke=${spoke} timers=${StockMarket._timersPending()}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a denied desk returns false and opens no market at all', e.message); }
+
+            // 3. The denial does not latch the flag: the desk still opens once
+            //    the game is active again.
+            try {
+                goActive();
+                sweep();
+                const ret = StockMarket.show();
+                const node = document.getElementById('stock-market-page');
+                if (ret === true && node) pass('a denial does not latch the desk shut for the session');
+                else fail('a denial does not latch the desk shut for the session', `ret=${ret} node=${!!node}`);
+                sweep();
+            } catch (e) { fail('a denial does not latch the desk shut for the session', e.message); }
+
+            // 4. The 30s price poller is armed live and dies with the window.
+            try {
+                goActive();
+                sweep();
+                StockMarket.show();
+                const node = document.getElementById('stock-market-page');
+                const armed = StockMarket._timersPending();
+                Surface.unmount(node);
+                const drained = StockMarket._timersPending();
+                if (armed >= 1 && drained === 0 && StockMarket._live() === null) {
+                    pass('an eviction drains the 30s price poller');
+                } else {
+                    fail('an eviction drains the 30s price poller',
+                        `armed=${armed} drained=${drained} live=${StockMarket._live() !== null}`);
+                }
+                sweep();
+            } catch (e) { fail('an eviction drains the 30s price poller', e.message); }
+
+            // 5. Three Back clicks stack ONE fade, and an eviction mid-fade
+            //    drains it instead of leaving it to fire against a dead node.
+            try {
+                goActive();
+                sweep();
+                StockMarket.show();
+                const node = document.getElementById('stock-market-page');
+                const back = node.querySelector('#stock-back');
+                back.click(); back.click(); back.click();
+                const armed = StockMarket._timersPending();
+                Surface.unmount(node);
+                const drained = StockMarket._timersPending();
+                if (armed === 1 && drained === 0 && !node.isConnected) {
+                    pass('three Back clicks stack one fade and an eviction drains it');
+                } else {
+                    fail('three Back clicks stack one fade and an eviction drains it',
+                        `armed=${armed} drained=${drained} inDom=${node.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('three Back clicks stack one fade and an eviction drains it', e.message); }
+
+            // 6. Back deregisters through Surface instead of orphaning the
+            //    registration with a bare .remove().
+            try {
+                goActive();
+                sweep();
+                StockMarket.show();
+                const node = document.getElementById('stock-market-page');
+                const was = registered(node);
+                node.querySelector('#stock-back').click();
+                await sleep(400);
+                if (was && !registered(node) && !node.isConnected && StockMarket._timersPending() === 0) {
+                    pass('Back deregisters the desk through Surface, leaving no orphan');
+                } else {
+                    fail('Back deregisters the desk through Surface, leaving no orphan',
+                        `was=${was} still=${registered(node)} inDom=${node.isConnected} timers=${StockMarket._timersPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('Back deregisters the desk through Surface, leaving no orphan', e.message); }
+
+            // 7. The module's public surface is still exactly one key — the
+            //    three hooks above are non-enumerable.
+            try {
+                const keys = Object.keys(StockMarket);
+                if (keys.length === 1 && keys[0] === 'show' && typeof StockMarket._live === 'function') {
+                    pass('the test hooks stay off Object.keys(StockMarket)');
+                } else {
+                    fail('the test hooks stay off Object.keys(StockMarket)', `keys=${keys.join(',')}`);
+                }
+            } catch (e) { fail('the test hooks stay off Object.keys(StockMarket)', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`DESK CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Desk contract tests: ${deskContractResults.filter(r => r.ok).length} passed, ${deskContractResults.filter(r => !r.ok).length} failed out of ${deskContractResults.length}`);
+    for (const r of deskContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

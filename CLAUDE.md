@@ -630,7 +630,22 @@ js/stock-market.js      — The Enrichment Exchange: three live crypto prices (C
                           fake desk around them — lot pricing at `EU_PER_LOT = 500`, buy/sell, P&L, `tradeStats`.
                           Extracted from features.js (REVIEW.md §6). Public API is one entry point,
                           `StockMarket.show()`; `Features.showStockMarket` survives as a delegating alias because
-                          the trade button and the suite both call it by that name. Loads before features.js.
+                          the trade button and the suite both call it by that name. On the Surface contract since
+                          iter 48: `show()` returns **false** and opens no market at all on a denied mount — it
+                          ignored what `Surface.mount` returned, so a terminal Phase 7 suppression still wired
+                          `#stock-back`, fired a real CoinGecko request, armed the 30s price poller and logged
+                          `STOCK MARKET OPENED` onto the tombstone (and a denial no longer latches
+                          `stockMarketOpen` true for the session). Every exit is `Surface.unmount` after the fade
+                          — Back was a bare `overlay.remove()` inside a 300ms `setTimeout` that orphaned the
+                          registration for `prune()` — and the fade is ONE module-level record cancelled through
+                          Surface's `onClose` alongside the poller, so three Back clicks stack one fade. The async
+                          first render and the 30s poller re-check `isConnected` at fire time.
+                          **RULING (iter 48): no Lifecycle subsystem** (the leaderboard ruling) — the overlay is on
+                          the exclusive `popup` layer, so retention's `clearExcept` sweeps it and fires `onClose`,
+                          and `releaseDesk` owns every timer the module has. **The test hooks are NON-ENUMERABLE**
+                          (`_timersPending`/`_live`/`_closeLive`): Phase 8.27 asserts `Object.keys(StockMarket)`
+                          has exactly one key. Verified by Phase 8.68 (7 assertions); `STOCK MARKET OPENED` is a
+                          manifest row. Loads before features.js.
 js/achievements.js      — The 114-entry achievement wall: the ACHIEVEMENTS table, the economy accessors it reads through, the scanner and the toast queue. Public API `Achievements.init()/check()/getAll()`; `Features.getAchievements`/`checkAchievements` remain as thin delegating aliases because the sealed test suite calls them by those names. Loads immediately before features.js.
 js/settings-page.js     — The System Configuration page: every setting denied. Account fields
                           behind a 72-hour review, a password change that always says the current

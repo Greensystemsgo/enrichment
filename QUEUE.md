@@ -11,21 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] (iter 48) **Audit `js/stock-market.js` — the desk ignores the mount result and the
-      Back button orphans the registration.** Refill (iter 45), same source.
-      Smaller than the others: `releaseDesk` is already wired as `onClose` at
-      `:115` and it owns `priceUpdateInterval`, so the 30s poller is fine. Two
-      marks left. (a) `:115` ignores what `Surface.mount` returns, so a denied
-      mount in terminal still calls `requestAnimationFrame`, wires `#stock-back`,
-      fires `fetchCryptoPrices()` (a real network call), arms the 30s interval
-      and logs `STOCK MARKET OPENED` onto the tombstone — `show()` should return
-      `false` before any of it. (b) `:122`'s `setTimeout(() => overlay.remove(), 300)`
-      is a bare `.remove()` that orphans the Surface registration for `prune()`
-      and the fade timer is owned by nobody; it should be `Surface.unmount` after
-      the fade, cancelled through `onClose`. `STOCK MARKET OPENED` is a manifest
-      row — verbatim. Note `Features.showStockMarket` is a delegating alias the
-      suite calls by name.
-
 - [ ] **Audit `js/transmissions.js` — the brainrot popup is off the Surface
       contract.** Refill (iter 46 — NOW was down to 3), from REVIEW.md §6
       housekeeping and the house shape. `showBrainrotPopup()` at `:350` is the
@@ -937,6 +922,17 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       kept as a second sentence. No new state key (once-ness rides
       `phase7VoicesHeard`); Kimi K2.6's credit rewritten to match what shipped.
       Ruling in REVIEW.md §2.
+
+- [x] **Audit `js/stock-market.js` — the desk is on the Surface contract**
+      (iter 48, cut). `show()` returns true/false and bails on a denied mount
+      before the reveal frame, the `#stock-back` listener, the CoinGecko fetch,
+      the 30s poller and the `STOCK MARKET OPENED` log — and a denial no longer
+      latches `stockMarketOpen` true for the session. Back exits through
+      `Surface.unmount` after an owned 300ms fade (it was a bare
+      `overlay.remove()`), the fade is one module-level record cancelled through
+      `onClose` alongside the poller, and the async render and the poller
+      re-check `isConnected`. Ruling recorded in the file header and CLAUDE.md:
+      **no Lifecycle subsystem** — the leaderboard precedent. Phase 8.68, 7/7.
 
 - [x] **Delete Dead Internet Chat** (cut lane). `js/chat.js` (576 ln, 16
       personas) deleted whole, plus its script tag, its `DeadInternetChat.init()`

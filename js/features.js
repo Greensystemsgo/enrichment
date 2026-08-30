@@ -236,7 +236,7 @@ const Features = (() => {
     // name stays here because the trade button below and the sealed suite both
     // call `Features.showStockMarket`.
     function showStockMarket() {
-        StockMarket.show();
+        return StockMarket.show();
     }
 
 

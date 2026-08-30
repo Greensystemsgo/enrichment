@@ -1901,3 +1901,37 @@ bubble armed earlier in the run cannot leak into a later `_timersPending() === 0
 assertion. The stock-market/transmissions audits will want the same.
 (3) Forcing a variant with `Math.random = () => 0.9` around a synchronous entry point is
 a clean way to test a branch the pool picks at random — restore it in the same tick.
+
+## 48 — 2026-08-29 — cut — Audit js/stock-market.js: the desk ignores the mount result
+**Did:** Refilled NOW from 3 to 4 (audit the Open Source Guilt banner in
+`js/mechanics.js` — an INTERACTIVE banner appended straight to `document.body`,
+so the terminal suppressor never sees it and its 60–120s tick keeps raising new
+ones on the tombstone), then took the claimed item. `show()` returns true/false
+and bails on a denied mount before the reveal frame, the `#stock-back` listener,
+a real CoinGecko request, the 30s poller and the `STOCK MARKET OPENED` log —
+and, the part the queue entry missed, the old code set `stockMarketOpen = true`
+above the mount and never cleared it, so a single denied open **latched the desk
+shut for the rest of the session** even after the mode changed back. Back now
+exits through `Surface.unmount` after a fade that is ONE module-level record
+(the `popup` layer is exclusive and "is it open?" reads the DOM), cancelled
+through `onClose` alongside the poller; the async first render and the poller
+re-check `isConnected` at fire time. `Features.showStockMarket` forwards the
+return value. **RULING: no Lifecycle subsystem** — the leaderboard precedent,
+recorded in the file header and CLAUDE.md.
+**Verified:** `ENRICHMENT_TEST_PORT=8128 .coldframe/verify` — GREEN in 283s.
+Invariants "All promises intact."; new Phase 8.68 block **7 passed / 0 failed**;
+the pre-existing Phase 8.27 block still 6/6; playthrough OVERALL 288/288
+(100.0%), `grep -c '[FAIL]'` = **0** over the whole run, exit 0. Manifest ceiling
+unchanged at 288 — new log label `DESK CONTRACT TEST`, all 7 assertion names plus
+the label checked programmatically against all 175 manifest `pattern:` values
+(0 collisions).
+**Result:** DONE
+**Next:** (1) **The latched-flag bug is a shape, not a one-off** — any module
+that sets an "am I open?" flag ABOVE the mount and clears it only in a close
+handler dies permanently on the first denial. Worth grepping for on the
+transmissions/democracy-promo audits still queued.
+(2) The backlog's `trade refreshes the renamed id` race was NOT touched and is
+still open; nothing here changes when the desk paints.
+(3) `js/mechanics.js` has three more body-appended nodes the refill entry
+explicitly rules OUT of that item (the comparison toast, `#analytics-eye`,
+`#sunk-cost-bar`) — toast + persistent bars, intentionally bare. Don't widen it.
