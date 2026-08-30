@@ -69,6 +69,29 @@ The panel's rulings stand on their own authority. A human is not gating these.
       (`js/mechanics.js:26`/`:1305` and `startSession` all call it), or the
       `autoClick`/`idle` event names** — three modules listen on them.
 
+- [ ] **The typewriter finishes its sentence on the tombstone.** Refill (iter 69
+      — NOW was down to 3). `js/ui.js` owns 21 timers, **zero** Lifecycle
+      subsystems and exactly one mode guard, and that one guard is the reason the
+      gap is invisible: `showNarratorMessage` (`js/ui.js:61`) returns early once
+      `Game.isQuiet()`, so it looks handled — but the guard is only on ENTRY. The
+      30ms typewriter `setInterval` armed at `js/ui.js:75` is cleared by exactly
+      one thing: the NEXT call to `showNarratorMessage`. Those calls are
+      suppressed in quiet mode. So a line that is mid-type when the mode flips
+      (WALK AWAY, STAY, Phase 7 entry) keeps appending one character every 30ms
+      into `#narrator-text` — and `js/retention.js:148` writes that SAME node
+      directly for its confessions, so the ambient line the guard exists to
+      suppress stomps the confession character by character anyway, and on the
+      tombstone it types out the last thing the corporate voice had to say. The
+      1000ms `glitch` class removal at `js/ui.js:66` is the same unowned shape
+      (a suspend mid-flight leaves `.glitch` on the box for the life of the
+      page). Give `js/ui.js` ONE `ui-narrator` Lifecycle subsystem (the house
+      shape, activeIn:`['active']`) whose suspend clears the typewriter, drops
+      `.typing`, finishes the text to its full value rather than leaving it
+      truncated, and clears the glitch record; make both timers records that
+      re-check `isConnected` at fire time. **Do not touch the attribution bar,
+      the veil text or `Game.isQuiet()`'s position at the top of the function** —
+      the entry guard is correct, it is just not the whole contract.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
