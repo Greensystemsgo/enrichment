@@ -50,9 +50,18 @@ css/style.css           — Dark corporate aesthetic, category theming. **On WCA
                           the card re-points `--text-*`/`--accent-*-text` locally and declares
                           its own `color:`, because a descendant with no `color` of its own
                           inherits body's COMPUTED colour, not the card's `var()`. Verified by
-                          Phase 8.107 (9 assertions, incl. a live walk of every visible text
+                          Phase 8.107 (10 assertions, incl. a live walk of every visible text
                           node at the size-appropriate threshold, run twice — default palette
-                          and Phase 6).
+                          and Phase 6). **Its two SOURCE-TEXT assertions strip comments before
+                          they match (iter 19-cut)** — the seventh scanner in this repo to need
+                          it — because prose that quotes a banned declaration is not that
+                          declaration, and the ruling three paragraphs up quotes those exact
+                          bytes. Stripping is leading-marker-only on the `//` side, so a real
+                          declaration can never hide behind a trailing comment; a paired
+                          positive/negative control proves the scan still CATCHES after
+                          stripping, and a reach floor (10 sources, 200KB) fails it if it ever
+                          starts reading nothing. **This narrows what the scan reads, never
+                          what it forbids.**
                           **`--accent-yellow` was never a token (iter 17-cut).** Eight
                           `color: var(--accent-yellow)` sites — six Credits headings, the
                           Paradox of Choice title and the HOT SINGLES headline — named a
@@ -542,7 +551,18 @@ js/popups.js            — Cookie consent, ads, 6 categorized fact modals. On t
                           `_suspendAds`/`_armNextAd`) are NON-ENUMERABLE; the suite pins
                           `Object.keys(Popups)` to the eight public names. Verified by
                           Phase 8.94 (8 assertions).
-js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js,
+js/features.js          — Feature pool (43 entries), rewards. **The FIRST CONVERSION reward
+                          is gone (iter 18-cut)** — it listened for `currencyConverted`, which
+                          only the cut 5-tier exchange ever emitted, so the listener, its
+                          wholesome dispatch and its `FIRST CONVERSION REWARD:` log string were
+                          unreachable code standing in the reward section wearing the shape of
+                          the four live rewards beside it. **A listener on a dead event is the
+                          quietest dead code in the work** — no throw, no log, no render — so
+                          Phase 8.116 pins the general rule instead of the one name: every
+                          `Game.on(event)` in js/ + index.html resolves to an `emit(event)`
+                          somewhere (comments stripped, the sixth scanner to need it), and
+                          `Game.on(` is asserted to be the ONLY subscribe shape so an aliased
+                          bus cannot go unscanned. Achievements were extracted to js/achievements.js,
                           the three attention traps (evil button, math captcha, daily ration) to js/traps.js,
                           the Enrichment Exchange to js/stock-market.js, the leaderboard to js/leaderboard.js,
                           the customer-service chatbot to js/chatbot.js, the browser security audit to
@@ -1192,6 +1212,14 @@ js/taxes.js             — Tax Season and the currency inflation events: the 18
                           node-scoped, so after a bubble no single total can be 0 following an
                           eviction, and assertions 5/6 read the node-scoped count and force the
                           bubble variant rather than hoping for one (iter 57).
+                          **The bill EMITS since iter 18-cut.** js/sounds.js has listened
+                          for `taxCollected` since long before this module existed, and nothing
+                          has emitted that event since the tax season moved out of features.js
+                          — `playTax()` was a cue deck entry wired to an event with no sender,
+                          which is invisible at runtime because a listener on a dead event
+                          neither throws nor logs. The PAY handler emits
+                          `taxCollected {amount, rate}` after the `TAXES PAID:` log, inside the
+                          `paid` latch, so one assessment is one cue.
                           Loads after mortality.js, before features.js.
 js/forced-break.js      — The forced interaction breaks: five compliance tasks (type the word, wait
                           timer, moving target, riddle, hold for exactly five seconds) and the button

@@ -11,25 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The `currencyConverted` reward listener is wired to a dead event.**
-      (promoted from BACKLOG, iter 14-cut refill; found iter 3-cut.)
-      `js/features.js` still binds `Game.on('currencyConverted', …)` for a
-      "FIRST CONVERSION REWARD" — the 5-tier exchange was CUT (currencies.js /
-      ECONOMY_REDESIGN.md §8), so nothing emits that event and the reward is
-      unreachable. Either delete the listener and the log string, or point it at
-      a live signal. Check the rest of the reward section for the same shape
-      while you are in there.
-
-- [ ] **The static contrast scan reads comments as declarations.** (promoted
-      from BACKLOG, iter 16-cut refill; found iter 11-cut, seen a third time in
-      iter 15-cut.) `no-raw-accent-as-text` is a plain regex over the CSS file
-      body, so a comment quoting the forbidden declaration verbatim fails it.
-      Two later scanners hit the same shape (Phase 8.112 assertion 9 strips
-      whole-line `//` comments; the `pattern:` count had to stop scanning
-      itself). Strip comments before matching, leading-marker-only so a real
-      declaration can never hide behind one — this is narrowing what the scan
-      READS, not what it forbids.
-
 - [ ] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
       (promoted from BACKLOG, iter 17-cut refill; found iter 85.)
       `Retention.dimChrome()` sets every `.ticker-val` to an em-dash —
@@ -40,6 +21,16 @@ The panel's rulings stand on their own authority. A human is not gating these.
       down wholesale once `Game.isQuiet()`, or Retention owns the blanking on
       every repaint. Record it in CLAUDE.md; the suite reads ticker text in
       places, so check those before choosing.
+
+- [ ] **Three `PAGE ERROR: Cannot read properties of null (reading 'classList')`
+      in every gate run.** (promoted from BACKLOG, iter 18-cut refill; found
+      iter 85, pre-existing since at least iter 84.) Two fire inside Phase 8.94
+      (the popups ad block) and one just after it. The suite passes anyway
+      because the exit code derives from manifest coverage, not from page
+      errors, so an uncaught null deref has been riding along unnoticed since
+      before anyone counted. Find the thrower (add a stack capture to the
+      `pageerror` handler), fix it, and assert 0 page errors so it cannot come
+      back silently.
 
 ## BACKLOG — new work, after the cutting
 
@@ -98,16 +89,10 @@ The panel's rulings stand on their own authority. A human is not gating these.
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
 
-- [ ] **Three `PAGE ERROR: Cannot read properties of null (reading 'classList')`
-      in every gate run.** Found iter 85 (pre-existing — the same three appear
-      at the same points in the iter-84 receipt, so this is not new). Two fire
-      inside Phase 8.94 (the popups ad block) and one just after it. The suite
-      passes anyway because the exit code derives from manifest coverage, not
-      from page errors, so an uncaught null deref has been riding along
-      unnoticed. **Queued rather than fixed** because it is a different module
-      from the one iter 85 claimed and needs its own commit and its own
-      verification — find the thrower (add a stack capture to the pageerror
-      handler), fix it, and assert 0 page errors.
+- [x] **Three `PAGE ERROR: … (reading 'classList')` in every gate run.**
+      PROMOTED TO NOW (iter 18-cut); this entry is kept only for the diagnosis.
+      Found iter 85; the same three appear at the same points in the iter-84
+      receipt, so this is not new.
 
 - [x] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
       PROMOTED TO NOW (iter 17-cut); this entry is kept only for the diagnosis.
@@ -254,6 +239,32 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **The static contrast scan read comments as declarations** (iter 19, cut).
+      Phase 8.107's two source-text assertions strip comments before they
+      match — `stripCss` for the stylesheet, `stripJs` (leading-marker-only)
+      for the 55 script sources — so prose that quotes a banned declaration is
+      no longer that declaration. The rule-body walk behind
+      `inverted-chips-use-lifted-fill` was stripped too: a CSS comment
+      containing a brace desynchronises it. Because stripping can only ever
+      make a scan read LESS, two guards were added in the same edit: a reach
+      floor (10 sources / 200KB — it actually reads 56 / 1,297,402) and a
+      paired positive/negative control (`contrast-scan-ignores-comments`)
+      proving the regex still catches a real declaration after stripping,
+      still ignores one inside a comment on both syntaxes, and still catches
+      one on a line that merely ENDS with `//`. 10/10, was 9/9.
+
+- [x] **Two listeners wired to events nobody sends** (iter 18, cut). The
+      `currencyConverted` reward in js/features.js was deleted whole — the
+      5-tier exchange it rewarded was cut, so the wholesome dispatch and the
+      `FIRST CONVERSION REWARD:` log string were unreachable. A general scan
+      (`Game.on(x)` vs `emit(x)`, comments stripped) found exactly one more,
+      broken the other way: js/sounds.js listens for `taxCollected` and nothing
+      had emitted it since the tax season left features.js, so `playTax()` was a
+      cue with no sender — js/taxes.js's PAY handler emits it now, inside the
+      `paid` latch. Durable half: **Phase 8.116 `EVENT WIRING TEST`** (7
+      assertions), which also pins `Game.on(` as the only subscribe shape so an
+      aliased bus cannot go unscanned. Rulings in CLAUDE.md.
 
 - [x] **`--accent-yellow` is used and never defined** (iter 17, cut). Not one
       site but **eight** — six Credits headings in `js/pages.js`, the Paradox of

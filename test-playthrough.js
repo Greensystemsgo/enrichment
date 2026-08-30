@@ -19650,19 +19650,50 @@ async function main() {
         // 5. The regression guard. `color: var(--accent-blue)` is 3.86:1 and
         //    was the whole `.tab-button.active` finding; the twin exists so
         //    that declaration never comes back.
+        //    Comments are stripped before matching — the seventh scanner to
+        //    need it (iter 11/14/15/16/17/18). Prose that quotes a
+        //    declaration is not a declaration, and the ruling in CLAUDE.md
+        //    plus the comments in this very block quote the forbidden bytes
+        //    verbatim. Leading-marker-only on the `//` side, so a real
+        //    declaration can never hide behind one: this narrows what the
+        //    scan READS, never what it forbids.
+        const stripCss = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '');
+        const stripJs = (t) => stripCss(t).split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const rawAccentRe = () => /(?<![-a-zA-Z])color:\s*var\(--accent-(blue|red|green)[),]/g;
         try {
             const srcs = ['css/style.css'].concat(
                 Array.from(document.querySelectorAll('script[src]')).map(s => s.getAttribute('src')));
-            const re = /(?<![-a-zA-Z])color:\s*var\(--accent-(blue|red|green)[),]/g;
             const hits = [];
+            let bytes = 0, read = 0;
             for (const src of srcs) {
                 let body;
                 try { body = await (await fetch(src)).text(); } catch (e) { continue; }
-                for (const h of (body.match(re) || [])) hits.push(`${src}:${h}`);
+                body = src.endsWith('.css') ? stripCss(body) : stripJs(body);
+                read++; bytes += body.length;
+                for (const h of (body.match(rawAccentRe()) || [])) hits.push(`${src}:${h}`);
             }
-            if (!hits.length) pass(`no-raw-accent-as-text: ${srcs.length} sources, every color: reaches for the -text twin`);
-            else fail('no-raw-accent-as-text', `${hits.length} raw uses: ${hits.slice(0, 3).join(' ')}`);
+            if (hits.length) fail('no-raw-accent-as-text', `${hits.length} raw uses: ${hits.slice(0, 3).join(' ')}`);
+            else if (read < 10 || bytes < 200000) fail('no-raw-accent-as-text', `scan starved: ${read} sources, ${bytes} bytes`);
+            else pass(`no-raw-accent-as-text: ${read} sources, ${bytes} bytes, every color: reaches for the -text twin`);
         } catch (e) { fail('no-raw-accent-as-text', e.message); }
+
+        // 5b. The stripping is the load-bearing half, so it is proved both
+        //     ways on a synthetic source: a real declaration must still be
+        //     caught after stripping, and one quoted inside a comment must
+        //     not. A scan that reads nothing passes trivially; this is what
+        //     stops that.
+        try {
+            const live = '.x { color: var(--accent-blue); }';
+            const quoted = '/* color: var(--accent-red) is now a bug */\n// color: var(--accent-green);\n';
+            const caught = (stripJs(quoted + live).match(rawAccentRe()) || []).length;
+            const leaked = (stripJs('const a = 1;\n' + quoted).match(rawAccentRe()) || []).length;
+            const cssLeak = (stripCss('/* color: var(--accent-blue) */\n.y { color: red; }').match(rawAccentRe()) || []).length;
+            // A trailing `//` is not a comment marker for this scan: the line
+            // is kept whole, so a real declaration cannot hide behind one.
+            const hidden = (stripJs('  x(); // note\n' + live).match(rawAccentRe()) || []).length;
+            if (caught === 1 && leaked === 0 && cssLeak === 0 && hidden === 1) pass('contrast-scan-ignores-comments: prose is not a declaration, a declaration is not prose');
+            else fail('contrast-scan-ignores-comments', `caught=${caught} leaked=${leaked} cssLeak=${cssLeak} hidden=${hidden}`);
+        } catch (e) { fail('contrast-scan-ignores-comments', e.message); }
 
         // 6. The inverted chips: a dark `--bg-primary` label on an accent
         //    FILL. `.building-count` sat at 2.92:1 once the palette drained,
@@ -19670,7 +19701,7 @@ async function main() {
         //    be relied on to find the next one. The fill has to be the
         //    lifted twin; the label stays dark, which is the look.
         try {
-            const css = await (await fetch('css/style.css')).text();
+            const css = stripCss(await (await fetch('css/style.css')).text());
             const bad = [];
             for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
                 const body = m[2];
@@ -20905,6 +20936,93 @@ async function main() {
         await page.evaluate((rows) => {
             for (const r of rows) UI.logAction(`TOKEN DEFINITION TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
         }, tokResults);
+    } catch (e) {}
+
+    // ── Phase 8.116: a listener wired to an event nobody sends ──
+    // `Game.on('currencyConverted', …)` sat in the reward section of
+    // js/features.js paying a wholesome dispatch for a FIRST CONVERSION that
+    // stopped being possible when the 5-tier exchange was cut. A listener on a
+    // dead event is the quietest dead code there is: it does not throw, it does
+    // not log, it does not render, and it reads at a glance exactly like the
+    // four live rewards beside it. The same shape had also broken a LIVE
+    // feature in the other direction — js/sounds.js listens for `taxCollected`
+    // and nothing had emitted it since the tax season moved out of features.js,
+    // so `playTax()` was a cue with no sender. One was deleted, one was
+    // reconnected; this block pins the general rule so neither half can rot
+    // again in silence.
+    console.log('\n  Phase 8.116: every event listened for has a sender...');
+    const wireResults = [];
+    const wireOk = (name, cond, reason) => wireResults.push({ name, ok: !!cond, reason: cond ? '' : (reason || '') });
+    try {
+        // Comments stripped — sixth scanner to need it (iter 11/14/15/16/17).
+        // Prose that quotes a call is not a call, and the ruling comments left
+        // at both sites below quote the very names this scan forbids.
+        const stripJs = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const files = fs.readdirSync('js').filter(f => f.endsWith('.js')).map(f => ['js/' + f, stripJs(fs.readFileSync('js/' + f, 'utf8'))]);
+        files.push(['index.html', stripJs(fs.readFileSync('index.html', 'utf8'))]);
+
+        const listened = new Map();   // event -> first file that listens
+        const emitted = new Set();
+        let anyOn = 0, gameOn = 0;
+        for (const [name, body] of files) {
+            anyOn += (body.match(/\.on\(\s*'/g) || []).length;
+            for (const m of body.matchAll(/Game\.on\(\s*'([\w]+)'/g)) {
+                gameOn++;
+                if (!listened.has(m[1])) listened.set(m[1], name);
+            }
+            // game.js emits through a bare local `emit()`; everyone else goes
+            // through `Game.emit()`. Both, or the bus looks empty.
+            for (const m of body.matchAll(/\bemit\(\s*'([\w]+)'/g)) emitted.add(m[1]);
+        }
+        const orphans = Array.from(listened.keys()).filter(e => !emitted.has(e));
+
+        // A regex that quietly stops matching passes by finding nothing wrong,
+        // so the scan states its own reach — and pins that `Game.on(` is the
+        // ONLY subscribe shape, since an aliased bus would go unscanned.
+        wireOk('the event scan actually read the work', listened.size >= 25 && emitted.size >= 40,
+            `listened=${listened.size} emitted=${emitted.size}`);
+        wireOk('Game.on is the only subscribe shape', anyOn === gameOn, `.on(=${anyOn} Game.on(=${gameOn}`);
+        wireOk('every event listened for has a sender', orphans.length === 0,
+            orphans.map(e => `${e} (${listened.get(e)})`).slice(0, 5).join(', '));
+        wireOk('the FIRST CONVERSION reward never comes back',
+            !listened.has('currencyConverted') && !emitted.has('currencyConverted')
+            && !files.some(([, b]) => b.includes('FIRST CONVERSION REWARD')),
+            'the exchange it rewarded was cut');
+    } catch (e) {
+        wireResults.push({ name: 'event-wiring scan', ok: false, reason: String(e && e.message || e) });
+    }
+    try {
+        // The reconnected half, end to end: the assessment's PAY button is the
+        // one place the work knows a tax was actually collected.
+        const live = await page.evaluate(() => {
+            // Late in the run the page may be sitting in a quiet mode, and the
+            // Surface suppressor denies the assessment there by design.
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (typeof Game.refreshMode === 'function') Game.refreshMode();
+            const heard = [];
+            Game.on('taxCollected', (d) => heard.push(d));
+            const opened = Taxes.showSeason();
+            const btn = document.getElementById('tax-pay');
+            if (btn) btn.click();
+            const cue = typeof SoundEngine !== 'undefined' && typeof SoundEngine.playTax === 'function';
+            if (btn) btn.click();   // the `paid` latch: one signature per assessment
+            return { opened, heard, cue, hadBtn: !!btn };
+        });
+        wireOk('paying the assessment emits taxCollected', live.opened && live.hadBtn && live.heard.length === 1,
+            `opened=${live.opened} btn=${live.hadBtn} heard=${live.heard.length}`);
+        wireOk('the emit carries the amount actually billed',
+            live.heard.length > 0 && typeof live.heard[0].amount === 'number' && live.heard[0].amount >= 1,
+            JSON.stringify(live.heard[0] || null));
+        wireOk('the cue deck still has a playTax to reach', live.cue, 'SoundEngine.playTax');
+    } catch (e) {
+        wireResults.push({ name: 'taxCollected round trip', ok: false, reason: String(e && e.message || e) });
+    }
+    console.log(`    Event wiring tests: ${wireResults.filter(r => r.ok).length} passed, ${wireResults.filter(r => !r.ok).length} failed out of ${wireResults.length}`);
+    for (const r of wireResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    try {
+        await page.evaluate((rows) => {
+            for (const r of rows) UI.logAction(`EVENT WIRING TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }, wireResults);
     } catch (e) {}
 
     // ════════════════════════════════════════════════════════

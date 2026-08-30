@@ -227,6 +227,12 @@ const Taxes = (function () {
             ];
             Narrator.queueMessage(responses[Math.floor(Math.random() * responses.length)]);
             UI.logAction(`TAXES PAID: EU -${actualEU} (rate: ${(effectiveRate * 100).toFixed(1)}%)`);
+            // js/sounds.js has listened for `taxCollected` since long before
+            // this module existed, and nothing has emitted it since the tax
+            // season moved out of features.js — the cue deck's `playTax()` was
+            // wired to an event with no sender. The bill is the one place the
+            // work knows a tax was actually collected, so it is the sender.
+            Game.emit('taxCollected', { amount: actualEU, rate: effectiveRate });
         });
         return true;
     }

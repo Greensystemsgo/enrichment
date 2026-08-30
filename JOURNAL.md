@@ -3640,3 +3640,64 @@ token is INVISIBLE at runtime — the element inherits and looks plausible — s
 only ever be found by a scan. Any future palette work should run Phase 8.115 rather than
 eyeballing. (3) Comment stripping was needed for the fifth time (iters 11/14/15/16/17). The NOW
 item about the contrast scan is the one place that still lacks it.
+
+## 18 — 2026-08-30 — cut — two listeners wired to events nobody sends
+**Did:** NOW was at 3, so it was refilled to 4 first (promoted the three carried PAGE ERRORs) in
+its own commit. Then: deleted the `currencyConverted` reward from js/features.js — the 5-tier
+exchange it paid out for was cut, so the listener, its wholesome dispatch and its
+`FIRST CONVERSION REWARD:` log string were unreachable. Rather than eyeball "the rest of the
+reward section" as the queue suggested, I scanned the whole bus (`Game.on(x)` vs `emit(x)`,
+comments stripped) — the other four rewards are live, and the scan found exactly ONE more orphan,
+broken the other way: js/sounds.js has listened for `taxCollected` since before js/taxes.js
+existed and nothing has emitted it since the tax season left features.js, so `playTax()` was a
+cue deck entry with no sender. js/taxes.js's PAY handler emits `taxCollected {amount, rate}` now,
+after the `TAXES PAID:` log and inside the `paid` latch. Durable half: **Phase 8.116
+`EVENT WIRING TEST`** — the general rule (every listened-for event has a sender), plus the reach
+floor, plus `Game.on(` asserted to be the ONLY subscribe shape so an aliased bus cannot go
+unscanned, plus an end-to-end round trip through the PAY button. Rulings in CLAUDE.md.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 297s. Phase 8.116: **7/7 PASS**
+(`listened=35 emitted=59`, 0 orphans). `grep -c "\[FAIL\]"` on the full run = **0**. OVERALL
+**289/289 (100.0%)** — features 170/170, achievements 113/113, popups 6/6, unchanged.
+`grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84. Label `EVENT WIRING TEST` +
+all 10 assertion/branch names checked as substrings against every `pattern:` value — **0
+collisions**. Re-run not needed after the CLAUDE.md edit: Phase 8.113 pins only NUMBERS and none
+changed.
+**Result:** DONE
+**Next:** (1) The bus is small — **35 events listened for, 59 emitted**. The 24 emitted-and-never-
+listened names are NOT dead by the same argument (an emit is a public seam other work can hook,
+and several are read by the suite), so do not "clean up" that side without a separate ruling.
+(2) A listener on a dead event throws nothing, logs nothing and renders nothing — it can only ever
+be found by a scan, and it reads at a glance exactly like the live code beside it. Same lesson as
+iter 17's undefined `var()`. (3) Comment stripping was needed for the sixth time
+(iters 11/14/15/16/17/18) — and my own two ruling comments quote the forbidden names verbatim, so
+the block would have failed on itself without it. The NOW item about the CSS contrast scan is
+still the one place that lacks it.
+
+## 19 — 2026-08-30 — cut — the static contrast scan read comments as declarations
+**Did:** Phase 8.107's two SOURCE-TEXT assertions now strip comments before matching — the
+seventh scanner in this repo to need it (iters 11/14/15/16/17/18). `no-raw-accent-as-text` reads
+56 sources: `stripCss` for the stylesheet, `stripJs` (leading-marker-only `//`) for the 55 script
+srcs, so a comment quoting `color: var(--accent-blue)` is no longer a use of it. The neighbour
+`inverted-chips-use-lifted-fill` was stripped in the same edit — it walks `{...}` rule bodies with
+a regex, and a CSS comment containing a brace desynchronises the whole walk, which nobody had
+noticed because no such comment exists yet. Stripping can only ever make a scan read LESS, so two
+guards went in with it: a **reach floor** (fail if <10 sources or <200KB; it actually reads 56 /
+1,297,402 bytes) and a paired **positive/negative control**, the new
+`contrast-scan-ignores-comments` — the regex must still catch a real declaration after stripping,
+must not catch one inside `/* */` or a leading `//`, and must still catch one on a line that
+merely ENDS with `// note`. Ruling recorded in CLAUDE.md (and its "9 assertions" corrected to 10).
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 297s. Contrast tests **10 passed, 0 failed out
+of 10** (was 9). `grep -c "\[FAIL\]"` on the full run = **0**. OVERALL **289/289 (100.0%)** —
+features 170/170, achievements 113/113, popups 6/6, unchanged. `grep -c "PAGE ERROR"` = **3**, the
+same three carried since iter 84. `contrast-scan-ignores-comments` and `no-raw-accent-as-text`
+checked as substrings against all 176 `pattern:` values — **0 collisions**.
+**Result:** DONE
+**Next:** (1) Comment stripping is now in seven places and each one reimplemented it. It is four
+lines, so duplication is cheap, but the two shapes are worth remembering exactly: `stripCss` kills
+`/* */` only; `stripJs` is `stripCss` plus **leading-marker-only** `//`, never a trailing one, or a
+real declaration hides behind `x(); // note`. (2) The pairing generalises and the older six
+scanners lack half of it: **stripping without a reach floor and a positive control is how a scan
+goes quietly blind.** 8.115/8.116 have the floor; none of them has a control that proves the regex
+still MATCHES. Cheap to add if a later iteration is already in one. (3) The scan reads css/, js/
+and index.html — **CLAUDE.md is not scanned**, which is why the ruling there can quote the
+forbidden bytes freely.
