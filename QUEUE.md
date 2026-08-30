@@ -89,6 +89,33 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `phase7*` state keys or the `PHASE 7:` log strings** — Phase 8.2 and the
       manifest bind them.
 
+- [ ] **`js/pages.js` has fourteen timers, none of them owned by the page they
+      paint into.** Refill (iter 74 — NOW was down to 3). Iter 38/58 swept the
+      MOUNT seam and the logout crawl, but only the logout page ever got an
+      `overlay._cleanup` record; the other chains are bare `setTimeout`s that
+      capture a node and keep writing after the page is gone. The pages sit on
+      the EXCLUSIVE `popup` layer, so any other centred modal evicts one. Three
+      live ones: (a) the billing page's ADD CARD chain (`js/pages.js:564`) is
+      800ms/1800ms/3000ms/8000ms of `textContent` writes into a captured button
+      and status node, and the 3000ms body **logs `CARD ADDITION ATTEMPTED:` and
+      narrates** — onto a detached page, or onto a tombstone if the mode flipped
+      inside those three seconds; the UPDATE CARD pair (`:539`/`:543`) is the
+      same shape and also narrates. (b) the contact page's ticket chain (`:1088`)
+      writes the ticket response into a captured node with no handle. (c) worst,
+      the privacy page's 1000ms hand-off (`:729`) is **outside its own
+      `_cleanup`** (`:733`), so a page closed during the load crawl still runs
+      `showPrivacyWritingView` → `startPrivacyTyping`, which arms the
+      module-level `privacyInterval` that the already-spent `_cleanup` will never
+      clear — an unkillable interval that ends by logging
+      `PRIVACY POLICY: Worker disconnected mid-sentence` and narrating into
+      nothing. Give the module ONE per-overlay timer record in the house shape,
+      drained by `_cleanup` (which already runs from `closePage`, from Surface's
+      `onClose` and from `createPageOverlay` replacing the node), with each body
+      re-checking `isConnected` at fire time and the two logging bodies re-reading
+      the terminal guard before they speak. **Do not touch `createPageOverlay`'s
+      null-on-denial contract, `trackPageVisit`'s `concat`, the page log strings
+      or the `SettingsPage` delegate** — iter 38/58/66 bound all four.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
