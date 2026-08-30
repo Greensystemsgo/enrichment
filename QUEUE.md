@@ -34,6 +34,16 @@ The panel's rulings stand on their own authority. A human is not gating these.
       a live signal. Check the rest of the reward section for the same shape
       while you are in there.
 
+- [ ] **The static contrast scan reads comments as declarations.** (promoted
+      from BACKLOG, iter 16-cut refill; found iter 11-cut, seen a third time in
+      iter 15-cut.) `no-raw-accent-as-text` is a plain regex over the CSS file
+      body, so a comment quoting the forbidden declaration verbatim fails it.
+      Two later scanners hit the same shape (Phase 8.112 assertion 9 strips
+      whole-line `//` comments; the `pattern:` count had to stop scanning
+      itself). Strip comments before matching, leading-marker-only so a real
+      declaration can never hide behind one — this is narrowing what the scan
+      READS, not what it forbids.
+
 ## BACKLOG — new work, after the cutting
 
 - [ ] **Achievement setups that mirror their own check prove nothing.** Found
@@ -47,16 +57,6 @@ The panel's rulings stand on their own authority. A human is not gating these.
       subsystems and each real finding is its own fix with its own writer to
       wire up — it would blow an iteration, and Phase 8.110 assertion 5 already
       fences the specific `_`-prefixed variant of the bug.
-
-- [ ] **The static contrast scan reads comments as declarations.** Found
-      iter 11-cut: a CSS comment quoting the forbidden declaration verbatim
-      failed `no-raw-accent-as-text`. The comment was reworded, which is the
-      right fix for that instance, but the scan is a plain regex over the file
-      body and will keep tripping on prose. Strip comments before matching —
-      queued rather than fixed because it edits an assertion, and weakening a
-      check to make prose pass is exactly the move the loop forbids, so it
-      wants its own commit and its own argument.
-
 
 - [ ] **The contrast sweep did not cover Phase 7 or the pages.** (iter 9-cut.)
       The live walk in Phase 8.107 measures whatever is on screen when it runs
