@@ -14,7 +14,45 @@ A browser-based idle/clicker game where the AI narrator IS the antagonist. Satir
 ## Project Structure
 ```
 index.html              — Main game page
-css/style.css           — Dark corporate aesthetic, category theming
+css/style.css           — Dark corporate aesthetic, category theming. **On WCAG AA since
+                          iter 9-cut.** Measured on the real page, **358 of 484 visible text
+                          nodes were below 4.5:1**: `.building-flavor` and `.synergy-flavor` —
+                          where most of the game's voice lives — at 2.16:1 and 2.29:1, so
+                          "They work for exposure. You work for EU." was effectively invisible.
+                          A work that enforces a hard accessibility rule about pricing was
+                          failing the basic one on its own prose. **RULING (iter 9-cut): the
+                          TOKENS lift; the type size does not change.** `--text-muted`
+                          #4a4a5e → **#848498** (1.99 → 4.69 worst-case), `--text-secondary`
+                          #7a7a8e → **#9c9cb0** (4.09 → 6.38); the emphasis ladder
+                          muted < secondary < primary is pinned by assertion, because lifting
+                          muted is only safe while a reader can still tell the three tiers
+                          apart. **The accents keep their dark value and grow a TEXT TWIN**:
+                          `--accent-blue/red/green` stay as they are for borders, fills and
+                          `border-color`, and `--accent-blue-text` #7d9bc6 /
+                          `--accent-red-text` #d07575 / `--accent-green-text` #6cae6c are what
+                          every `color:` reaches for (86 declarations in this file, 22 inline
+                          in nine js/ modules). **`color: var(--accent-blue)` is now a bug** —
+                          it is 3.86:1 and it was the whole `.tab-button.active` finding.
+                          `body[data-phase="6"]` drains `--accent-blue` to grey, so it
+                          overrides `--accent-blue-text` (#9a9aa8) in the same breath or the
+                          drained palette keeps a blue that is no longer anywhere else.
+                          **The INVERTED CHIPS take the twin as their FILL, not their label**
+                          (13 rules: `.building-count`, `.buy-amt-btn.active`,
+                          `.range-btn.active`, `.synergy-tier-badge.tier-1/3`, …) — a dark
+                          `--bg-primary` label on a dark accent is 2.92:1 once the palette
+                          drains, and lightening the label would throw away the look; a static
+                          assertion flags any rule that pairs a raw-accent background with a
+                          `color: var(--bg-*)`, because a chip like `.building-count` is only
+                          on screen after a hire and the live walk cannot be trusted to find
+                          the next one. **`.foreign-ad-content` is the one LIGHT surface in the
+                          work** — js/ads.js's markup reaches for the same global tokens, so
+                          lifting them for a near-black page made the cream cards WORSE (2.5:1);
+                          the card re-points `--text-*`/`--accent-*-text` locally and declares
+                          its own `color:`, because a descendant with no `color` of its own
+                          inherits body's COMPUTED colour, not the card's `var()`. Verified by
+                          Phase 8.107 (9 assertions, incl. a live walk of every visible text
+                          node at the size-appropriate threshold, run twice — default palette
+                          and Phase 6).
 js/game.js              — Core loop, event bus, state, save/load. On the Lifecycle
                           contract since iter 71: the master tick was a `core-tick` subsystem but
                           the file's OTHER two self-arming chains were owned by nobody.

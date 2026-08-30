@@ -3354,3 +3354,38 @@ run is not proof of no residual flake; it is proof that the only failure the log
 recorded is gone. The other three named in the item (stock-market overlay, synergy-pill, desk
 balance) did not recur in any of the 7 logs. (3) `suspendChaos`'s 5-pass bound is a guard, not a
 budget: if a restore ever needs more than one pass to settle, that restore is wrong.
+
+## 9 — 2026-08-30 — cut — Body text is failing contrast, including the writing
+**Did:** Measured first, with a Playwright walk of every visible text node against its
+nearest opaque ancestor background: **358 of 484 below WCAG AA**, `.building-flavor` at
+2.16:1. RULED (recorded in CLAUDE.md under css/style.css): the TOKENS lift, the type size
+does not change. `--text-muted` #4a4a5e→**#848498** (1.99→4.69 worst case),
+`--text-secondary` #7a7a8e→**#9c9cb0**; the muted<secondary<primary ladder is now pinned by
+assertion, since lifting muted is only safe while the three tiers stay distinguishable. The
+accents keep their dark value for borders and fills and grow a **text twin** —
+`--accent-blue-text` #7d9bc6 / `--accent-red-text` #d07575 / `--accent-green-text` #6cae6c —
+taken by 86 `color:` declarations in the stylesheet and 22 inline ones across nine js/
+modules, so `color: var(--accent-blue)` (3.86:1, the whole `.tab-button.active` finding) is
+now a bug the suite catches. Three shapes the naive token lift does not reach, all fixed:
+the **inverted chips** (13 rules with a dark `--bg-primary` label on a dark accent FILL —
+`.building-count` was 2.92:1) take the twin as their BACKGROUND, keeping the look; Phase 6
+drains `--accent-blue` to grey so it overrides the twin in the same breath; and
+`.foreign-ad-content`, the one LIGHT surface in the work, re-points the tokens locally and
+declares its own `color:`, because lifting them for a near-black page made cream WORSE and a
+descendant with no colour inherits body's COMPUTED colour, not the card's `var()`.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 294s. Live walk **524 visible text nodes,
+0 below threshold** (was 358/484), run twice — default palette and Phase 6. New Phase 8.107:
+**9/9 PASS**. `grep -c FAIL` on the full run = **0**. OVERALL **289/289 (100.0%)**, unchanged
+— the manifest ceiling did not move. Label `CONTRAST TEST` + all 9 assertion names checked
+against all 176 `pattern:` values (**0 collisions**). `grep -c "PAGE ERROR"` = **3**, the same
+three carried since iter 84.
+**Result:** DONE
+**Next:** (1) The first pass looked green at 0/484 and was not — `.building-count` only
+exists once a building is HIRED, so the live walk cannot be trusted to find the next inverted
+chip. That is why assertion 6 is a STATIC scan of the stylesheet for any rule pairing a
+raw-accent background with a `color: var(--bg-*)`, and why the regression guard fetches every
+`<script src>` rather than just style.css. (2) The threshold is size-aware (3:1 at ≥24px, or
+≥18.66px bold) or the 64px emoji in the ads read as failures. (3) Two follow-ups filed to
+BACKLOG: Phase 7 / the eleven pages / the Archive were never in a scan and need a ruling on
+what is decorative first, and `--accent-yellow` is used in js/ads.js and defined nowhere, so
+that declaration is invalid and silently inherits.

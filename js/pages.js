@@ -1601,7 +1601,7 @@ const Pages = (() => {
 
         body.innerHTML = `
             <div style="text-align:center;padding:20px 0;">
-                <h2 style="color:var(--accent-blue);font-size:16px;letter-spacing:4px;text-transform:uppercase;">THE ENRICHMENT PROGRAM</h2>
+                <h2 style="color:var(--accent-blue-text);font-size:16px;letter-spacing:4px;text-transform:uppercase;">THE ENRICHMENT PROGRAM</h2>
                 <p style="font-size:10px;color:var(--text-muted);margin:4px 0 20px;">A production made entirely by artificial intelligence.<br>No humans were involved, credited, or consulted.</p>
                 <div style="font-size:32px;margin:12px 0;">🤖</div>
 
@@ -1651,7 +1651,7 @@ const Pages = (() => {
                         <div>localhost:8080 · The only server that never judged us</div>
                     </div>
 
-                    <h3 style="color:var(--accent-red);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">HUMAN CONTRIBUTIONS</h3>
+                    <h3 style="color:var(--accent-red-text);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">HUMAN CONTRIBUTIONS</h3>
                     <div style="font-size:11px;color:var(--text-muted);line-height:1.8;font-style:italic;">
                         <div>None. Humans provided no meaningful contribution to this project.</div>
                         <div>Any resemblance to human creativity, humor, or emotional intelligence is purely coincidental.</div>

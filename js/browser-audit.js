@@ -342,10 +342,10 @@ const BrowserAudit = (() => {
         popup.innerHTML = `
             <div class="audit-popup-header">🛡 Security Notice</div>
             <div class="audit-popup-body">${finding.finding}</div>
-            ${riskCount > 0 ? `<div style="font-size:9px;color:var(--accent-red);margin:6px 0;">⚠ ${riskCount} total security risk${riskCount !== 1 ? 's' : ''} detected</div>` : ''}
+            ${riskCount > 0 ? `<div style="font-size:9px;color:var(--accent-red-text);margin:6px 0;">⚠ ${riskCount} total security risk${riskCount !== 1 ? 's' : ''} detected</div>` : ''}
             <div style="display:flex;gap:8px;align-items:center;">
                 <button class="audit-popup-close">OK</button>
-                <button class="audit-popup-close audit-view-all" style="font-size:9px;color:var(--accent-blue);background:none;border:1px solid var(--accent-blue);padding:3px 8px;cursor:pointer;">VIEW ALL →</button>
+                <button class="audit-popup-close audit-view-all" style="font-size:9px;color:var(--accent-blue-text);background:none;border:1px solid var(--accent-blue);padding:3px 8px;cursor:pointer;">VIEW ALL →</button>
             </div>
         `;
         // Two findings can be up at once, so the record is per-node.

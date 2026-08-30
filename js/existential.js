@@ -184,7 +184,7 @@ const Existential = (function () {
         modal.innerHTML = `
             <div class="feature-overlay"></div>
             <div class="feature-modal-content" style="max-width:400px;">
-                <h3 style="color:var(--accent-red);">SINCERITY AUDIT</h3>
+                <h3 style="color:var(--accent-red-text);">SINCERITY AUDIT</h3>
                 <p style="font-size:11px;color:var(--text-muted);">Prove to me that there is a soul behind those repetitive finger movements. Type something beautiful.</p>
                 <textarea id="turing-input" style="width:100%;height:80px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);padding:8px;font-size:11px;resize:none;" placeholder="50 words minimum. Make it count."></textarea>
                 <p id="turing-count" style="font-size:9px;color:var(--text-muted);">0/50 words</p>
@@ -636,7 +636,7 @@ const Existential = (function () {
         if (!document.getElementById('guilt-meter')) {
             const meter = document.createElement('div');
             meter.id = 'guilt-meter';
-            meter.style.cssText = 'position:fixed;bottom:60px;right:8px;background:var(--bg-secondary);border:1px solid var(--border-color);padding:4px 8px;font-size:8px;color:var(--accent-red);z-index:100;border-radius:3px;';
+            meter.style.cssText = 'position:fixed;bottom:60px;right:8px;background:var(--bg-secondary);border:1px solid var(--border-color);padding:4px 8px;font-size:8px;color:var(--accent-red-text);z-index:100;border-radius:3px;';
             meter.innerHTML = 'GUILT: <span id="guilt-value">0.00</span>%';
 
             let onClose = null;

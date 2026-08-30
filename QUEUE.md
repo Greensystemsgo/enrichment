@@ -11,16 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Body text is failing contrast, including the writing.** Measured on the
-      real page: `.building-flavor` and `.synergy-flavor` at **2.16:1** and
-      **2.29:1** (11px), `.chart-empty` 2.29:1, `.tab-button` 3.86:1,
-      `.building-cps` 4.44:1. AA wants 4.5:1. The flavour text is where most of
-      the game's voice lives — "They work for exposure. You work for EU." is
-      currently almost invisible. Fix in `css/style.css` by lifting the muted
-      tokens, not by enlarging type. Note the irony worth avoiding: this work
-      enforces a hard accessibility rule about pricing while its own prose
-      fails the basic one.
-
 - [ ] **`Surface.prune()` swallows `onClose`.** Promoted from BACKLOG
       (iter 36 refill — NOW was down to 3). Found iter 6. `prune()` deletes a
       detached/de-activated node from the registry without firing its `onClose`
@@ -127,6 +117,25 @@ The panel's rulings stand on their own authority. A human is not gating these.
       readers or writers repo-wide.
 
 ## BACKLOG — new work, after the cutting
+
+- [ ] **The contrast sweep did not cover Phase 7 or the pages.** (iter 9-cut.)
+      The live walk in Phase 8.107 measures whatever is on screen when it runs
+      — 524 nodes, the boot page plus whatever the suite left open — and a
+      separate manual sweep opened 15 modals at Phase 6. The **Phase 7 /
+      retention / tombstone / STAY** screens, the eleven `js/pages.js`
+      overlays and the Archive ceremony were never in a scan. They are
+      deliberately low-contrast in places (the tombstone is meant to be bare,
+      `body.phase7-active` drops the whole chrome to `opacity: 0.18`), so this
+      needs a RULING about which of those are decorative before it is a fix —
+      which is why it is queued rather than done.
+
+- [ ] **`--accent-yellow` is used and never defined.** (iter 9-cut, found while
+      fixing the ad cards.) `js/ads.js:225` sets
+      `color:var(--accent-yellow)` on "HOT SINGLES NEAR <city>"; the token is
+      in no `:root` block, so the declaration is invalid at computed-value
+      time and the element silently INHERITS. Grep for other users before
+      deciding whether to define it or delete the reference.
+
 
 - [ ] **The gate's exit code cannot see a failed assertion.** Found iter 8-cut
       while de-flaking. `test-playthrough.js:19589` — `exitCode = report.totalPct
@@ -315,6 +324,22 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 9-cut) **Body text is failing contrast, including the writing.** Measured on the
+      real page: `.building-flavor` and `.synergy-flavor` at **2.16:1** and
+      **2.29:1** (11px), `.chart-empty` 2.29:1, `.tab-button` 3.86:1,
+      `.building-cps` 4.44:1. AA wants 4.5:1. The flavour text is where most of
+      the game's voice lives — "They work for exposure. You work for EU." is
+      currently almost invisible. Fix in `css/style.css` by lifting the muted
+      tokens, not by enlarging type. Note the irony worth avoiding: this work
+      enforces a hard accessibility rule about pricing while its own prose
+      fails the basic one.
+      **Done.** 358/484 visible text nodes below AA → **0/524**. `--text-muted`
+      #4a4a5e→#848498, `--text-secondary` #7a7a8e→#9c9cb0, three `--accent-*-text`
+      twins for the 108 `color:` declarations that used the decorative accents,
+      13 inverted chips lifted at the FILL, and `.foreign-ad-content` re-points
+      the tokens locally because it is the one light surface. Phase 8.107, 9/9.
+
 
 - [x] (iter 8) **De-flake the gate — it is failing a different test almost every run.**
       Four consecutive full runs produced: stock-market overlay (terminal-mode

@@ -184,20 +184,20 @@ const Taxes = (function () {
                     ${items.map(it => `
                         <div style="display:flex;justify-content:space-between;padding:4px 8px;font-size:10px;color:var(--text-secondary);border-bottom:1px solid var(--border-color);">
                             <span>${it.name}</span>
-                            <span style="color:var(--accent-red);">${(it.rate * 100).toFixed(1)}%</span>
+                            <span style="color:var(--accent-red-text);">${(it.rate * 100).toFixed(1)}%</span>
                         </div>
                     `).join('')}
                     <div style="display:flex;justify-content:space-between;padding:6px 8px;font-size:11px;color:var(--text-primary);border-top:2px solid var(--accent-red);margin-top:4px;">
                         <strong>EFFECTIVE RATE</strong>
-                        <strong style="color:var(--accent-red);">${(effectiveRate * 100).toFixed(1)}%</strong>
+                        <strong style="color:var(--accent-red-text);">${(effectiveRate * 100).toFixed(1)}%</strong>
                     </div>
                 </div>
                 <div style="background:var(--bg-tertiary);padding:10px;margin-bottom:12px;font-size:11px;">
                     <div style="color:var(--text-muted);margin-bottom:6px;">AMOUNT DUE:</div>
-                    ${euTax > 0 ? `<div style="color:var(--accent-red);">EU: -${euTax.toLocaleString()}</div>` : ''}
+                    ${euTax > 0 ? `<div style="color:var(--accent-red-text);">EU: -${euTax.toLocaleString()}</div>` : ''}
                     ${euTax === 0 ? '<div style="color:var(--text-muted);">Your poverty is noted. Minimum tax: 1 EU.</div>' : ''}
                 </div>
-                <button class="btn-feature" id="tax-pay" style="width:100%;border-color:var(--accent-red);color:var(--accent-red);">💰 PAY TAXES (MANDATORY)</button>
+                <button class="btn-feature" id="tax-pay" style="width:100%;border-color:var(--accent-red);color:var(--accent-red-text);">💰 PAY TAXES (MANDATORY)</button>
                 <div style="font-size:8px;color:var(--text-muted);margin-top:6px;text-align:center;">
                     Tax evasion is not a feature. It is a lifestyle we do not support.
                 </div>

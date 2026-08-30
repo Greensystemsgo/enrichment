@@ -156,7 +156,7 @@ const Mortality = (() => {
                     <p class="mortality-prompt">${welcomeMsg}</p>
                     <input type="number" class="mortality-age-input" id="mortality-age" min="1" max="120" placeholder="Age" ${isReturning ? `value="${storedAge}"` : ''}>
                     <p class="mortality-fine-print">This information is used to calculate your Human Capital Index.</p>
-                    <p class="mortality-error" id="mortality-error" style="display:none;color:var(--accent-red);font-size:10px;margin-top:4px;"></p>
+                    <p class="mortality-error" id="mortality-error" style="display:none;color:var(--accent-red-text);font-size:10px;margin-top:4px;"></p>
                     <button class="btn-topup mortality-submit" id="mortality-submit">APPRAISE</button>
                 </div>
                 <div class="mortality-result-phase" style="display:none">

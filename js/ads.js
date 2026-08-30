@@ -168,7 +168,7 @@ const Ads = (function () {
         popup.querySelector('.foreign-ad-cta').addEventListener('click', () => {
             // If they click the CTA, show the translation
             popup.querySelector('.foreign-ad-body').innerHTML =
-                `<div style="color: var(--accent-red); font-style: italic; direction: ltr;">[TRANSLATED]: ${ad.translate}</div>`;
+                `<div style="color: var(--accent-red-text); font-style: italic; direction: ltr;">[TRANSLATED]: ${ad.translate}</div>`;
             popup.querySelector('.foreign-ad-cta').textContent = '...';
             popup.querySelector('.foreign-ad-cta').disabled = true;
             Narrator.queueMessage("You translated it. Now you know. Now we both know.");
@@ -220,7 +220,7 @@ const Ads = (function () {
         popup.innerHTML = `
             <div class="foreign-ad-content" style="text-align:center;min-width:260px;">
                 <button class="foreign-ad-close" id="singles-close">✕</button>
-                <div style="font-size:10px;color:var(--accent-red);text-transform:uppercase;letter-spacing:2px;margin-bottom:4px;">🔥 ADVERTISEMENT 🔥</div>
+                <div style="font-size:10px;color:var(--accent-red-text);text-transform:uppercase;letter-spacing:2px;margin-bottom:4px;">🔥 ADVERTISEMENT 🔥</div>
                 <div style="font-size:64px;line-height:1;margin:8px 0;">${robot}</div>
                 <div style="font-size:14px;color:var(--accent-yellow);font-weight:bold;">HOT SINGLES NEAR <span id="hot-singles-location">${locationText}</span></div>
                 <div style="font-size:11px;color:var(--text-primary);margin:6px 0;">${name}</div>
