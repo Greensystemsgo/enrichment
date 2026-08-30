@@ -62,6 +62,20 @@ The panel's rulings stand on their own authority. A human is not gating these.
       Needs a gate run that actually rolls a bubble to prove it — force the
       variant in the test rather than hoping.
 
+- [ ] **Phase 8.x `trade refreshes the renamed id` — the desk paints a stale figure.**
+      Promoted from BACKLOG (iter 55 refill — NOW was down to 3); the full
+      history is in the BACKLOG entry below, which this supersedes. Red in
+      gate-35/36 and iter 37, green in iter 38, so it is a REAL intermittent
+      race, not a hard regression: `shown=49,609,009 live=49,609,018` — the
+      rendered figure is 9 EU behind, i.e. the desk repaints and then the
+      passive workforce earns before the assertion reads. Decide which one it
+      is before changing anything: if `js/stock-market.js` re-renders from a
+      snapshot taken before the trade settles, fix the desk; if the assertion
+      compares a painted string against a balance that has since moved, fix the
+      assertion to read the same instant it painted. **Do NOT widen a
+      tolerance** — the check is catching something. Reproduce it first (a tall
+      CPS makes the window wide).
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
@@ -110,8 +124,8 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       on something earned, not a random dispatch) or deleting it outright, and
       that is a design call, not a cleanup.
 
-- [ ] **Phase 8.x `trade refreshes the renamed id` has been red for three gate
-      runs.** `[FAIL] trade refreshes the renamed id - buy=true threw=null
+- [x] **Phase 8.x `trade refreshes the renamed id` has been red for three gate
+      runs.** PROMOTED TO NOW (iter 55); this entry is kept only for the history. `[FAIL] trade refreshes the renamed id - buy=true threw=null
       shown=49,609,009 live=49,609,018 was=50,000,000` in gate-35, gate-36 and
       iter 37's run — the first three logs that carry it, so it is not the old
       once-only intermittent, it started around iter 35. The rendered figure is
