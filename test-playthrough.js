@@ -17344,6 +17344,169 @@ async function main() {
     for (const r of retentionTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.93: every page owns the timers it arms ──
+    // js/pages.js held 15 timers and exactly one page (logout) owned any of
+    // them. The billing chains, the contact ticket and — worst — the privacy
+    // policy's 1000ms hand-off were bare setTimeouts capturing a node on the
+    // EXCLUSIVE popup layer. The hand-off sat OUTSIDE its own `_cleanup`, so a
+    // page closed during the load crawl still armed `privacyInterval` with its
+    // only clearer already spent.
+    console.log('\n  Phase 8.93: every page owns the timers it arms...');
+    const pageTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const savedChoice = Game.getState().phase7Choice;
+        const realLog = UI.logAction;
+        let spoken = [];
+        UI.logAction = function (t) { spoken.push(t); return realLog.apply(UI, arguments); };
+        const openPage = (fn) => { fn(); return document.querySelector('.page-overlay'); };
+        const clearAll = () => {
+            const ov = document.querySelector('.page-overlay');
+            if (ov) Surface.unmount(ov);
+        };
+
+        try {
+            // 1. A timer is a record filed against its page, drained on teardown.
+            try {
+                clearAll();
+                const ov = openPage(Pages.showBillingPage);
+                Pages._armPage(ov, () => {}, 60000);
+                Pages._armPage(ov, () => {}, 60000);
+                const armed = Pages._pageTimersPending(ov);
+                Surface.unmount(ov);
+                if (armed === 2 && Pages._pageTimersPending(ov) === 0)
+                    pass('a page timer is a record and the teardown drains it');
+                else fail('a page timer is a record and the teardown drains it',
+                    `armed=${armed} after=${Pages._pageTimersPending(ov)}`);
+            } catch (e) { fail('a page timer is a record and the teardown drains it', e.message); }
+
+            // 2. A body armed against an evicted page never runs.
+            try {
+                clearAll();
+                const ov = openPage(Pages.showContactUs);
+                let fired = false;
+                Pages._armPage(ov, () => { fired = true; }, 60);
+                Surface.unmount(ov);
+                await sleep(160);
+                if (!fired) pass('an evicted page never runs the body it armed');
+                else fail('an evicted page never runs the body it armed', 'fired');
+            } catch (e) { fail('an evicted page never runs the body it armed', e.message); }
+
+            // 3. ADD CARD arms three owned timers (they were three bare ones).
+            try {
+                clearAll();
+                const ov = openPage(Pages.showBillingPage);
+                ov.querySelector('#new-card-number').value = '4242424242424242';
+                ov.querySelector('#btn-add-card').click();
+                const armed = Pages._pageTimersPending(ov);
+                Surface.unmount(ov);
+                if (armed === 3 && Pages._pageTimersPending(ov) === 0)
+                    pass('the gateway chain files all three of its beats');
+                else fail('the gateway chain files all three of its beats',
+                    `armed=${armed} after=${Pages._pageTimersPending(ov)}`);
+            } catch (e) { fail('the gateway chain files all three of its beats', e.message); }
+
+            // 4. THE BUG: evicted mid-chain, the gateway error is never spoken.
+            try {
+                clearAll();
+                const ov = openPage(Pages.showBillingPage);
+                ov.querySelector('#new-card-number').value = '4242424242424242';
+                ov.querySelector('#btn-add-card').click();
+                Surface.unmount(ov);
+                spoken = [];
+                await sleep(3300);
+                const said = spoken.some(t => t.indexOf('CARD ADDITION ATTEMPTED') !== -1);
+                if (!said) pass('an evicted gateway chain announces nothing');
+                else fail('an evicted gateway chain announces nothing', spoken.join(' | '));
+            } catch (e) { fail('an evicted gateway chain announces nothing', e.message); }
+
+            // 5. Still on screen, but the ending landed inside the three seconds.
+            try {
+                clearAll();
+                const ov = openPage(Pages.showBillingPage);
+                ov.querySelector('#new-card-number').value = '4242424242424242';
+                ov.querySelector('#btn-add-card').click();
+                Game.setState({ phase7Choice: 'stay' });      // terminal, no sweep
+                spoken = [];
+                await sleep(3300);
+                const said = spoken.some(t => t.indexOf('CARD ADDITION ATTEMPTED') !== -1);
+                const reset = ov.querySelector('#btn-add-card').textContent === 'ERROR';
+                Game.setState({ phase7Choice: savedChoice || null });
+                Surface.unmount(ov);
+                if (!said && reset) pass('the gateway error stands down on a tombstone');
+                else fail('the gateway error stands down on a tombstone',
+                    `said=${said} reset=${reset}`);
+            } catch (e) {
+                Game.setState({ phase7Choice: savedChoice || null });
+                fail('the gateway error stands down on a tombstone', e.message);
+            }
+
+            // 6. THE OTHER BUG: a page closed during the crawl never arms the writer.
+            try {
+                clearAll();
+                const ov = openPage(Pages.showPrivacyPolicy);
+                Pages._privacyHandoff(ov);
+                const armed = Pages._pageTimersPending(ov);
+                Surface.unmount(ov);
+                await sleep(1200);
+                if (armed >= 1 && !Pages._privacyLive())
+                    pass('a policy page closed mid-crawl never arms the writer');
+                else fail('a policy page closed mid-crawl never arms the writer',
+                    `armed=${armed} live=${Pages._privacyLive()}`);
+            } catch (e) { fail('a policy page closed mid-crawl never arms the writer', e.message); }
+
+            // 7. Left alone the hand-off lands, and the close clears the writer.
+            try {
+                clearAll();
+                const ov = openPage(Pages.showPrivacyPolicy);
+                const armed7 = Pages._privacyHandoff(ov) ? Pages._pageTimersPending(ov) : 0;
+                await sleep(1200);
+                const landed = Pages._pageTimersPending(ov) === 0 && !!ov.querySelector('#privacy-doc');
+                Surface.unmount(ov);
+                const cleared = !Pages._privacyLive();
+                if (armed7 >= 1 && landed && cleared)
+                    pass('the hand-off lands, and the close clears the writer');
+                else fail('the hand-off lands, and the close clears the writer',
+                    `armed=${armed7} landed=${landed} cleared=${cleared}`);
+            } catch (e) { fail('the hand-off lands, and the close clears the writer', e.message); }
+
+            // 8. Three Back clicks stack one teardown; the hooks stay hidden.
+            try {
+                clearAll();
+                const before = Surface.countLayer('popup');
+                const ov = openPage(Pages.showFAQPage);
+                const first = Pages._closePage(ov);
+                const second = Pages._closePage(ov);
+                const third = Pages._closePage(ov);
+                const latched = Pages._pageFading(ov);
+                await sleep(420);
+                const after = Surface.countLayer('popup');
+                const hidden = Object.keys(Pages).indexOf('_armPage') === -1 &&
+                               typeof Pages._armPage === 'function';
+                if (first && !second && !third && latched && !ov.isConnected &&
+                    after === before && hidden)
+                    pass('three Back clicks stack one teardown');
+                else fail('three Back clicks stack one teardown',
+                    `first=${first} second=${second} third=${third} latched=${latched} before=${before} after=${after} hidden=${hidden}`);
+            } catch (e) { fail('three Back clicks stack one teardown', e.message); }
+        } finally {
+            UI.logAction = realLog;
+            try { clearAll(); } catch (e) {}
+            Game.setState({ phase7Choice: savedChoice || null });
+        }
+
+        for (const r of results) {
+            UI.logAction(`PAGE TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Page timer tests: ${pageTimerResults.filter(r => r.ok).length} passed, ${pageTimerResults.filter(r => !r.ok).length} failed out of ${pageTimerResults.length}`);
+    for (const r of pageTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

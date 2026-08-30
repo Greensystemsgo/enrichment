@@ -1042,6 +1042,34 @@ js/pages.js             — 10 menu pages (profile, billing, security, FAQ, etc.
                           `visited.concat([pageName])` and a repeat visit still writes **nothing**.
                           `AVATAR CHANGED:` / `AVATAR UPLOADED:` and the `pagesVisited` achievement
                           contract are verbatim. Verified by Phase 8.82 (7 assertions).
+                          **On the per-overlay timer contract since iter 77** — the file held 15
+                          timers and exactly ONE page (logout) owned any of them. Every page sits
+                          on the EXCLUSIVE `popup` layer, so any other centred modal evicts it out
+                          from under whatever it has pending. ONE record now: `armPage(overlay, fn,
+                          delay)` files the id against its page, `runCleanup` drains the set on
+                          every teardown path (`closePage`, Surface's `onClose`,
+                          `createPageOverlay` replacing the node) and every body re-checks
+                          `isConnected` at fire time. Swept: the billing UPDATE CARD pair
+                          (2000/6000ms), the ADD CARD chain (800/1800/3000ms + a nested 8000ms
+                          reset), the card-delete shake and the contact ticket's 2000ms response
+                          — and **the privacy hand-off, which was the live one**: its 1000ms
+                          `showPrivacyWritingView` sat OUTSIDE the `_cleanup` that armed it, so a
+                          page closed during the load crawl still ran it a second later and
+                          `startPrivacyTyping` armed the module-level `privacyInterval` with the
+                          page's only clearer ALREADY SPENT — an unkillable interval that ended by
+                          logging `PRIVACY POLICY: Worker disconnected mid-sentence` and narrating
+                          into nothing. The two bodies that SPEAK (the gateway error and the
+                          worker's termination) **re-read `Game.isTerminalPhase7()` before they
+                          do**: three seconds is long enough for the ending to land, and a page
+                          that has not been swept yet is still a page on a tombstone.
+                          `closePage` returns **false** when the page is already fading, so three
+                          Back clicks stack one teardown. **RULING (iter 77): no Lifecycle
+                          subsystem** (the leaderboard / mortality / TOS precedent) — every page
+                          is on the `popup` layer that retention's `clearExcept` sweeps, and
+                          `runCleanup` owns everything the module arms. The hooks
+                          (`_armPage`/`_closePage`/`_pageTimersPending`/`_pageFading`/
+                          `_privacyHandoff`/`_privacyLive`) are NON-ENUMERABLE. Verified by
+                          Phase 8.93 (8 assertions).
 js/democracy-feed.js    — The Democracy Feed's six approved content zones (surveillance, productivity,
                           pacification, re-education, banned, propaganda), their YouTube embed plumbing and
                           the zone/channel switching. Extracted from pages.js (REVIEW.md §6). Public API

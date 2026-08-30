@@ -11,33 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] (iter 77) **`js/pages.js` has fourteen timers, none of them owned by the page they
-      paint into.** Refill (iter 74 — NOW was down to 3). Iter 38/58 swept the
-      MOUNT seam and the logout crawl, but only the logout page ever got an
-      `overlay._cleanup` record; the other chains are bare `setTimeout`s that
-      capture a node and keep writing after the page is gone. The pages sit on
-      the EXCLUSIVE `popup` layer, so any other centred modal evicts one. Three
-      live ones: (a) the billing page's ADD CARD chain (`js/pages.js:564`) is
-      800ms/1800ms/3000ms/8000ms of `textContent` writes into a captured button
-      and status node, and the 3000ms body **logs `CARD ADDITION ATTEMPTED:` and
-      narrates** — onto a detached page, or onto a tombstone if the mode flipped
-      inside those three seconds; the UPDATE CARD pair (`:539`/`:543`) is the
-      same shape and also narrates. (b) the contact page's ticket chain (`:1088`)
-      writes the ticket response into a captured node with no handle. (c) worst,
-      the privacy page's 1000ms hand-off (`:729`) is **outside its own
-      `_cleanup`** (`:733`), so a page closed during the load crawl still runs
-      `showPrivacyWritingView` → `startPrivacyTyping`, which arms the
-      module-level `privacyInterval` that the already-spent `_cleanup` will never
-      clear — an unkillable interval that ends by logging
-      `PRIVACY POLICY: Worker disconnected mid-sentence` and narrating into
-      nothing. Give the module ONE per-overlay timer record in the house shape,
-      drained by `_cleanup` (which already runs from `closePage`, from Surface's
-      `onClose` and from `createPageOverlay` replacing the node), with each body
-      re-checking `isConnected` at fire time and the two logging bodies re-reading
-      the terminal guard before they speak. **Do not touch `createPageOverlay`'s
-      null-on-denial contract, `trackPageVisit`'s `concat`, the page log strings
-      or the `SettingsPage` delegate** — iter 38/58/66 bound all four.
-
 - [ ] **The ad swarm reschedules itself forever, and every ad orphans its own
       registration.** Refill (iter 75 — NOW was down to 3). `js/popups.js` has 10
       timers, ZERO Lifecycle subsystems and ZERO mode guards outside the mount
@@ -268,6 +241,26 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`js/pages.js` owns the timers it arms** (iter 77, cut). ONE per-overlay
+      record — `armPage(overlay, fn, delay)` files the id against its page,
+      `runCleanup` drains it on every teardown path (closePage, Surface's
+      `onClose`, `createPageOverlay` replacing the node), each body re-checks
+      `isConnected` at fire time. Swept: the billing UPDATE/ADD CARD chains
+      (800/1800/3000/8000ms + 2000/6000ms) and the card-delete shake, the
+      contact ticket's 2000ms response, and the privacy hand-off — which sat
+      OUTSIDE its own `_cleanup`, so a page closed during the load crawl still
+      armed the module-level `privacyInterval` with its only clearer already
+      spent. The two bodies that SPEAK (`CARD ADDITION ATTEMPTED:`,
+      `PRIVACY POLICY: Worker disconnected mid-sentence`) re-read
+      `Game.isTerminalPhase7()` before they do. `closePage` returns false when
+      the page is already fading, so three Back clicks stack one teardown.
+      Adjacent: the billing card face threw on a `userProfile` without a
+      `displayName` (`profile.displayName.toUpperCase()`), which the suite's own
+      state writes produce — it falls back now. `createPageOverlay`'s
+      null-on-denial contract, `trackPageVisit`'s `concat`, the page log strings
+      and the `SettingsPage` delegate untouched. Verified: Phase 8.93,
+      8 passed / 0 failed; whole run 288/288, 0 `[FAIL]`.
 
 - [x] **Phase 7's own screen owns its timers** (iter 76, cut). `js/retention.js`:
       ONE `pending` Set behind `arm(fn, delay)` owns every one-shot (the 4s

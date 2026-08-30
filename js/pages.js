@@ -443,7 +443,7 @@ const Pages = (() => {
                         <div class="card-display">
                             <div class="card-type">VISA</div>
                             <div class="card-number">•••• •••• •••• 4242</div>
-                            <div class="card-name">${profile.displayName.toUpperCase()}</div>
+                            <div class="card-name">${(profile.displayName || profile.username || 'Participant').toUpperCase()}</div>
                             <div class="card-expiry">EXP 13/99</div>
                         </div>
                         <div class="card-actions">
@@ -522,7 +522,7 @@ const Pages = (() => {
                 const note = overlay.querySelector('.card-note');
                 note.textContent = msg;
                 note.classList.add('shake-text');
-                setTimeout(() => note.classList.remove('shake-text'), 500);
+                armPage(overlay, () => note.classList.remove('shake-text'), 500);
 
                 UI.logAction(`CARD DELETION ATTEMPT #${deleteAttempts}: Denied`);
                 if (deleteAttempts >= 3) {
@@ -536,11 +536,12 @@ const Pages = (() => {
         if (updateCardBtn) {
             updateCardBtn.addEventListener('click', () => {
                 updateCardBtn.textContent = 'PROCESSING...';
-                setTimeout(() => {
+                armPage(overlay, () => {
                     updateCardBtn.textContent = 'DECLINED';
+                    if (typeof Game !== 'undefined' && Game.isTerminalPhase7 && Game.isTerminalPhase7()) return;
                     Narrator.queueMessage("Card update declined. The card on file is the only card. It has always been the only card.");
                 }, 2000);
-                setTimeout(() => { updateCardBtn.textContent = 'UPDATE'; }, 6000);
+                armPage(overlay, () => { updateCardBtn.textContent = 'UPDATE'; }, 6000);
             });
         }
 
@@ -561,15 +562,15 @@ const Pages = (() => {
                 addCardBtn.disabled = true;
                 statusEl.textContent = '';
 
-                setTimeout(() => {
+                armPage(overlay, () => {
                     addCardBtn.textContent = 'CONNECTING TO PAYMENT PROCESSOR...';
                 }, 800);
 
-                setTimeout(() => {
+                armPage(overlay, () => {
                     addCardBtn.textContent = 'AUTHENTICATING WITH GATEWAY...';
                 }, 1800);
 
-                setTimeout(() => {
+                armPage(overlay, () => {
                     addCardBtn.textContent = 'ERROR';
                     addCardBtn.disabled = false;
 
@@ -582,13 +583,15 @@ const Pages = (() => {
                     statusEl.textContent = errors[Math.floor(Math.random() * errors.length)];
                     statusEl.style.color = 'var(--accent-red)';
 
-                    Narrator.queueMessage("The payment processor is down. It's been down since 2024. We keep the form here for... hope, mostly.");
-                    UI.logAction('CARD ADDITION ATTEMPTED: Payment gateway connection failed');
-
-                    setTimeout(() => {
+                    armPage(overlay, () => {
                         addCardBtn.textContent = 'ADD PAYMENT METHOD';
                         statusEl.style.color = '';
                     }, 8000);
+
+                    // Three seconds is long enough for the ending to land.
+                    if (typeof Game !== 'undefined' && Game.isTerminalPhase7 && Game.isTerminalPhase7()) return;
+                    Narrator.queueMessage("The payment processor is down. It's been down since 2024. We keep the form here for... hope, mostly.");
+                    UI.logAction('CARD ADDITION ATTEMPTED: Payment gateway connection failed');
                 }, 3000);
             });
         }
@@ -725,20 +728,25 @@ const Pages = (() => {
                 } else {
                     clearInterval(loadInterval);
                     privacyPhase = 'writing';
-                    // Transition to writing view
-                    setTimeout(() => showPrivacyWritingView(body, overlay), 1000);
+                    // Transition to writing view. THIS is the hand-off, and it
+                    // used to sit outside `_cleanup`: a page closed during the
+                    // crawl still ran it a second later, and `startPrivacyTyping`
+                    // then armed `privacyInterval` with the page's only clearer
+                    // already spent — an unkillable interval that ended by
+                    // logging the worker's termination into nothing.
+                    privacyHandoff(body, overlay);
                 }
             }, 1500);
 
             overlay._cleanup = () => {
                 clearInterval(loadInterval);
-                if (privacyInterval) clearInterval(privacyInterval);
+                if (privacyInterval) { clearInterval(privacyInterval); privacyInterval = null; }
             };
         } else {
             // Reopening — show current state directly
             showPrivacyWritingView(body, overlay);
             overlay._cleanup = () => {
-                if (privacyInterval) clearInterval(privacyInterval);
+                if (privacyInterval) { clearInterval(privacyInterval); privacyInterval = null; }
             };
         }
 
@@ -747,6 +755,10 @@ const Pages = (() => {
             Narrator.queueMessage("Ah, you're looking for our privacy policy. Funny story — we lost it. But don't worry, someone's writing a new one.");
         }
         return true;
+    }
+
+    function privacyHandoff(body, overlay) {
+        return armPage(overlay, () => showPrivacyWritingView(body, overlay), 1000);
     }
 
     function showPrivacyWritingView(body, overlay) {
@@ -817,16 +829,21 @@ const Pages = (() => {
         const writer = body.querySelector('#privacy-writer');
 
         privacyInterval = setInterval(() => {
+            // The page may have left by a path that reached no cleanup.
+            if (!doc.isConnected) { clearInterval(privacyInterval); privacyInterval = null; return; }
             if (privacyEditIndex >= PRIVACY_SCRIPT.length) {
                 // Cut off the screen!
                 clearInterval(privacyInterval);
+                privacyInterval = null;
                 privacyCutoff = true;
 
                 doc.innerHTML = escapeHTML(privacyDocText) + '<span class="privacy-cutoff">— CONNECTION LOST —</span>';
                 writer.textContent = 'ERROR: Worker process terminated unexpectedly (exit code 137: OOM Killed)';
 
-                Narrator.queueMessage("The privacy policy writer has been terminated. Budget cuts. The policy remains incomplete. Like most things here.");
-                UI.logAction('PRIVACY POLICY: Worker disconnected mid-sentence');
+                if (!(typeof Game !== 'undefined' && Game.isTerminalPhase7 && Game.isTerminalPhase7())) {
+                    Narrator.queueMessage("The privacy policy writer has been terminated. Budget cuts. The policy remains incomplete. Like most things here.");
+                    UI.logAction('PRIVACY POLICY: Worker disconnected mid-sentence');
+                }
                 // Surface the GDPR "Request Data Export" escape hatch. It is not one.
                 injectGDPRTrap(body);
                 return;
@@ -1085,7 +1102,7 @@ const Pages = (() => {
 
             const ticketId = 'TKT-' + Math.floor(Math.random() * 999999).toString().padStart(6, '0');
 
-            setTimeout(() => {
+            armPage(overlay, () => {
                 const responses = {
                     general: `Ticket ${ticketId} created. Assigned to: Agent ∅ (does not exist). Estimated resolution: heat death of the universe.`,
                     bug: `Ticket ${ticketId} created. Status: WON'T FIX. All bugs are features. All features are bugs. The distinction is philosophical.`,
@@ -1372,6 +1389,41 @@ const Pages = (() => {
     // PAGE OVERLAY UTILITY
     // ═══════════════════════════════════════════════════════════
 
+    // ── Per-overlay timer ownership (iter 77) ───────────────────
+    // Every page sits on the EXCLUSIVE `popup` layer, so any other centred
+    // modal evicts it out from under whatever it has pending. A page's timers
+    // therefore belong to the PAGE, not to the module: `armPage(overlay, fn,
+    // delay)` files the id against its overlay, `runCleanup` drains the set on
+    // every teardown path (closePage, Surface's onClose, createPageOverlay
+    // replacing the node), and each body re-checks `isConnected` at fire time
+    // for teardowns that reach neither. The two bodies that SPEAK — the
+    // billing gateway error and the privacy worker's termination — re-read the
+    // terminal guard as well: three seconds is long enough for the mode to
+    // flip underneath them, and a page that has not been swept yet is still a
+    // page on a tombstone.
+    const pageTimers = new WeakMap();
+    const pageFading = new WeakSet();
+
+    function armPage(overlay, fn, delay) {
+        if (!overlay) return null;
+        let rec = pageTimers.get(overlay);
+        if (!rec) { rec = new Set(); pageTimers.set(overlay, rec); }
+        const id = setTimeout(() => {
+            rec.delete(id);
+            if (!overlay.isConnected) return;
+            fn();
+        }, delay);
+        rec.add(id);
+        return id;
+    }
+
+    function drainPageTimers(overlay) {
+        const rec = overlay && pageTimers.get(overlay);
+        if (!rec) return;
+        for (const id of rec) clearTimeout(id);
+        rec.clear();
+    }
+
     // opts: { onClose } — forwarded to Surface so a page that owns timers or
     // an interval hears about a teardown it did not initiate (exclusivity,
     // clearExcept, Phase 7's sweep). A page's `overlay._cleanup` is ALSO run on
@@ -1424,15 +1476,22 @@ const Pages = (() => {
         return overlay;
     }
 
-    // At most once, whichever teardown path reaches it first.
+    // At most once, whichever teardown path reaches it first. The page's own
+    // `_cleanup` runs once and is then nulled; the timer record is drained
+    // every time, so a second teardown cannot leave one behind.
     function runCleanup(overlay) {
+        drainPageTimers(overlay);
         const c = overlay && overlay._cleanup;
         if (!c) return;
         overlay._cleanup = null;
         c();
     }
 
+    // Returns false if this page is already on its way out: three Back clicks
+    // used to stack three fades against one node.
     function closePage(overlay) {
+        if (!overlay || pageFading.has(overlay)) return false;
+        pageFading.add(overlay);
         runCleanup(overlay);
         overlay.classList.remove('active');
         // Deregister through Surface rather than tearing the node out from
@@ -1441,6 +1500,7 @@ const Pages = (() => {
             if (typeof Surface !== 'undefined') Surface.unmount(overlay);
             else overlay.remove();
         }, 300);
+        return true;
     }
 
     function formatPageTitle(id) {
@@ -1672,7 +1732,10 @@ const Pages = (() => {
         initFooterLinks();
     }
 
-    return {
+    // Test hooks, NON-ENUMERABLE (the house shape) — nothing pins
+    // Object.keys(Pages), but the page names are the module's public face and
+    // the timer plumbing is not part of it.
+    const api = {
         init,
         toggleMenu,
         // Page chrome, shared by all eleven pages. Exposed because
@@ -1693,4 +1756,16 @@ const Pages = (() => {
         showFAQPage,
         showDemocracyFeed,
     };
+    Object.defineProperties(api, {
+        _armPage: { value: armPage },
+        _closePage: { value: closePage },
+        _pageTimersPending: { value: (overlay) => {
+            const rec = overlay && pageTimers.get(overlay);
+            return rec ? rec.size : 0;
+        } },
+        _pageFading: { value: (overlay) => pageFading.has(overlay) },
+        _privacyHandoff: { value: (overlay) => privacyHandoff(overlay && overlay.querySelector('.page-body'), overlay) },
+        _privacyLive: { value: () => privacyInterval !== null },
+    });
+    return api;
 })();

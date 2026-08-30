@@ -2878,3 +2878,36 @@ non-enumerable house shape and the suite reads `_voices` as data; nothing pins
 `Object.keys(Retention)`. The seven new timer hooks are non-enumerable.
 (4) Still unswept in this shape: `js/pages.js` (queued), `js/popups.js` (queued),
 `js/achievements.js` (queued this iteration), `js/buildings.js`, `js/handover.js`.
+
+## 77 — 2026-08-30 — cut — js/pages.js has fourteen timers, none of them owned
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/plugin-popup.js`: six
+bare timers the iter-33 subsystem never got — the INSTALL chain that narrates the aftermath
+into a detached `ambient` node, the shared handle-less `dismiss()` fade, and four 8–60s
+chains that all speak), committed, then took the top item. `js/pages.js` now owns every timer
+a page arms: `armPage(overlay, fn, delay)` files the id against its overlay, `runCleanup`
+drains the set on all three teardown paths, each body re-checks `isConnected` at fire time.
+Swept the billing UPDATE/ADD CARD chains, the delete-card shake and the contact ticket. The
+live one was the privacy hand-off: its 1000ms `showPrivacyWritingView` sat OUTSIDE the
+`_cleanup` that armed it, so a page closed during the load crawl armed `privacyInterval` a
+second later with its only clearer already spent — unkillable, and it ended by logging
+`PRIVACY POLICY: Worker disconnected mid-sentence`. Both speaking bodies re-read
+`Game.isTerminalPhase7()`; `closePage` returns false when already fading (three Back clicks,
+one teardown). Adjacent fix in the same file: the billing card face did
+`profile.displayName.toUpperCase()` and threw outright on a `userProfile` without that key —
+which the suite's own state writes produce at line 6582, so the page had been dead for the
+back half of every run.
+**Verified:** `.coldframe/verify` GREEN in 277s RC=0. Playthrough OVERALL 288/288 (100.0%),
+new Phase 8.93 block **8 passed / 0 failed**, `grep -c '[FAIL]'` = **0 for the entire run**.
+Label `PAGE TIMER TEST` + all 8 assertion names checked against all 175 `pattern:` values
+(no collisions — the page rows are `PROFILE PAGE:`/`BILLING PAGE`/`PRIVACY POLICY` etc.,
+none bare).
+**Result:** DONE
+**Next:** (1) **RULING recorded in CLAUDE.md: no Lifecycle subsystem here** — every page is on
+the `popup` layer that retention's `clearExcept` sweeps, and `runCleanup` owns everything the
+module arms. (2) The first gate run was GREEN at 288/288 with FOUR of my own assertions red on
+`Cannot read properties of undefined (reading 'toUpperCase')` — the manifest ceiling cannot see
+a page that throws, because its log row was already satisfied earlier in the run. Read the
+block output, not the exit code. (3) `Object.keys(Pages)` is not pinned by anything, but the
+six new hooks are non-enumerable anyway (house shape). (4) Still unswept in this shape:
+`js/popups.js` (queued), `js/achievements.js` (queued), `js/plugin-popup.js` (queued this
+iteration), `js/buildings.js`, `js/handover.js`.
