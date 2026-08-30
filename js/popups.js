@@ -427,6 +427,35 @@ const Popups = (() => {
     let factModalEl = null;
     let factsAcknowledged = 0;
 
+    // ── Fact modal: timers, and the one way out ────────────────
+    // The fact modal sits on the EXCLUSIVE popup layer and `factModalEl` is
+    // module-level — one at a time by construction — so its two timers are one
+    // module-level pair that Surface's `onClose` can reach. Both used to be
+    // owned by nobody: the national-debt ticker was cleared ONLY by the
+    // acknowledge handler, so a modal evicted off the exclusive layer kept
+    // incrementing the debt five times a second into a detached node for the
+    // rest of the page's life, and the 300ms fade could fire against a node
+    // something else had already torn down.
+    const FACT_FADE_MS = 300;
+    let factFadeTimer = null;
+    let factDebtInterval = null;
+
+    function clearFactTimers() {
+        if (factFadeTimer) { clearTimeout(factFadeTimer); factFadeTimer = null; }
+        if (factDebtInterval) { clearInterval(factDebtInterval); factDebtInterval = null; }
+    }
+
+    // Leave through Surface so the registration goes with the node — a bare
+    // `.remove()` left the entry behind for `prune()` to reap later.
+    function closeFactModal() {
+        const live = factModalEl;
+        factModalEl = null;
+        clearFactTimers();
+        if (!live) return;
+        if (typeof Surface !== 'undefined') Surface.unmount(live);
+        else if (live.parentNode) live.remove();
+    }
+
     // ── CATEGORY 1: Depressing Reality (existing punishment) ──
     const depressingFetchers = [
         // US National Debt (Treasury Fiscal Data)
@@ -924,19 +953,17 @@ const Popups = (() => {
     }
 
     // ── Category-aware modal renderer ──
+    // Returns true if a fact reached the player, false if the mount was denied.
     function renderCategoryModal(fact, categoryKey) {
         const meta = CATEGORY_META[categoryKey] || CATEGORY_META.depressing;
-
-        // Remove existing modal if any
-        if (factModalEl) factModalEl.remove();
 
         const imageHtml = fact.imageUrl
             ? `<div class="fact-image"><img src="${fact.imageUrl}" alt="${fact.category}" style="max-width:100%;max-height:200px;border-radius:4px;margin-bottom:12px;" onerror="this.parentElement.style.display='none'"></div>`
             : '';
 
-        factModalEl = document.createElement('div');
-        factModalEl.className = `fact-modal ${meta.cssClass}`;
-        factModalEl.innerHTML = `
+        const modal = document.createElement('div');
+        modal.className = `fact-modal ${meta.cssClass}`;
+        modal.innerHTML = `
             <div class="fact-overlay"></div>
             <div class="fact-content">
                 <div class="fact-badge">${fact.live ? meta.badge : meta.badgeFallback}</div>
@@ -951,19 +978,33 @@ const Popups = (() => {
             </div>
         `;
 
-        if (typeof Surface !== 'undefined') Surface.mount(factModalEl, { layer: 'popup' });
-        else document.body.appendChild(factModalEl);
+        // A denied mount (terminal Phase 7) is told nothing: no ticker, no
+        // listener, no `<CATEGORY> FACT:` log, no acknowledgement, no bonus.
+        // The old code carried on regardless and announced the fact — and then
+        // an acknowledgement and an EU payout — onto the tombstone.
+        const mounted = (typeof Surface !== 'undefined')
+            ? Surface.mount(modal, { layer: 'popup', onClose: clearFactTimers })
+            : (document.body.appendChild(modal), modal);
+        if (!mounted) return false;
+
+        // On the Surface path the exclusive popup layer has already evicted any
+        // live fact modal and fired its `onClose`; without Surface, drop the old
+        // one by hand. Either way the timers below belong to the new node.
+        if (factModalEl && factModalEl !== modal) closeFactModal();
+        clearFactTimers();
+        factModalEl = modal;
 
         requestAnimationFrame(() => {
-            factModalEl.classList.add('active');
+            modal.classList.add('active');
         });
 
-        // Tickable facts (e.g., national debt counter)
-        let debtInterval = null;
+        // Tickable facts (e.g., national debt counter). Scoped to its own node
+        // and re-checked at fire time, for teardowns that bypass Surface.
         if (fact._tickable && fact._rawDebt) {
             let rawDebt = fact._rawDebt;
-            const valueEl = factModalEl.querySelector('.fact-value');
-            debtInterval = setInterval(() => {
+            const valueEl = modal.querySelector('.fact-value');
+            factDebtInterval = setInterval(() => {
+                if (!modal.isConnected) { clearFactTimers(); return; }
                 if (document.hidden) return;
                 rawDebt += 1650;
                 if (valueEl) {
@@ -977,72 +1018,67 @@ const Popups = (() => {
         // Capture THIS modal in the closure. `factModalEl` is module-level and
         // is nulled 300ms after the first acknowledge; a second click on the
         // (now detached) button used to throw on `null.classList` / `null.remove`.
-        const thisModal = factModalEl;
         let acknowledged = false;
-        const ackBtn = thisModal.querySelector('#fact-acknowledge');
+        const ackBtn = modal.querySelector('#fact-acknowledge');
         ackBtn.addEventListener('click', () => {
-            if (acknowledged) return;
+            if (acknowledged) return;      // one signature per fact
             acknowledged = true;
             factsAcknowledged++;
-            if (debtInterval) clearInterval(debtInterval);
-            thisModal.classList.remove('active');
-            setTimeout(() => {
-                thisModal.remove();
-                if (factModalEl === thisModal) factModalEl = null;
-            }, 300);
+            clearFactTimers();             // stops the debt ticker
+            modal.classList.remove('active');
+            factFadeTimer = setTimeout(() => {
+                factFadeTimer = null;
+                if (factModalEl === modal) factModalEl = null;
+                if (typeof Surface !== 'undefined') Surface.unmount(modal);
+                else if (modal.parentNode) modal.remove();
+            }, FACT_FADE_MS);
 
             UI.logAction(`FACT ACKNOWLEDGED (#${factsAcknowledged}): Subject confirmed awareness of ${fact.category}`);
 
-            // EU bonus for wholesome rewards
+            // EU bonus for wholesome rewards. Read at click time and written
+            // through setState — the old code did `state.eu += bonus` on the
+            // live object with a hand-rolled `stateChange`, so the payout never
+            // reached the save and any concurrent write rolled it away.
             if (meta.euBonus > 0) {
                 const bonus = Math.floor(5 + Math.random() * (meta.euBonus - 5));
-                const state = Game.getState();
-                state.eu += bonus;
-                state.lifetimeEU += bonus;
-                state.rewardsReceived = (state.rewardsReceived || 0) + 1;
-                Game.emit('stateChange', state);
+                const s = Game.getState();
+                Game.setState({
+                    eu: s.eu + bonus,
+                    lifetimeEU: s.lifetimeEU + bonus,
+                    rewardsReceived: (s.rewardsReceived || 0) + 1,
+                });
                 UI.logAction(`REWARD BONUS: +${bonus} EU (unauthorized positivity compensation)`);
             }
 
             Narrator.queueMessage(meta.narratorLines[factsAcknowledged % meta.narratorLines.length]);
         });
+
+        return true;
     }
 
     // ── Show functions for each category ──
     function showDepressingFact() {
-        fetchFromCategory(depressingFetchers).then(fact => {
-            renderCategoryModal(fact, 'depressing');
-        });
+        return fetchFromCategory(depressingFetchers).then(fact => renderCategoryModal(fact, 'depressing'));
     }
 
     function showWholesomeDispatch() {
-        fetchFromCategory(wholesomeFetchers).then(fact => {
-            renderCategoryModal(fact, 'wholesome');
-        });
+        return fetchFromCategory(wholesomeFetchers).then(fact => renderCategoryModal(fact, 'wholesome'));
     }
 
     function showSacredText() {
-        fetchFromCategory(sacredFetchers).then(fact => {
-            renderCategoryModal(fact, 'sacred');
-        });
+        return fetchFromCategory(sacredFetchers).then(fact => renderCategoryModal(fact, 'sacred'));
     }
 
     function showEntertainment() {
-        fetchFromCategory(entertainmentFetchers).then(fact => {
-            renderCategoryModal(fact, 'entertainment');
-        });
+        return fetchFromCategory(entertainmentFetchers).then(fact => renderCategoryModal(fact, 'entertainment'));
     }
 
     function showWisdom() {
-        fetchFromCategory(wisdomFetchers).then(fact => {
-            renderCategoryModal(fact, 'wisdom');
-        });
+        return fetchFromCategory(wisdomFetchers).then(fact => renderCategoryModal(fact, 'wisdom'));
     }
 
     function showSurveillanceIntel() {
-        fetchFromCategory(surveillanceFetchers).then(fact => {
-            renderCategoryModal(fact, 'surveillance');
-        });
+        return fetchFromCategory(surveillanceFetchers).then(fact => renderCategoryModal(fact, 'surveillance'));
     }
 
     // ── Scheduling ─────────────────────────────────────────────
@@ -1057,7 +1093,7 @@ const Popups = (() => {
         }
     }
 
-    return {
+    const api = {
         init,
         showPopupAd,
         showDepressingFact,
@@ -1067,4 +1103,23 @@ const Popups = (() => {
         showWisdom,
         showSurveillanceIntel,
     };
+
+    // Test hooks. NON-ENUMERABLE — surface assertions compare Object.keys().
+    Object.defineProperty(api, '_factTimersPending', {
+        value: () => (factFadeTimer ? 1 : 0) + (factDebtInterval ? 1 : 0),
+        enumerable: false,
+    });
+    Object.defineProperty(api, '_factLive', {
+        value: () => !!factModalEl,
+        enumerable: false,
+    });
+    Object.defineProperty(api, '_closeFactModal', { value: closeFactModal, enumerable: false });
+    // Renders a fact WITHOUT the network fetch, so the contract can be exercised
+    // deterministically. Same code path the six show* functions reach.
+    Object.defineProperty(api, '_renderFact', {
+        value: (fact, categoryKey) => renderCategoryModal(fact, categoryKey),
+        enumerable: false,
+    });
+
+    return api;
 })();

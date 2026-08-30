@@ -12761,6 +12761,194 @@ async function main() {
     for (const r of chaosContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.65: the six fact modals are on the Surface contract ──
+    // `renderCategoryModal` was the `if (typeof Surface !== 'undefined')
+    // Surface.mount()` shape that carried on regardless, so a denied mount in
+    // terminal still started the national-debt ticker, wired the acknowledge
+    // listener, logged `<CATEGORY> FACT:` and could pay an EU bonus onto the
+    // tombstone. The debt `setInterval` was cleared ONLY by that handler — an
+    // evicted modal incremented it five times a second, forever.
+    console.log('\n  Phase 8.65: fact modal surface contract...');
+    const factContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const FACT = { category: 'Test Category', value: 'a measured quantity', source: 'the suite', detail: 'detail' };
+        const DEBT = Object.assign({}, FACT, { _tickable: true, _rawDebt: 1000 });
+
+        const live = () => document.querySelector('.fact-modal');
+        const sweep = () => {
+            Popups._closeFactModal();
+            document.querySelectorAll('.fact-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.isConnected) n.remove();
+            });
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live fact mounts, registers and announces itself.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Popups._renderFact(FACT, 'depressing');
+                const node = live();
+                const said = logged.some(l => l.includes('DEPRESSING FACT: '));
+                if (ret === true && node && registered(node) && said) {
+                    pass('a live fact mounts, registers and announces itself');
+                } else {
+                    fail('a live fact mounts, registers and announces itself',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said}`);
+                }
+                sweep();
+            } catch (e) { fail('a live fact mounts, registers and announces itself', e.message); }
+
+            // 2. A denied mount says nothing at all — no node, no log, no ticker.
+            try {
+                sweep();
+                goTerminal();
+                logged = [];
+                const ret = Popups._renderFact(DEBT, 'depressing');
+                const node = live();
+                const said = logged.some(l => l.includes('FACT: '));
+                const timers = Popups._factTimersPending();
+                if (ret === false && !node && !said && timers === 0) {
+                    pass('a denied fact says nothing at all');
+                } else {
+                    fail('a denied fact says nothing at all',
+                        `ret=${ret} node=${!!node} logged=${said} timers=${timers}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a denied fact says nothing at all', e.message); goActive(); }
+
+            // 3. The debt ticker runs while the modal is live.
+            try {
+                goActive();
+                sweep();
+                Popups._renderFact(DEBT, 'depressing');
+                const timers = Popups._factTimersPending();
+                if (timers >= 1 && Popups._factLive()) {
+                    pass('the debt ticker is owned while the modal is live');
+                } else {
+                    fail('the debt ticker is owned while the modal is live',
+                        `timers=${timers} live=${Popups._factLive()}`);
+                }
+            } catch (e) { fail('the debt ticker is owned while the modal is live', e.message); }
+
+            // 4. Evicting the modal off the exclusive popup layer stops the ticker.
+            //    This is the leak: it used to keep incrementing into a detached node.
+            try {
+                const node = live();
+                const valueEl = node && node.querySelector('.fact-value');
+                Surface.unmount(node);
+                const timers = Popups._factTimersPending();
+                const painted = valueEl ? valueEl.textContent : '';
+                await sleep(500);
+                const stillSame = valueEl ? valueEl.textContent === painted : false;
+                if (timers === 0 && !node.isConnected && stillSame) {
+                    pass('an evicted fact modal stops ticking the national debt');
+                } else {
+                    fail('an evicted fact modal stops ticking the national debt',
+                        `timers=${timers} connected=${node.isConnected} frozen=${stillSame}`);
+                }
+                sweep();
+            } catch (e) { fail('an evicted fact modal stops ticking the national debt', e.message); }
+
+            // 5. Acknowledging deregisters through Surface, not a bare .remove().
+            try {
+                goActive();
+                sweep();
+                Popups._renderFact(FACT, 'depressing');
+                const node = live();
+                node.querySelector('#fact-acknowledge').click();
+                await sleep(450);
+                if (!node.isConnected && !registered(node) && Popups._factTimersPending() === 0) {
+                    pass('acknowledging deregisters the node through Surface');
+                } else {
+                    fail('acknowledging deregisters the node through Surface',
+                        `connected=${node.isConnected} registered=${registered(node)} timers=${Popups._factTimersPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('acknowledging deregisters the node through Surface', e.message); }
+
+            // 6. One signature per fact: a second click logs nothing more.
+            try {
+                goActive();
+                sweep();
+                Popups._renderFact(FACT, 'depressing');
+                const node = live();
+                const btn = node.querySelector('#fact-acknowledge');
+                logged = [];
+                btn.click(); btn.click(); btn.click();
+                const acks = logged.filter(l => l.includes('FACT ACKNOWLEDGED')).length;
+                if (acks === 1) {
+                    pass('one signature per fact');
+                } else {
+                    fail('one signature per fact', `acks=${acks}`);
+                }
+                await sleep(400);
+                sweep();
+            } catch (e) { fail('one signature per fact', e.message); }
+
+            // 7. The wholesome bonus goes through setState, so it survives a tick.
+            try {
+                goActive();
+                sweep();
+                const euBefore = Game.getState().eu;
+                Popups._renderFact(FACT, 'wholesome');
+                const node = live();
+                node.querySelector('#fact-acknowledge').click();
+                const euAfter = Game.getState().eu;
+                const paid = euAfter - euBefore;
+                Game.save();
+                const saved = JSON.parse(localStorage.getItem('enrichment_save') || '{}');
+                if (paid > 0 && typeof saved.eu === 'number' && saved.eu === Game.getState().eu) {
+                    pass('the wholesome bonus is written through setState');
+                } else {
+                    fail('the wholesome bonus is written through setState',
+                        `paid=${paid} savedEu=${saved.eu} before=${euBefore}`);
+                }
+                await sleep(400);
+                sweep();
+            } catch (e) { fail('the wholesome bonus is written through setState', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`FACT CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Fact modal contract tests: ${factContractResults.filter(r => r.ok).length} passed, ${factContractResults.filter(r => !r.ok).length} failed out of ${factContractResults.length}`);
+    for (const r of factContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

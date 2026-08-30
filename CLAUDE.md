@@ -26,7 +26,32 @@ js/buildings.js         — The workforce: 12 tiers of PASSIVE EU generation + p
 js/currencies.js        — EU only. The 5-tier exchange (EU→ST→CC→DB→TK), the bust mechanic and crown seizure were CUT (ECONOMY_REDESIGN.md §8, panel ruling 4-0). What remains: `spendEU` (the one spend path), `euPriceOf(amount, unit)` for content still quoted in retired units, `TERMINAL_PEG`, and the closure migration (economyVersion 2→3) which redeems every legacy holding into EU at the published peg (7 / 91 / 455 / 4550) and permanently deny-lists the 13 retired keys. Seeded per-player randomness still lives here.
 js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects)
 js/ui.js                — DOM manipulation, animations, button chaos
-js/popups.js            — Cookie consent, ads, 6 categorized fact modals
+js/popups.js            — Cookie consent, ads, 6 categorized fact modals. On the Surface
+                          contract since iter 45: `renderCategoryModal` was the
+                          `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that
+                          carried on regardless, so a denied mount in terminal still started the
+                          national-debt ticker, wired the acknowledge listener, logged
+                          `<CATEGORY> FACT:` and could go on to log `FACT ACKNOWLEDGED (#n):` and
+                          pay an EU bonus onto the tombstone; it returns **false** before a node,
+                          a ticker, a listener, a log or a line, and **true** on a live open (the
+                          six `show*` functions return the promise so a denial is observable).
+                          **The debt ticker had no owner** — a 200ms `setInterval` cleared ONLY by
+                          the acknowledge handler, so a modal evicted off the exclusive `popup`
+                          layer kept incrementing the debt five times a second into a detached node
+                          for the rest of the page's life; it and the 300ms fade are one
+                          module-level pair (the modal is one-at-a-time by construction), cancelled
+                          through Surface's `onClose` and re-checked against `isConnected` at fire
+                          time. Every exit is `Surface.unmount` — the reopen path and the
+                          acknowledge fade were both a bare `.remove()` that orphaned the
+                          registration for `prune()`. The wholesome bonus went through
+                          `state.eu += bonus` on the live object plus a hand-rolled
+                          `Game.emit('stateChange')`, so it never reached the save; it goes through
+                          `Game.setState`, read at click time. **RULING (iter 45): no Lifecycle
+                          subsystem.** The modal is on the `popup` layer, so retention's
+                          `clearExcept(['phase7','system'])` sweeps it and fires `onClose`, and the
+                          module owns no other timer. The popup AD path was already on the contract.
+                          The six `… FACT:` labels are manifest rows; **`FACT ACKNOWLEDGED` is NOT**
+                          — it moved verbatim anyway. Verified by Phase 8.65 (7 assertions).
 js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js,
                           the three attention traps (evil button, math captcha, daily ration) to js/traps.js,
                           the Enrichment Exchange to js/stock-market.js, the leaderboard to js/leaderboard.js,

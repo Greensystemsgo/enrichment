@@ -1795,3 +1795,40 @@ and are non-enumerable, though `Chaos` has no exact-`Object.keys` assertion.
 (3) `js/popups.js` (next up) has the same unowned-interval shape, but worse: the
 national-debt ticker is cleared only by the acknowledge handler, so an evicted
 fact modal increments forever.
+
+## 45 — 2026-08-29 — cut — Audit js/popups.js: the six fact modals are off the Surface contract
+**Did:** Refilled NOW from 2 to 4 (audit `js/taxes.js` — `present()` returns nothing so
+both modals ignore a denied mount; audit `js/stock-market.js` — the desk ignores the
+mount result and `#stock-back` orphans the registration with a bare `.remove()`), then
+took the claimed item. `renderCategoryModal` put on the house shape: (1) it was the
+`if (typeof Surface !== 'undefined') Surface.mount(...)` shape that carried on
+regardless — it now returns `false` before a node, a ticker, a listener, the
+`<CATEGORY> FACT:` log, `FACT ACKNOWLEDGED (#n):` or an EU bonus, and `true` on a live
+open; the six `show*` functions return the promise so a denial is observable.
+(2) The 200ms national-debt `setInterval` was cleared ONLY by the acknowledge handler —
+an evicted modal ticked into a detached node forever; it and the 300ms fade are one
+module-level pair (the modal is one-at-a-time by construction) cancelled through
+Surface's `onClose`, with `isConnected` re-checked at fire time. (3) The reopen path and
+the acknowledge fade were both a bare `.remove()` orphaning the registration for
+`prune()` — every exit is `Surface.unmount`. (4) The wholesome bonus was `state.eu +=
+bonus` on the live object plus a hand-rolled `stateChange`, so it never reached the save;
+it goes through `Game.setState` read at click time.
+**RULING recorded in QUEUE.md and CLAUDE.md:** no Lifecycle subsystem. The modal is on
+the `popup` layer, so retention's `clearExcept(['phase7','system'])` sweeps it and fires
+`onClose`, and the module owns no other timer.
+**Verified:** `ENRICHMENT_TEST_PORT=8125 .coldframe/verify` — GREEN in 260s.
+Invariants "All promises intact."; new Phase 8.65 block **7 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = **0** over the whole gate-44
+log, exit 0. Manifest ceiling unchanged at 288 — new log label `FACT CONTRACT TEST`, all
+7 assertion names checked programmatically against all 175 manifest `pattern:` values
+(0 collisions).
+**Result:** DONE
+**Next:** (1) **The queue entry was wrong about the manifest a third time** (iters 42, 44,
+45): `FACT ACKNOWLEDGED` is not a row — only the six `… FACT:` labels are. Grep before
+inheriting a "manifest row" claim; it is now 3-for-3 wrong.
+(2) `Popups._factTimersPending()/_factLive()/_closeFactModal()/_renderFact()` are
+non-enumerable hooks; `_renderFact` skips the network fetch, which is what made the block
+deterministic — the remaining audits with async entry points (taxes, stock-market) can
+reuse that trick rather than waiting on a live API.
+(3) The `trade refreshes the renamed id` assertion passed again — seven greens after three
+reds; the BACKLOG item stands as intermittent.

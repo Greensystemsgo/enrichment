@@ -11,26 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] **Audit `js/popups.js` — the six fact modals are off the Surface contract.** (iter 45)
-      Refill (iter 42 — NOW was down to 3), from REVIEW.md §6 housekeeping and
-      the shape gacha/battlepass/cohort/leaderboard/minigames share. 1,070 ln;
-      the popup AD path was already put on the contract (`:275` reads the mount
-      result and bails), but `renderCategoryModal` never was. (a) `:954` is the
-      `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that carries
-      on regardless — so a denied mount in terminal still starts the debt ticker,
-      wires the acknowledge listener, logs `<CATEGORY> FACT:` at `:975` and can
-      go on to log `FACT ACKNOWLEDGED (#n):` and pay an EU bonus against the
-      tombstone; (b) `:931`'s reopen path (`factModalEl.remove()`) and `:989`'s
-      bare `thisModal.remove()` inside a 300ms `setTimeout` both orphan the
-      Surface registration for `prune()`, and the fade timer is owned by nobody;
-      (c) **the national-debt `setInterval` at `:942` is cleared ONLY by the
-      acknowledge handler** — a modal evicted off the exclusive `popup` layer
-      keeps incrementing the debt five times a second into a detached node for
-      the rest of the page's life; (d) the wholesome bonus at `:1005` is
-      `state.eu += bonus` on the live object, not `Game.setState`. Fix in the
-      established shape and add a Phase 8.x block. The six `… FACT:` labels and
-      `FACT ACKNOWLEDGED` are manifest rows — verbatim.
-
 - [ ] **Audit `js/chatbot.js` — customer service is off the Surface contract.**
       Refill (iter 43 — NOW was down to 3), from REVIEW.md §6 housekeeping and
       the shape gacha/battlepass/cohort/leaderboard/minigames/archive share.
@@ -159,6 +139,26 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Audit `js/popups.js` — the six fact modals are on the Surface
+      contract.** (iter 45) `renderCategoryModal` read what `Surface.mount`
+      returns: it returns **false** before a node, a debt ticker, a listener, a
+      `<CATEGORY> FACT:` log, an acknowledgement or an EU bonus, and the six
+      `show*` functions return the promise so a denial is observable. **The
+      national-debt `setInterval` had no owner** — cleared ONLY by the
+      acknowledge handler, so a modal evicted off the exclusive `popup` layer
+      incremented the debt five times a second into a detached node for the rest
+      of the page's life; it and the 300ms fade are one module-level pair
+      cancelled through Surface's `onClose`, re-checked against `isConnected` at
+      fire time. Every exit is `Surface.unmount` (the reopen path and the
+      acknowledge fade were both bare `.remove()`), and the wholesome bonus goes
+      through `Game.setState` read at click time instead of `state.eu += bonus`
+      on the live object. **RULING: no Lifecycle subsystem** — the modal is on
+      the `popup` layer, which retention's `clearExcept(['phase7','system'])`
+      sweeps (firing `onClose`), and the module owns no other timer.
+      **Correction:** `FACT ACKNOWLEDGED` is NOT a manifest row (the queue entry
+      claimed it was); only the six `… FACT:` labels are. Moved verbatim anyway.
+      Verified by Phase 8.65, 7/7.
 
 - [x] **Audit `js/chaos.js` — the six chaos events are on the Surface
       contract.** (iter 44) All four mounts read what `Surface.mount` returns
