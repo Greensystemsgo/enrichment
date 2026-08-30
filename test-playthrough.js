@@ -10681,6 +10681,251 @@ async function main() {
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════
+    // PHASE 8.54: The settings page is on the Surface contract
+    // ════════════════════════════════════════════════════════
+    // js/settings-page.js was cut out of js/pages.js (the biggest file in the
+    // repo). The page had seven timer chains nobody owned — the password
+    // verification's second step LOGS and NARRATES 2.5s after the click, and
+    // the page sits on the EXCLUSIVE popup layer, so any other centred modal
+    // evicts it and the confession landed on a detached node. It also logged
+    // `SETTINGS PAGE:` before the overlay existed, so a denied mount in
+    // terminal Phase 7 announced a page nobody could see, and its SAVE handler
+    // wrote through the live `userProfile` object before setState saw it.
+    console.log('\n  Phase 8.54: Settings page contract...');
+    const settingsResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const before = Game.getState();
+        const savedProfile = JSON.parse(JSON.stringify(before.userProfile || {}));
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+
+        const overlayOf = () => document.getElementById('settings-page');
+        const closePage = () => {
+            const el = overlayOf();
+            if (!el) return;
+            if (el._cleanup) { try { el._cleanup(); } catch (e) {} }
+            try { Surface.unmount(el); } catch (e) {}
+            if (el.isConnected) el.remove();
+        };
+        const goLive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        // Count through a wrapper on UI.logAction, not through
+        // `_testLogCollector`: the collector holds TWO entries per logged line
+        // (the monkey-patch pushes the raw text, the MutationObserver pushes
+        // the rendered row), and it dedupes the first of those by exact string,
+        // so "how many times did this fire" is not recoverable from it.
+        const spyOn = (needle) => {
+            const orig = UI.logAction;
+            const rec = { n: 0, stop: () => { UI.logAction = orig; } };
+            UI.logAction = function(text) {
+                if (String(text).includes(needle)) rec.n++;
+                return orig.apply(this, arguments);
+            };
+            return rec;
+        };
+
+        // The page is a 'popup' surface and the feature dispatcher fires
+        // centred modals throughout this block; one of them evicting the page
+        // IS a teardown, which is the thing several of these assertions are
+        // trying to observe on their own terms. Exclusivity is lifted for the
+        // duration and restored in the finally — the suppressor (assertion 3)
+        // and Surface deregistration (assertion 6) are untouched by it.
+        const savedExclusive = (typeof Surface !== 'undefined' && Surface.getExclusiveLayers)
+            ? Array.from(Surface.getExclusiveLayers()) : ['popup'];
+
+        try {
+            Surface.setExclusiveLayers([]);
+            // 1. The module exists and the owed alias still resolves to it.
+            try {
+                const hasModule = typeof SettingsPage !== 'undefined'
+                    && typeof SettingsPage.show === 'function';
+                const hasAlias = typeof Pages.showSettingsPage === 'function';
+                goLive();
+                closePage();
+                Pages.showSettingsPage();
+                await sleep(250);
+                const up = !!overlayOf();
+                if (hasModule && hasAlias && up) {
+                    pass('SettingsPage.show exists and the Pages alias opens the page');
+                } else {
+                    fail('SettingsPage.show exists and the Pages alias opens the page',
+                        `module=${hasModule} alias=${hasAlias} overlay=${up}`);
+                }
+            } catch (e) { fail('SettingsPage.show exists and the Pages alias opens the page', e.message); }
+
+            // 2. triggerFlashbang moved with the page — nothing outside
+            //    pages.js ever called it, so no alias was owed.
+            try {
+                const onModule = typeof SettingsPage !== 'undefined'
+                    && typeof SettingsPage.triggerFlashbang === 'function';
+                const offPages = typeof Pages.triggerFlashbang === 'undefined';
+                if (onModule && offPages) {
+                    pass('the flashbang moved to the module and left no unowed alias behind');
+                } else {
+                    fail('the flashbang moved to the module and left no unowed alias behind',
+                        `onModule=${onModule} offPages=${offPages}`);
+                }
+            } catch (e) { fail('the flashbang moved to the module and left no unowed alias behind', e.message); }
+
+            // 3. Nothing is configured on a tombstone: a denied mount bails
+            //    before the log and before the visit is recorded.
+            try {
+                closePage();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const spy = spyOn('SETTINGS PAGE:');
+                let ret;
+                try {
+                    ret = SettingsPage.show();
+                    await sleep(200);
+                } finally { spy.stop(); }
+                const up = !!overlayOf();
+                if (ret === false && !up && spy.n === 0) {
+                    pass('a denied mount opens nothing and announces nothing');
+                } else {
+                    fail('a denied mount opens nothing and announces nothing',
+                        `ret=${ret} overlay=${up} logged=${spy.n}`);
+                }
+            } catch (e) { fail('a denied mount opens nothing and announces nothing', e.message); }
+
+            // 4. One signature per verification, and the chain does not outlive
+            //    the page. Three clicks, page torn down before the 2.5s step:
+            //    the old code logged three failures onto a detached node.
+            //    The chain runs for 2.5s and the feature dispatcher fires
+            //    centred modals the whole time — one of them evicting the page
+            //    off the exclusive popup layer IS the teardown under test, so
+            //    exclusivity is lifted for the half that needs the page to
+            //    survive, and restored before the half that closes it by hand.
+            const armPasswordChain = (overlay) => {
+                overlay.querySelector('#set-current-pw').value = 'hunter2';
+                overlay.querySelector('#set-new-pw').value = 'hunter3';
+                overlay.querySelector('#set-confirm-pw').value = 'hunter3';
+                return overlay.querySelector('#btn-change-pw');
+            };
+            try {
+                goLive();
+                closePage();
+                SettingsPage.show();
+                await sleep(250);
+                const overlay = overlayOf();
+                const btn = armPasswordChain(overlay);
+                const spy = spyOn('PASSWORD CHANGE FAILED:');
+                let survived, once;
+                try {
+                    btn.click(); btn.click(); btn.click();
+                    await sleep(2900);
+                    survived = overlay.isConnected;
+                    once = spy.n;
+                } finally { spy.stop(); }
+                if (survived && once === 1) {
+                    pass('three clicks on CHANGE PASSWORD confess exactly once');
+                } else {
+                    fail('three clicks on CHANGE PASSWORD confess exactly once',
+                        `survived=${survived} confessions=${once}`);
+                }
+            } catch (e) {
+                fail('three clicks on CHANGE PASSWORD confess exactly once', e.message);
+            }
+
+            // 4b. Close the page mid-chain: the 2.5s step must not log or
+            //     narrate into a node that is gone.
+            try {
+                goLive();
+                closePage();
+                SettingsPage.show();
+                await sleep(250);
+                const overlay = overlayOf();
+                const btn = armPasswordChain(overlay);
+                const spy = spyOn('PASSWORD CHANGE FAILED:');
+                let afterClose;
+                try {
+                    btn.click();
+                    await sleep(200);
+                    closePage();
+                    await sleep(2900);
+                    afterClose = spy.n;
+                } finally { spy.stop(); }
+                if (afterClose === 0) {
+                    pass('a page closed mid-verification confesses nothing');
+                } else {
+                    fail('a page closed mid-verification confesses nothing',
+                        `confessions after close=${afterClose}`);
+                }
+            } catch (e) { fail('a page closed mid-verification confesses nothing', e.message); }
+
+            // 5. The SAVE handler copies rather than writing through the live
+            //    state object, and the change reaches the merged state.
+            try {
+                goLive();
+                closePage();
+                SettingsPage.show();
+                await sleep(250);
+                const overlay = overlayOf();
+                const liveRef = Game.getState().userProfile;
+                const beforeName = liveRef.username;
+                overlay.querySelector('#set-username').value = 'CF34-PROBE';
+                overlay.querySelector('#btn-save-settings').click();
+                await sleep(150);
+                const afterRef = Game.getState().userProfile;
+                const landed = afterRef.username === 'CF34-PROBE';
+                const copied = afterRef !== liveRef && liveRef.username === beforeName;
+                if (landed && copied) {
+                    pass('saving a name patches a copy and leaves the live object alone');
+                } else {
+                    fail('saving a name patches a copy and leaves the live object alone',
+                        `landed=${landed} copied=${copied} before=${beforeName}`);
+                }
+            } catch (e) { fail('saving a name patches a copy and leaves the live object alone', e.message); }
+
+            // 6. The Back button deregisters through Surface rather than
+            //    tearing the node out and leaving it for prune().
+            try {
+                goLive();
+                closePage();
+                SettingsPage.show();
+                await sleep(250);
+                const overlay = overlayOf();
+                const registeredBefore = (typeof Surface !== 'undefined' && Surface._registry)
+                    ? Surface._registry.has(overlay) : null;
+                overlay.querySelector('#page-back').click();
+                await sleep(500);
+                const registeredAfter = (typeof Surface !== 'undefined' && Surface._registry)
+                    ? Surface._registry.has(overlay) : null;
+                if (registeredBefore === true && registeredAfter === false && !overlay.isConnected) {
+                    pass('the Back button deregisters the page from Surface');
+                } else {
+                    fail('the Back button deregisters the page from Surface',
+                        `before=${registeredBefore} after=${registeredAfter} connected=${overlay.isConnected}`);
+                }
+            } catch (e) { fail('the Back button deregisters the page from Surface', e.message); }
+
+        } finally {
+            Surface.setExclusiveLayers(savedExclusive);
+            closePage();
+            Game.setState({
+                userProfile: savedProfile,
+                phase7Choice: savedChoice,
+                phase7Triggered: savedTriggered,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`CONFIG SURFACE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Settings page tests: ${settingsResults.filter(r => r.ok).length} passed, ${settingsResults.filter(r => !r.ok).length} failed out of ${settingsResults.length}`);
+    for (const r of settingsResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
     console.log('\n  Phase 9: Reading Dossier...');
