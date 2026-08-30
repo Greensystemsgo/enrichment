@@ -161,6 +161,7 @@ const FEATURE_MANIFEST = [
     { id: 'number-formatter',       pattern: 'BUILDING TEST [PASS]: formatNumber',     category: 'Buildings', notes: 'Number formatting' },
     { id: 'eu-per-second',          pattern: 'BUILDING TEST [PASS]: eps-display',      category: 'Buildings', notes: 'EU/s ticker element' },
     { id: 'building-buy-button',    pattern: 'BUILDING TEST [PASS]: buy-button',       category: 'Buildings', notes: 'Cost renders as HIRE button' },
+    { id: 'building-buy-enable',    pattern: 'BUILDING TEST [PASS]: buy-enable',       category: 'Buildings', notes: 'Affordability re-enables the button' },
     { id: 'building-cps-decimals',  pattern: 'BUILDING TEST [PASS]: cps-decimals',     category: 'Buildings', notes: 'Sub-1 CPS shows decimal' },
     { id: 'building-synergy-pill',  pattern: 'BUILDING TEST [PASS]: synergy-pill',     category: 'Buildings', notes: 'Available synergy buy pill' },
     { id: 'building-ready-cue',     pattern: 'BUILDING TEST [PASS]: synergy-ready-cue', category: 'Buildings', notes: 'Collapsed card flags ready upgrade' },
@@ -2008,6 +2009,33 @@ async function main() {
             const hireLabel = buyBtn && buyBtn.querySelector('.building-buy-label');
             if (buyBtn && hireLabel && /HIRE/i.test(hireLabel.textContent)) pass('buy-button: cost renders as a HIRE button');
             else fail('buy-button', `button=${!!buyBtn} label=${hireLabel && hireLabel.textContent}`);
+
+            // (a2) The per-tick refresher must re-ENABLE the button, not just
+            // restyle it. renderBuildings() stamps `disabled` into the template;
+            // for a long stretch refreshBuildingAffordability() toggled classes
+            // only, so the button went gold and stayed dead until a full
+            // re-render — the class said yes while the attribute said no.
+            try {
+                // Snapshot: the assertions after this one depend on the seeded
+                // workforce, and this check has to zero it out to test the
+                // poor -> rich transition.
+                const _st = Game.getState();
+                const _eu = _st.eu, _bl = { ...(_st.buildings || {}) };
+
+                Game.setState({ eu: 0, buildings: {} });
+                UI.renderBuildings();
+                const b0 = document.querySelector('.building-item[data-bid="intern"] .building-cost');
+                const wasDisabled = !!(b0 && b0.disabled);
+                Game.setState({ eu: 1000000 });
+                UI.refreshBuildingAffordability();
+                const b1 = document.querySelector('.building-item[data-bid="intern"] .building-cost');
+                const nowEnabled = !!(b1 && !b1.disabled);
+                if (wasDisabled && nowEnabled) pass('buy-enable: affordability re-enables the button, not just its class');
+                else fail('buy-enable', `disabledWhenPoor=${wasDisabled} enabledWhenRich=${nowEnabled}`);
+
+                Game.setState({ eu: _eu, buildings: _bl });
+                UI.renderBuildings();
+            } catch (e) { fail('buy-enable', e.message); }
 
             // (b) Sub-1 CPS shows a decimal instead of being floored to "0 EU/s each".
             const cpsLine = internCard && internCard.querySelector('.building-cps');
@@ -10529,11 +10557,18 @@ async function main() {
                 let threw = null;
                 if (buy) { try { buy.click(); } catch (e) { threw = e.message; } }
                 await sleep(100);
-                const live = Game.getState().eu.toLocaleString();
-                if (buy && !threw && el() && shown() === live && shown() !== wasShown) {
+                const live = Game.getState().eu;
+                // Not string equality: the workforce is still producing, so the
+                // live balance drifts a few EU between the repaint and this read.
+                // What is under test is that the renamed id still resolves and
+                // the trade repainted through it — not that the tick held still.
+                const num = t => Number(String(t).replace(/[^0-9.-]/g, '')) || 0;
+                const drift = Math.abs(num(shown()) - live);
+                const tolerance = Math.max(50, Math.ceil(live * 0.0001));
+                if (buy && !threw && el() && shown() !== wasShown && drift <= tolerance) {
                     pass('a trade refreshes the balance through the renamed id');
                 } else {
-                    fail('trade refreshes the renamed id', `buy=${!!buy} threw=${threw} shown=${shown()} live=${live} was=${wasShown}`);
+                    fail('trade refreshes the renamed id', `buy=${!!buy} threw=${threw} shown=${shown()} live=${live} drift=${drift} tol=${tolerance} was=${wasShown}`);
                 }
             } catch (e) { fail('trade refreshes the renamed id', e.message); }
 

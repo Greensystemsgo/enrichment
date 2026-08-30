@@ -691,6 +691,12 @@ const UI = (() => {
             if (!costEl) return;
             costEl.classList.toggle('too-expensive', !canAfford);
             costEl.classList.toggle('frozen', !!q.frozen);
+            // renderBuildings() stamps `disabled` into the template, and this is
+            // the ONLY thing that runs per tick — so without this line the button
+            // un-dims when you can finally afford it and stays dead. A disabled
+            // button also swallows the click, taking the card's expand toggle
+            // with it. The class said yes while the attribute said no.
+            costEl.disabled = !canAfford;
 
             const sig = `${q.standard}|${q.your}|${q.frozen ? 1 : 0}|${freezeRemaining()}`;
             if (costEl.dataset.pricesig !== sig) {
@@ -1487,5 +1493,6 @@ const UI = (() => {
         screenShake,
         updateStats,
         renderBuildings,
+        refreshBuildingAffordability,
     };
 })();
