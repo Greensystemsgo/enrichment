@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The two STATIC toggle modals discard what `Surface.show` returns.**
+- [~] **The two STATIC toggle modals discard what `Surface.show` returns.** (iter 70)
       Refill (iter 67 — NOW was down to 3). Every DYNAMIC mount has been swept
       over iterations 36–56, but `Surface.show`/`hide` — the seam for the two
       modals that live in `index.html` and are toggled rather than built — never
@@ -72,6 +72,32 @@ The panel's rulings stand on their own authority. A human is not gating these.
       re-check `isConnected` at fire time. **Do not touch the attribution bar,
       the veil text or `Game.isQuiet()`'s position at the top of the function** —
       the entry guard is correct, it is just not the whole contract.
+
+- [ ] **`features.js` init() schedules six unowned timers, and one of them
+      speaks.** Refill (iter 70 — NOW was down to 3). `js/features.js` holds 15
+      timers, **zero** Lifecycle subsystems and **zero** mode guards; it was
+      hollowed out by the extractions (REVIEW.md §6) and what is left is the
+      scheduler, which was never swept. The live one is the SESSION LOYALTY
+      reward (`js/features.js:1090`): a bare 15-minute `setTimeout` armed at
+      `init()` with no handle and no guard, whose body logs
+      `SESSION LOYALTY REWARD: 15 minutes of continuous enrichment` and queues a
+      narrator line. Phase 7 needs 3500 clicks AND 30min **cumulative**, so a
+      returning player reaches the ending minutes into a session — and a quarter
+      hour later the corporate voice thanks them for their continuous enrichment
+      on the tombstone. (`Popups.showWholesomeDispatch()` is on Surface and is
+      denied; the log and the line are not.) The boot cluster is the same shape:
+      2s `Traps.checkDailyBonus`, 5s `PluginPopup.detectAdBlocker`, 5s
+      `Media.show90sBanner`, 3s `NewsTicker.show`, 3s `spawnNotificationDots`
+      (which logs `NOTIFICATION DOTS:` and narrates) — all armed unconditionally
+      at boot, so a reload straight onto a tombstone arms all six. Give
+      `js/features.js` ONE `features-boot` Lifecycle subsystem in the house shape
+      (activeIn:`['active']`) whose suspend clears every pending record, make
+      each body re-check `Game.isQuiet()` at fire time, and refuse to arm the
+      boot cluster when the mode is already quiet. **Do not touch
+      `dispatchFeature`'s cooldown/rate logic, the feature-pool table, the
+      `Game.on('click'…)` wiring, or the log strings** — `SESSION LOYALTY
+      REWARD:`, `CLICK MILESTONE:`, `CALM CLICKING REWARD:` and
+      `NOTIFICATION DOTS:` are manifest-adjacent and move verbatim.
 
 ## BACKLOG — new work, after the cutting
 
