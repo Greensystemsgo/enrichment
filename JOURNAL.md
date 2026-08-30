@@ -2071,3 +2071,37 @@ so they are not the same bug. Do not queue them as if they were.
 (3) Phase 8.67's variant-dependent FAIL (BACKLOG) did NOT fire in this run — `showInflation()`
 did not roll the bubble. Still open, still ~1 in 3.
 (4) The `trade refreshes the renamed id` race also did not fire (0 FAILs total).
+
+## 53 — 2026-08-30 — cut — Audit js/synchronicity.js: the one-shot is spent on a denied mount
+**Did:** NOW held 4 unblocked items, so no refill; took the top one. `render()` returns null
+on a denied mount and `show()` returns false before the `synchSeen` write, the
+`SYNCHRONICITY:` log and `stopPoller()` — the worst instance of the carry-on-mount sweep, since
+a terminal suppression permanently burned the once-per-save firing and the flag is on disk.
+The `popup` layer is exclusive, so the new 300ms fade is ONE module-level record cancelled
+through Surface's `onClose` and re-checked against `isConnected` at fire time; it doubles as
+the one-dismissal-per-report latch. Both bare `.remove()` exits are `Surface.unmount` now —
+the reopen eviction (`old.remove()`, ABOVE the mount, so it orphaned the predecessor's
+registration and ran even on a denial) and the close `setTimeout(() => modal.remove(), 300)`
+that was owned by nobody. "Is one already up?" reads the DOM, after the mount. Two hooks added
+NON-ENUMERABLE. **RULING: no additional Lifecycle subsystem** — the leaderboard /
+stock-market / democracy-promo / mortality precedent, and the poller is already `synch-once`.
+**Verified:** `ENRICHMENT_TEST_PORT=8133 .coldframe/verify` — GREEN in 273s, RC=0. Invariants
+"All promises intact."; new Phase 8.73 block **8 passed / 0 failed**; the pre-existing Phase
+8.3 Synchronicity block still green; playthrough OVERALL 288/288 (100.0%),
+`grep -c '[FAIL]'` over the gate log = **0**. Manifest ceiling unchanged at 288 — new log
+label `CORRELATION CONTRACT TEST`, all 8 assertion names plus the label checked
+programmatically against all 175 manifest `pattern:` values (**0 collisions**).
+**Result:** DONE
+**Next:** (1) The queue was right to say "grep the manifest" — **`SYNCHRONICITY:` is NOT a
+row**; the suite reaches this module through `_buildReport`/`_render`/`_eligible` by name, so
+those three stay ENUMERABLE and only the new hooks are hidden.
+(2) **Phase 8.73 stubs `window.fetch`** for `significant_day.geojson` and restores it in the
+`finally`. The live USGS feed is legitimately empty some days and the module's rule is that
+silence means silence, so `show()` cannot be contract-tested against the network. Any future
+block that exercises `show()` needs the same stub.
+(3) **The carry-on-mount sweep now has TWO items left**: `js/terms-of-service.js` and
+`js/forced-break.js`, both queued and both `popup`-layer. After those, `grep -n
+"Surface.mount(" js/ | grep -v "const mounted"` leaves only the `phase7`-layer mounts in
+`js/retention.js` / `js/the-visit.js`, which are EXEMPT by construction — do not queue them.
+(4) Phase 8.67's variant-dependent FAIL (BACKLOG, ~1 in 3) did not fire this run, nor did the
+`trade refreshes the renamed id` race. Both still open.

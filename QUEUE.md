@@ -11,25 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/synchronicity.js` — the one-shot is spent on a denied mount.**
-      Refill (iter 50 — NOW was down to 3), from the same
-      `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
-      sweep. `render()` (`:100`) carries on regardless, and because `show()`
-      ignores what `render()` returns it then bumps `synchSeen`, logs
-      `SYNCHRONICITY: one correlation sought, none found` and calls
-      `stopPoller()` — so a suppressed mount **permanently burns the
-      once-per-save firing** (the iter-48 latched-flag shape, but worse: the
-      flag is on disk). The eligibility gate excludes Phase 7 at POLL time, but
-      the USGS fetch is async and the mode can change inside it. `render()` also
-      evicts a previous node with a bare `old.remove()` and closes with
-      `setTimeout(() => modal.remove(), 300)` owned by nobody, orphaning the
-      registration for `prune()`. Make `render()` return null on a denial and
-      `show()` return false before the state write, the log and `stopPoller()`;
-      one module-level fade record (the `popup` layer is exclusive), cancelled
-      through Surface's `onClose`; exit through `Surface.unmount`. Grep the
-      manifest for `SYNCHRONICITY:` before believing it is a row. Add a Phase 8.x
-      block.
-
 - [ ] **Audit `js/terms-of-service.js` — the gauntlet ignores its own mount.**
       Refill (iter 51 — NOW was down to 3), from the same sweep. `:189` is
       `if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });`
@@ -163,6 +144,21 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 53) **`js/synchronicity.js` is on the Surface contract.** `render()`
+      returns **null** on a denial and `show()` returns **false** before the
+      `synchSeen` write, the `SYNCHRONICITY:` log and `stopPoller()` — a denied
+      mount used to permanently burn the once-per-save firing with the flag on
+      disk. One module-level 300ms fade (the `popup` layer is exclusive),
+      cancelled through `onClose`, `isConnected`-checked at fire time, doubling
+      as the one-dismissal-per-report latch; both bare `.remove()` exits (the
+      reopen eviction above the mount, and the close timeout owned by nobody)
+      are `Surface.unmount`. **RULING: no additional Lifecycle subsystem** — the
+      leaderboard / stock-market / democracy-promo / mortality precedent; the
+      poller is already the `synch-once` subsystem. `SYNCHRONICITY:` is **NOT**
+      a manifest row (checked against all 175 `pattern:` values); it moved
+      verbatim anyway. Test hooks `_fadePending`/`_liveModal` non-enumerable.
+      Verified by Phase 8.73 (8 assertions, 8/8).
 
 - [x] (iter 52) **`js/mortality.js` is on the Surface contract.** `show()` returns
       false and says nothing on a denied mount (the `MORTALITY CALCULATOR:` log

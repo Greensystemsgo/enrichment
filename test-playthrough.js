@@ -14230,6 +14230,215 @@ async function main() {
     for (const r of appraisalContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.73: the one correlation is on the Surface contract ──
+    // `render()` was the carry-on-regardless mount and `show()` ignored what it
+    // returned, so a denied mount in terminal Phase 7 still bumped `synchSeen`,
+    // logged `SYNCHRONICITY:` and called `stopPoller()` — permanently burning
+    // the once-per-save firing, with the flag on disk. The eligibility gate
+    // excludes Phase 7 at POLL time, but the USGS fetch is async and the mode
+    // can change inside it. The `popup` layer is EXCLUSIVE, so the fade is one
+    // module-level record.
+    console.log('\n  Phase 8.73: synchronicity surface contract...');
+    const correlationContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const nodes = () => [...document.querySelectorAll('#synchronicity-modal')];
+        const before = Game.getState();
+        const saved = {
+            phase7Choice: before.phase7Choice,
+            phase7Triggered: before.phase7Triggered,
+            synchSeen: before.synchSeen,
+        };
+        const origLog = UI.logAction;
+        const origFetch = window.fetch;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        // A deterministic quake. The live USGS feed is a network call and may
+        // legitimately be empty — the module's whole rule is that silence means
+        // silence, so the contract has to be tested against a stubbed answer.
+        window.fetch = function (url) {
+            if (String(url).includes('significant_day.geojson')) {
+                return Promise.resolve({
+                    ok: true,
+                    json: () => Promise.resolve({
+                        features: [{ properties: { mag: 6.4, place: 'test region', time: Date.now() - 3600000 } }],
+                    }),
+                });
+            }
+            return origFetch.apply(this, arguments);
+        };
+
+        const report = () => Synchronicity._buildReport(
+            { mag: 6.4, place: 'test region', time: Date.now() - 3600000 }, Game.getState());
+
+        const sweep = async () => { nodes().forEach(n => { Surface.unmount(n); n.remove(); }); Surface._prune(); await sleep(20); };
+        const setMode = (choice, triggered) => {
+            Game.setState({ phase7Choice: choice, phase7Triggered: triggered });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goActive = () => setMode(null, false);
+        const goTerminal = () => setMode('walk_away', true);
+
+        try {
+            // 1. A live report mounts through Surface and arms nothing.
+            try {
+                goActive(); await sweep();
+                const node = Synchronicity._render(report());
+                if (node && registered(node) && nodes().length === 1 && Synchronicity._fadePending() === 0) {
+                    pass('a live report mounts through Surface and arms no timer');
+                } else {
+                    fail('a live report mounts through Surface and arms no timer',
+                        `node=${!!node} reg=${node ? registered(node) : 'n/a'} count=${nodes().length} fade=${Synchronicity._fadePending()}`);
+                }
+                await sweep();
+            } catch (e) { fail('a live report mounts through Surface and arms no timer', e.message); }
+
+            // 2. Terminal: render returns null and leaves no node behind.
+            try {
+                goActive(); await sweep();
+                goTerminal();
+                const node = Synchronicity._render(report());
+                if (node === null && nodes().length === 0 && Synchronicity._fadePending() === 0) {
+                    pass('terminal: render returns null and raises no node');
+                } else {
+                    fail('terminal: render returns null and raises no node',
+                        `node=${node} count=${nodes().length} fade=${Synchronicity._fadePending()}`);
+                }
+                goActive(); await sweep();
+            } catch (e) { fail('terminal: render returns null and raises no node', e.message); }
+
+            // 3. THE ONE THAT MATTERS: a denied mount spends nothing. No
+            //    `synchSeen` write, no log — the once-per-save firing survives.
+            try {
+                goActive(); await sweep();
+                Game.setState({ synchSeen: 0 });
+                goTerminal(); logged = [];
+                const ret = await Synchronicity.show();
+                const seen = Game.getState().synchSeen || 0;
+                const spoke = logged.some(l => l.includes('SYNCHRONICITY:'));
+                if (ret === false && !nodes().length && seen === 0 && !spoke) {
+                    pass('terminal: a denied mount does not spend the once-per-save firing');
+                } else {
+                    fail('terminal: a denied mount does not spend the once-per-save firing',
+                        `ret=${ret} count=${nodes().length} synchSeen=${seen} spoke=${spoke}`);
+                }
+                goActive(); await sweep();
+            } catch (e) { fail('terminal: a denied mount does not spend the once-per-save firing', e.message); }
+
+            // 4. And the firing it did not spend is still there afterwards:
+            //    one node, one log, one increment.
+            try {
+                goActive(); await sweep();
+                Game.setState({ synchSeen: 0 }); logged = [];
+                const ret = await Synchronicity.show();
+                const node = nodes()[0];
+                const seen = Game.getState().synchSeen || 0;
+                const lines = logged.filter(l => l.includes('SYNCHRONICITY:')).length;
+                if (ret === true && node && registered(node) && seen === 1 && lines === 1) {
+                    pass('the unspent firing still lands: one node, one log, one increment');
+                } else {
+                    fail('the unspent firing still lands: one node, one log, one increment',
+                        `ret=${ret} node=${!!node} reg=${node ? registered(node) : 'n/a'} synchSeen=${seen} lines=${lines}`);
+                }
+                await sweep();
+            } catch (e) { fail('the unspent firing still lands: one node, one log, one increment', e.message); }
+
+            // 5. Three close clicks stack ONE fade and deregister through Surface.
+            try {
+                goActive(); await sweep();
+                const node = Synchronicity._render(report());
+                const btn = node.querySelector('#synch-close');
+                btn.click(); btn.click(); btn.click();
+                const fading = Synchronicity._fadePending();
+                await sleep(420);
+                const gone = !node.isConnected && !registered(node);
+                if (fading === 1 && gone && Synchronicity._fadePending() === 0) {
+                    pass('three close clicks stack one fade and deregister through Surface');
+                } else {
+                    fail('three close clicks stack one fade and deregister through Surface',
+                        `fading=${fading} gone=${gone} pending=${Synchronicity._fadePending()}`);
+                }
+                await sweep();
+            } catch (e) { fail('three close clicks stack one fade and deregister through Surface', e.message); }
+
+            // 6. Evicted off the exclusive popup layer: onClose drains the fade.
+            try {
+                goActive(); await sweep();
+                const node = Synchronicity._render(report());
+                node.querySelector('#synch-close').click();
+                const armed = Synchronicity._fadePending();
+                const intruder = document.createElement('div');
+                Surface.mount(intruder, { layer: 'popup' });     // exclusive — evicts the report
+                const drained = Synchronicity._fadePending();
+                const gone = !node.isConnected && !registered(node);
+                Surface.unmount(intruder);
+                if (armed === 1 && drained === 0 && gone) {
+                    pass('an eviction off the exclusive popup layer drains the fade');
+                } else {
+                    fail('an eviction off the exclusive popup layer drains the fade',
+                        `armed=${armed} drained=${drained} gone=${gone}`);
+                }
+                await sweep();
+            } catch (e) { fail('an eviction off the exclusive popup layer drains the fade', e.message); }
+
+            // 7. A teardown BEHIND Surface's back still drains the fade.
+            try {
+                goActive(); await sweep();
+                const node = Synchronicity._render(report());
+                node.querySelector('#synch-close').click();
+                const armed = Synchronicity._fadePending();
+                node.remove();                 // bare removal — prune must reap it
+                Surface._prune();
+                if (armed === 1 && Synchronicity._fadePending() === 0 && !Synchronicity._liveModal()) {
+                    pass('a prune fires onClose and drains the reaped fade');
+                } else {
+                    fail('a prune fires onClose and drains the reaped fade',
+                        `armed=${armed} pending=${Synchronicity._fadePending()} live=${Synchronicity._liveModal()}`);
+                }
+                await sweep();
+            } catch (e) { fail('a prune fires onClose and drains the reaped fade', e.message); }
+
+            // 8. A second report replaces the first through Surface — the old
+            //    `old.remove()` above the mount orphaned the registration.
+            try {
+                goActive(); await sweep();
+                const first = Synchronicity._render(report());
+                const second = Synchronicity._render(report());
+                const all = nodes();
+                if (all.length === 1 && all[0] === second && registered(second)
+                    && !first.isConnected && !registered(first)) {
+                    pass('a second report replaces the first and deregisters it');
+                } else {
+                    fail('a second report replaces the first and deregisters it',
+                        `count=${all.length} survivor=${all[0] === second} reg=${second ? registered(second) : 'n/a'} oldGone=${!first.isConnected} oldDereg=${!registered(first)}`);
+                }
+                await sweep();
+            } catch (e) { fail('a second report replaces the first and deregisters it', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            window.fetch = origFetch;
+            goActive();
+            await sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`CORRELATION CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Correlation contract tests: ${correlationContractResults.filter(r => r.ok).length} passed, ${correlationContractResults.filter(r => !r.ok).length} failed out of ${correlationContractResults.length}`);
+    for (const r of correlationContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
