@@ -99,6 +99,36 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `AD BLOCK NAG #`/`AD BLOCK:` log strings, the one-pending-`rearmTimer`
       rule or the `_adBlocked` deny-list** — the manifest and iter 33 bind all four.
 
+- [ ] **The click button's own sabotage has no owner and no mode guard.** Refill
+      (iter 78 — NOW was down to 3). Iter 72 gave `js/ui.js` ONE `ui-narrator`
+      subsystem covering the 30ms typewriter and the 1000ms glitch; the file's
+      OTHER nineteen timers are still bare, and the live ones are all on the
+      game's primary button. `buttonChaosEffect()` (`js/ui.js:1376`) fires on
+      every click and is gated on `narratorPhase` alone — **it reads no mode at
+      all**, so the sabotage the panel ruled stops in Phase 7 (the iter-44 chaos
+      ruling) keeps firing on the retention screen. The vanish branch (`:1417`)
+      sets `buttonChaosLocked = true`, `opacity: 0` and `pointerEvents: none`,
+      then hands the ONLY restore to a handle-less `setTimeout` of up to 2000ms:
+      nothing else ever clears that lock, so a teardown inside the window
+      (WALK AWAY wipes the body at `js/retention.js:325`) leaves chaos locked for
+      the life of the page with the captured `btn` detached. The color/resize/
+      wander restores (`:1433`/`:1443`/`:1450`), `forceButtonTeleport`'s 3000ms
+      (`:1462`) and the dodge handler's 1000ms (`:1364`) are the same shape, each
+      writing inline styles back onto a button that may not be in the page.
+      `clickEffect`'s 150ms/200ms/`displayDelay` chain and the floating-text
+      reaper (`:268`/`:280`/`:287`/`:316`), the 300ms shake (`:321`),
+      `streakBreakEffect`'s 3000ms (`:1344`), the phase-transition 2000ms
+      (`:1351`) and the particle reaper (`:1337`) are handle-less too. Give the
+      file ONE `ui-chaos` timer record in the house shape under a subsystem
+      (activeIn:`['active']`) whose suspend drains it and **restores every style
+      it left applied** — the traps.js iter-51 lesson: a suspend that drops the
+      timer without undoing its effect strands the node, and here that node is an
+      invisible, unclickable click button — refuse to arm once `Game.isQuiet()`,
+      and re-check `isConnected` at fire time. **Do not touch the `chaos` weight
+      table, the anti-auto-clicker teleport or its narrator line, the existing
+      `ui-narrator` subsystem or the seven public names `Object.keys(UI)` is
+      pinned to** — CLAUDE.md and Phase 8.88 bind all four.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
