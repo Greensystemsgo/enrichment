@@ -3640,3 +3640,35 @@ token is INVISIBLE at runtime — the element inherits and looks plausible — s
 only ever be found by a scan. Any future palette work should run Phase 8.115 rather than
 eyeballing. (3) Comment stripping was needed for the fifth time (iters 11/14/15/16/17). The NOW
 item about the contrast scan is the one place that still lacks it.
+
+## 18 — 2026-08-30 — cut — two listeners wired to events nobody sends
+**Did:** NOW was at 3, so it was refilled to 4 first (promoted the three carried PAGE ERRORs) in
+its own commit. Then: deleted the `currencyConverted` reward from js/features.js — the 5-tier
+exchange it paid out for was cut, so the listener, its wholesome dispatch and its
+`FIRST CONVERSION REWARD:` log string were unreachable. Rather than eyeball "the rest of the
+reward section" as the queue suggested, I scanned the whole bus (`Game.on(x)` vs `emit(x)`,
+comments stripped) — the other four rewards are live, and the scan found exactly ONE more orphan,
+broken the other way: js/sounds.js has listened for `taxCollected` since before js/taxes.js
+existed and nothing has emitted it since the tax season left features.js, so `playTax()` was a
+cue deck entry with no sender. js/taxes.js's PAY handler emits `taxCollected {amount, rate}` now,
+after the `TAXES PAID:` log and inside the `paid` latch. Durable half: **Phase 8.116
+`EVENT WIRING TEST`** — the general rule (every listened-for event has a sender), plus the reach
+floor, plus `Game.on(` asserted to be the ONLY subscribe shape so an aliased bus cannot go
+unscanned, plus an end-to-end round trip through the PAY button. Rulings in CLAUDE.md.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 297s. Phase 8.116: **7/7 PASS**
+(`listened=35 emitted=59`, 0 orphans). `grep -c "\[FAIL\]"` on the full run = **0**. OVERALL
+**289/289 (100.0%)** — features 170/170, achievements 113/113, popups 6/6, unchanged.
+`grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84. Label `EVENT WIRING TEST` +
+all 10 assertion/branch names checked as substrings against every `pattern:` value — **0
+collisions**. Re-run not needed after the CLAUDE.md edit: Phase 8.113 pins only NUMBERS and none
+changed.
+**Result:** DONE
+**Next:** (1) The bus is small — **35 events listened for, 59 emitted**. The 24 emitted-and-never-
+listened names are NOT dead by the same argument (an emit is a public seam other work can hook,
+and several are read by the suite), so do not "clean up" that side without a separate ruling.
+(2) A listener on a dead event throws nothing, logs nothing and renders nothing — it can only ever
+be found by a scan, and it reads at a glance exactly like the live code beside it. Same lesson as
+iter 17's undefined `var()`. (3) Comment stripping was needed for the sixth time
+(iters 11/14/15/16/17/18) — and my own two ruling comments quote the forbidden names verbatim, so
+the block would have failed on itself without it. The NOW item about the CSS contrast scan is
+still the one place that lacks it.

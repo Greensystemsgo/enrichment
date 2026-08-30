@@ -1205,14 +1205,14 @@ const Features = (() => {
             }
         });
 
-        // First currency conversion → wholesome dispatch
-        Game.on('currencyConverted', () => {
-            const s = Game.getState();
-            if ((s.rewardsReceived || 0) === 0 && typeof Popups !== 'undefined') {
-                Popups.showWholesomeDispatch();
-                UI.logAction('FIRST CONVERSION REWARD: Wholesome dispatch for currency conversion');
-            }
-        });
+        // The FIRST CONVERSION reward is gone with the thing it rewarded.
+        // It listened for `currencyConverted`, which the 5-tier exchange used
+        // to emit; the exchange was cut (ECONOMY_REDESIGN.md §8, currencies.js)
+        // and nothing has emitted that event since, so the listener, its
+        // wholesome dispatch and its `FIRST CONVERSION REWARD:` log string were
+        // unreachable code wearing the shape of a live reward. A listener on a
+        // dead event is invisible — it neither throws nor logs — so this is a
+        // shape only a scan finds; Phase 8.116 pins the general rule.
 
         // Math captcha on sabotage — intercept sabotageFixAvailable
         Game.on('sabotageFixAvailable', (data) => {

@@ -20907,6 +20907,93 @@ async function main() {
         }, tokResults);
     } catch (e) {}
 
+    // ── Phase 8.116: a listener wired to an event nobody sends ──
+    // `Game.on('currencyConverted', …)` sat in the reward section of
+    // js/features.js paying a wholesome dispatch for a FIRST CONVERSION that
+    // stopped being possible when the 5-tier exchange was cut. A listener on a
+    // dead event is the quietest dead code there is: it does not throw, it does
+    // not log, it does not render, and it reads at a glance exactly like the
+    // four live rewards beside it. The same shape had also broken a LIVE
+    // feature in the other direction — js/sounds.js listens for `taxCollected`
+    // and nothing had emitted it since the tax season moved out of features.js,
+    // so `playTax()` was a cue with no sender. One was deleted, one was
+    // reconnected; this block pins the general rule so neither half can rot
+    // again in silence.
+    console.log('\n  Phase 8.116: every event listened for has a sender...');
+    const wireResults = [];
+    const wireOk = (name, cond, reason) => wireResults.push({ name, ok: !!cond, reason: cond ? '' : (reason || '') });
+    try {
+        // Comments stripped — sixth scanner to need it (iter 11/14/15/16/17).
+        // Prose that quotes a call is not a call, and the ruling comments left
+        // at both sites below quote the very names this scan forbids.
+        const stripJs = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const files = fs.readdirSync('js').filter(f => f.endsWith('.js')).map(f => ['js/' + f, stripJs(fs.readFileSync('js/' + f, 'utf8'))]);
+        files.push(['index.html', stripJs(fs.readFileSync('index.html', 'utf8'))]);
+
+        const listened = new Map();   // event -> first file that listens
+        const emitted = new Set();
+        let anyOn = 0, gameOn = 0;
+        for (const [name, body] of files) {
+            anyOn += (body.match(/\.on\(\s*'/g) || []).length;
+            for (const m of body.matchAll(/Game\.on\(\s*'([\w]+)'/g)) {
+                gameOn++;
+                if (!listened.has(m[1])) listened.set(m[1], name);
+            }
+            // game.js emits through a bare local `emit()`; everyone else goes
+            // through `Game.emit()`. Both, or the bus looks empty.
+            for (const m of body.matchAll(/\bemit\(\s*'([\w]+)'/g)) emitted.add(m[1]);
+        }
+        const orphans = Array.from(listened.keys()).filter(e => !emitted.has(e));
+
+        // A regex that quietly stops matching passes by finding nothing wrong,
+        // so the scan states its own reach — and pins that `Game.on(` is the
+        // ONLY subscribe shape, since an aliased bus would go unscanned.
+        wireOk('the event scan actually read the work', listened.size >= 25 && emitted.size >= 40,
+            `listened=${listened.size} emitted=${emitted.size}`);
+        wireOk('Game.on is the only subscribe shape', anyOn === gameOn, `.on(=${anyOn} Game.on(=${gameOn}`);
+        wireOk('every event listened for has a sender', orphans.length === 0,
+            orphans.map(e => `${e} (${listened.get(e)})`).slice(0, 5).join(', '));
+        wireOk('the FIRST CONVERSION reward never comes back',
+            !listened.has('currencyConverted') && !emitted.has('currencyConverted')
+            && !files.some(([, b]) => b.includes('FIRST CONVERSION REWARD')),
+            'the exchange it rewarded was cut');
+    } catch (e) {
+        wireResults.push({ name: 'event-wiring scan', ok: false, reason: String(e && e.message || e) });
+    }
+    try {
+        // The reconnected half, end to end: the assessment's PAY button is the
+        // one place the work knows a tax was actually collected.
+        const live = await page.evaluate(() => {
+            // Late in the run the page may be sitting in a quiet mode, and the
+            // Surface suppressor denies the assessment there by design.
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (typeof Game.refreshMode === 'function') Game.refreshMode();
+            const heard = [];
+            Game.on('taxCollected', (d) => heard.push(d));
+            const opened = Taxes.showSeason();
+            const btn = document.getElementById('tax-pay');
+            if (btn) btn.click();
+            const cue = typeof SoundEngine !== 'undefined' && typeof SoundEngine.playTax === 'function';
+            if (btn) btn.click();   // the `paid` latch: one signature per assessment
+            return { opened, heard, cue, hadBtn: !!btn };
+        });
+        wireOk('paying the assessment emits taxCollected', live.opened && live.hadBtn && live.heard.length === 1,
+            `opened=${live.opened} btn=${live.hadBtn} heard=${live.heard.length}`);
+        wireOk('the emit carries the amount actually billed',
+            live.heard.length > 0 && typeof live.heard[0].amount === 'number' && live.heard[0].amount >= 1,
+            JSON.stringify(live.heard[0] || null));
+        wireOk('the cue deck still has a playTax to reach', live.cue, 'SoundEngine.playTax');
+    } catch (e) {
+        wireResults.push({ name: 'taxCollected round trip', ok: false, reason: String(e && e.message || e) });
+    }
+    console.log(`    Event wiring tests: ${wireResults.filter(r => r.ok).length} passed, ${wireResults.filter(r => !r.ok).length} failed out of ${wireResults.length}`);
+    for (const r of wireResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    try {
+        await page.evaluate((rows) => {
+            for (const r of rows) UI.logAction(`EVENT WIRING TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }, wireResults);
+    } catch (e) {}
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

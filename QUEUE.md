@@ -11,15 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The `currencyConverted` reward listener is wired to a dead event.**
-      (promoted from BACKLOG, iter 14-cut refill; found iter 3-cut.)
-      `js/features.js` still binds `Game.on('currencyConverted', …)` for a
-      "FIRST CONVERSION REWARD" — the 5-tier exchange was CUT (currencies.js /
-      ECONOMY_REDESIGN.md §8), so nothing emits that event and the reward is
-      unreachable. Either delete the listener and the log string, or point it at
-      a live signal. Check the rest of the reward section for the same shape
-      while you are in there.
-
 - [ ] **The static contrast scan reads comments as declarations.** (promoted
       from BACKLOG, iter 16-cut refill; found iter 11-cut, seen a third time in
       iter 15-cut.) `no-raw-accent-as-text` is a plain regex over the CSS file
@@ -258,6 +249,18 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Two listeners wired to events nobody sends** (iter 18, cut). The
+      `currencyConverted` reward in js/features.js was deleted whole — the
+      5-tier exchange it rewarded was cut, so the wholesome dispatch and the
+      `FIRST CONVERSION REWARD:` log string were unreachable. A general scan
+      (`Game.on(x)` vs `emit(x)`, comments stripped) found exactly one more,
+      broken the other way: js/sounds.js listens for `taxCollected` and nothing
+      had emitted it since the tax season left features.js, so `playTax()` was a
+      cue with no sender — js/taxes.js's PAY handler emits it now, inside the
+      `paid` latch. Durable half: **Phase 8.116 `EVENT WIRING TEST`** (7
+      assertions), which also pins `Game.on(` as the only subscribe shape so an
+      aliased bus cannot go unscanned. Rulings in CLAUDE.md.
 
 - [x] **`--accent-yellow` is used and never defined** (iter 17, cut). Not one
       site but **eight** — six Credits headings in `js/pages.js`, the Paradox of
