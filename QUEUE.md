@@ -30,6 +30,22 @@ The panel's rulings stand on their own authority. A human is not gating these.
       orphaned state key, `lastTransmissionClick` (`js/game.js:96`), with zero
       readers or writers repo-wide.
 
+- [ ] **`--accent-yellow` is used and never defined.** (promoted from BACKLOG,
+      iter 14-cut refill; found iter 9-cut.) `js/ads.js:225` sets
+      `color:var(--accent-yellow)` on "HOT SINGLES NEAR <city>"; the token is
+      in no `:root` block, so the declaration is invalid at computed-value
+      time and the element silently INHERITS. Grep for other users before
+      deciding whether to define it or delete the reference.
+
+- [ ] **The `currencyConverted` reward listener is wired to a dead event.**
+      (promoted from BACKLOG, iter 14-cut refill; found iter 3-cut.)
+      `js/features.js` still binds `Game.on('currencyConverted', …)` for a
+      "FIRST CONVERSION REWARD" — the 5-tier exchange was CUT (currencies.js /
+      ECONOMY_REDESIGN.md §8), so nothing emits that event and the reward is
+      unreachable. Either delete the listener and the log string, or point it at
+      a live signal. Check the rest of the reward section for the same shape
+      while you are in there.
+
 ## BACKLOG — new work, after the cutting
 
 - [ ] **Achievement setups that mirror their own check prove nothing.** Found
@@ -65,14 +81,6 @@ The panel's rulings stand on their own authority. A human is not gating these.
       needs a RULING about which of those are decorative before it is a fix —
       which is why it is queued rather than done.
 
-- [ ] **`--accent-yellow` is used and never defined.** (iter 9-cut, found while
-      fixing the ad cards.) `js/ads.js:225` sets
-      `color:var(--accent-yellow)` on "HOT SINGLES NEAR <city>"; the token is
-      in no `:root` block, so the declaration is invalid at computed-value
-      time and the element silently INHERITS. Grep for other users before
-      deciding whether to define it or delete the reference.
-
-
 - [ ] **The gate's exit code cannot see a failed assertion.** Found iter 8-cut
       while de-flaking. `test-playthrough.js:19589` — `exitCode = report.totalPct
       >= 85 ? 0 : 1`, i.e. FEATURE_MANIFEST coverage only, so a `fail()` in any
@@ -92,16 +100,6 @@ The panel's rulings stand on their own authority. A human is not gating these.
       building card is not the only place the work prints two of them next to each
       other: the Concessions quota-vs-fee line, the handover Tenure grant beside the
       cost, and the stock desk's P&L. `UI._fmtPricePair` is the shape to reuse.
-
-- [ ] **The `currencyConverted` reward listener is wired to a dead event.**
-      Found iter 3 (cut) while wiring the music gift; queued rather than fixed
-      because it is a different subsystem (the closed EU exchange) and wants its
-      own verification. `js/features.js` still binds
-      `Game.on('currencyConverted', …)` for a "FIRST CONVERSION REWARD" —
-      the 5-tier exchange was CUT (currencies.js / ECONOMY_REDESIGN.md §8), so
-      nothing emits that event and the reward is unreachable. Either delete the
-      listener and the log string, or point it at a live signal. Check the rest
-      of the reward section for the same shape while you are in there.
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
 
