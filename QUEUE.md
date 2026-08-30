@@ -63,6 +63,20 @@ The panel's rulings stand on their own authority. A human is not gating these.
       time**, and check the HUD actually moves. Do not touch the reward content
       or the `STREAK REWARD` / `CALM CLICKING REWARD` log strings.
 
+- [ ] **Sweep the suite for the stale-paint assertion shape.** Refill (iter 59 —
+      NOW was down to 3), from JOURNAL iter 58 follow-up (1). Iter 58 proved the
+      Phase 8.52 intermittent was never a product bug: the master tick is 1000ms,
+      so ANY assertion that paints/reads a rendered figure, sleeps, and then
+      compares it against a freshly-read `Game.getState().eu` (or a CPS-derived
+      number) is a coin flip that goes red whenever a tick lands inside the
+      window. Grep `test-playthrough.js` for that shape — a `page.evaluate` that
+      reads `.eu`/`lifetimeEU`/`getTotalCPS()` on one side of a
+      `waitForTimeout`/`sleep` and compares it to a string scraped before it —
+      and put both reads in ONE synchronous turn, the iter-58 fix. **Do not widen
+      a tolerance and do not lengthen a wait**; if a site genuinely needs the
+      balance to move, force it (`Game.setState`) rather than hoping for a tick.
+      Report the count of sites found and the count fixed, even if it is zero.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
