@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/terms-of-service.js` — the gauntlet ignores its own mount.**
+- [~] **Audit `js/terms-of-service.js` — the gauntlet ignores its own mount.** (iter 54)
       Refill (iter 51 — NOW was down to 3), from the same sweep. `:189` is
       `if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });`
       with the return **discarded**, so a terminal Phase 7 suppression still
@@ -52,6 +52,33 @@ The panel's rulings stand on their own authority. A human is not gating these.
       the watchdog as a watchdog. `FORCED BREAK:` and `PATIENCE CALIBRATION:` are
       claimed as manifest rows — **grep the manifest before believing it.**
       Add a Phase 8.x block.
+
+- [ ] **`js/mechanics.js` — six `effectTimers` chains have no Lifecycle owner.**
+      Refill (iter 54 — NOW was down to 2), from JOURNAL iter 51 follow-up (3).
+      `open-source-guilt` is the only Lifecycle subsystem in the file, so the
+      other six self-rescheduling chains — `gaslight` (20–40s), `comparison`
+      (30–60s), `analytics` (15–90s), `sunkCost` (5s), `wuWei` (2–5s) and
+      `yearsLiquidated` (10s) — keep ticking through retention and terminal
+      Phase 7, waking up and writing into the tombstone's DOM. Three of them
+      own documented Surface exceptions (the comparison toast, `#analytics-eye`,
+      `#sunk-cost-bar`), which is why the NODES were left alone — but a timer
+      that fires on a tombstone is not the same ruling. Give the file ONE
+      `mechanics-effects` subsystem (activeIn:['active']) whose suspend runs
+      every `clearEffectTimer` and whose resume re-arms only the chains whose
+      upgrade is actually owned. **Do not "fix" `clearEffectTimer` calling
+      `clearInterval` on `setTimeout` handles** — it works (shared id space) and
+      was left alone deliberately (iter 51 note 4). Add a Phase 8.x block.
+
+- [ ] **Phase 8.67 assertions 5 and 6 are variant-dependent and red ~1 run in 3.**
+      Promoted from BACKLOG (iter 54 refill — NOW was down to 2); full diagnosis
+      and the forbidden shortcut are in the BACKLOG entry below, which this
+      supersedes. `Taxes._timersPending()` counts `fadeTimer + autoTimer +
+      burstTimer`, but the bubble burst is deliberately NOT node-scoped, so
+      whenever `showInflation()` rolls the BUBBLE variant `drained === 0` cannot
+      hold and the block goes red. Fix the ACCOUNTING, not the product: read the
+      fade/auto pair apart from the burst. **Do NOT relax it to `drained <= 1`.**
+      Needs a gate run that actually rolls a bubble to prove it — force the
+      variant in the test rather than hoping.
 
 ## BACKLOG — new work, after the cutting
 
