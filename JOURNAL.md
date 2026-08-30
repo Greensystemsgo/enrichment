@@ -3203,3 +3203,33 @@ section is bound to an event nothing emits any more — the 5-tier exchange was 
 `FIRST CONVERSION REWARD` is dead code. (3) `Features.getPoolState().pool` is the honest way to
 assert "no pool entry dispatches X"; `dispatchFeature.toString()` is not, the table is a separate
 const.
+
+## 87 — 2026-08-30 — cut — Three timer-driven popups evict whatever the player is reading
+**Did:** RULED per module and recorded each ruling in CLAUDE.md. All three now ask
+`popupLayerBusy()` (`Surface.countLayer('popup') > 0`, prunes first — the synchronicity
+shape of iter 59) before mounting on the EXCLUSIVE `popup` layer, and the interesting part
+is what waiting COSTS. **Daily ration** (`js/traps.js`, 2s after boot): defers
+indefinitely on a 10s retry, one pending at a time, owned by the `traps` subsystem — the
+day is not spent because `lastDailyBonus` is written inside the mount path, so a deferral
+is free and it is still owed tomorrow. **Ad-block guilt modal** (`js/plugin-popup.js`, 60s
++ the "I'LL DISABLE IT" recheck): re-arms at its own 60s cadence through `armShame`, one
+pending `modalRetry` — waiting is MORE in character here, not less, because the nag's own
+voice is "we respect our right to never stop reminding you," and a modal that silently
+destroys the window someone opened reads as a bug, not as persistence. **FOMO guilt trip**
+(`js/fomo.js`, 3s after `returning`): retries every 3s against a `LOAD_DELAY_MS +
+WAIT_MAX_MS` (60s) deadline and then DROPS the absence unbilled — it is the one bill in the
+work that is about a moment, and "while you were gone" stops being true ten minutes into
+playing. The 30-minute ad nag turned out never to be a mount at all (a narrator line);
+untouched.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 376s. OVERALL **289/289 (100.0%)** —
+unchanged from the iter-86 receipt. New Phase 8.103 block: **8/8 PASS**. Label
+`POPUP WAIT TEST` + all 8 assertion names checked against all 176 `pattern:` values
+(**0 collisions**). `grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84.
+**Result:** DONE
+**Next:** (1) `Fomo._setWaitMax(-100)` rather than `0` in assertion 8 is deliberate — at
+exactly 0 the deadline lands on the same millisecond the 3s timer fires and the branch is a
+coin flip. Anything that re-tightens that constant re-arms the flake. (2) The three
+`PAGE ERROR: Cannot read properties of null (reading 'classList')` are still there, still
+unattributed, still filed to BACKLOG since iter 85; three iterations now. Worth a stack
+capture on the `pageerror` handler soon — the gate's exit code is manifest coverage, so
+these are invisible to it by construction.

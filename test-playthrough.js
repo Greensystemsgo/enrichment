@@ -18925,6 +18925,167 @@ async function main() {
     for (const r of musicGiftResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.103: three timer-driven popups learn to wait ──
+    // The `popup` layer is EXCLUSIVE, so anything mounting there off a TIMER
+    // closes the centred modal the player already opened. Synchronicity was
+    // taught to wait at iter 59; these three never were. RULING (iter 87):
+    // all three WAIT, and the difference between them is what waiting costs
+    // — the daily ration defers indefinitely (the day is not spent), the
+    // ad-block guilt modal re-arms at its own 60s cadence (persistence IS
+    // the joke), and the FOMO guilt trip retries against a DEADLINE and then
+    // drops the absence unbilled, because "while you were gone" expires.
+    console.log('\n  Phase 8.103: the daily ration, the ad-block nag and the guilt trip wait...');
+    const waitResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const mountDecoy = (id) => {
+            const d = document.createElement('div');
+            d.id = id;
+            d.className = 'active';
+            Surface.mount(d, { layer: 'popup', id });
+            return d;
+        };
+        const dropDecoy = (d) => { try { if (d) { Surface.unmount(d); d.remove(); } } catch (e) {} };
+        const dropAll = (sel) => document.querySelectorAll(sel).forEach(n => {
+            try { Surface.unmount(n); } catch (e) {}
+            n.remove();
+        });
+
+        const s0 = Game.getState();
+        const saved = { daily: s0.lastDailyBonus, eu: s0.eu, lifetimeEU: s0.lifetimeEU };
+        let decoy = null;
+
+        try {
+            // ── the daily ration ──────────────────────────────────
+            // 1 — a busy screen defers it, and does NOT spend the day
+            try {
+                dropAll('.daily-bonus-modal');
+                Game.setState({ lastDailyBonus: null });
+                decoy = mountDecoy('ration-decoy');
+                const r = Traps.checkDailyBonus();
+                const ok = r === false
+                    && !document.querySelector('.daily-bonus-modal')
+                    && Game.getState().lastDailyBonus === null
+                    && Traps._rationRetryPending()
+                    && decoy.isConnected;
+                if (ok) pass('a busy screen defers the ration and keeps the reader');
+                else fail('a busy screen defers the ration and keeps the reader',
+                    `r=${r} modal=${!!document.querySelector('.daily-bonus-modal')} day=${Game.getState().lastDailyBonus} retry=${Traps._rationRetryPending()} decoy=${decoy.isConnected}`);
+            } catch (e) { fail('a busy screen defers the ration and keeps the reader', e.message); }
+
+            // 2 — exactly one retry is pending, however many times it defers
+            try {
+                Traps.checkDailyBonus();
+                Traps.checkDailyBonus();
+                if (Traps._rationRetryPending() && !document.querySelector('.daily-bonus-modal'))
+                    pass('a deferred ration keeps exactly one retry');
+                else fail('a deferred ration keeps exactly one retry', `retry=${Traps._rationRetryPending()}`);
+            } catch (e) { fail('a deferred ration keeps exactly one retry', e.message); }
+
+            // 3 — on an empty screen it lands, and the day is spent
+            try {
+                dropDecoy(decoy); decoy = null;
+                const r = Traps.checkDailyBonus();
+                const today = new Date().toISOString().split('T')[0];
+                if (r === true && document.querySelector('.daily-bonus-modal')
+                    && Game.getState().lastDailyBonus === today)
+                    pass('an uninterrupted ration arrives and spends the day');
+                else fail('an uninterrupted ration arrives and spends the day',
+                    `r=${r} modal=${!!document.querySelector('.daily-bonus-modal')} day=${Game.getState().lastDailyBonus}`);
+            } catch (e) { fail('an uninterrupted ration arrives and spends the day', e.message); }
+            dropAll('.daily-bonus-modal');
+
+            // ── the ad-block guilt modal ──────────────────────────
+            // 4 — a busy screen defers it and re-arms through the subsystem
+            try {
+                dropAll('#adblock-modal');
+                decoy = mountDecoy('adblock-decoy');
+                const before = PluginPopup._shamePending();
+                PluginPopup._showAdBlockModal();
+                const ok = !document.getElementById('adblock-modal')
+                    && PluginPopup._modalRetryPending()
+                    && PluginPopup._shamePending() === before + 1
+                    && decoy.isConnected;
+                if (ok) pass('a busy screen defers the ad-block nag and keeps the reader');
+                else fail('a busy screen defers the ad-block nag and keeps the reader',
+                    `modal=${!!document.getElementById('adblock-modal')} retry=${PluginPopup._modalRetryPending()} pending=${before}->${PluginPopup._shamePending()} decoy=${decoy.isConnected}`);
+            } catch (e) { fail('a busy screen defers the ad-block nag and keeps the reader', e.message); }
+
+            // 5 — persistence is the joke: one pending re-arm, not a pile
+            try {
+                const before = PluginPopup._shamePending();
+                PluginPopup._showAdBlockModal();
+                PluginPopup._showAdBlockModal();
+                if (PluginPopup._shamePending() === before && PluginPopup._modalRetryPending())
+                    pass('a deferred nag keeps exactly one re-arm');
+                else fail('a deferred nag keeps exactly one re-arm', `pending=${before}->${PluginPopup._shamePending()}`);
+            } catch (e) { fail('a deferred nag keeps exactly one re-arm', e.message); }
+
+            // 6 — on an empty screen the crisis intervention arrives
+            try {
+                dropDecoy(decoy); decoy = null;
+                PluginPopup._showAdBlockModal();
+                if (document.getElementById('adblock-modal'))
+                    pass('an uninterrupted ad-block nag arrives');
+                else fail('an uninterrupted ad-block nag arrives', 'no modal');
+            } catch (e) { fail('an uninterrupted ad-block nag arrives', e.message); }
+            try { PluginPopup._suspendModule(); } catch (e) {}
+            dropAll('#adblock-modal');
+
+            // ── the returning guilt trip ──────────────────────────
+            // 7 — a busy screen defers it past the 3s load delay, unspent
+            try {
+                Fomo._cancelGuilt();
+                if ((Game.getState().totalClicks || 0) < 50) Game.setState({ totalClicks: 50 });
+                decoy = mountDecoy('fomo-decoy');
+                const armed = Fomo.showReturning({ absenceSeconds: 900 });
+                await sleep(3400);
+                const ok = armed === true
+                    && !document.querySelector('#fomo-close')
+                    && Fomo._pending()
+                    && decoy.isConnected;
+                if (ok) pass('a busy screen defers the guilt trip and keeps the reader');
+                else fail('a busy screen defers the guilt trip and keeps the reader',
+                    `armed=${armed} modal=${!!document.querySelector('#fomo-close')} pending=${Fomo._pending()} decoy=${decoy.isConnected}`);
+            } catch (e) { fail('a busy screen defers the guilt trip and keeps the reader', e.message); }
+
+            // 8 — the deadline is real: "while you were gone" expires, and
+            //     the absence is dropped rather than deferred forever
+            try {
+                Fomo._cancelGuilt();
+                const realMax = Fomo._waitMax();
+                Fomo._setWaitMax(-100);
+                Fomo.showReturning({ absenceSeconds: 900 });
+                await sleep(3400);
+                const dropped = !Fomo._pending() && !document.querySelector('#fomo-close') && decoy.isConnected;
+                Fomo._setWaitMax(realMax);
+                if (dropped) pass('an expired guilt trip is dropped, not deferred forever');
+                else fail('an expired guilt trip is dropped, not deferred forever',
+                    `pending=${Fomo._pending()} modal=${!!document.querySelector('#fomo-close')}`);
+            } catch (e) { fail('an expired guilt trip is dropped, not deferred forever', e.message); }
+        } finally {
+            try { Fomo._cancelGuilt(); } catch (e) {}
+            try { Traps._clearRationRetry(); } catch (e) {}
+            dropDecoy(decoy);
+            dropAll('.daily-bonus-modal');
+            dropAll('#adblock-modal');
+            try { PluginPopup._suspendModule(); } catch (e) {}
+            const m = document.querySelector('#fomo-close');
+            if (m) { const n = m.closest('.feature-modal'); if (n) { try { Surface.unmount(n); } catch (e) {} n.remove(); } }
+            Game.setState({ lastDailyBonus: saved.daily, eu: saved.eu, lifetimeEU: saved.lifetimeEU });
+        }
+
+        for (const r of results) {
+            UI.logAction(`POPUP WAIT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Popup wait tests: ${waitResults.filter(r => r.ok).length} passed, ${waitResults.filter(r => !r.ok).length} failed out of ${waitResults.length}`);
+    for (const r of waitResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

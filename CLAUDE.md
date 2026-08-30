@@ -600,6 +600,19 @@ js/traps.js             — The three attention traps: the evil button (a second
                           the timer record left the node on screen at opacity 0 with `.fading` on it
                           forever (Phase 8.51 caught it). **Nothing is charged, paid or logged onto a
                           tombstone:** the captcha and the ration both did
+                          **RULING (iter 87): the RATION WAITS.** The `popup` layer is EXCLUSIVE
+                          and `checkDailyBonus()` fires 2s after boot off a timer, so it closed
+                          whatever centred modal the player had already opened. It is a gift, it is
+                          owed for the day, and nothing about it is funnier for having destroyed the
+                          window someone was reading — `popupLayerBusy()` (`Surface.countLayer('popup')
+                          > 0`, which prunes first, the synchronicity shape of iter 59) defers it
+                          instead. Deferring costs NOTHING: `lastDailyBonus` is written inside the
+                          mount path, so the day is not spent and the ration is still owed at
+                          tomorrow's boot. Unbounded 10s retry, **exactly one pending at a time**
+                          (`rationRetry`), refusing to arm once `Game.isQuiet()` and re-reading the
+                          guard at fire time; the `traps` subsystem's suspend drops it. Hooks
+                          `_rationRetryPending`/`_clearRationRetry`/`_popupLayerBusy` are
+                          NON-ENUMERABLE; verified by Phase 8.103.
                           `if (typeof Surface !== 'undefined') Surface.mount(…) else appendChild`
                           and carried on regardless — a denied mount paid the bonus, logged
                           `DAILY BONUS:` and left no CLAIM button, and the captcha was worse (no
@@ -753,7 +766,18 @@ js/fomo.js              — The absence tax: the returning guilt trip (16 fabric
                           at mount, and the pending timer has an owner: a `fomo` Lifecycle subsystem
                           (activeIn:['active']) whose suspend cancels it. Only ONE guilt trip is
                           ever pending — `'returning'` is an event and nothing upstream promises it
-                          fires once. Both modals used inline `onclick="…remove()"` buttons that
+                          fires once. **RULING (iter 87): the guilt trip WAITS, but only for a
+                          minute.** The `popup` layer is EXCLUSIVE and this mounts off a 3s timer, so
+                          it closed whatever the player had open; `popupLayerBusy()` defers it. Unlike
+                          the daily ration it CANNOT defer indefinitely — it is the one bill in the
+                          work that is about a moment, and "while you were gone" stops being true once
+                          the player is ten minutes into playing. It retries every `WAIT_RETRY_MS`
+                          (3s) against a deadline of `LOAD_DELAY_MS + WAIT_MAX_MS` (60s) computed when
+                          the absence is billed, and then **drops the absence unbilled** — which is the
+                          right way to lose it: the screen the player chose to open outranks a
+                          fabricated grievance about leaving. Hooks
+                          `_popupLayerBusy`/`_cancelGuilt`/`_setWaitMax`/`_waitMax` are NON-ENUMERABLE;
+                          verified by Phase 8.103. Both modals used inline `onclick="…remove()"` buttons that
                           tore the node out from under its Surface registration; both now fade and
                           then `Surface.unmount`, with the fade timer cancelled through `onClose` so
                           it cannot outlive an evicted node. Loads after validation-booth.js, before
@@ -951,7 +975,19 @@ js/plugin-popup.js      — The fake plugin popup and the ad-block shakedown: th
                           entry points are already covered (features.js arms `detectAdBlocker`
                           through its own quiet-refusing `armBoot`, and `recheckAdBlocker` is now
                           reached only from `armShame`), and gating it would cost the
-                          `AD BLOCKER DETECTED:` manifest row. `PLUGIN_POPUPS`/`getOSPlugins`, the
+                          `AD BLOCKER DETECTED:` manifest row. **RULING (iter 87): the GUILT MODAL waits too — and waiting is MORE
+                          in character, not less.** `showAdBlockModal()` mounts on the EXCLUSIVE
+                          `popup` layer off a 60s timer (and again off the "I'LL DISABLE IT" recheck),
+                          so it closed whatever the player had open. The nag's own voice is "The
+                          Enrichment Program also respects its right to never stop reminding you about
+                          it" — a deferral is that joke landing again a minute later, whereas a modal
+                          that silently destroys the window someone opened is not read as persistence,
+                          it is read as a bug. `popupLayerBusy()` re-arms it at the same 60s cadence
+                          through `armShame` (so it still refuses on a tombstone, still re-reads at
+                          fire time, still dies with the subsystem), with **one pending re-arm**
+                          (`modalRetry`, cleared by `clearShameTimers`) rather than a pile. The 30-minute
+                          nag was never a mount — it is a narrator line — and is untouched.
+                          `PLUGIN_POPUPS`/`getOSPlugins`, the
                           four log strings, the one-pending-`rearmTimer` rule and the `_adBlocked`
                           deny-list are untouched. The iter-80 hooks
                           (`_nodesLive`/`_nodeTimersPending`/`_shamePending`/`_dismiss`/`_armShame`/

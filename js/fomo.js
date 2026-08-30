@@ -60,11 +60,21 @@ const Fomo = (function () {
 
     const FADE_MS = 300;
     const LOAD_DELAY_MS = 3000;
+    const WAIT_RETRY_MS = 3000;   // how often to look for an empty screen
+    let WAIT_MAX_MS = 60000;      // ...and how long "while you were gone" stays true
 
     let pendingGuilt = null;   // the one in-flight 3s timer, owned by Lifecycle
 
     function isQuiet() {
         return typeof Game.isTerminalPhase7 === 'function' && Game.isTerminalPhase7();
+    }
+
+    // Is a centred modal already holding the screen? The `popup` layer is
+    // EXCLUSIVE, so mounting there off a TIMER closes whatever the player
+    // opened. `countLayer` prunes first.
+    function popupLayerBusy() {
+        if (typeof Surface === 'undefined' || !Surface.countLayer) return false;
+        return Surface.countLayer('popup') > 0;
     }
 
     // Mounts on the exclusive `popup` layer and closes through Surface, so a
@@ -113,11 +123,26 @@ const Fomo = (function () {
              .replace('{pct}', fakePct.toString())
         );
 
-        pendingGuilt = setTimeout(() => {
+        // RULING (iter 87): the guilt trip WAITS, but only for a minute.
+        // It is the one bill in the file that is ABOUT a moment — "while you
+        // were gone" stops being true once the player is ten minutes into
+        // playing — so unlike the daily ration it cannot defer indefinitely.
+        // It retries every 3s against a deadline and then drops the absence
+        // unbilled, which is the right way to lose it: the screen the player
+        // chose to open outranks a fabricated grievance about leaving.
+        const deadline = Date.now() + LOAD_DELAY_MS + WAIT_MAX_MS;
+
+        const present = () => {
             pendingGuilt = null;
             // Re-read the guard: three seconds is long enough to walk away in,
             // and the narrator line and the log used to land regardless.
             if (isQuiet()) return;
+
+            // Wait for an empty screen rather than evicting one.
+            if (popupLayerBusy()) {
+                if (Date.now() < deadline) pendingGuilt = setTimeout(present, WAIT_RETRY_MS);
+                return;
+            }
 
             const modal = document.createElement('div');
             modal.className = 'feature-modal active';
@@ -141,7 +166,9 @@ const Fomo = (function () {
             if (!raise(modal)) return;   // suppressed: no line, no log
             Narrator.queueMessage("You left. Things happened. None of them were good for you.");
             UI.logAction(`FOMO: Returning after ${mins}m absence, shown ${numMsgs} guilt items`);
-        }, LOAD_DELAY_MS); // Delay to let session fully load
+        };
+
+        pendingGuilt = setTimeout(present, LOAD_DELAY_MS); // Delay to let session fully load
         return true;
     }
 
@@ -201,13 +228,23 @@ const Fomo = (function () {
         });
     } catch (e) {}
 
-    return {
+    const api = {
         showReturning: showFomoReturning,
         showPeerComparison,
         // Test hooks (js/fomo.js is verified by Phase 8.40).
         _messages: () => FOMO_RETURNING_MESSAGES,
         _pending: () => pendingGuilt !== null,
     };
+
+    // The iter-87 hooks are NON-ENUMERABLE — the house shape.
+    Object.defineProperties(api, {
+        _popupLayerBusy: { value: popupLayerBusy },
+        _cancelGuilt: { value: cancelGuilt },
+        _setWaitMax: { value: (ms) => { WAIT_MAX_MS = ms; } },
+        _waitMax: { value: () => WAIT_MAX_MS },
+    });
+
+    return api;
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Fomo;

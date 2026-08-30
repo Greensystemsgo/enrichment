@@ -11,21 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Three popup mounts still interrupt whatever the player is reading.**
-      Promoted from BACKLOG (iter 84 refill; NOW was down to 3; found iter 59).
-      The `popup` layer is EXCLUSIVE, so anything mounting there off a TIMER
-      rather than off a player action closes the centred modal that is already
-      open. Synchronicity's 90s poller was taught to WAIT (`popupLayerBusy()`,
-      re-checked after its await, deferring rather than spending the firing);
-      the three that were never asked are `Traps.checkDailyBonus()` (2s after
-      init), `PluginPopup.armAdBlockShame()`'s 60s guilt modal + its 30-minute
-      nag, and `Fomo.showReturning()` (3s after the `returning` event).
-      **Make the call per module and record it** in CLAUDE.md — "wait for an
-      empty screen" is right for the daily ration, and may be wrong for an
-      ad-block nag, where interrupting IS the joke. Each module's existing
-      Surface/`onClose`/Lifecycle contract is fenced; SPLIT if all three do not
-      fit one iteration.
-
 - [ ] **The Calibration Check tallies people for ignoring something they were
       never shown.** `js/attention.js:509-517, 597, 662`. It only renders when
       `#buildings-panel` is the ACTIVE tab AND the player has not moved the
@@ -348,6 +333,18 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Three popup mounts still interrupt whatever the player is reading.**
+      (iter 87) RULED per module and recorded in CLAUDE.md. All three now ask
+      `popupLayerBusy()` before mounting, and the difference is what waiting
+      costs: the DAILY RATION defers indefinitely on a 10s retry (the day is
+      not spent until it lands, so it is still owed tomorrow); the AD-BLOCK
+      GUILT MODAL re-arms at its own 60s cadence through `armShame`, because
+      persistence IS the joke and a deferral is the joke landing again rather
+      than a window silently dying; the FOMO GUILT TRIP retries every 3s
+      against a 60s deadline and then drops the absence unbilled, because
+      "while you were gone" expires. The 30-minute nag was never a mount.
+      Phase 8.103, 8/8 PASS.
 
 - [x] **The music player has no way in** (iter 3, cut). RULED: it is a GIFT,
       not a dispatch. `Media.showMusicPlayer()` does NOT become a feature-pool
