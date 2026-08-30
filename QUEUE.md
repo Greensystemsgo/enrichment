@@ -11,20 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Phase 8.x `trade refreshes the renamed id` — the desk paints a stale figure.**
-      Promoted from BACKLOG (iter 55 refill — NOW was down to 3); the full
-      history is in the BACKLOG entry below, which this supersedes. Red in
-      gate-35/36 and iter 37, green in iter 38, so it is a REAL intermittent
-      race, not a hard regression: `shown=49,609,009 live=49,609,018` — the
-      rendered figure is 9 EU behind, i.e. the desk repaints and then the
-      passive workforce earns before the assertion reads. Decide which one it
-      is before changing anything: if `js/stock-market.js` re-renders from a
-      snapshot taken before the trade settles, fix the desk; if the assertion
-      compares a painted string against a balance that has since moved, fix the
-      assertion to read the same instant it painted. **Do NOT widen a
-      tolerance** — the check is catching something. Reproduce it first (a tall
-      CPS makes the window wide).
-
 - [ ] **The intermittent popup-eviction class: Phase 8.53 and Phase 8.27 both go
       red ~1 run in 3, on the same shape.** Refill (iter 56 — NOW was down to 3),
       from JOURNAL iter 54 follow-up (2) and iter 55 follow-up (4). Two
@@ -1042,6 +1028,24 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       kept as a second sentence. No new state key (once-ness rides
       `phase7VoicesHeard`); Kimi K2.6's credit rewritten to match what shipped.
       Ruling in REVIEW.md §2.
+
+- [x] **Phase 8.52 `trade refreshes the renamed id` — the desk was never wrong,
+      the clock was** (iter 58, cut). Reproduced first, as the entry demanded:
+      widening the assertion's wait past one master tick makes it fail every
+      time (`shown 49,714,459` vs `live 49,819,418`, a delta of exactly one
+      second of CPS). `executeTrade` paints `#stock-balance-eu` SYNCHRONOUSLY
+      from the live balance inside the click handler, and nothing else ever
+      repaints it — the 30s price poller does the cards and the portfolio only —
+      so the painted string and the live balance agree at exactly one instant
+      and the assertion was reading `live` 100ms later. Both reads are in the
+      same synchronous turn now; no tolerance was widened and no wait was
+      lengthened. RULING recorded at the paint site and in CLAUDE.md: **the
+      "Available:" figure is a TRADE-TIME SNAPSHOT** and stays one — do not
+      subscribe it to `currencyUpdate` — and a second assertion pins that
+      contract (a tick lands, the live balance moves 777,777 EU, the label does
+      not) so nobody re-arms the race by making the label live. It holds the
+      node by reference, so the popup-eviction class cannot turn it red.
+      Phase 8.52 5/5 -> 6/6.
 
 - [x] **Audit `js/stock-market.js` — the desk is on the Surface contract**
       (iter 48, cut). `show()` returns true/false and bails on a denied mount

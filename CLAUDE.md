@@ -782,7 +782,14 @@ js/stock-market.js      — The Enrichment Exchange: three live crypto prices (C
                           the exclusive `popup` layer, so retention's `clearExcept` sweeps it and fires `onClose`,
                           and `releaseDesk` owns every timer the module has. **The test hooks are NON-ENUMERABLE**
                           (`_timersPending`/`_live`/`_closeLive`): Phase 8.27 asserts `Object.keys(StockMarket)`
-                          has exactly one key. Verified by Phase 8.68 (7 assertions); `STOCK MARKET OPENED` is a
+                          has exactly one key. **RULING (iter 58): the "Available:" figure is a TRADE-TIME
+                          SNAPSHOT** — `executeTrade` paints it synchronously from the live balance and nothing
+                          else ever repaints it (the 30s poller does the cards and the portfolio only), so between
+                          trades it drifts behind the 1s master tick on purpose. Do not subscribe it to
+                          `currencyUpdate` or add a repaint timer. Phase 8.52's `trade refreshes the renamed id`
+                          had been red ~1 run in 3 since gate-35 because it read the live balance 100ms AFTER the
+                          click; both reads are in the same synchronous turn now, and a second assertion pins the
+                          snapshot contract so nobody re-arms the race by making the label live. Verified by Phase 8.68 (7 assertions); `STOCK MARKET OPENED` is a
                           manifest row. Loads before features.js.
 js/achievements.js      — The 114-entry achievement wall: the ACHIEVEMENTS table, the economy accessors it reads through, the scanner and the toast queue. Public API `Achievements.init()/check()/getAll()`; `Features.getAchievements`/`checkAchievements` remain as thin delegating aliases because the sealed test suite calls them by those names. Loads immediately before features.js.
 js/settings-page.js     — The System Configuration page: every setting denied. Account fields

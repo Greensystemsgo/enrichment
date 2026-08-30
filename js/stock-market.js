@@ -382,7 +382,16 @@ const StockMarket = (() => {
             UI.logAction(`TRADE: SELL ${amount} ${sym} for ${euReturn} EU (P&L: ${pnl >= 0 ? '+' : ''}${pnl})`);
         }
 
-        // Refresh display
+        // Refresh display.
+        // RULING (iter 58): the "Available:" figure is a TRADE-TIME SNAPSHOT and
+        // stays one. Nothing subscribes it to the balance and the 30s price
+        // poller repaints only the cards and the portfolio, so between trades it
+        // drifts behind the 1s master tick by design — do not "fix" that with a
+        // currencyUpdate listener or a repaint timer. This paint is synchronous
+        // inside the click handler, so the label and the live balance agree at
+        // exactly one instant: the moment the trade returns. Phase 8.52 asserts
+        // both halves (it read the balance 100ms later and went red whenever a
+        // tick landed in the gap — the desk was never wrong, the clock was).
         renderStockCards(overlay);
         renderPortfolio(overlay);
         overlay.querySelector('#stock-balance-eu').textContent = euBalance().toLocaleString();

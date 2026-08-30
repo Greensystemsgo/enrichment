@@ -2241,3 +2241,34 @@ stubbing randomness.
 so these blocks never leak a pending 30s crash into a later phase. Checked, not assumed.
 (3) This run had ZERO `[FAIL]` lines again, so the 8.53/8.27 evictor still did not fire.
 Whoever claims it must instrument `Surface` to name the evictor, as the queue entry says.
+
+## 58 — 2026-08-30 — cut — Phase 8.52: the desk was never wrong, the clock was
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed features.js's streak
+reward paying by direct live-object mutation), committed, then took the top item.
+Reproduced before changing anything: widening the assertion's post-click wait past one
+master tick fails it every time (`shown 49,714,459` vs `live 49,819,418` — a delta of
+exactly one second of CPS, 104,959). `executeTrade` paints `#stock-balance-eu`
+SYNCHRONOUSLY from the live balance inside the click handler and nothing else ever
+repaints it (the 30s price poller does the cards and the portfolio only), so the painted
+string and the live balance agree at exactly one instant — and the assertion was reading
+`live` 100ms later, which is the whole of the intermittent it has carried since gate-35.
+Both reads are in the same synchronous turn now; **no tolerance widened, no wait
+lengthened, no product change**. RULING recorded at the paint site and in CLAUDE.md: the
+"Available:" figure is a TRADE-TIME SNAPSHOT and stays one — do not subscribe it to
+`currencyUpdate` — and a second assertion pins that contract (a tick lands, the live
+balance moves 777,777 EU, the label does not), holding the node by reference so the
+popup-eviction class cannot turn it red.
+**Verified:** `.coldframe/verify` GREEN in 270s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), Phase 8.52 **6 passed / 0 failed** (was 5/5),
+`grep -c '[FAIL]'` = **0 for the entire run**. New assertion names checked programmatically
+against all 175 `pattern:` values — 0 collisions; manifest ceiling unchanged at 288.
+**Result:** DONE
+**Next:** (1) The "reproduce by making the window wide" trick is the answer to this whole
+class: the master tick is 1000ms, so ANY assertion that reads `Game.getState().eu` after a
+sleep and compares it to something painted earlier is a ~10%-per-100ms coin flip. Grep for
+that shape before blaming a module.
+(2) The remaining NOW item of the intermittent class (Phase 8.53 / 8.27 popup eviction) is
+NOT this shape — it is a real evictor on a live page. Do not close it with a synchronous
+read.
+(3) `js/stock-market.js` still has no live-balance subscription and must not grow one; the
+new Phase 8.52 assertion fails if it does, which is deliberate.

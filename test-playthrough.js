@@ -10522,6 +10522,20 @@ async function main() {
             // executeTrade() re-reads the balance element by id after every
             // trade; against the old string that is a TypeError on null and the
             // desk stops updating mid-trade.
+            //
+            // BOTH READS HAPPEN IN THE SAME SYNCHRONOUS TURN — do not put a
+            // wait back between the click and the comparison. The desk's
+            // "Available:" figure is a TRADE-TIME SNAPSHOT by design: nothing
+            // subscribes it to the balance and the 30s price poller repaints
+            // only the cards and the portfolio, so the painted string and the
+            // live balance agree at exactly one instant, the moment the click
+            // handler returns. `executeTrade` paints synchronously, so that
+            // instant is here. Reading `live` after a sleep compared a correct
+            // paint against a balance the 1s master tick had since moved, which
+            // is the whole of the intermittent this assertion carried from
+            // gate-35 on — reproduced iter 58 by widening the wait past one
+            // tick: shown 49,714,459 vs live 49,819,418, a delta of exactly one
+            // second of CPS. The desk was never wrong; the clock was.
             try {
                 const overlay = overlayOf() || await openDesk();
                 await sleep(600); // prices land (network, with a local fallback)
@@ -10531,14 +10545,39 @@ async function main() {
                 const wasShown = shown();
                 let threw = null;
                 if (buy) { try { buy.click(); } catch (e) { threw = e.message; } }
-                await sleep(100);
                 const live = Game.getState().eu.toLocaleString();
-                if (buy && !threw && el() && shown() === live && shown() !== wasShown) {
+                const painted = shown();
+                if (buy && !threw && el() && painted === live && painted !== wasShown) {
                     pass('a trade refreshes the balance through the renamed id');
                 } else {
-                    fail('trade refreshes the renamed id', `buy=${!!buy} threw=${threw} shown=${shown()} live=${live} was=${wasShown}`);
+                    fail('trade refreshes the renamed id', `buy=${!!buy} threw=${threw} shown=${painted} live=${live} was=${wasShown}`);
                 }
             } catch (e) { fail('trade refreshes the renamed id', e.message); }
+
+            // ── And the snapshot is a snapshot: the desk does not repaint on
+            // its own. This is the other half of the ruling above, asserted so
+            // nobody "fixes" the staleness by subscribing the label to the
+            // balance and quietly re-arms the race. A tick lands (1s), the live
+            // balance moves, and the painted figure stays exactly where the
+            // trade left it.
+            try {
+                const overlay = overlayOf() || await openDesk();
+                // Held by reference, not re-queried: if something evicts the
+                // desk inside the wait, a detached label still answers the
+                // question being asked (does anything repaint it?), so this
+                // assertion cannot be turned red by the popup-eviction class.
+                const node = overlay.querySelector('#stock-balance-eu');
+                const before = node ? node.textContent : '';
+                Game.setState({ eu: Game.getState().eu + 777777 });
+                await sleep(1300); // past one master tick
+                const after = node ? node.textContent : '';
+                const live = Game.getState().eu.toLocaleString();
+                if (before && after === before && live !== after) {
+                    pass('the Available figure is a trade-time snapshot, not a live subscription');
+                } else {
+                    fail('Available is a trade-time snapshot', `before=${before} after=${after} live=${live}`);
+                }
+            } catch (e) { fail('Available is a trade-time snapshot', e.message); }
 
             // ── And the source carries neither name ──
             try {
