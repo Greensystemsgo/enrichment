@@ -261,7 +261,27 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects). The O
                           deliberately still bare:** the comparison toast is a toast by the
                           house rule, and `#analytics-eye` / `#sunk-cost-bar` are persistent
                           bars. Verified by Phase 8.71 (7 assertions).
-js/ui.js                — DOM manipulation, animations, button chaos. **The two prices RENDER
+js/ui.js                — DOM manipulation, animations, button chaos. **The concessions are
+                          signable from a keyboard since iter 10-cut.** A concession retires
+                          workers permanently — the one cost in the work that is never refunded —
+                          and `.synergy-item` was a bare `div` with a click listener: no role, no
+                          tabindex, no keydown, so the most irreversible decision on the screen was
+                          mouse-only. Its neighbour `.synergy-status` was the opposite failure: it
+                          advertised `role="button"` and `tabindex="0"` with **no handler behind
+                          either**, a control that takes focus, announces itself as a button and
+                          does nothing — and the dead keypress still counted as a `keyActivation`
+                          in js/attention.js. Both are operable now (`isActivationKey` accepts
+                          Enter and Space, `preventDefault` so Space does not scroll), the header
+                          carries `aria-expanded` + `aria-controls` pointing at the group's new
+                          `syn-group-<id>`, only an AVAILABLE row takes `role`/`tabindex` (locked
+                          and signed rows have nothing to do and stay out of the tab order), and
+                          each row carries `data-sid`. **`renderBuildings()` rebuilds the whole
+                          list, so every activation destroys the focused node** — `refocus()` puts
+                          focus back on the equivalent `.synergy-status`, and signing falls back to
+                          the card's own header because the row itself is gone. `:focus-visible`
+                          rings are in css/style.css at `--accent-blue-text`; the UA default is
+                          unfindable on a near-black page. Verified by Phase 8.108 (8 assertions).
+                          **The two prices RENDER
                           apart since iter 90.** The strikethrough is the mechanic, and it only
                           says anything if the two numbers come out as different strings —
                           `Game.formatNumber` gives one decimal above 1000, so for any surcharge

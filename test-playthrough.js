@@ -19783,6 +19783,198 @@ async function main() {
     for (const r of contrastResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+
+    // ── Phase 8.108: the concessions can be signed from a keyboard ──
+    // `.synergy-item` was a bare <div> with a click listener — no role, no
+    // tabindex, no key handler — so the one irreversible decision in the work
+    // (signing a concession retires workers permanently) was mouse-only. Its
+    // neighbour was the opposite failure: `.synergy-status` advertised
+    // role="button" and tabindex="0" with NO handler behind either, a control
+    // that takes focus, announces itself as a button and does nothing, while
+    // the dead keypress still counted as a keyActivation in js/attention.js.
+    // Both are operable now, both announce their state, and a rebuild puts
+    // focus back instead of dumping the player on <body>.
+    console.log('\n  Phase 8.108: concessions are signable from the keyboard...');
+    const keyboardResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const pane = document.querySelector('.tab-pane[data-tab="buildings"]');
+        const paneWasActive = pane ? pane.classList.contains('active') : false;
+        const s0 = Game.getState();
+        const saved = {
+            eu: s0.eu, lifetimeEU: s0.lifetimeEU, buildings: s0.buildings,
+            synergies: s0.synergies, retired: s0.buildingsRetired,
+            lastFactor: s0.buildingLastFactor, freeze: s0.toleranceFreezeRemaining,
+        };
+
+        const key = (node, k) => node.dispatchEvent(new KeyboardEvent('keydown', {
+            key: k, bubbles: true, cancelable: true,
+        }));
+        const seed = () => {
+            const b = {};
+            Buildings.BUILDING_ORDER.forEach(id => { b[id] = 200; });
+            Game.setState({
+                buildings: b, synergies: {}, buildingsRetired: {},
+                buildingLastFactor: {}, toleranceFreezeRemaining: 0,
+                eu: 1e15, lifetimeEU: 1e15,
+            });
+            UI.renderBuildings();
+        };
+        const firstAvailable = () => document.querySelector('#buildings-list .synergy-item.available');
+        const headerFor = (bid) => document.querySelector(`#buildings-list .building-item[data-bid="${bid}"] .synergy-status`);
+
+        try {
+            if (pane) pane.classList.add('active');
+            seed();
+
+            // 1. THE BUG. Every available concession is in the tab order and
+            //    announces itself as a button; the rows with nothing to do
+            //    stay out of it entirely.
+            try {
+                const avail = Array.from(document.querySelectorAll('#buildings-list .synergy-item.available'));
+                const inert = Array.from(document.querySelectorAll('#buildings-list .synergy-item.locked, #buildings-list .synergy-item.purchased'));
+                const badAvail = avail.filter(el => el.getAttribute('role') !== 'button' || el.getAttribute('tabindex') !== '0');
+                const badInert = inert.filter(el => el.hasAttribute('tabindex'));
+                if (avail.length >= 1 && badAvail.length === 0 && badInert.length === 0) {
+                    pass(`available-rows-are-controls: ${avail.length} signable, ${inert.length} inert and out of the tab order`);
+                } else fail('available-rows-are-controls', `avail=${avail.length} badAvail=${badAvail.length} badInert=${badInert.length}`);
+            } catch (e) { fail('available-rows-are-controls', e.message); }
+
+            // 2. The disclosure header states what it controls and whether it
+            //    is open. aria-expanded="false" on a collapsed group, and the
+            //    id it points at has to exist.
+            try {
+                const bad = [];
+                document.querySelectorAll('#buildings-list .synergy-status').forEach(h => {
+                    const target = document.getElementById(h.getAttribute('aria-controls') || '');
+                    const exp = h.getAttribute('aria-expanded');
+                    if (!target) { bad.push('dangling aria-controls'); return; }
+                    const open = !target.classList.contains('collapsed');
+                    if (exp !== String(open)) bad.push(`expanded=${exp} open=${open}`);
+                });
+                const n = document.querySelectorAll('#buildings-list .synergy-status').length;
+                if (n >= 12 && bad.length === 0) pass(`header-announces-state: ${n} headers, aria-expanded matches the group`);
+                else fail('header-announces-state', `n=${n} bad=${bad.slice(0, 3).join(' | ')}`);
+            } catch (e) { fail('header-announces-state', e.message); }
+
+            // 3. Enter on the header actually toggles it — it used to do
+            //    nothing at all.
+            try {
+                const bid = Buildings.BUILDING_ORDER[0];
+                const before = headerFor(bid).getAttribute('aria-expanded');
+                key(headerFor(bid), 'Enter');
+                const mid = headerFor(bid).getAttribute('aria-expanded');
+                const group = document.getElementById(`syn-group-${bid}`);
+                const openNow = group && !group.classList.contains('collapsed');
+                if (before === 'false' && mid === 'true' && openNow) pass('enter-toggles-header: the group opens');
+                else fail('enter-toggles-header', `before=${before} after=${mid} openNow=${openNow}`);
+            } catch (e) { fail('enter-toggles-header', e.message); }
+
+            // 4. Space too, and it closes again — a role="button" contracts
+            //    for both keys.
+            try {
+                const bid = Buildings.BUILDING_ORDER[0];
+                key(headerFor(bid), ' ');
+                const after = headerFor(bid).getAttribute('aria-expanded');
+                if (after === 'false') pass('space-toggles-header: the group closes again');
+                else fail('space-toggles-header', `after=${after}`);
+            } catch (e) { fail('space-toggles-header', e.message); }
+
+            // 5. renderBuildings() tears the whole list down, so without an
+            //    explicit restore every keyboard activation drops focus onto
+            //    <body> and the player has to tab back from the top.
+            try {
+                const bid = Buildings.BUILDING_ORDER[1];
+                headerFor(bid).focus();
+                key(headerFor(bid), 'Enter');
+                const active = document.activeElement;
+                const ok = active && active.classList.contains('synergy-status')
+                    && active.closest('.building-item') && active.closest('.building-item').dataset.bid === bid;
+                if (ok) pass('focus-survives-rebuild: focus lands on the same header');
+                else fail('focus-survives-rebuild', `active=${active && active.className}`);
+            } catch (e) { fail('focus-survives-rebuild', e.message); }
+
+            // 6. THE POINT OF THE ITEM: Enter on an available row signs the
+            //    concession — the same permanent, unrefundable transaction the
+            //    mouse makes, including the headcount fee.
+            try {
+                seed();
+                const row = firstAvailable();
+                const sId = row.dataset.sid;
+                const syn = Buildings.SYNERGIES[sId];
+                const euBefore = Game.getState().eu;
+                const ownedBefore = Game.getState().buildings[syn.building];
+                key(row, 'Enter');
+                const st = Game.getState();
+                const signed = !!(st.synergies || {})[sId];
+                const paid = euBefore - st.eu;
+                const retired = (st.buildingsRetired || {})[syn.building] || 0;
+                const ownedAfter = st.buildings[syn.building];
+                const ok = signed && paid === syn.cost && retired === syn.fee
+                    && ownedAfter === ownedBefore - syn.fee;
+                if (ok) pass(`enter-signs-concession: ${sId} billed ${paid} EU and retired ${retired}`);
+                else fail('enter-signs-concession', `signed=${signed} paid=${paid}/${syn.cost} retired=${retired}/${syn.fee} owned=${ownedBefore}->${ownedAfter}`);
+            } catch (e) { fail('enter-signs-concession', e.message); }
+
+            // 7. One signature per press. The row leaves the tab order the
+            //    moment it is signed, and a second Enter on the stale node
+            //    must not bill again.
+            try {
+                seed();
+                const row = firstAvailable();
+                const sId = row.dataset.sid;
+                const syn = Buildings.SYNERGIES[sId];
+                key(row, 'Enter');
+                const euAfterFirst = Game.getState().eu;
+                key(row, 'Enter');                    // the detached, already-signed node
+                const fresh = document.querySelector(`#buildings-list .synergy-item[data-sid="${sId}"]`);
+                const ok = Game.getState().eu === euAfterFirst
+                    && fresh && fresh.classList.contains('purchased')
+                    && !fresh.hasAttribute('tabindex');
+                if (ok) pass(`one-signature-per-press: ${sId} bills ${syn.cost} EU once`);
+                else fail('one-signature-per-press', `eu=${Game.getState().eu}/${euAfterFirst} cls=${fresh && fresh.className}`);
+            } catch (e) { fail('one-signature-per-press', e.message); }
+
+            // 8. Signing removes the row from the page, so focus has to go
+            //    somewhere deliberate. It goes to the card's own header, not
+            //    to <body>.
+            try {
+                seed();
+                const row = firstAvailable();
+                const bid = Buildings.SYNERGIES[row.dataset.sid].building;
+                row.focus();
+                key(row, 'Enter');
+                const active = document.activeElement;
+                const ok = active && active.classList.contains('synergy-status')
+                    && active.closest('.building-item').dataset.bid === bid;
+                if (ok) pass('focus-after-signing: focus falls back to the card header');
+                else fail('focus-after-signing', `active=${active && (active.className || active.tagName)}`);
+            } catch (e) { fail('focus-after-signing', e.message); }
+        } finally {
+            Game.setState({
+                eu: saved.eu, lifetimeEU: saved.lifetimeEU,
+                buildings: saved.buildings || {}, synergies: saved.synergies || {},
+                buildingsRetired: saved.retired || {},
+                buildingLastFactor: saved.lastFactor || {},
+                toleranceFreezeRemaining: saved.freeze || 0,
+            });
+            if (pane && !paneWasActive) pane.classList.remove('active');
+            if (pane && paneWasActive) pane.classList.add('active');
+            try { UI.renderBuildings(); } catch (e) { /* pane may be inactive */ }
+            try { document.activeElement && document.activeElement.blur(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`CONCESSION KEYBOARD TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Concession keyboard tests: ${keyboardResults.filter(r => r.ok).length} passed, ${keyboardResults.filter(r => !r.ok).length} failed out of ${keyboardResults.length}`);
+    for (const r of keyboardResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

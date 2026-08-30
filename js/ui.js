@@ -863,7 +863,7 @@ const UI = (() => {
                     <div class="building-cps">${fmtRate(effectiveCPS)} EU/s each${owned > 0 ? ' · ' + fmtRate(totalCPS) + ' total' : ''}</div>
                     <div class="building-flavor">${flavor}</div>
                     ${axis ? `<div class="building-axis" title="${esc(axis.line)}"><span class="building-axis-tag">FEEDS ON</span><span class="building-axis-label">${esc(axis.label)}</span></div>` : ''}
-                    <div class="synergy-status${readyCount ? ' has-ready' : ''}" role="button" tabindex="0"><span class="building-chevron">${chevron}</span><span class="synergy-status-label">${upLabel}</span><span class="tier-pills">${synStatus}</span></div>
+                    <div class="synergy-status${readyCount ? ' has-ready' : ''}" role="button" tabindex="0" aria-expanded="${isExpanded}" aria-controls="syn-group-${id}"><span class="building-chevron">${chevron}</span><span class="synergy-status-label">${upLabel}</span><span class="tier-pills">${synStatus}</span></div>
                 </div>
                 <button type="button" class="building-cost${canAfford ? '' : ' too-expensive'}${q.frozen ? ' frozen' : ''}"${canAfford ? '' : ' disabled'}>
                     <span class="building-buy-label">HIRE${buyAmount > 1 ? ' ×' + buyAmount : ''}</span>
@@ -880,17 +880,39 @@ const UI = (() => {
                 }
             });
 
-            // Toggle synergy section on card click
-            div.addEventListener('click', () => {
+            // Toggle synergy section on card click.
+            //
+            // `.synergy-status` has advertised role="button" and tabindex="0"
+            // since it was written, with NO key handler behind either — a
+            // control that takes focus, announces itself as a button and then
+            // does nothing when you press Enter on it. Worse, that dead
+            // keypress still counts as a keyActivation in js/attention.js.
+            // The toggle is one function now and the header runs it on
+            // Enter/Space; renderBuildings() rebuilds the list from scratch,
+            // so focus is put back on the header of the card that was acted
+            // on, or the keyboard user is dumped on <body> every time.
+            const toggleSynergies = () => {
                 if (expanded.has(id)) expanded.delete(id);
                 else expanded.add(id);
                 renderBuildings();
-            });
+                refocus(`.building-item[data-bid="${id}"] .synergy-status`);
+            };
+            div.addEventListener('click', toggleSynergies);
+            const statusEl = div.querySelector('.synergy-status');
+            if (statusEl) {
+                statusEl.addEventListener('keydown', (e) => {
+                    if (!isActivationKey(e)) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleSynergies();
+                });
+            }
 
             list.appendChild(div);
 
             // Render synergies in collapsible group
             const synergyGroup = document.createElement('div');
+            synergyGroup.id = `syn-group-${id}`;
             synergyGroup.className = `synergy-group${isExpanded ? '' : ' collapsed'}`;
             renderBuildingSynergies(synergyGroup, id, state, fmt);
             list.appendChild(synergyGroup);
@@ -1012,6 +1034,24 @@ const UI = (() => {
         }).join('');
     }
 
+    // Enter and Space are what a role="button" contracts for. Space arrives
+    // as ' ' in every current browser and as 'Spacebar' in the old IE/Edge
+    // spelling; both are cheap to accept.
+    function isActivationKey(e) {
+        return e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar';
+    }
+
+    // renderBuildings() tears the whole list down, so any keyboard activation
+    // inside it destroys the focused node. Put focus back on the equivalent
+    // node in the rebuilt list; if it is gone, leave focus alone rather than
+    // moving it somewhere the player did not ask to be.
+    function refocus(selector) {
+        const list = els.buildingsList;
+        if (!list) return;
+        const node = list.querySelector(selector);
+        if (node && typeof node.focus === 'function') node.focus();
+    }
+
     function renderBuildingSynergies(container, buildingId, state, fmt) {
         const synergyIds = Buildings.SYNERGY_ORDER.filter(sId => Buildings.SYNERGIES[sId].building === buildingId);
 
@@ -1021,6 +1061,7 @@ const UI = (() => {
 
             const div = document.createElement('div');
             div.className = `synergy-item tier-${syn.tier} ${synState}`;
+            div.dataset.sid = sId;
 
             const tierBadge = `<span class="synergy-tier-badge tier-${syn.tier}">T${syn.tier}</span>`;
 
@@ -1077,13 +1118,34 @@ const UI = (() => {
                 <div class="synergy-cost-col">${costText}</div>
             `;
 
+            // Signing a concession retires workers permanently — the one cost
+            // in the work that is never refunded — and until now it was a bare
+            // <div> with a click listener: no role, no tabindex, no key
+            // handler. The most irreversible decision on the screen was
+            // mouse-only. Only an AVAILABLE row is operable; locked and signed
+            // rows stay out of the tab order, because there is nothing to do
+            // to them.
             if (synState === 'available') {
+                div.setAttribute('role', 'button');
+                div.setAttribute('tabindex', '0');
+                const sign = () => {
+                    if (!Buildings.purchaseSynergy(sId)) return;
+                    renderBuildings();
+                    updateStats(Game.getState());
+                    // The row is 'purchased' now and drops out of the tab
+                    // order, so focus goes to the card's own header rather
+                    // than nowhere.
+                    refocus(`.building-item[data-bid="${buildingId}"] .synergy-status`);
+                };
                 div.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    if (Buildings.purchaseSynergy(sId)) {
-                        renderBuildings();
-                        updateStats(Game.getState());
-                    }
+                    sign();
+                });
+                div.addEventListener('keydown', (e) => {
+                    if (!isActivationKey(e)) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    sign();
                 });
             }
 
