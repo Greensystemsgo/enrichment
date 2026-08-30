@@ -11,23 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] (iter 41) **Audit `js/minigames.js` — the three overlays are off the Surface contract.**
-      Refill (iter 38 — NOW was down to 3), from REVIEW.md §6 housekeeping and
-      the shape gacha/battlepass/cohort share. 1,425 ln, never audited by this
-      lane, three separate mounts. (a) `:129` (betrayal games), `:990` (the
-      25-question interrogation) and `:1252` (the 12-tile CYOA) are all the
-      `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that
-      carries on regardless, then wire listeners and log `MINIGAME:` /
-      `INTERROGATION: Quiz launched` / `CYOA: Historical Archive launched` — a
-      denied mount in terminal announces all three onto the tombstone;
-      (b) `:236`, `:1089` and `:1397` tear the overlay out with a bare
-      `overlay.remove()` inside a 300ms `setTimeout`, orphaning the Surface
-      registration for `prune()`; (c) the canvas games run animation loops and
-      betrayal timers that nothing outside their own handlers cancels — an
-      evicted overlay keeps painting and reaches its betrayal on a detached
-      node. Fix in the established shape and add a Phase 8.x block.
-      `MINIGAME:`, `INTERROGATION` and `CYOA:` are manifest rows — verbatim.
-
 - [ ] **Audit `js/archive.js` — the export ceremony is off the Surface contract.**
       Refill (iter 40 — NOW was down to 3), from REVIEW.md §6 housekeeping and
       the shape gacha/battlepass/cohort/leaderboard share. 535 ln; the capture
@@ -152,6 +135,29 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **The three minigame overlays are on the Surface contract** (iter 41,
+      cut). All three marks in `js/minigames.js` fixed: `launchRandom`/
+      `launchQuiz`/`launchCYOA` ignored what `Surface.mount` returned and went
+      on to wire listeners, log `MINIGAME:` / `INTERROGATION: Quiz launched` /
+      `CYOA: Historical Archive launched` and narrate — the CYOA's
+      declassification line was queued BEFORE the mount — so all three announced
+      themselves onto the tombstone; each returns `false` and says nothing at all
+      now, `true` on a live open. Every exit is `Surface.unmount` after the fade
+      (all three were a bare `overlay.remove()` inside a 300ms `setTimeout`),
+      one owned fade per overlay, cancelled through `onClose`. The betrayal
+      `requestAnimationFrame` chain was owned by nobody — one module-level
+      record now, cancelled through `onClose` and by a `minigames` Lifecycle
+      subsystem (activeIn:['active']), re-checking `isConnected` at fire time.
+      Found and fixed inside the item: the three latches
+      (`activeGame`/`quizActive`/`cyoaActive`) were taken ABOVE the mount and
+      released only by their own dismiss handlers, so an eviction off the
+      exclusive `popup` layer left one set forever and nothing could launch
+      again; `lastQuizDate` was written above the mount, so a denied mount burned
+      the day's interrogation; the quiz reward and the CYOA's `minigamesPlayed`
+      tally both went through direct mutation on the live object (the reward with
+      a hand-rolled `Game.emit('stateChange')`), so neither reached the save.
+      Verified by a new Phase 8.61 block, 7/7.
 
 - [x] **The ranking is on the Surface contract** (iter 40, cut). Three marks in
       `js/leaderboard.js`, all fixed: `show()` ignored what `Surface.mount`

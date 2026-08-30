@@ -638,7 +638,34 @@ js/democracy-feed.js    — The Democracy Feed's six approved content zones (sur
                           state, so it paints into any element. `Pages.showDemocracyFeed` keeps its name
                           because the suite calls it by that name. Loads immediately before pages.js.
 js/collectibles.js      — Emoji collectibles with lifecycle/degradation
-js/minigames.js         — 5 canvas betrayal games + 25-question quiz
+js/minigames.js         — 5 canvas betrayal games + 25-question quiz + the 12-tile
+                          CYOA. On the Surface contract since iter 41: all three
+                          overlays return false and say nothing at all on a denied
+                          mount (they used to wire listeners, log `MINIGAME:` /
+                          `INTERROGATION: Quiz launched` / `CYOA: Historical Archive
+                          launched` and narrate onto the tombstone — and the
+                          declassification line was queued BEFORE the mount). **The
+                          latches are released by `onClose` on every teardown path**
+                          — `activeGame`/`quizActive`/`cyoaActive` were taken above
+                          the mount and cleared only by their own dismiss handlers, so
+                          an eviction off the exclusive `popup` layer left one set
+                          forever and nothing could launch again. **The betrayal loop
+                          dies with its overlay:** the `requestAnimationFrame` chain
+                          was owned by nobody, so an evicted game kept painting into a
+                          detached canvas and reached its betrayal there; it is one
+                          module-level record, cancelled through `onClose` and by a
+                          `minigames` Lifecycle subsystem (activeIn:['active']), and
+                          re-checks `isConnected` at fire time. **A denied
+                          interrogation does not burn the day** — `lastQuizDate` was
+                          written above the mount. Every exit is `Surface.unmount`
+                          after the fade (all three were a bare `overlay.remove()`
+                          inside a 300ms `setTimeout`), one fade at a time per overlay.
+                          The quiz reward went through direct mutation plus a
+                          hand-rolled `Game.emit('stateChange')` and the CYOA's
+                          `minigamesPlayed` tally likewise; both go through
+                          `Game.setState`, read at click time. Verified by Phase 8.61
+                          (7 assertions); `MINIGAME:`, `INTERROGATION` and `CYOA:` are
+                          manifest rows.
 js/chaos.js             — 6 chaos events (subway surfers, matrix, 90s, etc.)
 js/gacha.js             — Gacha/loot box system (rigged wheel, near-miss). On the Surface
                           contract since iter 36: `show()` returns false and says nothing at

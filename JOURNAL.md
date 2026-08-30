@@ -1644,3 +1644,39 @@ public-surface assertion will hit the same wall — filter, do not loosen.
 browser-audit) all have unowned fades and can reuse it verbatim.
 (3) The `trade refreshes the renamed id` assertion passed again — three greens
 after three reds, so the BACKLOG item stands as intermittent.
+
+## 41 — 2026-08-29 — cut — Audit js/minigames.js: the three overlays are off the Surface contract
+**Did:** Refilled NOW from 3 to 4 (audit `js/chaos.js` — four mounts, `CHAOS
+EVENT:` logged nine lines above one of them, three unowned timers), then took the
+claimed item. All three minigame overlays put on the house shape: (1) none of them
+read what `Surface.mount` returned, so a denied mount still wired listeners, logged
+`MINIGAME:` / `INTERROGATION: Quiz launched` / `CYOA: Historical Archive launched`
+and narrated (the CYOA queued its declassification line ABOVE the mount) — each
+returns `false` before a listener, a log or a line now; (2) all three tore the node
+out with a bare `overlay.remove()` inside a 300ms `setTimeout` — every exit is
+`Surface.unmount` after an owned fade, one per overlay id, cancelled through
+`onClose`; (3) the betrayal `requestAnimationFrame` chain was owned by nobody, so an
+evicted game kept painting into a detached canvas and reached its betrayal there —
+one module-level record, cancelled through `onClose` and by a `minigames` Lifecycle
+subsystem (activeIn:['active']), re-checked against `isConnected` at fire time.
+Done inside the item: the three latches were taken above the mount and released only
+by their own dismiss handlers, so an eviction off the exclusive `popup` layer left
+one set forever and NOTHING could ever launch again (they release through `onClose`
+on every path); `lastQuizDate` was written above the mount, so a denied mount burned
+the day's interrogation; and the quiz reward (direct mutation + a hand-rolled
+`Game.emit('stateChange')`) and the CYOA's `minigamesPlayed` tally (direct mutation)
+both go through `Game.setState`, read at click time.
+**Verified:** `ENRICHMENT_TEST_PORT=8121 .coldframe/verify` — GREEN in 252s.
+Invariants "All promises intact."; new Phase 8.61 block **7 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = **0** over the whole run,
+exit 0. Manifest ceiling unchanged at 288 — new log label `MINIGAME CONTRACT TEST`,
+all 7 assertion names plus the label itself checked programmatically against every
+manifest `pattern:` value (0 collisions).
+**Next:** (1) `MiniGames._loopRunning()` is the new probe of the family (`_fadePending`
+takes an overlay id here because there are three nodes) — a raf chain is otherwise
+unassertable, and `js/chaos.js` has the same shape waiting. (2) `_resetForTest` is now
+`closeAllLive()`, which leaves through Surface; the older CYOA block still `.remove()`s
+overlays by class first, and that bypass is exactly why `closeLive()` reads the DOM.
+(3) The `trade refreshes the renamed id` assertion passed again — four greens after
+three reds; the BACKLOG item stands as intermittent.
+**Result:** DONE

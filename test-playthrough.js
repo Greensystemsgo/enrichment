@@ -12037,6 +12037,185 @@ async function main() {
     for (const r of lbContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.61: the three minigame overlays are on the Surface contract ──
+    // All three ignored what Surface.mount returned, so a mount denied by the
+    // terminal suppressor still wired listeners, logged `MINIGAME:` /
+    // `INTERROGATION: Quiz launched` / `CYOA: Historical Archive launched`,
+    // narrated, and — for the quiz — burned the day's interrogation. All three
+    // tore the node out with a bare overlay.remove() inside a 300ms setTimeout,
+    // orphaning the Surface registration for prune(); the betrayal loop was
+    // owned by nobody, so an evicted game kept painting into a detached canvas
+    // and reached its betrayal there; and an eviction off the exclusive popup
+    // layer left `activeGame`/`quizActive`/`cyoaActive` set forever, so nothing
+    // could ever launch again.
+    console.log('\n  Phase 8.61: minigame surface contract...');
+    const mgContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const savedQuizDate = before.lastQuizDate;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+
+        const sweep = () => {
+            MiniGames._resetForTest();
+            ['minigame-overlay', 'quiz-overlay', 'cyoa-overlay'].forEach(id => {
+                const n = document.getElementById(id);
+                if (n) { try { Surface.unmount(n); } catch (e) {} if (n.isConnected) n.remove(); }
+            });
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const freshQuizDay = () => Game.setState({ lastQuizDate: null });
+
+        try {
+            // 1. A live game mounts, registers, reports true and runs its loop.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = MiniGames.launchRandom();
+                const node = document.getElementById('minigame-overlay');
+                const said = logged.some(l => l.includes('MINIGAME:'));
+                const looping = MiniGames._loopRunning();
+                if (ret === true && node && registered(node) && said && looping) {
+                    pass('a live minigame mounts, registers and runs its loop');
+                } else {
+                    fail('a live minigame mounts, registers and runs its loop',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said} loop=${looping}`);
+                }
+                sweep();
+            } catch (e) { fail('a live minigame mounts, registers and runs its loop', e.message); }
+
+            // 2. An evicted game stops its loop and releases the latch, so the
+            //    next launch works. It used to keep painting forever.
+            try {
+                sweep();
+                MiniGames.launchRandom();
+                const node = document.getElementById('minigame-overlay');
+                Surface.unmount(node);
+                const stillLooping = MiniGames._loopRunning();
+                const relaunched = MiniGames.launchRandom();
+                if (!stillLooping && relaunched === true) {
+                    pass('an evicted minigame stops its loop and frees the latch');
+                } else {
+                    fail('an evicted minigame stops its loop and frees the latch',
+                        `loop=${stillLooping} relaunch=${relaunched}`);
+                }
+                sweep();
+            } catch (e) { fail('an evicted minigame stops its loop and frees the latch', e.message); }
+
+            // 3. Aborting the interrogation deregisters through Surface.
+            try {
+                sweep();
+                freshQuizDay();
+                MiniGames.launchQuiz();
+                const node = document.getElementById('quiz-overlay');
+                node.querySelector('#quiz-back').click();
+                await sleep(420);
+                if (!registered(node) && !node.isConnected) {
+                    pass('aborting the interrogation deregisters the window');
+                } else {
+                    fail('aborting the interrogation deregisters the window',
+                        `registered=${registered(node)} connected=${node.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('aborting the interrogation deregisters the window', e.message); }
+
+            // 4. The pending fade dies with its window (CYOA).
+            try {
+                sweep();
+                MiniGames.launchCYOA();
+                const node = document.getElementById('cyoa-overlay');
+                node.querySelector('#cyoa-back').click();
+                if (!MiniGames._fadePending('cyoa-overlay')) throw new Error('no fade was pending to cancel');
+                Surface.unmount(node);
+                const still = MiniGames._fadePending('cyoa-overlay');
+                await sleep(420);
+                if (!still && !node.isConnected) pass('an evicted archive cancels its pending fade');
+                else fail('an evicted archive cancels its pending fade', `pending=${still} conn=${node.isConnected}`);
+                sweep();
+            } catch (e) { fail('an evicted archive cancels its pending fade', e.message); }
+
+            // 5. Three ABORT clicks stack one fade, not three.
+            try {
+                sweep();
+                MiniGames.launchCYOA();
+                const node = document.getElementById('cyoa-overlay');
+                const btn = node.querySelector('#cyoa-back');
+                btn.click();
+                const first = MiniGames._fadePending('cyoa-overlay');
+                btn.click();
+                btn.click();
+                await sleep(420);
+                const gone = !node.isConnected && !registered(node) && !MiniGames._fadePending('cyoa-overlay');
+                if (first === true && gone) pass('three ABORT clicks stack one fade');
+                else fail('three ABORT clicks stack one fade',
+                    `pending=${first} conn=${node.isConnected} reg=${registered(node)} still=${MiniGames._fadePending('cyoa-overlay')}`);
+                sweep();
+            } catch (e) { fail('three ABORT clicks stack one fade', e.message); }
+
+            // 6. Nothing is played onto the tombstone: no node, no log, no line.
+            try {
+                goTerminal();
+                sweep();
+                logged = [];
+                const g = MiniGames.launchRandom();
+                const c = MiniGames.launchCYOA();
+                const said = logged.some(l => l.includes('MINIGAME:') || l.includes('CYOA:'));
+                const nodes = document.getElementById('minigame-overlay') || document.getElementById('cyoa-overlay');
+                if (g === false && c === false && !nodes && !said) {
+                    pass('a denied minigame says nothing at all');
+                } else {
+                    fail('a denied minigame says nothing at all',
+                        `game=${g} cyoa=${c} node=${!!nodes} logged=${said}`);
+                }
+            } catch (e) { fail('a denied minigame says nothing at all', e.message); }
+
+            // 7. A denied interrogation does not spend the day.
+            try {
+                sweep();
+                freshQuizDay();
+                const ret = MiniGames.launchQuiz();
+                const spent = Game.getState().lastQuizDate;
+                if (ret === false && !spent) pass('a denied interrogation does not burn the day');
+                else fail('a denied interrogation does not burn the day', `ret=${ret} lastQuizDate=${spent}`);
+            } catch (e) { fail('a denied interrogation does not burn the day', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            goActive();
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered, lastQuizDate: savedQuizDate });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`MINIGAME CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    MiniGames contract tests: ${mgContractResults.filter(r => r.ok).length} passed, ${mgContractResults.filter(r => !r.ok).length} failed out of ${mgContractResults.length}`);
+    for (const r of mgContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
