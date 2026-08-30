@@ -678,7 +678,33 @@ js/minigames.js         — 5 canvas betrayal games + 25-question quiz + the 12-
                           `Game.setState`, read at click time. Verified by Phase 8.61
                           (7 assertions); `MINIGAME:`, `INTERROGATION` and `CYOA:` are
                           manifest rows.
-js/chaos.js             — 6 chaos events (subway surfers, matrix, 90s, etc.)
+js/chaos.js             — 6 chaos events (subway surfers, matrix, 90s, etc.). On the Surface
+                          contract since iter 44: all four mounts read what `Surface.mount`
+                          returns and `triggerChaos()` returns **false** before a log, a state
+                          bump, a narrator line, a timer or a body style — `CHAOS EVENT:` was
+                          logged NINE lines ABOVE the container mount, so a suppressed event
+                          announced itself, defaced the body and ran its whole setup against
+                          nodes that never surfaced. **RULING (iter 44): no chaos event starts
+                          once `Game.isQuiet()`** — chaos is sabotage and sabotage stops in
+                          Phase 7; the poller was already activeIn:['active'], but the feature
+                          pool's `triggerRandom` ignored the mode and two events (`colorShift`,
+                          `invertedControls`) have no node at all, so Surface could never deny
+                          them. ONE live record replaces the `chaosActive` boolean and owns the
+                          container, the floating close button, the countdown interval, the
+                          close-button reveal and the 10s auto-end — all three timers were owned
+                          by nobody, so an evicted event kept counting down into a detached node
+                          and logged `CHAOS EVENT ENDED:` against it. `endChaos()` is idempotent,
+                          reachable from the close button, the auto-end and every node's
+                          `onClose`, clears `live` FIRST so a cleanup that unmounts cannot
+                          re-enter, and re-reads the terminal guard before it speaks. Every exit
+                          is `Surface.unmount` (four bare `.remove()` calls orphaned the
+                          registration for `prune()`), the countdown is scoped to its own
+                          container instead of the global `#chaos-timer`, the matrix rain bails
+                          the frame its canvas leaves the DOM, and the `chaos-poller` Lifecycle
+                          subsystem's suspend stands a live event down as well as stopping the
+                          poller. `CHAOS EVENT:` is a manifest row and moved verbatim;
+                          **`CHAOS EVENT ENDED:` is NOT matched by the suite** — it moved
+                          verbatim anyway. Verified by Phase 8.64 (7 assertions).
 js/gacha.js             — Gacha/loot box system (rigged wheel, near-miss). On the Surface
                           contract since iter 36: `show()` returns false and says nothing at
                           all on a denied mount (it used to build the strip, wire both

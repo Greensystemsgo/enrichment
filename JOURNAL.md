@@ -1757,3 +1757,41 @@ nodes (a count, not a boolean) — `js/chaos.js` and `js/popups.js` both have
 multi-node groups waiting.
 (3) The `trade refreshes the renamed id` assertion passed again — six greens after
 three reds; the BACKLOG item stands as intermittent.
+
+## 44 — 2026-08-29 — cut — Audit js/chaos.js: the six chaos events are off the Surface contract
+**Did:** NOW held exactly 4 unblocked items, so no refill; took the claimed item.
+All four mounts put on the house shape: (1) none read what `Surface.mount`
+returned and `CHAOS EVENT:` was logged NINE lines above the container mount —
+`triggerChaos()` now returns `false` before a log, a state bump, a narrator line,
+a timer or a body style; (2) four bare `.remove()` calls orphaned the
+registration — every exit is `Surface.unmount`, and `endChaos()` is idempotent
+and reachable from the close button, the auto-end and every node's `onClose`
+(it clears `live` FIRST so a cleanup that unmounts cannot re-enter, and re-reads
+the terminal guard before it speaks); (3) the countdown interval, the
+close-button reveal and the 10s auto-end were owned by nobody — one live record
+owns all three plus the container and the floating close button, replacing the
+`chaosActive` boolean that could fall out of step with them.
+**RULING recorded in QUEUE.md and CLAUDE.md:** no chaos event starts once
+`Game.isQuiet()`. Chaos is sabotage and sabotage stops in Phase 7; the poller was
+already activeIn:['active'] but `triggerRandom` (the feature pool's way in)
+ignored the mode, and `colorShift`/`invertedControls` have NO node — Surface
+could never have denied them, they just deface `document.body`.
+Done inside the item: the countdown wrote through the global `#chaos-timer` id
+(scoped to its own container now), the matrix rain painted regardless of whether
+its canvas was still in the DOM, and the `chaos-poller` Lifecycle suspend only
+stopped the poller — a live event went into retention with the body still flipped.
+**Verified:** `ENRICHMENT_TEST_PORT=8124 .coldframe/verify` — GREEN in 249s.
+Invariants "All promises intact."; new Phase 8.64 block **7 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = **0** over the whole
+run, exit 0. Manifest ceiling unchanged at 288 — new log label
+`CHAOS CONTRACT TEST`, all 7 assertion names checked programmatically against all
+175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **The queue entry was wrong about the manifest again** (same as iter
+42): `CHAOS EVENT ENDED:` is not a row — only `CHAOS EVENT:` is. Verify a
+"manifest row" claim with a grep before inheriting it.
+(2) `Chaos._live()/_timersPending()/_endLive()` follow the house hook convention
+and are non-enumerable, though `Chaos` has no exact-`Object.keys` assertion.
+(3) `js/popups.js` (next up) has the same unowned-interval shape, but worse: the
+national-debt ticker is cleared only by the acknowledge handler, so an evicted
+fact modal increments forever.

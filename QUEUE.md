@@ -11,23 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/chaos.js` — the six chaos events are off the Surface contract.**
-      Refill (iter 41 — NOW was down to 3), from REVIEW.md §6 housekeeping and
-      the shape gacha/battlepass/cohort/leaderboard share. 374 ln, four separate
-      mounts, never audited by this lane. (a) `:86` (the 90s banner, `chaos`),
-      `:126` (the matrix canvas), `:248` (the shared container) and `:297` (the
-      floating close button) are all the
-      `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that carries
-      on regardless — and `CHAOS EVENT:` is logged at `:239`, NINE lines ABOVE the
-      mount, so a denied mount in terminal announces the event onto the tombstone
-      and then runs its whole setup; (b) `:93`, `:155`, `:314` and `:317` tear
-      nodes out with a bare `.remove()`, orphaning the Surface registration for
-      `prune()`; (c) the `:266` countdown interval, the `:273` auto-end timeout
-      and the `:301` close-button reveal are owned by nobody, so an evicted event
-      keeps counting down and logs `CHAOS EVENT ENDED:` against a detached node.
-      Fix in the established shape and add a Phase 8.x block. `CHAOS EVENT:` and
-      `CHAOS EVENT ENDED:` are manifest rows — verbatim.
-
 - [ ] **Audit `js/popups.js` — the six fact modals are off the Surface contract.**
       Refill (iter 42 — NOW was down to 3), from REVIEW.md §6 housekeeping and
       the shape gacha/battlepass/cohort/leaderboard/minigames share. 1,070 ln;
@@ -146,6 +129,33 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Audit `js/chaos.js` — the six chaos events are on the Surface
+      contract.** (iter 44) All four mounts read what `Surface.mount` returns
+      and the whole setup sits BELOW them: `triggerChaos()` returns `false`
+      before a log, a state bump, a narrator line, a timer or a body style —
+      `CHAOS EVENT:` used to be logged NINE lines above the container mount, so
+      a suppressed event announced itself, defaced the body and ran its entire
+      setup against nodes that never surfaced. **RULING: no chaos event starts
+      once `Game.isQuiet()`.** Chaos is sabotage and sabotage stops in Phase 7;
+      the poller was already `activeIn:['active']`, but the feature pool's
+      `triggerRandom` was a way in that ignored the mode, and two events
+      (`colorShift`, `invertedControls`) have no node at all, so Surface could
+      never have denied them. ONE live record replaces the `chaosActive`
+      boolean and owns the container, the floating close button, the countdown
+      interval, the close-button reveal and the 10s auto-end — all three timers
+      were owned by nobody, so an evicted event kept counting down into a
+      detached node and logged `CHAOS EVENT ENDED:` against it. Every exit is
+      `Surface.unmount` (four bare `.remove()` calls orphaned the registration
+      for `prune()`), `endChaos()` is idempotent and reachable from the close
+      button, the auto-end and every node's `onClose`, the countdown is scoped
+      to its own container instead of the global `#chaos-timer`, the matrix rain
+      bails the frame its canvas leaves the DOM, and the Lifecycle subsystem's
+      suspend now stands a live event down instead of only stopping the poller.
+      `endChaos` re-reads the terminal guard before it speaks. **Correction to
+      the queue entry:** `CHAOS EVENT ENDED:` is NOT a manifest row (only
+      `CHAOS EVENT:` is — `grep -n "pattern: 'CHAOS" test-playthrough.js`);
+      moved verbatim regardless. Phase 8.64, 7 assertions, all green.
 
 - [x] **Audit `js/browser-audit.js` — the pentest report is on the Surface
       contract.** (iter 43) Both mounts read what `Surface.mount` returns:

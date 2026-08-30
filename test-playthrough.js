@@ -12571,6 +12571,196 @@ async function main() {
     for (const r of auditContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.64: the chaos events are on the Surface contract ──
+    // Four mounts were the `if (typeof Surface !== 'undefined') Surface.mount()`
+    // shape that carried on regardless, and `CHAOS EVENT:` was logged NINE lines
+    // above one of them — so a suppressed event announced itself, defaced the
+    // body and ran its whole setup against nodes that never surfaced. The
+    // countdown, the close-button reveal and the auto-end were owned by nobody.
+    console.log('\n  Phase 8.64: chaos surface contract...');
+    const chaosContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+
+        const byId = (id) => Chaos.EVENTS.find(e => e.id === id);
+        const EMBED = byId('cspan');
+        const RETRO = byId('nineties');
+        const RAIN = byId('matrixRain');
+
+        const sweep = () => {
+            Chaos._endLive();
+            document.querySelectorAll('#chaos-overlay, #chaos-close-btn, #chaos-90s-banner, #chaos-matrix').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.isConnected) n.remove();
+            });
+            document.body.classList.remove('chaos-90s');
+            document.body.removeAttribute('data-chaos');
+            document.body.style.filter = '';
+            document.body.style.transform = '';
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live event mounts its container, registers it and announces itself.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Chaos.triggerChaos(EMBED);
+                const node = document.getElementById('chaos-overlay');
+                const said = logged.some(l => l.includes('CHAOS EVENT: '));
+                if (ret === true && node && registered(node) && said) {
+                    pass('a live disruption mounts, registers and announces itself');
+                } else {
+                    fail('a live disruption mounts, registers and announces itself',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said}`);
+                }
+                sweep();
+            } catch (e) { fail('a live disruption mounts, registers and announces itself', e.message); }
+
+            // 2. Ending the event deregisters the container, not a bare .remove().
+            try {
+                sweep();
+                Chaos.triggerChaos(EMBED);
+                const node = document.getElementById('chaos-overlay');
+                logged = [];
+                Chaos._endLive();
+                await sleep(60);
+                const ended = logged.some(l => l.includes('ENDED'));
+                if (!registered(node) && !node.isConnected && ended) {
+                    pass('ending a disruption deregisters its window');
+                } else {
+                    fail('ending a disruption deregisters its window',
+                        `registered=${registered(node)} connected=${node.isConnected} ended=${ended}`);
+                }
+                sweep();
+            } catch (e) { fail('ending a disruption deregisters its window', e.message); }
+
+            // 3. An evicted container ends the event and drops every timer.
+            try {
+                sweep();
+                Chaos.triggerChaos(EMBED);
+                const node = document.getElementById('chaos-overlay');
+                const armed = Chaos._timersPending();
+                Surface.unmount(node);
+                const stillLive = Chaos._live();
+                const left = Chaos._timersPending();
+                if (armed === 2 && stillLive === false && left === 0) {
+                    pass('an evicted disruption drops its countdown and its auto-end');
+                } else {
+                    fail('an evicted disruption drops its countdown and its auto-end',
+                        `armed=${armed} live=${stillLive} left=${left}`);
+                }
+                sweep();
+            } catch (e) { fail('an evicted disruption drops its countdown and its auto-end', e.message); }
+
+            // 4. The body-defacing event undefaces the body when its node goes.
+            try {
+                sweep();
+                Chaos.triggerChaos(RETRO);
+                const banner = document.getElementById('chaos-90s-banner');
+                const defaced = document.body.classList.contains('chaos-90s');
+                Surface.unmount(banner);
+                const stillLive = Chaos._live();
+                const stillDefaced = document.body.classList.contains('chaos-90s');
+                if (banner && defaced && stillLive === false && stillDefaced === false) {
+                    pass('an evicted retro banner takes the body styling with it');
+                } else {
+                    fail('an evicted retro banner takes the body styling with it',
+                        `banner=${!!banner} defaced=${defaced} live=${stillLive} stillDefaced=${stillDefaced}`);
+                }
+                sweep();
+            } catch (e) { fail('an evicted retro banner takes the body styling with it', e.message); }
+
+            // 5. One at a time: a second disruption is refused while one is live.
+            try {
+                sweep();
+                const first = Chaos.triggerChaos(EMBED);
+                const second = Chaos.triggerChaos(RETRO);
+                const defaced = document.body.classList.contains('chaos-90s');
+                Chaos._endLive();
+                const left = Chaos._timersPending();
+                if (first === true && second === false && defaced === false && left === 0) {
+                    pass('a second disruption is refused while one is live');
+                } else {
+                    fail('a second disruption is refused while one is live',
+                        `first=${first} second=${second} defaced=${defaced} left=${left}`);
+                }
+                sweep();
+            } catch (e) { fail('a second disruption is refused while one is live', e.message); }
+
+            // 6. The rain stops when its canvas does.
+            try {
+                sweep();
+                Chaos.triggerChaos(RAIN);
+                const canvas = document.getElementById('chaos-matrix');
+                const painting = !!(canvas && canvas._interval);
+                Surface.unmount(canvas);
+                const stopped = canvas && canvas._interval === null;
+                if (painting && stopped && Chaos._live() === false) {
+                    pass('an evicted canvas stops painting');
+                } else {
+                    fail('an evicted canvas stops painting',
+                        `painting=${painting} stopped=${stopped} live=${Chaos._live()}`);
+                }
+                sweep();
+            } catch (e) { fail('an evicted canvas stops painting', e.message); }
+
+            // 7. Nothing is disrupted on the tombstone: no node, no styling, no log.
+            try {
+                goTerminal();
+                sweep();
+                logged = [];
+                const ret = Chaos.triggerChaos(RETRO);
+                const banner = document.getElementById('chaos-90s-banner');
+                const defaced = document.body.classList.contains('chaos-90s');
+                const said = logged.some(l => l.includes('CHAOS EVENT: '));
+                if (ret === false && !banner && !defaced && !said) {
+                    pass('a denied disruption says nothing at all');
+                } else {
+                    fail('a denied disruption says nothing at all',
+                        `ret=${ret} banner=${!!banner} defaced=${defaced} logged=${said}`);
+                }
+            } catch (e) { fail('a denied disruption says nothing at all', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            goActive();
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`CHAOS CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Chaos contract tests: ${chaosContractResults.filter(r => r.ok).length} passed, ${chaosContractResults.filter(r => !r.ok).length} failed out of ${chaosContractResults.length}`);
+    for (const r of chaosContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
