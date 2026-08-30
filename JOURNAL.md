@@ -2035,3 +2035,39 @@ subsystem in the file. The three DOM ones are documented Surface exceptions, but
 themselves still tick in retention/terminal; that is a real follow-up, not covered here.
 (4) `clearEffectTimer` calls `clearInterval` on `setTimeout` handles throughout the file. It
 works (shared id space) and was left alone deliberately — do not "fix" it in passing.
+
+## 52 — 2026-08-30 — cut — Audit js/mortality.js: the appraisal is off the Surface contract
+**Did:** Refilled NOW from 3 to 4 (audit `js/forced-break.js` — `mountModal()` at `:89`
+discards its own mount, and that file LOCKS the primary click button before the modal
+exists, so a denial kills the button with no task on screen to release it; only the 500ms
+watchdog saves it, and every per-variant timer including the `PATIENCE CALIBRATION:` hold
+interval is owned by nobody), then took the claimed item. `showMortalityCalculator()` returns
+true/false and bails on a denied mount before the `MORTALITY CALCULATOR:` log — which was the
+FIRST statement of the function, above the mount — the three listeners, the state write and
+the focus timer. The `popup` layer is exclusive, so the 100ms focus timer and a new 300ms
+CLOSE fade are ONE module-level pair cancelled through Surface's `onClose` and re-checked
+against `isConnected` at fire time; the fade record is the one-dismissal-per-appraisal latch.
+`Surface.unmount(modal); modal.remove();` was the chatbot-goodbye double exit — `close()`
+detaches the node itself, so one unmount, with the bare `.remove()` kept only as the
+never-registered fallback. "Is one already up?" reads the DOM, after the mount. Two hooks
+added NON-ENUMERABLE (the suite already asserts `Object.keys(Mortality) === 'show'`).
+**RULING: no Lifecycle subsystem** — the leaderboard/stock-market/democracy-promo precedent,
+recorded in the file header, QUEUE.md and CLAUDE.md.
+**Verified:** `ENRICHMENT_TEST_PORT=8132 .coldframe/verify` — GREEN in 288s, RC=0.
+Invariants "All promises intact."; new Phase 8.72 block **7 passed / 0 failed**; the
+pre-existing Mortality module block still 8/8; playthrough OVERALL 288/288 (100.0%),
+`grep -c '[FAIL]'` over the whole gate log = **0**. Manifest ceiling unchanged at 288 — new
+log label `APPRAISAL CONTRACT TEST`, all 7 assertion names plus the label checked
+programmatically against all 175 manifest `pattern:` values (**0 collisions**).
+**Result:** DONE
+**Next:** (1) The queue's manifest claim was RIGHT this time — `MORTALITY CALCULATOR:` is a
+real row (`pattern:` at test-playthrough.js:57). `LIQUIDATION:` is NOT a row; it moved
+verbatim anyway.
+(2) **The carry-on-mount sweep is nearly finished.** After this, `grep -n "Surface.mount("
+js/ | grep -v "const mounted"` leaves only: `js/forced-break.js` (now queued),
+`js/synchronicity.js` + `js/terms-of-service.js` (queued), and the `phase7`-layer mounts in
+`js/retention.js` / `js/the-visit.js` — those are EXEMPT from the suppressor by construction,
+so they are not the same bug. Do not queue them as if they were.
+(3) Phase 8.67's variant-dependent FAIL (BACKLOG) did NOT fire in this run — `showInflation()`
+did not roll the bubble. Still open, still ~1 in 3.
+(4) The `trade refreshes the renamed id` race also did not fire (0 FAILs total).

@@ -1188,7 +1188,7 @@ const Features = (() => {
         showAuditReport,
         showStockMarket,
         showLeaderboard,
-        showMortalityCalculator: () => Mortality.show(),
+        showMortalityCalculator: () => Mortality.show(),   // forwards the mount answer
         getPoolState,
         dispatchFeature,
         // Achievements moved to js/achievements.js; these two names are held

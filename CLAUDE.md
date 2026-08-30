@@ -508,7 +508,30 @@ js/mortality.js         — The mortality calculator: the human capital appraisa
                           sales), and the `liquidator` achievement reads both so nobody loses it. One
                           sale per visit is module-local, which is what "this session" always claimed
                           to mean; the old `_liquidatedThisSession` save key never cleared and is now
-                          deny-listed. Loads after forced-break.js, before features.js.
+                          deny-listed. On the Surface contract since iter 52: `show()` returns
+                          **false** and says nothing at all on a denied mount — it was the
+                          carry-on-regardless shape and `UI.logAction('MORTALITY CALCULATOR: …')` was
+                          the FIRST statement of the function, ABOVE the mount, so a terminal Phase 7
+                          suppression announced the appraisal onto the tombstone, wired
+                          `#mortality-submit`/`#mortality-close`/the Enter key and armed a 100ms focus
+                          timer against a node that never surfaced — and APPRAISE then wrote
+                          `mortalityAge` while LIQUIDATE narrated, paid 100 EU and logged
+                          `LIQUIDATION: 1 year → 100 EU` off it. The focus timer and the new 300ms fade
+                          are ONE module-level pair (the `popup` layer is exclusive — one appraisal at a
+                          time by construction), cancelled through Surface's `onClose` and re-checked
+                          against `isConnected` at fire time; the fade record doubles as the
+                          one-dismissal-per-appraisal latch. CLOSE was `Surface.unmount(modal);
+                          modal.remove();` — the chatbot-goodbye double exit (iter 46); `Surface.close()`
+                          detaches the node itself, so there is ONE unmount and the bare `.remove()`
+                          survives only as the fallback for a node that never reached the registry.
+                          "Is one already up?" reads the DOM, after the mount. **RULING (iter 52): no
+                          Lifecycle subsystem** (the leaderboard / stock-market / democracy-promo
+                          precedent) — retention's `clearExcept` sweeps the `popup` layer and the module
+                          owns no other timer. The test hooks (`_timersPending`/`_closeLive`) are
+                          NON-ENUMERABLE: the suite asserts `Object.keys(Mortality)` is exactly `show`.
+                          `MORTALITY CALCULATOR:` IS a manifest row (verified) and moved verbatim.
+                          Verified by Phase 8.72 (7 assertions).
+                          Loads after forced-break.js, before features.js.
 js/age-verification.js  — The age verification satire: the ipapi.co geo lookup, the fifteen US
                           states that legislated an age gate, and the compliance notice that reads
                           your jurisdiction back at you — with a life-appraisal ad inside it, because

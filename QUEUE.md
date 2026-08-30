@@ -11,28 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] (iter 52) **Audit `js/mortality.js` — the appraisal is off the Surface contract.**
-      Refill (iter 49 — NOW was down to 3), from the same
-      `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
-      sweep that found the brainrot popup. `js/mortality.js:113` carries on
-      regardless of a denied mount, and the damage is worse than the shape
-      suggests because **`UI.logAction('MORTALITY CALCULATOR: …')` is the FIRST
-      statement of `showMortalityCalculator()` (`:75`), above the mount** — a
-      terminal Phase 7 suppression still announces the appraisal onto the
-      tombstone, wires `#mortality-submit`/`#mortality-close`/the Enter
-      keydown, and leaves a 100ms focus timer running against a node that never
-      surfaced; APPRAISE then writes `mortalityAge`/`mortalityAgeDate` through
-      `Game.setState` and LIQUIDATE narrates and logs
-      `LIQUIDATION: 1 year → 100 EU` off it. `closeModal()` (`:68`) calls
-      `Surface.unmount(modal)` **and then** `modal.remove()` — one unmount is
-      the house shape (the chatbot goodbye, iter 46). Bail before the log, the
-      line, the state write or a listener; own the focus timer (and any fade)
-      per the one-popup-at-a-time rule — the `popup` layer is exclusive, so a
-      module-level record is right here, not the per-node shape; cancel through
-      Surface's `onClose`. `MORTALITY CALCULATOR:` is claimed as a manifest row
-      in CLAUDE.md — **grep the manifest before believing it** (the entry has
-      been wrong 3 times, iters 42/44/45). Add a Phase 8.x block.
-
 - [ ] **Audit `js/synchronicity.js` — the one-shot is spent on a denied mount.**
       Refill (iter 50 — NOW was down to 3), from the same
       `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
@@ -185,6 +163,13 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 52) **`js/mortality.js` is on the Surface contract.** `show()` returns
+      false and says nothing on a denied mount (the `MORTALITY CALCULATOR:` log
+      was the function's first statement, above the mount); the 100ms focus timer
+      and a new 300ms fade are ONE module-level pair cancelled through `onClose`;
+      the double `Surface.unmount(modal); modal.remove();` exit is one unmount.
+      RULING: no Lifecycle subsystem. Phase 8.72, 7/7.
 
 - [x] **Audit the Open Source Guilt banner in `js/mechanics.js`** (iter 51,
       cut). It was off Surface entirely, so the terminal suppressor never saw an

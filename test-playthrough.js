@@ -14049,6 +14049,187 @@ async function main() {
     for (const r of guiltContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.72: the mortality appraisal is on the Surface contract ──
+    // `showMortalityCalculator()` was the carry-on-regardless mount, and the
+    // `MORTALITY CALCULATOR:` log was its FIRST statement — above the mount —
+    // so a terminal Phase 7 suppression announced the appraisal onto the
+    // tombstone, wired three listeners and armed a 100ms focus timer against a
+    // node nobody could see, and LIQUIDATE could pay 100 EU off it. The
+    // `popup` layer is EXCLUSIVE, so the focus + fade records are module-level.
+    console.log('\n  Phase 8.72: mortality surface contract...');
+    const appraisalContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const nodes = () => [...document.querySelectorAll('#mortality-modal')];
+        const before = Game.getState();
+        const saved = {
+            phase7Choice: before.phase7Choice,
+            phase7Triggered: before.phase7Triggered,
+            mortalityAge: before.mortalityAge,
+            mortalityAgeDate: before.mortalityAgeDate,
+        };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = async () => { nodes().forEach(n => { Surface.unmount(n); n.remove(); }); Surface._prune(); await sleep(20); };
+        const setMode = (choice, triggered) => {
+            Game.setState({ phase7Choice: choice, phase7Triggered: triggered });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goActive = () => setMode(null, false);
+        const goTerminal = () => setMode('walk_away', true);
+
+        try {
+            // 1. A live appraisal mounts through Surface and owns its focus timer.
+            try {
+                goActive(); await sweep(); logged = [];
+                const ret = Mortality.show();
+                const node = nodes()[0];
+                const armed = Mortality._timersPending();
+                await sleep(180);
+                const drained = Mortality._timersPending();
+                const lines = logged.filter(l => l.includes('MORTALITY CALCULATOR:')).length;
+                if (ret === true && node && registered(node) && armed === 1 && drained === 0 && lines === 1) {
+                    pass('a live appraisal mounts through Surface, logs once and owns its focus timer');
+                } else {
+                    fail('a live appraisal mounts through Surface, logs once and owns its focus timer',
+                        `ret=${ret} node=${!!node} reg=${node ? registered(node) : 'n/a'} armed=${armed} drained=${drained} lines=${lines}`);
+                }
+                await sweep();
+            } catch (e) { fail('a live appraisal mounts through Surface, logs once and owns its focus timer', e.message); }
+
+            // 2. Terminal: no node, no listener, no timer, no log, no state write.
+            try {
+                goActive(); await sweep();
+                Game.setState({ mortalityAge: 41 });
+                goTerminal(); logged = [];
+                const ret = Mortality.show();
+                const node = nodes()[0];
+                const spoke = logged.some(l => l.includes('MORTALITY CALCULATOR:'));
+                const timers = Mortality._timersPending();
+                const ageHeld = Game.getState().mortalityAge === 41;
+                if (ret === false && !node && !spoke && timers === 0 && ageHeld) {
+                    pass('terminal: the appraisal raises no node, arms no timer, says nothing and writes nothing');
+                } else {
+                    fail('terminal: the appraisal raises no node, arms no timer, says nothing and writes nothing',
+                        `ret=${ret} node=${!!node} spoke=${spoke} timers=${timers} ageHeld=${ageHeld}`);
+                }
+                goActive(); await sweep();
+            } catch (e) { fail('terminal: the appraisal raises no node, arms no timer, says nothing and writes nothing', e.message); }
+
+            // 3. A denial does not latch the calculator shut for the session.
+            try {
+                goActive(); await sweep();
+                const ret = Mortality.show();
+                const node = nodes()[0];
+                if (ret === true && node && registered(node)) {
+                    pass('a denial does not latch the appraisal shut');
+                } else {
+                    fail('a denial does not latch the appraisal shut', `ret=${ret} node=${!!node}`);
+                }
+                await sweep();
+            } catch (e) { fail('a denial does not latch the appraisal shut', e.message); }
+
+            // 4. Three CLOSE clicks stack ONE fade and deregister through Surface.
+            try {
+                goActive(); await sweep();
+                Mortality.show();
+                const node = nodes()[0];
+                node.querySelector('#mortality-age').value = '40';
+                node.querySelector('#mortality-submit').click();
+                await sleep(180);                  // let the focus timer fire first
+                const btn = node.querySelector('#mortality-close');
+                btn.click(); btn.click(); btn.click();
+                const fading = Mortality._timersPending();
+                await sleep(420);
+                const gone = !node.isConnected && !registered(node);
+                if (fading === 1 && gone && Mortality._timersPending() === 0) {
+                    pass('three CLOSE clicks stack one fade and deregister through Surface');
+                } else {
+                    fail('three CLOSE clicks stack one fade and deregister through Surface',
+                        `fading=${fading} gone=${gone} pending=${Mortality._timersPending()}`);
+                }
+                await sweep();
+            } catch (e) { fail('three CLOSE clicks stack one fade and deregister through Surface', e.message); }
+
+            // 5. Evicted off the exclusive popup layer: onClose drains the timers.
+            try {
+                goActive(); await sweep();
+                Mortality.show();
+                const node = nodes()[0];
+                const armed = Mortality._timersPending();
+                const intruder = document.createElement('div');
+                Surface.mount(intruder, { layer: 'popup' });     // exclusive — evicts the appraisal
+                const drained = Mortality._timersPending();
+                const gone = !node.isConnected && !registered(node);
+                Surface.unmount(intruder);
+                if (armed === 1 && drained === 0 && gone) {
+                    pass('an eviction off the exclusive popup layer drains the appraisal focus timer');
+                } else {
+                    fail('an eviction off the exclusive popup layer drains the appraisal focus timer',
+                        `armed=${armed} drained=${drained} gone=${gone}`);
+                }
+                await sweep();
+            } catch (e) { fail('an eviction off the exclusive popup layer drains the appraisal focus timer', e.message); }
+
+            // 6. A teardown BEHIND Surface's back still drains the timers.
+            try {
+                goActive(); await sweep();
+                Mortality.show();
+                const node = nodes()[0];
+                const armed = Mortality._timersPending();
+                node.remove();                 // bare removal — prune must reap it
+                Surface._prune();
+                if (armed === 1 && Mortality._timersPending() === 0 && !Mortality._closeLive()) {
+                    pass('a prune fires onClose and drains the reaped appraisal timers');
+                } else {
+                    fail('a prune fires onClose and drains the reaped appraisal timers',
+                        `armed=${armed} pending=${Mortality._timersPending()} live=${Mortality._closeLive()}`);
+                }
+                await sweep();
+            } catch (e) { fail('a prune fires onClose and drains the reaped appraisal timers', e.message); }
+
+            // 7. Reopening replaces: never two appraisals, and the survivor is
+            //    the live one. "Is one already up?" reads the DOM.
+            try {
+                goActive(); await sweep();
+                Mortality.show();
+                const first = nodes()[0];
+                Mortality.show();
+                const all = nodes();
+                const survivor = all[0];
+                if (all.length === 1 && survivor !== first && registered(survivor) && !first.isConnected) {
+                    pass('a second appraisal replaces the first — never two, and the survivor is registered');
+                } else {
+                    fail('a second appraisal replaces the first — never two, and the survivor is registered',
+                        `count=${all.length} replaced=${all[0] !== first} reg=${survivor ? registered(survivor) : 'n/a'} oldGone=${!first.isConnected}`);
+                }
+                await sweep();
+            } catch (e) { fail('a second appraisal replaces the first — never two, and the survivor is registered', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            await sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`APPRAISAL CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Appraisal contract tests: ${appraisalContractResults.filter(r => r.ok).length} passed, ${appraisalContractResults.filter(r => !r.ok).length} failed out of ${appraisalContractResults.length}`);
+    for (const r of appraisalContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
