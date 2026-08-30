@@ -520,7 +520,7 @@ const DISMISS_SCRIPT = `
         document.querySelectorAll('.feature-modal.active').forEach(modal => {
             const selectors = [
                 '.btn-close-feature:not([disabled])',
-                '#tos-accept-btn', '#tax-pay-btn', '#inflation-close',
+                '#tos-accept', '#tax-pay', '#inflation-ack',
                 '#fomo-close', '#peer-close', '#lb-close', '#chatbot-close',
                 '#video-close', '#music-close', '#mortality-close',
                 '#connection-disconnect', '#slider-lock', '#gacha-close', '#bp-close', '#sub-accept', '#captcha-skip',
@@ -903,7 +903,7 @@ async function main() {
                 document.querySelectorAll('.feature-modal.active').forEach(modal => {
                     const selectors = [
                         '.btn-close-feature:not([disabled])',
-                        '#tos-accept-btn', '#tax-pay-btn', '#inflation-close',
+                        '#tos-accept', '#tax-pay', '#inflation-ack',
                         '#fomo-close', '#peer-close', '#lb-close', '#chatbot-close',
                         '#video-close', '#music-close', '#mortality-close',
                         '#connection-disconnect',
@@ -1019,7 +1019,7 @@ async function main() {
             document.querySelectorAll('.feature-modal.active').forEach(m => {
                 const selectors = [
                     '.btn-close-feature:not([disabled])',
-                    '#tos-accept-btn', '#tax-pay-btn', '#inflation-close',
+                    '#tos-accept', '#tax-pay', '#inflation-ack',
                     '#fomo-close', '#peer-close', '#lb-close', '#chatbot-close',
                     '#video-close', '#music-close', '#mortality-close',
                     '#connection-disconnect', '#slider-lock', '#gacha-close', '#bp-close', '#sub-accept', '#captcha-skip',
@@ -1180,7 +1180,7 @@ async function main() {
         clearModals();
         await new Promise(r => setTimeout(r, 200));
 
-        // 5. TOS — show and accept (button id: tos-accept, NOT tos-accept-btn)
+        // 5. TOS — show and accept (button id: tos-accept)
         try {
             Features.showTermsOfService();
             await new Promise(r => setTimeout(r, 500));
@@ -1194,7 +1194,7 @@ async function main() {
         clearModals();
         await new Promise(r => setTimeout(r, 200));
 
-        // 6. Tax Season — show and pay (button id: tax-pay, NOT tax-pay-btn)
+        // 6. Tax Season — show and pay (button id: tax-pay)
         try {
             Game.setState({ eu: 5000 });   // tax season is EU-only since the exchange closed
             Features.showTaxSeason();
@@ -10558,6 +10558,371 @@ async function main() {
     });
     console.log(`    Desk denomination tests: ${deskUnitResults.filter(r => r.ok).length} passed, ${deskUnitResults.filter(r => !r.ok).length} failed out of ${deskUnitResults.length}`);
     for (const r of deskUnitResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.53: The modal sweep names ids that exist
+    // ════════════════════════════════════════════════════════
+    // The three `clearModals()` selector arrays are the only place a reader
+    // learns which buttons the sweep is meant to press. Five of their entries
+    // named nothing: `#tos-accept-btn`, `#tax-pay-btn`, `#inflation-close`
+    // (wrong strings for `#tos-accept`, `#tax-pay`, `#inflation-ack`) and
+    // `#fomo-close`/`#peer-close` (real intent, but js/fomo.js shipped both
+    // buttons with no id at all). A dead entry is silent: the sweep falls
+    // through to stripping `.active` and calling `.remove()`, which tears the
+    // node out from under its Surface registration instead of closing it. This
+    // block reads the arrays OUT OF THE FILE — not a copy — and holds them to
+    // the shipped source.
+    console.log('\n  Phase 8.53: Modal sweep selectors...');
+    const sweepResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const savedTos = Game.getState().tosAcceptances || 0;
+        const arrays = [];
+
+        try {
+            // ── The arrays, read out of the suite itself ──
+            try {
+                const testSrc = await fetch('test-playthrough.js').then(r => r.text());
+                const re = /const selectors = \[([\s\S]*?)\];/g;
+                let m;
+                while ((m = re.exec(testSrc)) !== null) {
+                    arrays.push((m[1].match(/'([^']+)'/g) || []).map(q => q.slice(1, -1)));
+                }
+                if (arrays.length === 3 && arrays.every(a => a.length >= 11)) {
+                    pass('all three clearModals() selector arrays parse out of the suite source');
+                } else {
+                    fail('three sweep arrays parse', `arrays=${arrays.length} sizes=${arrays.map(a => a.length).join(',')}`);
+                }
+            } catch (e) { fail('three sweep arrays parse', e.message); }
+
+            // ── The five that named nothing are gone ──
+            try {
+                // Built by concatenation and checked against the PARSED arrays,
+                // never against the raw file: this block's own comment names all
+                // three, and a source grep would match itself.
+                const dead = ['#tos-accept' + '-btn', '#tax-pay' + '-btn', '#inflation' + '-close'];
+                const hits = dead.filter(d => arrays.some(a => a.includes(d)));
+                if (hits.length === 0) pass('no sweep array names a button id that never existed');
+                else fail('dead selector strings are gone', `still present: ${hits.join(' ')}`);
+            } catch (e) { fail('dead selector strings are gone', e.message); }
+
+            // ── Every id the sweep names is in the shipped source ──
+            // index.html is the manifest of what actually loads; anything the
+            // sweep points at must be somewhere behind one of those tags.
+            try {
+                const html = await fetch('index.html').then(r => r.text());
+                const srcs = (html.match(/<script[^>]+src="([^"]+)"/g) || [])
+                    .map(t => t.match(/src="([^"]+)"/)[1])
+                    .filter(u => u.startsWith('js/'));
+                const bodies = await Promise.all(srcs.map(u => fetch(u).then(r => r.text()).catch(() => '')));
+                const all = bodies.join('\n');
+                const wanted = Array.from(new Set([].concat(...arrays)));
+                const missing = wanted.filter(sel => {
+                    if (sel.startsWith('#')) return !all.includes(`id="${sel.slice(1)}"`);
+                    const cls = sel.replace(/^\./, '').split(':')[0];
+                    return !all.includes(cls);
+                });
+                if (srcs.length > 20 && missing.length === 0) {
+                    pass(`every selector in the sweep resolves to shipped markup (${wanted.length} across ${srcs.length} modules)`);
+                } else {
+                    fail('sweep selectors resolve to shipped markup', `files=${srcs.length} missing=${missing.join(' ') || 'none'}`);
+                }
+            } catch (e) { fail('sweep selectors resolve to shipped markup', e.message); }
+
+            // ── And the sweep closes the TOS by consent, not by force ──
+            // The whole point of the array is that the modal leaves through its
+            // own button. Run the FIRST array, as parsed above, against a real
+            // Terms of Service window.
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false });
+                if (Game.refreshMode) Game.refreshMode();
+                document.querySelectorAll('.feature-modal').forEach(m => { try { Surface.unmount(m); } catch (e) {} if (m.isConnected) m.remove(); });
+                TermsOfService.show();
+                await sleep(300);
+                const modal = document.getElementById('tos-accept') && document.getElementById('tos-accept').closest('.feature-modal');
+                let matched = null;
+                for (const sel of (arrays[0] || [])) {
+                    const btn = modal && modal.querySelector(sel);
+                    if (btn && btn.offsetParent !== null) { matched = sel; break; }
+                }
+                const beforeTos = Game.getState().tosAcceptances || 0;
+                if (matched === '#tos-accept') {
+                    modal.querySelector(matched).click();
+                    await sleep(450);
+                    const afterTos = Game.getState().tosAcceptances || 0;
+                    const registered = (typeof Surface !== 'undefined' && Surface._registry)
+                        ? Surface._registry.has(modal) : false;
+                    if (afterTos === beforeTos + 1 && !modal.isConnected && !registered) {
+                        pass('the sweep presses I ACCEPT, the tally moves and the window deregisters from Surface');
+                    } else {
+                        fail('sweep closes the TOS through its own button', `tos ${beforeTos}->${afterTos} connected=${modal.isConnected} registered=${registered}`);
+                    }
+                } else {
+                    fail('sweep closes the TOS through its own button', `matched=${matched} modal=${!!modal}`);
+                }
+            } catch (e) { fail('sweep closes the TOS through its own button', e.message); }
+
+        } finally {
+            document.querySelectorAll('.feature-modal').forEach(m => { try { Surface.unmount(m); } catch (e) {} if (m.isConnected) m.remove(); });
+            Game.setState({ tosAcceptances: savedTos });
+        }
+
+        for (const r of results) {
+            UI.logAction(`MODAL SWEEP TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Modal sweep tests: ${sweepResults.filter(r => r.ok).length} passed, ${sweepResults.filter(r => !r.ok).length} failed out of ${sweepResults.length}`);
+    for (const r of sweepResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.54: The settings page is on the Surface contract
+    // ════════════════════════════════════════════════════════
+    // js/settings-page.js was cut out of js/pages.js (the biggest file in the
+    // repo). The page had seven timer chains nobody owned — the password
+    // verification's second step LOGS and NARRATES 2.5s after the click, and
+    // the page sits on the EXCLUSIVE popup layer, so any other centred modal
+    // evicts it and the confession landed on a detached node. It also logged
+    // `SETTINGS PAGE:` before the overlay existed, so a denied mount in
+    // terminal Phase 7 announced a page nobody could see, and its SAVE handler
+    // wrote through the live `userProfile` object before setState saw it.
+    console.log('\n  Phase 8.54: Settings page contract...');
+    const settingsResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const before = Game.getState();
+        const savedProfile = JSON.parse(JSON.stringify(before.userProfile || {}));
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+
+        const overlayOf = () => document.getElementById('settings-page');
+        const closePage = () => {
+            const el = overlayOf();
+            if (!el) return;
+            if (el._cleanup) { try { el._cleanup(); } catch (e) {} }
+            try { Surface.unmount(el); } catch (e) {}
+            if (el.isConnected) el.remove();
+        };
+        const goLive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        // Count through a wrapper on UI.logAction, not through
+        // `_testLogCollector`: the collector holds TWO entries per logged line
+        // (the monkey-patch pushes the raw text, the MutationObserver pushes
+        // the rendered row), and it dedupes the first of those by exact string,
+        // so "how many times did this fire" is not recoverable from it.
+        const spyOn = (needle) => {
+            const orig = UI.logAction;
+            const rec = { n: 0, stop: () => { UI.logAction = orig; } };
+            UI.logAction = function(text) {
+                if (String(text).includes(needle)) rec.n++;
+                return orig.apply(this, arguments);
+            };
+            return rec;
+        };
+
+        // The page is a 'popup' surface and the feature dispatcher fires
+        // centred modals throughout this block; one of them evicting the page
+        // IS a teardown, which is the thing several of these assertions are
+        // trying to observe on their own terms. Exclusivity is lifted for the
+        // duration and restored in the finally — the suppressor (assertion 3)
+        // and Surface deregistration (assertion 6) are untouched by it.
+        const savedExclusive = (typeof Surface !== 'undefined' && Surface.getExclusiveLayers)
+            ? Array.from(Surface.getExclusiveLayers()) : ['popup'];
+
+        try {
+            Surface.setExclusiveLayers([]);
+            // 1. The module exists and the owed alias still resolves to it.
+            try {
+                const hasModule = typeof SettingsPage !== 'undefined'
+                    && typeof SettingsPage.show === 'function';
+                const hasAlias = typeof Pages.showSettingsPage === 'function';
+                goLive();
+                closePage();
+                Pages.showSettingsPage();
+                await sleep(250);
+                const up = !!overlayOf();
+                if (hasModule && hasAlias && up) {
+                    pass('SettingsPage.show exists and the Pages alias opens the page');
+                } else {
+                    fail('SettingsPage.show exists and the Pages alias opens the page',
+                        `module=${hasModule} alias=${hasAlias} overlay=${up}`);
+                }
+            } catch (e) { fail('SettingsPage.show exists and the Pages alias opens the page', e.message); }
+
+            // 2. triggerFlashbang moved with the page — nothing outside
+            //    pages.js ever called it, so no alias was owed.
+            try {
+                const onModule = typeof SettingsPage !== 'undefined'
+                    && typeof SettingsPage.triggerFlashbang === 'function';
+                const offPages = typeof Pages.triggerFlashbang === 'undefined';
+                if (onModule && offPages) {
+                    pass('the flashbang moved to the module and left no unowed alias behind');
+                } else {
+                    fail('the flashbang moved to the module and left no unowed alias behind',
+                        `onModule=${onModule} offPages=${offPages}`);
+                }
+            } catch (e) { fail('the flashbang moved to the module and left no unowed alias behind', e.message); }
+
+            // 3. Nothing is configured on a tombstone: a denied mount bails
+            //    before the log and before the visit is recorded.
+            try {
+                closePage();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const spy = spyOn('SETTINGS PAGE:');
+                let ret;
+                try {
+                    ret = SettingsPage.show();
+                    await sleep(200);
+                } finally { spy.stop(); }
+                const up = !!overlayOf();
+                if (ret === false && !up && spy.n === 0) {
+                    pass('a denied mount opens nothing and announces nothing');
+                } else {
+                    fail('a denied mount opens nothing and announces nothing',
+                        `ret=${ret} overlay=${up} logged=${spy.n}`);
+                }
+            } catch (e) { fail('a denied mount opens nothing and announces nothing', e.message); }
+
+            // 4. One signature per verification, and the chain does not outlive
+            //    the page. Three clicks, page torn down before the 2.5s step:
+            //    the old code logged three failures onto a detached node.
+            //    The chain runs for 2.5s and the feature dispatcher fires
+            //    centred modals the whole time — one of them evicting the page
+            //    off the exclusive popup layer IS the teardown under test, so
+            //    exclusivity is lifted for the half that needs the page to
+            //    survive, and restored before the half that closes it by hand.
+            const armPasswordChain = (overlay) => {
+                overlay.querySelector('#set-current-pw').value = 'hunter2';
+                overlay.querySelector('#set-new-pw').value = 'hunter3';
+                overlay.querySelector('#set-confirm-pw').value = 'hunter3';
+                return overlay.querySelector('#btn-change-pw');
+            };
+            try {
+                goLive();
+                closePage();
+                SettingsPage.show();
+                await sleep(250);
+                const overlay = overlayOf();
+                const btn = armPasswordChain(overlay);
+                const spy = spyOn('PASSWORD CHANGE FAILED:');
+                let survived, once;
+                try {
+                    btn.click(); btn.click(); btn.click();
+                    await sleep(2900);
+                    survived = overlay.isConnected;
+                    once = spy.n;
+                } finally { spy.stop(); }
+                if (survived && once === 1) {
+                    pass('three clicks on CHANGE PASSWORD confess exactly once');
+                } else {
+                    fail('three clicks on CHANGE PASSWORD confess exactly once',
+                        `survived=${survived} confessions=${once}`);
+                }
+            } catch (e) {
+                fail('three clicks on CHANGE PASSWORD confess exactly once', e.message);
+            }
+
+            // 4b. Close the page mid-chain: the 2.5s step must not log or
+            //     narrate into a node that is gone.
+            try {
+                goLive();
+                closePage();
+                SettingsPage.show();
+                await sleep(250);
+                const overlay = overlayOf();
+                const btn = armPasswordChain(overlay);
+                const spy = spyOn('PASSWORD CHANGE FAILED:');
+                let afterClose;
+                try {
+                    btn.click();
+                    await sleep(200);
+                    closePage();
+                    await sleep(2900);
+                    afterClose = spy.n;
+                } finally { spy.stop(); }
+                if (afterClose === 0) {
+                    pass('a page closed mid-verification confesses nothing');
+                } else {
+                    fail('a page closed mid-verification confesses nothing',
+                        `confessions after close=${afterClose}`);
+                }
+            } catch (e) { fail('a page closed mid-verification confesses nothing', e.message); }
+
+            // 5. The SAVE handler copies rather than writing through the live
+            //    state object, and the change reaches the merged state.
+            try {
+                goLive();
+                closePage();
+                SettingsPage.show();
+                await sleep(250);
+                const overlay = overlayOf();
+                const liveRef = Game.getState().userProfile;
+                const beforeName = liveRef.username;
+                overlay.querySelector('#set-username').value = 'CF34-PROBE';
+                overlay.querySelector('#btn-save-settings').click();
+                await sleep(150);
+                const afterRef = Game.getState().userProfile;
+                const landed = afterRef.username === 'CF34-PROBE';
+                const copied = afterRef !== liveRef && liveRef.username === beforeName;
+                if (landed && copied) {
+                    pass('saving a name patches a copy and leaves the live object alone');
+                } else {
+                    fail('saving a name patches a copy and leaves the live object alone',
+                        `landed=${landed} copied=${copied} before=${beforeName}`);
+                }
+            } catch (e) { fail('saving a name patches a copy and leaves the live object alone', e.message); }
+
+            // 6. The Back button deregisters through Surface rather than
+            //    tearing the node out and leaving it for prune().
+            try {
+                goLive();
+                closePage();
+                SettingsPage.show();
+                await sleep(250);
+                const overlay = overlayOf();
+                const registeredBefore = (typeof Surface !== 'undefined' && Surface._registry)
+                    ? Surface._registry.has(overlay) : null;
+                overlay.querySelector('#page-back').click();
+                await sleep(500);
+                const registeredAfter = (typeof Surface !== 'undefined' && Surface._registry)
+                    ? Surface._registry.has(overlay) : null;
+                if (registeredBefore === true && registeredAfter === false && !overlay.isConnected) {
+                    pass('the Back button deregisters the page from Surface');
+                } else {
+                    fail('the Back button deregisters the page from Surface',
+                        `before=${registeredBefore} after=${registeredAfter} connected=${overlay.isConnected}`);
+                }
+            } catch (e) { fail('the Back button deregisters the page from Surface', e.message); }
+
+        } finally {
+            Surface.setExclusiveLayers(savedExclusive);
+            closePage();
+            Game.setState({
+                userProfile: savedProfile,
+                phase7Choice: savedChoice,
+                phase7Triggered: savedTriggered,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`CONFIG SURFACE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Settings page tests: ${settingsResults.filter(r => r.ok).length} passed, ${settingsResults.filter(r => !r.ok).length} failed out of ${settingsResults.length}`);
+    for (const r of settingsResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════

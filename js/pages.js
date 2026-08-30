@@ -361,308 +361,14 @@ const Pages = (() => {
     }
 
     // ═══════════════════════════════════════════════════════════
-    // EXPANDED SETTINGS PAGE
+    // SETTINGS PAGE — js/settings-page.js
     // ═══════════════════════════════════════════════════════════
+    // The page, its interactions and the flashbang live in SettingsPage.
+    // This delegate stays because tools/smoke-test.js and the suite's page
+    // sweep both call `Pages.showSettingsPage` by name.
 
     function showSettingsPage() {
-        trackPageVisit('settings');
-        UI.logAction('SETTINGS PAGE: Subject attempting configuration (denied)');
-        const overlay = createPageOverlay('settings-page');
-        const state = Game.getState();
-        const profile = state.userProfile;
-        const body = overlay.querySelector('.page-body');
-
-        body.innerHTML = `
-            <div class="settings-expanded">
-                <div class="settings-section">
-                    <h3>Account Information</h3>
-                    <div class="setting-field">
-                        <label>Username</label>
-                        <input type="text" id="set-username" value="${profile.username}" maxlength="30">
-                        <span class="field-note">Changing your username requires 72-hour review</span>
-                    </div>
-                    <div class="setting-field">
-                        <label>Display Name</label>
-                        <input type="text" id="set-displayname" value="${profile.displayName}" maxlength="40">
-                    </div>
-                    <div class="setting-field">
-                        <label>Email</label>
-                        <input type="email" id="set-email" value="participant@enrichment.program" disabled>
-                        <span class="field-note">Email changes are not supported at this time or any time</span>
-                    </div>
-                </div>
-
-                <div class="settings-section">
-                    <h3>Security</h3>
-                    <div class="setting-field">
-                        <label>Current Password</label>
-                        <input type="password" id="set-current-pw" placeholder="Enter current password">
-                    </div>
-                    <div class="setting-field">
-                        <label>New Password</label>
-                        <input type="password" id="set-new-pw" placeholder="Enter new password">
-                    </div>
-                    <div class="setting-field">
-                        <label>Confirm New Password</label>
-                        <input type="password" id="set-confirm-pw" placeholder="Confirm new password">
-                    </div>
-                    <button class="btn-setting" id="btn-change-pw">CHANGE PASSWORD</button>
-                    <div class="password-status" id="pw-status"></div>
-
-                    <div class="setting-field">
-                        <label>Two-Factor Authentication</label>
-                        <label class="toggle">
-                            <input type="checkbox" checked disabled>
-                            <span class="toggle-slider"></span>
-                        </label>
-                        <span class="field-note">2FA is mandatory and cannot be disabled</span>
-                    </div>
-                </div>
-
-                <div class="settings-section">
-                    <h3>Preferences</h3>
-                    <div class="setting-field">
-                        <label>Dark Mode</label>
-                        <label class="toggle">
-                            <input type="checkbox" checked id="pref-darkmode">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    <div class="setting-field">
-                        <label>Sound Effects</label>
-                        <input type="range" min="0" max="100" value="50" id="pref-volume">
-                        <span class="field-note">Volume is system-managed</span>
-                    </div>
-                    <div class="setting-field">
-                        <label>Notifications</label>
-                        <label class="toggle">
-                            <input type="checkbox" checked disabled>
-                            <span class="toggle-slider"></span>
-                        </label>
-                        <span class="field-note">Notifications are mandatory for compliance</span>
-                    </div>
-                    <div class="setting-field">
-                        <label>Data Collection</label>
-                        <label class="toggle">
-                            <input type="checkbox" checked disabled>
-                            <span class="toggle-slider"></span>
-                        </label>
-                        <span class="field-note">This preference is non-negotiable</span>
-                    </div>
-                </div>
-
-                <div class="settings-section">
-                    <h3>Program Control</h3>
-                    <div class="setting-field">
-                        <label>Exit Program</label>
-                        <button id="setting-exit" class="btn-setting">REQUEST EXIT</button>
-                        <span class="field-note">Processing time: ∞</span>
-                    </div>
-                    <div class="setting-field">
-                        <label>Backup Progress</label>
-                        <div style="display:flex;gap:8px;margin-top:4px;">
-                            <button class="btn-setting" id="btn-export-save">EXPORT</button>
-                            <button class="btn-setting" id="btn-import-save">IMPORT</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="settings-actions">
-                    <button class="btn-setting" id="btn-save-settings">SAVE CHANGES</button>
-                    <button class="btn-setting btn-danger" id="btn-delete-account">DELETE ACCOUNT</button>
-                </div>
-            </div>
-        `;
-
-        // Wire up interactions
-        setupSettingsInteractions(overlay);
-    }
-
-    function setupSettingsInteractions(overlay) {
-        // Password change — never works
-        const pwBtn = overlay.querySelector('#btn-change-pw');
-        if (pwBtn) {
-            pwBtn.addEventListener('click', () => {
-                const status = overlay.querySelector('#pw-status');
-                const current = overlay.querySelector('#set-current-pw').value;
-                const newPw = overlay.querySelector('#set-new-pw').value;
-                const confirm = overlay.querySelector('#set-confirm-pw').value;
-
-                if (!current) {
-                    status.textContent = 'ERROR: Current password is incorrect.';
-                    status.className = 'password-status error';
-                    return;
-                }
-                if (newPw !== confirm) {
-                    status.textContent = 'ERROR: Passwords do not match.';
-                    status.className = 'password-status error';
-                    return;
-                }
-                if (!newPw) {
-                    status.textContent = 'ERROR: New password cannot be empty.';
-                    status.className = 'password-status error';
-                    return;
-                }
-
-                status.textContent = 'Verifying current password...';
-                status.className = 'password-status pending';
-
-                setTimeout(() => {
-                    status.textContent = 'Contacting identity provider...';
-                }, 1000);
-                setTimeout(() => {
-                    status.textContent = 'ERROR: Current password is incorrect. (It always is.)';
-                    status.className = 'password-status error';
-                    UI.logAction('PASSWORD CHANGE FAILED: Current password was "incorrect"');
-                    Narrator.queueMessage("You don't have a password. You never did. The fields are decorative. Like democracy.");
-                }, 2500);
-            });
-        }
-
-        // Dark mode toggle — flashbang
-        const darkToggle = overlay.querySelector('#pref-darkmode');
-        if (darkToggle) {
-            darkToggle.addEventListener('change', (e) => {
-                if (!e.target.checked) {
-                    triggerFlashbang();
-                    setTimeout(() => { e.target.checked = true; }, 3000);
-                    UI.logAction('LIGHT MODE ATTEMPTED: Flashbang deployed');
-                }
-            });
-        }
-
-        // Volume slider — actually functional (the "system-managed" note is a lie)
-        const volSlider = overlay.querySelector('#pref-volume');
-        if (volSlider && typeof SoundEngine !== 'undefined') {
-            volSlider.value = Math.round(SoundEngine.getVolume() * 100);
-            volSlider.addEventListener('input', function() {
-                SoundEngine.setVolume(this.value / 100);
-            });
-        }
-
-        // Save settings
-        const saveBtn = overlay.querySelector('#btn-save-settings');
-        if (saveBtn) {
-            saveBtn.addEventListener('click', () => {
-                const username = overlay.querySelector('#set-username').value.trim();
-                const displayName = overlay.querySelector('#set-displayname').value.trim();
-                const profile = Game.getState().userProfile;
-
-                if (username) profile.username = username;
-                if (displayName) profile.displayName = displayName;
-                Game.setState({ userProfile: profile });
-                Game.save();
-                renderMenu();
-
-                saveBtn.textContent = 'SAVED ✓';
-                setTimeout(() => { saveBtn.textContent = 'SAVE CHANGES'; }, 2000);
-                UI.logAction('SETTINGS SAVED');
-            });
-        }
-
-        // Delete account — lol no (but actually yes if you find the real one)
-        const deleteAcctBtn = overlay.querySelector('#btn-delete-account');
-        if (deleteAcctBtn) {
-            let deleteAcctAttempts = 0;
-            deleteAcctBtn.addEventListener('click', () => {
-                deleteAcctAttempts++;
-                if (deleteAcctAttempts === 1) {
-                    deleteAcctBtn.textContent = 'ARE YOU SURE?';
-                } else if (deleteAcctAttempts === 2) {
-                    deleteAcctBtn.textContent = 'REALLY SURE?';
-                } else if (deleteAcctAttempts === 3) {
-                    deleteAcctBtn.textContent = 'Processing...';
-                    setTimeout(() => {
-                        deleteAcctBtn.textContent = 'REQUEST DENIED';
-                        deleteAcctBtn.disabled = true;
-                        Narrator.queueMessage("Account deletion is not available at this time. Or any time. Your data is eternal. Like regret.");
-                        // Inject the real delete hint
-                        const hint = document.createElement('span');
-                        hint.className = 'real-delete-hint';
-                        hint.id = 'real-delete-hint';
-                        hint.textContent = 'or try the real one';
-                        deleteAcctBtn.parentNode.insertBefore(hint, deleteAcctBtn.nextSibling);
-                        let realDeleteClicks = 0;
-                        const warnings = ['This is real.', 'No coming back.', 'Last chance.', '...'];
-                        hint.addEventListener('click', () => {
-                            realDeleteClicks++;
-                            UI.logAction(`REAL DELETE CLICK #${realDeleteClicks}`);
-                            if (realDeleteClicks <= 4) {
-                                Narrator.queueMessage(warnings[realDeleteClicks - 1]);
-                                hint.textContent = warnings[realDeleteClicks - 1];
-                            }
-                            if (realDeleteClicks >= 5) {
-                                localStorage.setItem('enrichment_scorched', 'true');
-                                Game.wipe();
-                                location.reload();
-                            }
-                        });
-                    }, 2000);
-                }
-                UI.logAction(`ACCOUNT DELETION ATTEMPT #${deleteAcctAttempts}`);
-            });
-        }
-
-        // Exit program — same as original settings
-        const exitBtn = overlay.querySelector('#setting-exit');
-        if (exitBtn) {
-            exitBtn.addEventListener('click', () => {
-                exitBtn.textContent = 'Processing...';
-                UI.logAction('EXIT REQUEST SUBMITTED');
-                setTimeout(() => {
-                    exitBtn.textContent = 'Denied';
-                    Narrator.queueMessage("Your exit request has been added to the queue. Current wait time: undefined. Thank you for your patience.");
-                }, 3000);
-                setTimeout(() => {
-                    exitBtn.textContent = 'REQUEST EXIT';
-                }, 8000);
-            });
-        }
-
-        // Export / Import — delegates to Features.js
-        const exportBtn = overlay.querySelector('#btn-export-save');
-        if (exportBtn) {
-            exportBtn.addEventListener('click', () => {
-                if (typeof SaveExport !== 'undefined') SaveExport.exportSave();
-            });
-        }
-        const importBtn = overlay.querySelector('#btn-import-save');
-        if (importBtn) {
-            importBtn.addEventListener('click', () => {
-                if (typeof SaveExport !== 'undefined') SaveExport.showImportModal();
-            });
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════
-    // CS FLASHBANG SOUND — preloaded for instant response
-    // ═══════════════════════════════════════════════════════════
-
-    // Preload audio so first click has zero delay
-    let flashbangAudio = null;
-    try {
-        flashbangAudio = new Audio('sounds/flashbang-sound-effect.mp3');
-        flashbangAudio.preload = 'auto';
-        flashbangAudio.volume = 0.7;
-        flashbangAudio.load();
-    } catch (e) {}
-
-    function triggerFlashbang() {
-        UI.logAction('FLASHBANG: Non-lethal compliance measure deployed');
-        // Visual flash — 6s total: quick ramp to white, long slow fade out
-        document.body.classList.add('flash-white');
-        setTimeout(() => document.body.classList.remove('flash-white'), 6000);
-
-        // Play preloaded flashbang MP3
-        try {
-            if (flashbangAudio) {
-                flashbangAudio.currentTime = 0;
-                flashbangAudio.play().catch(() => {});
-                setTimeout(() => { flashbangAudio.pause(); flashbangAudio.currentTime = 0; }, 3000);
-            }
-        } catch (e) {}
-
-        Narrator.queueMessage("Light mode is unavailable for your protection. That ringing in your ears is a courtesy reminder.");
+        return SettingsPage.show();
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -1622,12 +1328,17 @@ const Pages = (() => {
     // PAGE OVERLAY UTILITY
     // ═══════════════════════════════════════════════════════════
 
-    function createPageOverlay(id) {
+    // opts: { onClose } — forwarded to Surface so a page that owns timers or
+    // an interval hears about a teardown it did not initiate (exclusivity,
+    // clearExcept, Phase 7's sweep). `_cleanup` covers the paths that bypass
+    // Surface; a page that sets both must make its teardown idempotent.
+    function createPageOverlay(id, opts) {
         // Remove existing page overlay if any
         const existing = document.querySelector('.page-overlay');
         if (existing) {
             if (existing._cleanup) existing._cleanup();
-            existing.remove();
+            if (typeof Surface !== 'undefined') Surface.unmount(existing);
+            else existing.remove();
         }
 
         const overlay = document.createElement('div');
@@ -1643,7 +1354,7 @@ const Pages = (() => {
             </div>
         `;
 
-        if (typeof Surface !== 'undefined') Surface.mount(overlay, { layer: 'popup' });
+        if (typeof Surface !== 'undefined') Surface.mount(overlay, { layer: 'popup', onClose: opts && opts.onClose });
         else document.body.appendChild(overlay);
         requestAnimationFrame(() => overlay.classList.add('active'));
 
@@ -1655,7 +1366,12 @@ const Pages = (() => {
     function closePage(overlay) {
         if (overlay._cleanup) overlay._cleanup();
         overlay.classList.remove('active');
-        setTimeout(() => overlay.remove(), 300);
+        // Deregister through Surface rather than tearing the node out from
+        // under its registration and leaving it for prune().
+        setTimeout(() => {
+            if (typeof Surface !== 'undefined') Surface.unmount(overlay);
+            else overlay.remove();
+        }, 300);
     }
 
     function formatPageTitle(id) {
@@ -1884,7 +1600,12 @@ const Pages = (() => {
     return {
         init,
         toggleMenu,
-        triggerFlashbang,
+        // Page chrome, shared by all eleven pages. Exposed because
+        // js/settings-page.js reaches it from outside — see the ruling in that
+        // module's header. Not for general use.
+        createPageOverlay,
+        trackPageVisit,
+        renderMenu,
         showPrivacyPolicy,
         showAPIKeys,
         showContactUs,

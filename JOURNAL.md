@@ -1312,3 +1312,91 @@ real BUY and asserts the balance element's text equals the live balance, which
 is the only way to prove `:327` resolves — a rename that missed it fails
 silently everywhere else. (3) `js/pages.js` (1,900 ln) is still the biggest file
 and its Settings-page split is two items down in NOW.
+
+## 37 — 2026-08-29 — cut — Dead `#tos-accept-btn` selector in the suite's modal sweeps
+**Did:** Refilled NOW from 3 to 4 (audit `js/gacha.js` — mount return ignored,
+bare `modal.remove()`, unowned spin timer, direct `state.gachaPity` writes), then
+took the claimed item and found the dead selector was five, not one. Three were
+wrong strings in all three `clearModals()` arrays — `#tos-accept-btn` ->
+`#tos-accept`, `#tax-pay-btn` -> `#tax-pay`, `#inflation-close` ->
+`#inflation-ack`; the suite already clicks the real ids elsewhere (`:1202`,
+`:7499`), so only the arrays were lying. The other two, `#fomo-close` and
+`#peer-close`, named the right intent against markup with no id at all —
+`js/fomo.js` shipped both buttons as a bare `.btn-feature`, so they got the ids
+the sweep had been asking for since it was written. **Not cosmetic:** a dead
+entry makes the sweep fall through to stripping `.active` and calling
+`.remove()`, tearing the node out from under its Surface registration and
+leaving it for `prune()` — the leak this lane keeps closing. The TOS, the tax
+bill and both guilt trips were all leaving that way. Two stale
+`NOT tos-accept-btn` / `NOT tax-pay-btn` comments went with them.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 240s.
+Invariants "All promises intact."; new Phase 8.53 block **4 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0 over the whole run,
+exit 0. Manifest ceiling unchanged at 288 — new log label `MODAL SWEEP TEST`,
+all 7 assertion names checked programmatically against all 169 manifest
+`pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) The durable half of this is the new block: it regexes the three
+arrays out of `test-playthrough.js` itself and holds all 17 selectors against
+the markup behind index.html's 54 script tags. A test that copies the array it
+is testing proves nothing; read it out of the file. (2) **A source grep run from
+inside the suite matches the suite's own comment.** The dead-name assertion is
+built by concatenation (`'#tos-accept' + '-btn'`) and checked against the PARSED
+arrays for that reason — same trap iter 33 hit. (3) Beware `node -e "require(
+'./test-playthrough.js')"` as a syntax check: `main()` runs at module load and
+you start a full 4-minute gate by accident. `node --check` is the syntax check.
+(4) The sweep now actually PAYS the tax bill and signs the TOS when it meets
+them, rather than force-removing the modal. Both are what the arrays always
+claimed to do, and the gate held at 288/288 with it.
+
+## 34 — 2026-08-29 — cut — Split js/pages.js: extract the Settings page
+**Did:** Refilled NOW from 3 to 4 (audit `js/battlepass.js` — mount return
+ignored, bare `modal.remove()`, unowned nested purchase timers, direct
+`state.battlePass*` writes), then took the claimed item. `js/pages.js`
+1,900 -> 1,621 ln; `showSettingsPage` + `setupSettingsInteractions` +
+`triggerFlashbang` are `js/settings-page.js` (452 ln) as `SettingsPage.show()`.
+`Pages.showSettingsPage` stays a thin delegate (smoke-test + page sweep call it
+by name); `Pages.triggerFlashbang` is gone — exported, reached from nowhere
+outside pages.js. **Ruling written into the module header:** the page chrome
+(`createPageOverlay`/`closePage`/`trackPageVisit`/`renderMenu`) is shared by all
+eleven pages, so it stayed in pages.js and the module reaches the three it needs
+off `Pages`; moving the chrome would have moved ten other pages with it. Four
+audit findings fixed inside the item: (1) `SETTINGS PAGE:` and the page-visit
+tally were the function's FIRST two statements, before the overlay existed, so
+a suppressed mount in terminal Phase 7 announced a page nobody could see —
+`show()` reads `overlay.isConnected` and returns false before a line, a log, a
+visit or a listener; (2) **seven timer chains had no owner**, and the password
+verification's 2500ms step LOGS and NARRATES, so any other centred modal
+evicting the page off the exclusive popup layer left the confession landing on
+a detached node — one module-level record set cleared by `_cleanup`, by
+Surface's `onClose` and by a `settings-page` Lifecycle subsystem, each timer
+re-checking `isConnected` at fire time, and the flashbang's two `<body>`-scoped
+ones ended by hand; (3) CHANGE PASSWORD and REQUEST EXIT stacked a fresh chain
+per click; (4) the SAVE handler wrote `profile.username` through the live object
+`Game.getState()` hands back and then passed that same object to `setState`.
+Shared and done inside the item: `createPageOverlay(id, opts)` forwards an
+`onClose` to Surface, and `closePage` deregisters via `Surface.unmount` after
+the fade instead of a bare `.remove()`.
+**Verified:** `ENRICHMENT_TEST_PORT=8114 .coldframe/verify` — GREEN in 259s.
+Invariants "All promises intact."; new Phase 8.54 block **7 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0. Manifest
+ceiling unchanged at 288 — new log label `CONFIG SURFACE TEST`, all 7 assertion
+names checked programmatically against all 175 manifest `pattern:` values
+(0 collisions).
+**Result:** DONE
+**Next:** (1) **`window._testLogCollector` cannot answer "how many times did
+this fire".** It holds TWO entries per logged line (the `UI.logAction`
+monkey-patch pushes the raw text, the MutationObserver pushes the rendered
+row), and the patch dedupes its half by exact string — so a one-confession
+assertion read 2, and a second identical confession would have read 3. Count
+through your own wrapper on `UI.logAction` and restore it in a `finally`; the
+block does. (2) **The feature dispatcher fires centred modals throughout a long
+assertion.** A 2.9s wait on the exclusive `popup` layer got the page evicted
+mid-chain on the first gate run — which is itself a teardown the module handles
+correctly, so the assertion was measuring the wrong thing. 8.54 lifts
+`Surface.setExclusiveLayers([])` for the block and restores it in the finally;
+the suppressor and Surface deregistration assertions are unaffected by that.
+(3) Queued to BACKLOG: `createPageOverlay` still returns the overlay
+unconditionally, so the other **ten** pages paint into a detached node on a
+denied mount. Settings works around it locally with `isConnected`; the real fix
+is a `null` return plus ten audited bail-outs, which is its own commit.

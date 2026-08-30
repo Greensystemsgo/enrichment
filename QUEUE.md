@@ -11,47 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Dead `#tos-accept-btn` selector in the suite's modal sweeps.**
-      Promoted from BACKLOG (iter 34 refill — NOW was down to 3). Found iter 10.
-      `test-playthrough.js` lists `'#tos-accept-btn'` in three `clearModals()`
-      selector arrays (`:523`, `:906`, `:1022`); the real id is `#tos-accept`
-      and always has been (line 1183 says so in a comment), so those three
-      entries have never matched anything. The sweep still removes the whole
-      `.feature-modal` by other means, so this is a lie in the file rather than
-      a broken check — but the three arrays are also the only place a reader
-      learns which ids the sweep is meant to hit. Fix: replace the dead string
-      with `#tos-accept` in all three arrays (do not simply delete it — the
-      sweep SHOULD be clicking the accept button, that is what the other
-      entries in those arrays do), grep to confirm `#tos-accept-btn` then
-      appears nowhere in the repo, and verify. The gate cost that made this a
-      BACKLOG item is no longer a reason: every iteration runs the gate anyway.
-
-- [ ] **Split `js/pages.js` — extract the Settings page.** REVIEW.md §6 names
-      `pages.js` by line count and it is now the biggest file in the repo
-      (1,900 ln). `js/pages.js` 367–671 (~305 ln): `showSettingsPage`,
-      `setupSettingsInteractions` and `triggerFlashbang` — one page, one
-      contiguous block, every setting denied. Move to `js/settings-page.js` as
-      `SettingsPage.show()`; **an alias IS owed** — `Pages.showSettingsPage` is
-      called by name by `tools/smoke-test.js:308` and named in the suite's page
-      sweep (`test-playthrough.js:570`), so keep a thin delegate on `Pages`, and
-      the footer/dropdown wiring in `pages.js` points at the module. The
-      `SETTINGS PAGE:` log string is a manifest row (`test-playthrough.js:107`)
-      and moves verbatim. Grep before moving: the page's handlers reach
-      `SaveExport.exportSave()`/`showImportModal()` (`:623`/`:629`) and
-      `createPageOverlay`/`closePage`/`escapeHTML` stay in `pages.js`, so the
-      new module either imports them off `Pages` or the seam moves with them —
-      decide and write the ruling in the module header. `triggerFlashbang` is
-      called from the delete-account path only; confirm with a grep before
-      taking it. Load-bearing selectors to move verbatim: `#settings-page`,
-      `#btn-change-pw`/`#pw-status`/`#set-current-pw`/`#set-new-pw`/
-      `#set-confirm-pw`, `#pref-darkmode`, `#pref-volume`, `#btn-save-settings`,
-      `#set-username`/`#set-displayname`, `#btn-delete-account`,
-      `#setting-exit`, `#btn-export-save`/`#btn-import-save`. Apply the same
-      audit the features.js splits applied: any bare `.remove()` on a Surface
-      window, any timer with no owner, any direct `state.x =` write that should
-      be `Game.setState`. Add the script tag before pages.js, run the
-      cross-module leak check, verify.
-
 - [ ] **`Surface.prune()` swallows `onClose`.** Promoted from BACKLOG
       (iter 36 refill — NOW was down to 3). Found iter 6. `prune()` deletes a
       detached/de-activated node from the registry without firing its `onClose`
@@ -90,9 +49,44 @@ The panel's rulings stand on their own authority. A human is not gating these.
       the fade, one signature per spin. `GACHA SPIN:` and `GACHA:` are manifest
       rows — move them verbatim. Add a Phase 8.x block and verify.
 
+- [ ] **Audit `js/battlepass.js` — the Eternal Season is off the Surface contract.**
+      Refill (iter 34 — NOW was down to 3), same four marks as the gacha item and
+      the same fix shape. 305 ln, never audited by this lane. (a) `:174` calls
+      `Surface.mount` and **ignores what it returns**, then wires listeners and
+      logs `BATTLE PASS: Eternal Season Pass opened` at `:254` — a denied mount
+      in terminal still announces the season onto the tombstone; (b) `:220` tears
+      the modal out with a bare `modal.remove()` inside a 300ms `setTimeout`,
+      orphaning the Surface registration for `prune()`; (c) the premium-purchase
+      chain at `:183`/`:188` is nested `setTimeout`s owned by nobody that write
+      into the modal and log `BATTLE PASS: Payment processing error (as designed)`
+      — an evicted modal gets the writes into a detached node; (d) `:108`–`:110`,
+      `:235`, `:246`–`:251` and `:289` write `state.battlePassLevel`/`XP`/`Season`
+      by direct mutation on the live object instead of `Game.setState`, so the XP
+      the season awards never reaches the save until something else saves. Fix all
+      four in the established shape: bail before a line/log/listener on a denied
+      mount, one record for the timers cancelled through Surface's `onClose` and
+      by a `battlepass` Lifecycle subsystem (activeIn:['active']), `isConnected`
+      re-checked at fire time, every exit `Surface.unmount` after the fade, one
+      signature per claim. `BATTLE PASS` log strings are manifest rows — move them
+      verbatim. Add a Phase 8.x block and verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
+
+- [ ] **`createPageOverlay` ignores what `Surface.mount` returns.** Found
+      iter 34 inside the Settings-page split. The shared page-chrome helper in
+      `js/pages.js` hands back the overlay node unconditionally, so a mount
+      denied by the terminal suppressor still reaches the caller as if it were
+      live. `js/settings-page.js` works around it by reading
+      `overlay.isConnected` (a denied mount is never appended), but the other
+      **ten** pages do not: each one paints into a detached node, wires
+      listeners and, in several cases, logs its page row onto the tombstone.
+      The fix is `createPageOverlay` returning `null` on a denied mount plus a
+      bail in all ten callers, each of which needs its own log/visit ordering
+      checked. **Queued rather than fixed** because it is ten pages and their
+      manifest rows in one commit, which would have blown the split it was
+      found in.
 
 - [ ] **The Digest** — submitted text cited the way a paper cites a corpus:
       tokenised on screen, ugly splits, then a narrator sentence that is your
@@ -145,6 +139,52 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 34) **Split `js/pages.js` — extracted the Settings page.**
+      `js/pages.js` 1,900 -> 1,621 ln; `showSettingsPage`,
+      `setupSettingsInteractions` and `triggerFlashbang` moved to
+      `js/settings-page.js` (452 ln) as `SettingsPage.show()`.
+      `Pages.showSettingsPage` stays as a thin delegate (tools/smoke-test.js
+      and the suite's page sweep call it by name); `Pages.triggerFlashbang` was
+      REMOVED from the return object — exported but reached from nowhere
+      outside pages.js. **RULING — the seam:** `createPageOverlay`/`closePage`/
+      `trackPageVisit`/`renderMenu` are chrome shared by all eleven pages, so
+      they stayed in pages.js and the module reaches the three it needs off the
+      `Pages` object. Four audit fixes: a denied mount now bails before a line,
+      a log, a page visit or a listener (`overlay.isConnected`); seven unowned
+      timer chains became one module-level record set cleared three ways
+      (`_cleanup`, Surface `onClose`, a `settings-page` Lifecycle subsystem)
+      with `isConnected` re-checked at fire time; CHANGE PASSWORD and REQUEST
+      EXIT stopped stacking a chain per click; the SAVE handler stopped writing
+      through the live `userProfile` object. **Shared, done inside the item:**
+      `createPageOverlay(id, opts)` forwards an `onClose` to Surface, and
+      `closePage` deregisters through `Surface.unmount` after the fade instead
+      of a bare `.remove()`. Phase 8.54, 7 assertions, all green.
+
+- [x] (iter 37) **Dead selectors in the suite's modal sweeps — five, not one.**
+      `test-playthrough.js`'s three `clearModals()` selector arrays named five
+      buttons that resolved to nothing. Three were wrong strings:
+      `#tos-accept-btn` -> `#tos-accept`, `#tax-pay-btn` -> `#tax-pay`,
+      `#inflation-close` -> `#inflation-ack` (the suite already clicks the real
+      ids elsewhere, at `:1202` and `:7499`, so the arrays were the only place
+      lying). The other two, `#fomo-close` and `#peer-close`, named the right
+      intent against markup that had no id at all — `js/fomo.js` shipped both
+      buttons as a bare `.btn-feature`, so they got ids. Found inside the item,
+      fixed inside the item. **This was never cosmetic:** a dead entry makes the
+      sweep fall through to stripping `.active` and calling `.remove()`, which
+      tears the node out from under its Surface registration and leaves it for
+      `prune()` — the exact leak this lane has spent ten iterations closing. The
+      TOS, the tax bill and the two guilt trips were all leaving that way. The
+      two stale `NOT tos-accept-btn` / `NOT tax-pay-btn` comments went too.
+      **Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` GREEN in 240s —
+      invariants "All promises intact.", new Phase 8.53 block 4 passed / 0
+      failed, playthrough OVERALL 288/288 (100.0%), 0 `[FAIL]`, exit 0. The new
+      block reads the three arrays OUT OF the suite source with a regex, then
+      holds every selector in them against the markup behind index.html's 54
+      script tags (17 selectors, 0 missing) — so the next dead entry fails a
+      check instead of going quiet. The dead-name assertion is built by string
+      concatenation and run against the PARSED arrays, never a source grep: this
+      block's own comment names all three, and a grep would have matched itself.
 
 - [x] (iter 36) **The desk still speaks Tickets.** `js/stock-market.js`: the
       three `🎫` in `renderPortfolio()` (holding value, total value, P&L) are

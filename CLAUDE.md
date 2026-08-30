@@ -545,8 +545,57 @@ js/stock-market.js      — The Enrichment Exchange: three live crypto prices (C
                           `StockMarket.show()`; `Features.showStockMarket` survives as a delegating alias because
                           the trade button and the suite both call it by that name. Loads before features.js.
 js/achievements.js      — The 114-entry achievement wall: the ACHIEVEMENTS table, the economy accessors it reads through, the scanner and the toast queue. Public API `Achievements.init()/check()/getAll()`; `Features.getAchievements`/`checkAchievements` remain as thin delegating aliases because the sealed test suite calls them by those names. Loads immediately before features.js.
-js/pages.js             — 11 menu pages (profile, billing, security, FAQ, etc.). Page chrome only for the
+js/settings-page.js     — The System Configuration page: every setting denied. Account fields
+                          behind a 72-hour review, a password change that always says the current
+                          one is incorrect, a Dark Mode toggle that answers a request for light
+                          mode with a flashbang, and a DELETE ACCOUNT button that argues three
+                          times and then quietly grows a real one beside it. Extracted from
+                          js/pages.js (REVIEW.md §6 — pages.js was the biggest file in the repo at
+                          1,900 ln; now 1,621). Public API is one name, `SettingsPage.show()`;
+                          **an alias IS owed** — `Pages.showSettingsPage` is called by name by
+                          tools/smoke-test.js and the suite's page sweep, so a thin delegate stays
+                          on `Pages`. `Pages.triggerFlashbang` is GONE from the return object: it
+                          was exported and reached from nowhere outside pages.js, and its only
+                          caller is the dark-mode toggle. **RULING (iter 34) — WHERE THE SEAM IS:**
+                          `createPageOverlay`/`closePage`/`trackPageVisit`/`renderMenu` are page
+                          chrome shared by all eleven pages, so they stay in pages.js and this
+                          module reaches the three it needs through the `Pages` object; moving the
+                          chrome would have moved ten other pages with it. `SETTINGS PAGE:` is a
+                          manifest row and moved verbatim, as did `FLASHBANG:`, `PASSWORD CHANGE
+                          FAILED:`, `SETTINGS SAVED`, `LIGHT MODE ATTEMPTED:`, `EXIT REQUEST
+                          SUBMITTED`, `ACCOUNT DELETION ATTEMPT #`, `REAL DELETE CLICK #` and every
+                          load-bearing selector (`#settings-page`, `#btn-change-pw`/`#pw-status`,
+                          the three `#set-*-pw` fields, `#pref-darkmode`/`#pref-volume`,
+                          `#btn-save-settings`, `#set-username`/`#set-displayname`,
+                          `#btn-delete-account`, `#setting-exit`,
+                          `#btn-export-save`/`#btn-import-save`). **Seven timer chains had no
+                          owner** — the password verification's second step (2500ms) LOGS and
+                          NARRATES, and the page sits on the EXCLUSIVE popup layer, so any other
+                          centred modal evicts it and the confession landed on a detached node;
+                          every timer is a record in one module-level set, cleared by the overlay's
+                          `_cleanup`, by Surface's `onClose` and by a `settings-page` Lifecycle
+                          subsystem (activeIn:['active']), and each re-checks `isConnected` at fire
+                          time. The flashbang's own two (6s of white on `<body>`, 3s of audio) are
+                          NOT node-scoped and are ended by hand on teardown. **One signature per
+                          request** — CHANGE PASSWORD and REQUEST EXIT both stacked a fresh chain
+                          per click; each cancels its own pending chain first. **Nothing is
+                          configured on a tombstone:** the `SETTINGS PAGE:` log and the page-visit
+                          tally were the function's first two statements, before the overlay
+                          existed, so a suppressed mount in terminal Phase 7 still announced the
+                          page; `show()` reads `overlay.isConnected` (a denied mount never appends)
+                          and returns false before a line, a log, a visit or a listener. **The SAVE
+                          handler mutated live state** — it wrote `profile.username` through the
+                          object `Game.getState()` handed back and then passed that same object to
+                          `setState`, so the write landed before the merge; it copies now. Loads
+                          after save-export.js, before pages.js.
+js/pages.js             — 10 menu pages (profile, billing, security, FAQ, etc.) plus the Settings
+                          delegate. Page chrome only for the
                           Democracy Feed: `showDemocracyFeed()` is now `createPageOverlay` + `DemocracyFeed.render(body)`.
+                          `createPageOverlay(id, opts)` forwards an optional `onClose` to Surface
+                          so a page that owns timers hears about a teardown it did not initiate,
+                          and `closePage` deregisters through `Surface.unmount` after the fade
+                          instead of a bare `.remove()` that orphaned the registration for
+                          `prune()` — both shared by all eleven pages.
 js/democracy-feed.js    — The Democracy Feed's six approved content zones (surveillance, productivity,
                           pacification, re-education, banned, propaganda), their YouTube embed plumbing and
                           the zone/channel switching. Extracted from pages.js (REVIEW.md §6). Public API
