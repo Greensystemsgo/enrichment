@@ -19975,6 +19975,205 @@ async function main() {
     for (const r of keyboardResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.109: the succession ritual is the work's own, and the pane
+    //    repaint does not steal focus ──
+    // The most ceremonious action in the game was delivered by a native
+    // confirm() — OS chrome, unstyleable, main-thread-blocking, unsweepable by
+    // clearExcept and impossible to refuse on a tombstone. And the pane behind
+    // it answered `stateChange` by blowing itself away with innerHTML on a
+    // 900ms throttle whether or not one printed character had changed,
+    // destroying the focused button and any selected text about once a second.
+    console.log('\n  Phase 8.109: the handover ritual is a real modal...');
+    const ritualResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const s0 = Game.getState();
+        const saved = {
+            handoverCount: s0.handoverCount, cohortDesignation: s0.cohortDesignation,
+            runLedger: s0.runLedger, continuityRecords: s0.continuityRecords,
+            tenure: s0.tenure, lifetimeTenure: s0.lifetimeTenure,
+            narratorPhase: s0.narratorPhase, phase7Choice: s0.phase7Choice,
+            phase7Triggered: s0.phase7Triggered, eu: s0.eu, lifetimeEU: s0.lifetimeEU,
+            buildings: s0.buildings,
+        };
+        const realConfirm = window.confirm;
+        const pane = document.getElementById('handover-pane') || document.getElementById('prestige-pane');
+        const paneWasActive = pane ? pane.classList.contains('active') : false;
+        const liveModal = () => document.getElementById('handover-confirm-modal');
+        const killModal = () => { const m = liveModal(); if (m) { try { Surface.unmount(m); } catch (e) {} if (m.parentNode) m.remove(); } };
+
+        // Eligible: phase >= 2, run attendance, run interactions.
+        const makeEligible = () => Game.setState({
+            narratorPhase: 6,
+            runLedger: { cohort: 0, attendedMs: 6 * 3600000, clicks: 100000, euEarned: 1e6, sessions: 9, peakCps: 1 },
+        });
+
+        try {
+            if (pane) pane.classList.add('active');
+            makeEligible();
+
+            // 1. Clicking HAND OVER opens OUR modal and calls no native dialog.
+            let nativeCalls = 0;
+            window.confirm = () => { nativeCalls++; return false; };
+            killModal();
+            Handover._resetPaint();
+            Handover._render();
+            const btn = pane && pane.querySelector('#btn-handover');
+            if (!btn) {
+                fail('HAND OVER button renders when eligible', 'no #btn-handover in the pane');
+            } else {
+                btn.click();
+                await wait(30);
+                if (nativeCalls > 0) fail('the ritual calls no native confirm()', `window.confirm called ${nativeCalls}x`);
+                else if (!liveModal()) fail('the ritual calls no native confirm()', 'no #handover-confirm-modal mounted');
+                else pass('the ritual calls no native confirm()');
+            }
+            window.confirm = realConfirm;
+
+            // 2. It is a registered popup-layer window, not a loose appendChild.
+            const m2 = liveModal();
+            if (!m2) fail('the ritual is a registered popup window', 'no modal to inspect');
+            else if (typeof Surface === 'undefined' || !Surface.countLayer) fail('the ritual is a registered popup window', 'no Surface.countLayer');
+            else if (Surface.countLayer('popup') < 1) fail('the ritual is a registered popup window', 'popup layer is empty');
+            else pass('the ritual is a registered popup window');
+
+            // 3. Focus lands inside the dialog — NOT YET takes it.
+            const active = document.activeElement;
+            if (m2 && active && m2.contains(active) && active.id === 'handover-confirm-cancel') pass('focus opens on NOT YET, inside the dialog');
+            else fail('focus opens on NOT YET, inside the dialog', `activeElement=${active && (active.id || active.tagName)}`);
+
+            // 4. Three dismiss clicks stack ONE fade.
+            if (!m2) fail('three dismissals stack one fade', 'no modal');
+            else {
+                const cancel = m2.querySelector('#handover-confirm-cancel');
+                cancel.click(); cancel.click(); cancel.click();
+                if (Handover._confirmPending() !== 1) fail('three dismissals stack one fade', `pending=${Handover._confirmPending()}`);
+                else pass('three dismissals stack one fade');
+                await wait(400);
+                if (liveModal()) fail('NOT YET removes the window', 'modal still in the DOM after the fade');
+                else if ((Game.getState().handoverCount || 0) !== (saved.handoverCount || 0)) fail('NOT YET seals nothing', 'handoverCount moved');
+                else pass('NOT YET removes the window and seals nothing');
+            }
+
+            // 5. Escape declines.
+            killModal();
+            Handover._showConfirm(10);
+            const m5 = liveModal();
+            if (!m5) fail('Escape declines the ritual', 'modal did not mount');
+            else {
+                m5.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+                await wait(400);
+                if (liveModal()) fail('Escape declines the ritual', 'modal survived Escape');
+                else pass('Escape declines the ritual');
+            }
+
+            // 6. PROCEED seals exactly once, however many times it is clicked.
+            killModal();
+            makeEligible();
+            const before = Game.getState().handoverCount || 0;
+            Handover._showConfirm(Handover.computeGrant(Game.getState().runLedger));
+            const m6 = liveModal();
+            if (!m6) fail('PROCEED seals exactly one record', 'modal did not mount');
+            else {
+                const go = m6.querySelector('#handover-confirm-proceed');
+                go.click(); go.click(); go.click();
+                await wait(450);
+                const after = Game.getState().handoverCount || 0;
+                if (after !== before + 1) fail('PROCEED seals exactly one record', `handoverCount ${before} -> ${after}`);
+                else if (liveModal()) fail('PROCEED seals exactly one record', 'modal survived the seal');
+                else pass('PROCEED seals exactly one record');
+            }
+
+            // 7. Nothing is handed over on a tombstone.
+            killModal();
+            Game.setState({ phase7Triggered: true, phase7Choice: 'walk_away' });
+            if (typeof Game.refreshMode === 'function') Game.refreshMode();
+            const denied = Handover._showConfirm(10);
+            if (denied !== false) fail('a tombstone is offered no ritual', `_showConfirm returned ${denied}`);
+            else if (liveModal()) fail('a tombstone is offered no ritual', 'modal mounted anyway');
+            else pass('a tombstone is offered no ritual');
+            Game.setState({ phase7Triggered: saved.phase7Triggered || false, phase7Choice: saved.phase7Choice || null });
+            if (typeof Game.refreshMode === 'function') Game.refreshMode();
+
+            // 8. The repaint is idempotent: identical markup writes nothing.
+            if (!pane) fail('an unchanged pane does not repaint', 'no pane');
+            else {
+                Handover._resetPaint();
+                const wrote1 = Handover._paintPane(pane, '<div id="repaint-probe">x</div>');
+                const probe = pane.querySelector('#repaint-probe');
+                const wrote2 = Handover._paintPane(pane, '<div id="repaint-probe">x</div>');
+                const same = probe && probe === pane.querySelector('#repaint-probe');
+                if (wrote1 && !wrote2 && same) pass('an unchanged pane does not repaint');
+                else fail('an unchanged pane does not repaint', `wrote1=${wrote1} wrote2=${wrote2} nodeKept=${same}`);
+            }
+
+            // 9. A repaint that DOES happen puts focus back.
+            if (!pane) fail('a repaint restores focus', 'no pane');
+            else {
+                Handover._resetPaint();
+                Handover._paintPane(pane, '<button id="btn-handover">a</button><button data-standing="seed_capital">b</button>');
+                pane.querySelector('[data-standing="seed_capital"]').focus();
+                Handover._paintPane(pane, '<button id="btn-handover">a</button><button data-standing="seed_capital">c</button>');
+                const back = document.activeElement;
+                if (back && back.dataset && back.dataset.standing === 'seed_capital') pass('a repaint restores focus');
+                else fail('a repaint restores focus', `activeElement=${back && (back.id || back.tagName)}`);
+            }
+
+            // 10. A live selection inside the pane DEFERS the write.
+            if (!pane || !window.getSelection) fail('a live selection defers the repaint', 'no pane or no selection API');
+            else {
+                Handover._resetPaint();
+                Handover._paintPane(pane, '<p id="sel-probe">selectable prose</p>');
+                const range = document.createRange();
+                range.selectNodeContents(pane.querySelector('#sel-probe'));
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(range);
+                const wrote = Handover._paintPane(pane, '<p id="sel-probe">different prose</p>');
+                const text = pane.textContent;
+                sel.removeAllRanges();
+                if (!wrote && text.indexOf('selectable') >= 0) pass('a live selection defers the repaint');
+                else fail('a live selection defers the repaint', `wrote=${wrote} text="${text.slice(0, 40)}"`);
+            }
+
+            // 11. The new hooks are non-enumerable, the house shape.
+            const leaked = Object.keys(Handover).filter(k => ['_showConfirm', '_confirmPending', '_render', '_paintPane', '_resetPaint'].indexOf(k) >= 0);
+            if (leaked.length) fail('the new hooks are non-enumerable', `enumerable: ${leaked.join(',')}`);
+            else pass('the new hooks are non-enumerable');
+
+        } catch (e) {
+            fail('handover ritual suite threw', String(e && e.message || e));
+        } finally {
+            window.confirm = realConfirm;
+            killModal();
+            Handover._resetPaint();
+            Game.setState({
+                handoverCount: saved.handoverCount || 0,
+                cohortDesignation: saved.cohortDesignation,
+                runLedger: saved.runLedger,
+                continuityRecords: saved.continuityRecords || [],
+                tenure: saved.tenure || 0, lifetimeTenure: saved.lifetimeTenure || 0,
+                narratorPhase: saved.narratorPhase || 1,
+                eu: saved.eu, lifetimeEU: saved.lifetimeEU,
+                buildings: saved.buildings || {},
+            });
+            try { Handover._render(); } catch (e) {}
+            if (pane && !paneWasActive) pane.classList.remove('active');
+            try { document.activeElement && document.activeElement.blur(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`HANDOVER RITUAL TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Handover ritual tests: ${ritualResults.filter(r => r.ok).length} passed, ${ritualResults.filter(r => !r.ok).length} failed out of ${ritualResults.length}`);
+    for (const r of ritualResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

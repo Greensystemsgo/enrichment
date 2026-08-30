@@ -11,13 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Handover's succession ritual is delivered by a native `confirm()`**
-      (`js/handover.js:1030-1041`) — an OS dialog for the most ceremonious
-      action in the game, in a project with its own modal language everywhere
-      else. Also: it re-renders its whole pane via `innerHTML` every 900ms
-      (`js/handover.js:1141-1150`), destroying keyboard focus and text
-      selection about once a second.
-
 - [ ] **The `cookie_clicker` achievement is permanently unearnable.**
       `js/achievements.js:153` gates on `s._cookieAccepted`; the writer is
       `cookieAccepted` with no underscore (`js/popups.js:88`).
@@ -50,6 +43,16 @@ The panel's rulings stand on their own authority. A human is not gating these.
       readers or writers repo-wide.
 
 ## BACKLOG — new work, after the cutting
+
+- [ ] **The static contrast scan reads comments as declarations.** Found
+      iter 11-cut: a CSS comment quoting the forbidden declaration verbatim
+      failed `no-raw-accent-as-text`. The comment was reworded, which is the
+      right fix for that instance, but the scan is a plain regex over the file
+      body and will keep tripping on prose. Strip comments before matching —
+      queued rather than fixed because it edits an assertion, and weakening a
+      check to make prose pass is exactly the move the loop forbids, so it
+      wants its own commit and its own argument.
+
 
 - [ ] **The contrast sweep did not cover Phase 7 or the pages.** (iter 9-cut.)
       The live walk in Phase 8.107 measures whatever is on screen when it runs
@@ -257,6 +260,18 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 11-cut) **Handover's succession ritual is delivered by a native `confirm()`**
+      — DONE. The ritual is a `popup`-layer window on the full Surface
+      contract (denied mount returns false before a listener; one fade record
+      through `onClose`, which is also the one-dismissal latch; every exit is
+      `Surface.unmount`; PROCEED seals through a `sealed` latch and only after
+      the window is gone; NOT YET takes focus, Escape declines). No Lifecycle
+      subsystem — the leaderboard/mortality/TOS precedent. The 900ms pane
+      rebuild is now idempotent (`paintPane` compares the built markup and
+      writes nothing when it matches), defers on a live selection, and restores
+      focus by stable key when it does write. Phase 8.109, 12/12.
+
 
 - [x] (iter 10-cut) **Concessions cannot be signed from a keyboard.** The row
       was a bare `div` with a click listener — no role, no tabindex, no keydown

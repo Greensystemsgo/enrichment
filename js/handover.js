@@ -893,6 +893,205 @@ const Handover = (() => {
         return document.getElementById('handover-pane') || document.getElementById('prestige-pane');
     }
 
+    // ═══════════════════════════════════════════════════════════
+    // THE SUCCESSION RITUAL
+    // ═══════════════════════════════════════════════════════════
+    //
+    // This was a native `confirm()` — an OS chrome dialog, in the one file
+    // whose subject is ceremony, in a work that owns a modal language and uses
+    // it for a plugin install prompt and a compliment. The browser dialog also
+    // BLOCKS the main thread, so the master tick, the narrator queue and every
+    // Lifecycle timer stopped dead behind it, and it could not be styled,
+    // suppressed, swept by `clearExcept` or refused on a tombstone.
+    //
+    // RULING (iter 11-cut): the ritual is a `popup`-layer window like every
+    // other centred modal in the file — which means it inherits the whole
+    // contract. It bails on a denied mount BEFORE anything is wired, one
+    // module-level fade record (the layer is exclusive, so one ritual at a
+    // time by construction) is cancelled through Surface's `onClose`, the fade
+    // record doubles as the one-dismissal-per-ritual latch, and every exit is
+    // `Surface.unmount`. **No Lifecycle subsystem** (the leaderboard /
+    // mortality / TOS precedent): retention's `clearExcept` sweeps the `popup`
+    // layer and this owns no other timer.
+    //
+    // `handover()` is called from PROCEED and nowhere else, so the latch that
+    // stops a double-click sealing two records is `sealed`, read before the
+    // call, not the button's `disabled`.
+
+    let confirmFade = null;
+
+    function clearConfirmTimers() {
+        if (confirmFade) { clearTimeout(confirmFade); confirmFade = null; }
+    }
+
+    function dropConfirm(modal) {
+        if (!modal) return;
+        clearConfirmTimers();
+        if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(modal);
+        else if (modal.parentNode) modal.remove();
+    }
+
+    function dismissConfirm(modal, after) {
+        if (!modal || confirmFade) return;
+        modal.classList.remove('active');
+        confirmFade = setTimeout(() => {
+            confirmFade = null;
+            if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(modal);
+            else if (modal.parentNode) modal.remove();
+            if (typeof after === 'function') after();
+        }, 300);
+    }
+
+    // Returns true if the ritual actually opened, false if the surface was
+    // denied. Nothing is sealed, logged or narrated on a denial.
+    function showHandoverConfirm(grant) {
+        const nextCohort = designationFor((Game.getState().handoverCount || 0) + 1);
+
+        const modal = document.createElement('div');
+        modal.id = 'handover-confirm-modal';
+        modal.className = 'feature-modal active';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-labelledby', 'handover-confirm-title');
+        modal.innerHTML = `
+            <div class="feature-overlay"></div>
+            <div class="feature-content handover-confirm-content">
+                <div class="feature-header" id="handover-confirm-title">⇥ SUCCESSOR COHORT ASSIGNMENT</div>
+                <div class="handover-confirm-cols">
+                    <div class="handover-confirm-col">
+                        <div class="handover-confirm-col-head">You will keep</div>
+                        <ul class="handover-confirm-list">
+                            <li>Every unit of EU</li>
+                            <li>The whole workforce, and its concessions</li>
+                            <li>Every upgrade held</li>
+                            <li>Your interaction total, entire</li>
+                        </ul>
+                    </div>
+                    <div class="handover-confirm-col">
+                        <div class="handover-confirm-col-head">You will receive</div>
+                        <ul class="handover-confirm-list">
+                            <li><strong>${Game.formatNumber(grant)}</strong> tenure</li>
+                            <li>Cohort ${esc(nextCohort)} designation</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="handover-confirm-note">
+                    Nothing is subtracted. The open record is sealed, and the sealed
+                    record is retained indefinitely.
+                </div>
+                <div class="handover-confirm-actions">
+                    <button class="btn-topup" id="handover-confirm-cancel">NOT YET</button>
+                    <button class="btn-topup handover-confirm-proceed" id="handover-confirm-proceed">PROCEED</button>
+                </div>
+            </div>
+        `;
+
+        const mounted = (typeof Surface !== 'undefined' && Surface.mount)
+            ? Surface.mount(modal, { layer: 'popup', onClose: clearConfirmTimers })
+            : (document.body.appendChild(modal), modal);
+        if (!mounted) return false;   // terminal Phase 7 — denied, and it stays denied
+
+        // Never two rituals. Ask the DOM, not a flag — the exclusive popup
+        // layer already closed any registered predecessor; this catches a node
+        // that reached the DOM some other way. Nothing of ours is armed yet.
+        document.querySelectorAll('#handover-confirm-modal').forEach(n => { if (n !== modal) dropConfirm(n); });
+
+        let sealed = false;
+        const proceed = modal.querySelector('#handover-confirm-proceed');
+        const cancel = modal.querySelector('#handover-confirm-cancel');
+
+        proceed.addEventListener('click', () => {
+            if (sealed) return;
+            sealed = true;
+            // The record is sealed once the window is really gone, so the
+            // repaint `handover()` provokes cannot land behind a fading modal.
+            dismissConfirm(modal, () => handover());
+        });
+        cancel.addEventListener('click', () => dismissConfirm(modal));
+
+        // Escape declines. The dialog is the ceremony; refusing it is not a
+        // second ceremony.
+        modal.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); dismissConfirm(modal); }
+        });
+
+        // Focus lands INSIDE the dialog or a keyboard player is stranded on
+        // whatever the pane repaint destroys next. NOT YET takes it: the
+        // player already pressed the button that opened this, and the
+        // irreversible half should cost one more deliberate move.
+        cancel.focus();
+
+        return true;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // THE REPAINT
+    // ═══════════════════════════════════════════════════════════
+    //
+    // `stateChange` fires at least once a second — the attendance sampler
+    // writes `runLedger` on every tick — and this pane answered it by blowing
+    // itself away with `innerHTML` on a 900ms throttle, unconditionally. That
+    // destroyed the focused button and any text the player had selected, about
+    // once a second, on the one screen in the work that is mostly prose and
+    // whose whole subject is a record being kept.
+    //
+    // RULING (iter 11-cut): the repaint is IDEMPOTENT and it never steals
+    // focus. Three parts, in order:
+    //
+    //   1. The markup is built FIRST and compared. Identical markup writes
+    //      nothing at all — no DOM churn, no listener rebind, no focus loss.
+    //      That is most ticks: `fmtDuration` is minute-granular past the first
+    //      minute, and nothing else in the pane moves while the player reads.
+    //      Comparing the rendered string rather than a hand-built signature is
+    //      deliberate — a signature can drift from the content it stands for;
+    //      the content cannot drift from itself.
+    //   2. A live (non-collapsed) selection inside the pane DEFERS the write.
+    //      A selection cannot be restored by node key the way focus can, and
+    //      the caller retries within a second, so nothing goes stale for long.
+    //   3. When it does write, focus is put back on the equivalent node by a
+    //      stable key — the js/ui.js iter-10 `refocus()` shape, for the same
+    //      reason: a full rebuild destroys the node the keyboard was on, and
+    //      here that node is the one that opens the succession ritual.
+    //
+    // `lastPaneEl` is checked alongside the markup: js/the-visit.js rebuilds
+    // the page, so an identical string against a DIFFERENT (empty) pane node
+    // must still paint.
+
+    let lastPaneHTML = null;
+    let lastPaneEl = null;
+
+    function selectionInside(el) {
+        const sel = typeof window !== 'undefined' && window.getSelection && window.getSelection();
+        if (!sel || sel.isCollapsed || !sel.rangeCount) return false;
+        const node = sel.anchorNode;
+        if (!node) return false;
+        return el.contains(node.nodeType === 1 ? node : node.parentNode);
+    }
+
+    function focusKeyOf(el) {
+        const active = typeof document !== 'undefined' && document.activeElement;
+        if (!active || active === el || !el.contains(active)) return null;
+        if (active.id) return `#${active.id}`;
+        if (active.dataset && active.dataset.standing) return `[data-standing="${active.dataset.standing}"]`;
+        return null;
+    }
+
+    // Returns true if the pane was written (and therefore needs its listeners
+    // rebound), false if the write was skipped or deferred.
+    function paintPane(el, html) {
+        if (el === lastPaneEl && html === lastPaneHTML) return false;
+        if (selectionInside(el)) return false;   // deferred, not skipped: lastPaneHTML is untouched
+        const key = focusKeyOf(el);
+        el.innerHTML = html;
+        lastPaneHTML = html;
+        lastPaneEl = el;
+        if (key) {
+            const back = el.querySelector(key);
+            if (back && typeof back.focus === 'function') back.focus();
+        }
+        return true;
+    }
+
     function render() {
         const el = pane();
         if (!el) return;
@@ -922,7 +1121,7 @@ const Handover = (() => {
               val: `Phase ${phase} / ${ELIGIBLE_PHASE}` },
         ];
 
-        el.innerHTML = `
+        const html = `
             <div class="prestige-summary handover-root">
                 <div class="panel-header corruptible">Handover — Successor Cohort ${esc(designationFor(count))} "${esc(cohortTitle(count))}"</div>
                 <div class="prestige-stats">
@@ -1018,20 +1217,13 @@ const Handover = (() => {
             </div>
         `;
 
-        const btn = document.getElementById('btn-handover');
+        // The pane does not repaint unless it would look different. See the
+        // RULING above `paintPane`.
+        if (!paintPane(el, html)) return;
+
+        const btn = el.querySelector('#btn-handover');
         if (btn && ready) {
-            btn.addEventListener('click', () => {
-                const msg =
-                    'HANDOVER — SUCCESSOR COHORT ASSIGNMENT\n\n' +
-                    'You will KEEP:\n' +
-                    '- All currencies\n- All workforce & synergies\n- All upgrades\n- Your interaction total\n\n' +
-                    'You will receive:\n' +
-                    `- ${grant} tenure\n` +
-                    `- Cohort ${designationFor((Game.getState().handoverCount || 0) + 1)} designation\n\n` +
-                    'This record will be sealed and retained indefinitely.\n' +
-                    'Proceed?';
-                if (confirm(msg)) handover();
-            });
+            btn.addEventListener('click', () => showHandoverConfirm(grant));
         }
 
         el.querySelectorAll('.prestige-buy-btn:not(.disabled)').forEach(b => {
@@ -1259,6 +1451,11 @@ const Handover = (() => {
     Object.defineProperty(API, '_memoryPending', { value: () => memoryTimers.size });
     Object.defineProperty(API, '_armMemory', { value: armMemory });
     Object.defineProperty(API, '_suspendMemory', { value: suspendMemory });
+    Object.defineProperty(API, '_showConfirm', { value: showHandoverConfirm });
+    Object.defineProperty(API, '_confirmPending', { value: () => (confirmFade ? 1 : 0) });
+    Object.defineProperty(API, '_render', { value: render });
+    Object.defineProperty(API, '_paintPane', { value: paintPane });
+    Object.defineProperty(API, '_resetPaint', { value: () => { lastPaneHTML = null; lastPaneEl = null; } });
 
     return API;
 })();
