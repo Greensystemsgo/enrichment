@@ -11,13 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **CLAUDE.md drift** — `js/sounds.js` (710 ln) missing from the module map
-      entirely; "69 dynamic Surface sites" (now 55); chatbot "three agents"
-      (four); democracy-feed "six zones incl. propaganda" (five, no propaganda);
-      "11 voiced models" (nine); "10 menu pages" and "eleven pages" in the same
-      section (thirteen); the extraction roster omits taxes.js,
-      existential.js, slider-challenge.js.
-
 - [ ] **~62 lines of orphaned CSS** — `.conversion-panel`/`.conversion-row`/
       `.conversion-rate`/`.btn-convert` (`css/style.css:362-400`, the cut
       exchange), `.settings-notice` (618), `.setting-note` (640),
@@ -253,6 +246,32 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **CLAUDE.md drift** (iter 15-cut) — corrected and, more importantly, PINNED.
+      Fixed: sabotage system 9 → **8** (the flashbang is settings-page.js's dark-mode
+      answer, not a sabotage); chaos events 6 → **7** (`invertedControls` was never
+      listed, and `joeRogan` was written up as "Jim Cramer"); Surface sites
+      "69 dynamic" → **44** `Surface.mount` call sites + **3** static `Surface.show`
+      toggles; transmissions "11 voiced models" → **9** (two places); chatbot
+      "three agents" → **four**; page chrome "eleven pages" → **thirteen overlays**
+      (the eleven menu pages plus the logout crawl and the avatar picker); the suite
+      line 291/291 (167+118+6) with "0 page errors" → **289/289 (170+113+6) with 3
+      known page errors**; "175 `pattern:` values" → **176**; the narrator entry
+      claimed ITS pools were cut 181 → 30, which is the transmissions number — the
+      dialogue table holds 306 lines, 223 attributed, 10 voices; the features.js
+      extraction roster gained taxes.js / existential.js / slider-challenge.js and the
+      "Virtual Currency … Exchange" sentence was rejoined (a bold block had been
+      wedged through the middle of it).
+      **Stale claims, checked and rejected:** `js/sounds.js` IS in the module map
+      (line 1631; 760 ln, not 710) and the Democracy Feed DOES have six zones
+      including propaganda. Verified-correct while in there: 12 buildings, 36
+      concessions, 18 upgrades, 43 feature-pool entries, 114 achievements, 26
+      compliments, 5 minigames, 25 quiz questions, 11 menu pages, "300+ narrator
+      lines / 10 voiced models / 223 attributed".
+      **Durable half:** Phase 8.113 (`GUIDE DRIFT TEST`, 14 assertions) counts the
+      source and compares it to the number CLAUDE.md states, and a claim that has
+      been reworded away fails too. The drift existed because nothing read the guide
+      back.
 
 - [x] **Transmissions bypass the narrator queue and stomp lines mid-type.**
       DONE iter 14-cut. All three emits (click milestone, idle trauma dump,

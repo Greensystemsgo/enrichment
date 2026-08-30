@@ -20631,6 +20631,109 @@ async function main() {
     for (const r of routingResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.113: the guide's countable claims match the source ──
+    // CLAUDE.md is the first thing every iteration reads, and nothing has ever
+    // checked it. It had drifted on eight separate counts at once — a sabotage
+    // table of 8 described as 9, seven chaos events described as six, 53
+    // Surface sites described as 69, nine transmission voices described as 11,
+    // and a suite line claiming 291/291 and zero page errors when the receipt
+    // says 289/289 and three. A guide that is confidently wrong is worse than
+    // one that is silent, because it is read instead of the code. Every claim
+    // below is a NUMBER the source can be counted for; prose is left alone.
+    console.log('\n  Phase 8.113: CLAUDE.md countable claims vs the source...');
+    const docResults = [];
+    try {
+        const doc = fs.readFileSync('CLAUDE.md', 'utf8');
+        const src = (f) => fs.readFileSync(f, 'utf8');
+        // Whole-line `//` comments are stripped before any source is counted —
+        // the iter-14 lesson: a ruling written out in the file it governs
+        // quotes the thing it forbids, and a plain scan counts the prose.
+        const code = (f) => src(f).split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const slice = (t, a, b) => {
+            const i = t.indexOf(a);
+            if (i < 0) return '';
+            const j = b ? t.indexOf(b, i) : -1;
+            return t.slice(i, j < 0 ? t.length : j);
+        };
+        const WORDS = { four: 4, eleven: 11, twelve: 12, thirteen: 13 };
+        // Read the claim out of the guide: `re` must capture one number (or one
+        // number-word). A claim that has been REWORDED away is a failure too —
+        // silently dropping the sentence is how a count stops being checked.
+        const claim = (re) => {
+            const m = doc.match(re);
+            if (!m) return null;
+            const raw = m[1].toLowerCase();
+            return WORDS[raw] !== undefined ? WORDS[raw] : parseInt(raw, 10);
+        };
+        const check = (name, re, actual) => {
+            const stated = claim(re);
+            const ok = stated === actual;
+            docResults.push({ name, ok, reason: ok ? undefined : `guide says ${stated === null ? '<claim not found>' : stated}, source has ${actual}` });
+        };
+
+        check('sabotage effects', /sabotage system \((\d+) effects\)/,
+            (slice(code('js/mechanics.js'), 'const SABOTAGES = {', '\n    };').match(/^ {8}[a-zA-Z]+: \{$/gm) || []).length);
+
+        check('chaos events', /js\/chaos\.js\s+— (\d+) chaos events/,
+            (code('js/chaos.js').match(/^ {12}id: '[a-zA-Z]+',$/gm) || []).length);
+
+        check('workforce buildings', /- (\d+) workforce buildings/,
+            (slice(code('js/buildings.js'), 'const BUILDING_ORDER', ']').match(/'/g) || []).length / 2);
+
+        check('feature pool entries', /Feature pool \((\d+) entries\)/,
+            (slice(code('js/features.js'), 'const FEATURE_POOL = [', '\n    ];').match(/^ {12}id: '/gm) || []).length);
+
+        check('upgrades', /- (\d+) upgrades, all priced in EU/,
+            (slice(code('js/mechanics.js'), 'const UPGRADES = {', 'const SABOTAGES').match(/^ {8}[a-zA-Z]+: \{$/gm) || []).length);
+
+        check('achievement wall', /The (\d+)-entry achievement wall/,
+            (code('js/achievements.js').match(/^ {8}\{ id: '/gm) || []).length);
+
+        check('dynamic Surface.mount sites', /\((\d+) dynamic `Surface\.mount` call sites/,
+            ['features', 'taxes', 'browser-audit', 'media', 'gacha', 'retention', 'slider-challenge',
+             'leaderboard', 'synchronicity', 'battlepass', 'the-visit', 'validation-booth', 'chaos',
+             'existential', 'mortality', 'plugin-popup', 'subscription', 'transmissions', 'ads',
+             'forced-break', 'chatbot', 'fomo', 'traps', 'pages', 'save-export', 'stock-market',
+             'terms-of-service', 'mechanics', 'age-verification', 'popups', 'archive', 'minigames',
+             'cohort', 'handover']
+                .reduce((n, f) => n + (code('js/' + f + '.js').match(/Surface\.mount\(/g) || []).length, 0));
+
+        {
+            const tx = slice(code('js/transmissions.js'), 'const MILESTONES = {', 'const IDLE');
+            const voices = new Set((tx.match(/source: '[a-z0-9]+'/g) || []).map(x => x));
+            check('transmission voices (module map)', /4 click milestones\) across (\d+) voiced models/, voices.size);
+            check('transmission voices (feature list)', /self-roasts across (\d+) voiced models/, voices.size);
+        }
+
+        {
+            const overlays = ['pages', 'settings-page']
+                .reduce((n, f) => n + (code('js/' + f + '.js').match(/createPageOverlay\(\s*'/g) || []).length, 0);
+            check('page overlays (chrome seam)', /chrome shared by all ([a-z]+|\d+) page overlays/, overlays);
+            check('page overlays (teardown)', /both shared by all ([a-z]+|\d+) page overlays/, overlays);
+        }
+
+        check('chatbot agents', /two potatoes and some wire\. The ([a-z]+|\d+) agents/,
+            (slice(code('js/chatbot.js'), 'const CHATBOT_AGENTS = [', '\n    ];').match(/^ {12}name: '/gm) || []).length);
+
+        check('manifest feature rows', /features (\d+)\/\d+ · achievements/,
+            (slice(code('test-playthrough.js'), 'const FEATURE_MANIFEST = [', '\n];').match(/\{\s*id: '/g) || []).length);
+
+        // Counted inside the two tables only. A whole-file scan would count the
+        // regex on this very line and inflate its own answer by two.
+        check('manifest pattern values', /verified against all (\d+) `pattern:` values/,
+            (slice(src('test-playthrough.js'), 'const FEATURE_MANIFEST = [', '\n];').match(/pattern:/g) || []).length +
+            (slice(src('test-playthrough.js'), 'const POPUP_CATEGORIES = [', '\n];').match(/pattern:/g) || []).length);
+    } catch (e) {
+        docResults.push({ name: 'CLAUDE.md drift scan', ok: false, reason: String(e && e.message || e) });
+    }
+    console.log(`    Guide drift tests: ${docResults.filter(r => r.ok).length} passed, ${docResults.filter(r => !r.ok).length} failed out of ${docResults.length}`);
+    for (const r of docResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    try {
+        await page.evaluate((rows) => {
+            for (const r of rows) UI.logAction(`GUIDE DRIFT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }, docResults);
+    } catch (e) {}
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
