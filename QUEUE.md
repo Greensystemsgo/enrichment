@@ -11,17 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Phase 8.67 assertions 5 and 6 are variant-dependent and red ~1 run in 3.**
-      Promoted from BACKLOG (iter 54 refill — NOW was down to 2); full diagnosis
-      and the forbidden shortcut are in the BACKLOG entry below, which this
-      supersedes. `Taxes._timersPending()` counts `fadeTimer + autoTimer +
-      burstTimer`, but the bubble burst is deliberately NOT node-scoped, so
-      whenever `showInflation()` rolls the BUBBLE variant `drained === 0` cannot
-      hold and the block goes red. Fix the ACCOUNTING, not the product: read the
-      fade/auto pair apart from the burst. **Do NOT relax it to `drained <= 1`.**
-      Needs a gate run that actually rolls a bubble to prove it — force the
-      variant in the test rather than hoping.
-
 - [ ] **Phase 8.x `trade refreshes the renamed id` — the desk paints a stale figure.**
       Promoted from BACKLOG (iter 55 refill — NOW was down to 3); the full
       history is in the BACKLOG entry below, which this supersedes. Red in
@@ -165,6 +154,18 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 57) **Phase 8.67 assertions 5 and 6 counted a non-node-scoped timer.**
+      `_timersPending()` folded the 30s bubble burst in with the notice's own fade
+      and auto-dismiss, so whenever `showInflation()` rolled the BUBBLE variant
+      `drained === 0` could not hold and the block went red ~1 run in 3. Split the
+      ACCOUNTING, not the product: `_nodeTimersPending()` (fade + auto) and
+      `_burstPending()` alongside the unchanged total, and assertions 5/6 now FORCE
+      the bubble variant (`Math.random = () => 0.9`) so the hard path runs every run
+      instead of one in three. Assertion 5 also asserts the burst SURVIVES the
+      eviction — that is the design, not a leak. Nothing was relaxed.
+      Gate GREEN 275s, Phase 8.67 7/7, 0 `[FAIL]` in the whole run, 288/288.
+
 
 - [x] **`js/mechanics.js` — six `effectTimers` chains have no Lifecycle owner.**
       DONE iter 56. ONE `mechanics-effects` subsystem (activeIn:['active']) now owns

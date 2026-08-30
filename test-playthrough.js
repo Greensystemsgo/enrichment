@@ -13272,42 +13272,57 @@ async function main() {
                 sweep();
             } catch (e) { fail('three clicks stack one fade and an eviction drains it', e.message); }
 
-            // 5. The devaluation notice's 8s auto-dismiss is owned too.
+            // 5. The devaluation notice's 8s auto-dismiss is owned too. The
+            //    BUBBLE variant is forced here rather than hoped for: its 30s
+            //    crash is deliberately NOT node-scoped, so an eviction must
+            //    drain the notice's own fade/auto and leave the pending burst
+            //    standing. Counting the two together is what made this
+            //    assertion red ~1 run in 3 (iter 57) — read them apart.
             try {
                 goActive();
                 sweep();
                 Game.setState({ eu: 400000 });
+                const origRandom = Math.random;
+                Math.random = () => 0.9; // > 0.8 picks the bubble variant
                 const ret = Taxes.showInflation();
+                Math.random = origRandom;
                 const ack = document.getElementById('inflation-ack');
                 const node = ack && ack.closest('.feature-modal');
-                const armed = Taxes._timersPending();
+                const armed = Taxes._nodeTimersPending();
+                const burstArmed = Taxes._burstPending();
                 if (node) Surface.unmount(node);
-                const drained = Taxes._timersPending();
-                if (ret === true && node && armed >= 1 && drained === 0 && Taxes._live() === null) {
-                    pass('an eviction drains the 8s auto-dismiss instead of reaching past the notice');
+                const drained = Taxes._nodeTimersPending();
+                const burstLeft = Taxes._burstPending();
+                if (ret === true && node && armed === 1 && drained === 0 &&
+                    burstArmed === 1 && burstLeft === 1 && Taxes._live() === null) {
+                    pass('an eviction drains the 8s auto-dismiss and leaves the pending burst');
                 } else {
-                    fail('an eviction drains the 8s auto-dismiss instead of reaching past the notice',
-                        `ret=${ret} node=${!!node} armed=${armed} drained=${drained}`);
+                    fail('an eviction drains the 8s auto-dismiss and leaves the pending burst',
+                        `ret=${ret} node=${!!node} armed=${armed} drained=${drained} ` +
+                        `burstArmed=${burstArmed} burstLeft=${burstLeft}`);
                 }
                 sweep();
-            } catch (e) { fail('an eviction drains the 8s auto-dismiss instead of reaching past the notice', e.message); }
+            } catch (e) { fail('an eviction drains the 8s auto-dismiss and leaves the pending burst', e.message); }
 
             // 6. ACKNOWLEDGE deregisters instead of orphaning the registration.
             try {
                 goActive();
                 sweep();
                 Game.setState({ eu: 400000 });
+                const origRandom6 = Math.random;
+                Math.random = () => 0.9; // force the bubble again: same reason as 5
                 Taxes.showInflation();
+                Math.random = origRandom6;
                 const ack = document.getElementById('inflation-ack');
                 const node = ack.closest('.feature-modal');
                 const was = registered(node);
                 ack.click();
                 await sleep(420);
-                if (was && !registered(node) && !node.isConnected && Taxes._timersPending() === 0) {
+                if (was && !registered(node) && !node.isConnected && Taxes._nodeTimersPending() === 0) {
                     pass('ACKNOWLEDGE deregisters the notice through Surface, leaving no orphan');
                 } else {
                     fail('ACKNOWLEDGE deregisters the notice through Surface, leaving no orphan',
-                        `was=${was} still=${registered(node)} inDom=${node.isConnected} timers=${Taxes._timersPending()}`);
+                        `was=${was} still=${registered(node)} inDom=${node.isConnected} nodeTimers=${Taxes._nodeTimersPending()}`);
                 }
                 sweep();
             } catch (e) { fail('ACKNOWLEDGE deregisters the notice through Surface, leaving no orphan', e.message); }

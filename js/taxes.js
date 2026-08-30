@@ -358,7 +358,13 @@ const Taxes = (function () {
     // Test hooks, non-enumerable so a surface assertion counting the module's
     // keys never sees them (the house convention since js/browser-audit.js).
     for (const [name, value] of Object.entries({
+        // Everything in flight. The two counts are read APART because the
+        // 30s bubble burst is deliberately not node-scoped: an eviction
+        // drains a notice's own fade/auto and must leave a pending crash
+        // alone, so a single total can never be 0 after a bubble.
         _timersPending: () => (fadeTimer ? 1 : 0) + (autoTimer ? 1 : 0) + (burstTimer ? 1 : 0),
+        _nodeTimersPending: () => (fadeTimer ? 1 : 0) + (autoTimer ? 1 : 0),
+        _burstPending: () => (burstTimer ? 1 : 0),
         _live: () => live,
         _closeLive: standDown,
     })) {

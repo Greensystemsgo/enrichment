@@ -2213,3 +2213,31 @@ deliberately left OUT of this iteration to keep a lifecycle change from becoming
 change. Not filed as work; recorded so the next reader does not think it was missed.
 (3) `open-source-guilt` stays its OWN subsystem — it owns Surface windows as well as a
 timer, and its suspend must call `releaseGuiltBanners()`. Do not fold it into `EFFECT_CHAINS`.
+
+## 57 — 2026-08-30 — cut — Phase 8.67 assertions 5/6 counted a timer that is not node-scoped
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed mechanics.js's direct
+live-object payouts, from iter 56 follow-up 2), committed, then took the top item. `Taxes`
+now counts its two kinds of timer APART — `_nodeTimersPending()` (the 300ms fade + the 8s
+auto-dismiss, both node-scoped) and `_burstPending()` (the 30s crash, deliberately NOT
+node-scoped), with `_timersPending()` unchanged as the total that assertion 7 reads. That
+fold was the whole bug: after a BUBBLE roll an eviction correctly drains only the notice's
+own pair, so `drained === 0` against the total could never hold and the block went red
+whenever the variant came up. Assertions 5 and 6 read the node-scoped count and now FORCE
+the bubble (`Math.random = () => 0.9`, the shape assertion 7 already used) so the hard path
+runs every run rather than one in three; assertion 5 additionally asserts the burst SURVIVES
+the eviction, which is the contract, not a leak. Nothing was relaxed to `<= 1`. Both new
+hooks are non-enumerable, the house shape.
+**Verified:** `.coldframe/verify` GREEN in 275s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), Phase 8.67 **7 passed / 0 failed** with the bubble
+variant forced in 3 of its 7 assertions, `grep -c '[FAIL]'` = **0 for the entire run**
+(was 1 in iter 55 run 2, this exact block). Renamed assertion checked against all 175
+`pattern:` values — 0 collisions; manifest ceiling unchanged at 288.
+**Result:** DONE
+**Next:** (1) The forced-variant trick is the answer to the whole "red ~1 run in 3" class,
+and the remaining NOW item of that class (Phase 8.53 / 8.27 popup eviction) is NOT the same
+shape — that one is a real evictor on a live page, not test accounting. Do not "fix" it by
+stubbing randomness.
+(2) `sweep()` in Phase 8.67 already calls `Taxes._closeLive()`, which stands the burst down,
+so these blocks never leak a pending 30s crash into a later phase. Checked, not assumed.
+(3) This run had ZERO `[FAIL]` lines again, so the 8.53/8.27 evictor still did not fire.
+Whoever claims it must instrument `Surface` to name the evictor, as the queue entry says.

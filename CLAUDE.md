@@ -622,7 +622,12 @@ js/taxes.js             — Tax Season and the currency inflation events: the 18
                           Lifecycle subsystem (activeIn:['active']) cancels it along with any live notice.
                           `TAXES PAID:`, `MARKET CRASH:`, `HYPERINFLATION:` and `MARKET BUBBLE:` are manifest
                           rows; **`BUBBLE BURST:` is NOT** — it moved verbatim anyway. Verified by Phase 8.67
-                          (7 assertions).
+                          (7 assertions). **The test hooks count the two kinds of timer APART**
+                          (`_nodeTimersPending` = fade + auto, `_burstPending` = the crash,
+                          `_timersPending` = the total): the burst is deliberately not
+                          node-scoped, so after a bubble no single total can be 0 following an
+                          eviction, and assertions 5/6 read the node-scoped count and force the
+                          bubble variant rather than hoping for one (iter 57).
                           Loads after mortality.js, before features.js.
 js/forced-break.js      — The forced interaction breaks: five compliance tasks (type the word, wait
                           timer, moving target, riddle, hold for exactly five seconds) and the button
