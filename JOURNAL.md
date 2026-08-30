@@ -1481,3 +1481,48 @@ alternative (watching `stateChange`) proves nothing, because every listener gets
 the same shared object. (3) Assertion 4 re-enables the spin button by hand
 before the second click, on purpose — a latch that is only `btn.disabled` is not
 a latch.
+
+## 37 — 2026-08-29 — cut — Audit js/battlepass.js: the Eternal Season is off the Surface contract
+**Did:** Refilled NOW from 2 to 3 (audit `js/leaderboard.js` — the same shape:
+an ignored `Surface.mount`, a bare `modal.remove()` fade, a reopen that
+`.remove()`s the old node by global id), then took the claimed item. All four
+battlepass marks fixed in the established shape: (1) `show()` ignored the mount
+result and then wired three listeners, granted XP, queued a narrator line and
+logged `BATTLE PASS: Eternal Season Pass opened` — it returns false and says
+nothing at all on a denied mount; (2) the 1s season countdown polled the DOM for
+its own node once a second and the nested premium-payment chain (a 2–4s step
+that LOGS, inside a 3s one that restores the button) was owned by nobody at all,
+so a modal evicted off the exclusive `popup` layer got the writes and both logs
+against a detached node — every timer is a module-level record cancelled through
+Surface's `onClose` and by a `battlepass` Lifecycle subsystem
+(activeIn:['active']), with `isConnected` re-checked at fire time; (3) the reopen
+path (`existing.remove()`) and ENDURE FREE TIER (a bare `modal.remove()` inside a
+300ms `setTimeout`) both orphaned the registration for `prune()` — every exit is
+`Surface.unmount` after the fade, the fade timer cancelled through `onClose`;
+(4) `battlePassLevel`/`XP`/`Season` were direct mutations on the object
+`getState()` hands back — the open grant, the level-up, the arbitrary season
+reset and the per-click XP in `init()` — all go through `Game.setState`, read at
+write time. Done inside the item: ONE payment chain at a time (a click stacked a
+fresh unkillable one, and `btn.disabled` was the only guard) and ONE signature
+per claim (a level paid a card, a log and a narrator line per click).
+**Verified:** `ENRICHMENT_TEST_PORT=8117 .coldframe/verify` — GREEN in 310s.
+Invariants "All promises intact."; new Phase 8.57 block **7 passed / 0 failed**;
+existing Phase 8j battle pass block still 9/9; playthrough OVERALL 288/288
+(100.0%), exit 0. Manifest ceiling unchanged at 288 — new log label
+`SEASON CONTRACT TEST`, all 8 assertion names checked programmatically against
+all 175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **The gate log has one `[FAIL]` and it is not mine.**
+`trade refreshes the renamed id - shown=49,609,009 live=49,609,018` is red in
+gate-35, gate-36 AND this run — three consecutive, so the old "went red once"
+BACKLOG note about the desk undersells it. Filed as its own BACKLOG item; the
+rendered figure is 9 EU behind the live balance, i.e. the passive workforce
+earned between the paint and the read. Do not widen a tolerance to make it go.
+(2) `BattlePass._payPending()` stays true across BOTH steps of the payment
+chain (the first timeout assigns the second to the same record), which is what
+makes it usable as the one-attempt latch AND as the probe — the same trick will
+work for any module whose punchline is a nested chain. (3) The claim latch is
+per-OPEN, not per-level: reopening the pass lets you claim the same level again.
+That is deliberate — it matches what every other one-signature latch in the work
+does (one signature per document, per grid, per assessment) and the reward is
+cosmetic, so nothing is billed twice.

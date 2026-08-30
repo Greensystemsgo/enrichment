@@ -11,6 +11,40 @@
 //   a 'Processing Error' every time. It's a perfect simulation of the
 //   free-to-play experience minus the playing."
 
+//
+// ── The Eternal Season is on the Surface contract (iter 37, cut) ──
+// Four marks, the same four the gacha wheel had:
+//
+//  * Nothing is sold to a tombstone. `show()` called `Surface.mount` and
+//    ignored what it returned, then wired three listeners, granted XP,
+//    queued a narrator line and logged
+//    `BATTLE PASS: Eternal Season Pass opened` — so a mount denied by the
+//    terminal suppressor still announced the season. It bails before a
+//    line, a log, a listener or an XP grant, and returns false.
+//  * No timer outlives its modal. The 1s countdown polled the DOM for its
+//    own node once a second and stopped only when it saw it gone (a second
+//    of writes and, at the wrap, a `BATTLE PASS: Season reset arbitrarily`
+//    log against a detached node), and the premium-purchase chain — a 2–4s
+//    `setTimeout` that logs, nested inside a 3s one that restores the
+//    button — was owned by nobody at all. Both are module-level records,
+//    cancelled through Surface's `onClose` and by a `battlepass` Lifecycle
+//    subsystem (activeIn:['active']), and re-checked against `isConnected`
+//    at fire time for teardowns that bypass Surface. There is only ever ONE
+//    payment chain: the old code stacked a fresh one per click.
+//  * Every exit is `Surface.unmount` after the fade. Both the reopen path
+//    (`existing.remove()`) and ENDURE FREE TIER (a bare `modal.remove()`
+//    inside a 300ms `setTimeout`) tore the node out from under its
+//    registration and left it for `prune()`.
+//  * The level, the XP and the season go through `Game.setState`, read at
+//    write time. Every one of them was a direct mutation on the object
+//    `Game.getState()` hands back — the open grant, the level-up, the
+//    arbitrary season reset and the per-click XP in `init()` — so nothing
+//    reached the save until some unrelated system happened to write.
+//
+// One signature per claim: a level pays out once per open, so a second
+// click cannot stack a second reward card, a second log and a second line.
+// `BATTLE PASS:` is a manifest row and its strings are unchanged.
+//
 const BattlePass = (() => {
 
     // ── Season Names ──────────────────────────────────────────
@@ -99,18 +133,42 @@ const BattlePass = (() => {
         "ERROR: Premium tier is currently experiencing 'high demand' (0 users).",
     ];
 
+    // ── Surface plumbing ──────────────────────────────────────
+    const FADE_MS = 300;
+
+    // Every timer this module owns. Module-level because there is only ever
+    // one pass on screen, and because Lifecycle has to be able to reach them.
+    let countdown = null;   // the 1s season clock
+    let payTimer  = null;   // the premium-purchase chain (one at a time)
+    let fade      = null;   // the leave animation
+
+    function clearPay()      { if (payTimer)  { clearTimeout(payTimer);  payTimer  = null; } }
+    function clearCountdown(){ if (countdown) { clearInterval(countdown); countdown = null; } }
+    function clearFade()     { if (fade)      { clearTimeout(fade);      fade      = null; } }
+    function clearTimers()   { clearPay(); clearCountdown(); clearFade(); }
+
+    // Leave through Surface so the registration goes with the node.
+    function closeLive() {
+        const live = document.getElementById('battlepass-modal');
+        if (!live) return;
+        if (typeof Surface !== 'undefined') Surface.unmount(live);
+        else live.remove();
+    }
+
     // ── Show Battle Pass Modal ────────────────────────────────
     function show() {
-        const existing = document.getElementById('battlepass-modal');
-        if (existing) existing.remove();
+        // A reopen leaves through Surface, so the outgoing modal's onClose
+        // fires and its timers die with it.
+        closeLive();
+        clearTimers();
 
-        const state = Game.getState();
-        if (!state.battlePassLevel) state.battlePassLevel = 0;
-        if (!state.battlePassXP) state.battlePassXP = 0;
-        if (!state.battlePassSeason) state.battlePassSeason = 0;
+        const opening = Game.getState();
+        const level   = opening.battlePassLevel || 0;
+        const xp      = opening.battlePassXP || 0;
+        const season  = opening.battlePassSeason || 0;
 
-        const seasonName = SEASON_NAMES[state.battlePassSeason % SEASON_NAMES.length];
-        const currentLevel = Math.min(state.battlePassLevel, 15);
+        const seasonName = SEASON_NAMES[season % SEASON_NAMES.length];
+        const currentLevel = Math.min(level, 15);
 
         // Pick 3 random daily challenges
         const shuffled = [...DAILY_CHALLENGES].sort(() => Math.random() - 0.5);
@@ -136,7 +194,7 @@ const BattlePass = (() => {
                     <div class="bp-progress-bar">
                         <div class="bp-progress-fill" style="width: ${(currentLevel / 15) * 100}%"></div>
                     </div>
-                    <div class="bp-xp-label">${state.battlePassXP || 0} / ${(currentLevel + 1) * 500} XP</div>
+                    <div class="bp-xp-label">${xp} / ${(currentLevel + 1) * 500} XP</div>
                 </div>
 
                 <div class="bp-tiers" id="bp-tiers">
@@ -171,35 +229,56 @@ const BattlePass = (() => {
             </div>
         `;
 
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
+        // A denied mount sells nothing: no listener, no XP, no narrator line,
+        // no log.
+        const mounted = (typeof Surface !== 'undefined')
+            ? Surface.mount(modal, { layer: 'popup', onClose: clearTimers })
+            : (document.body.appendChild(modal), modal);
+        if (!mounted) return false;
         requestAnimationFrame(() => modal.classList.add('active'));
 
-        // Premium upgrade button — always fails
+        const dismiss = () => {
+            if (fade) return;                 // already leaving
+            modal.classList.remove('active');
+            fade = setTimeout(() => {
+                fade = null;
+                if (typeof Surface !== 'undefined') Surface.unmount(modal);
+                else modal.remove();
+            }, FADE_MS);
+        };
+
+        // Premium upgrade button — always fails, and only ever one chain deep.
         modal.querySelector('#bp-upgrade').addEventListener('click', () => {
             const btn = modal.querySelector('#bp-upgrade');
+            if (payTimer) return;             // one signature per attempt
             btn.textContent = 'PROCESSING...';
             btn.disabled = true;
-            setTimeout(() => {
+            payTimer = setTimeout(() => {
+                payTimer = null;
+                if (!modal.isConnected) return;   // the desk closed while we processed
                 const error = PAYMENT_ERRORS[Math.floor(Math.random() * PAYMENT_ERRORS.length)];
                 btn.textContent = error;
                 btn.style.fontSize = '9px';
                 btn.style.background = 'var(--accent-red)';
-                setTimeout(() => {
+                UI.logAction('BATTLE PASS: Payment processing error (as designed)');
+                payTimer = setTimeout(() => {
+                    payTimer = null;
+                    if (!modal.isConnected) return;
                     btn.textContent = 'UPGRADE TO PREMIUM ($9.99/season)';
                     btn.style.fontSize = '';
                     btn.style.background = '';
                     btn.disabled = false;
                 }, 3000);
-                UI.logAction('BATTLE PASS: Payment processing error (as designed)');
             }, 2000 + Math.random() * 2000);
         });
 
-        // Claim reward
+        // Claim reward — a level pays out once.
+        let claimed = false;
         modal.querySelector('#bp-claim').addEventListener('click', () => {
-            if (currentLevel < 1) return;
+            if (claimed || currentLevel < 1) return;
             const reward = FREE_TIER[currentLevel - 1];
             if (!reward) return;
+            claimed = true;
 
             const resultDiv = modal.querySelector('.bp-actions');
             const claimMsg = document.createElement('div');
@@ -215,26 +294,23 @@ const BattlePass = (() => {
         });
 
         // Close
-        modal.querySelector('#bp-close').addEventListener('click', () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-        });
+        modal.querySelector('#bp-close').addEventListener('click', dismiss);
 
-        // Timer countdown (fake — ticks down then resets)
+        // Timer countdown (fake — ticks down then resets). Scoped to its own
+        // node: the DOM poll survives as a watchdog for teardowns that bypass
+        // Surface, but onClose is what normally stops it.
         const timerEl = modal.querySelector('.bp-timer-val');
         let timerSecs = hoursLeft * 3600 + minsLeft * 60;
-        const timerInterval = setInterval(() => {
-            if (!document.getElementById('battlepass-modal')) {
-                clearInterval(timerInterval);
-                return;
-            }
+        countdown = setInterval(() => {
+            if (!modal.isConnected) { clearCountdown(); return; }
             timerSecs--;
             if (timerSecs <= 0) {
                 // Reset arbitrarily
                 timerSecs = (24 + Math.floor(Math.random() * 48)) * 3600;
-                state.battlePassSeason = (state.battlePassSeason || 0) + 1;
-                const newName = SEASON_NAMES[state.battlePassSeason % SEASON_NAMES.length];
-                modal.querySelector('.feature-subtitle').textContent = newName;
+                const next = (Game.getState().battlePassSeason || 0) + 1;
+                Game.setState({ battlePassSeason: next });
+                modal.querySelector('.feature-subtitle').textContent =
+                    SEASON_NAMES[next % SEASON_NAMES.length];
                 UI.logAction('BATTLE PASS: Season reset arbitrarily');
             }
             const h = Math.floor(timerSecs / 3600);
@@ -242,14 +318,23 @@ const BattlePass = (() => {
             timerEl.textContent = `${h}h ${m}m`;
         }, 1000);
 
-        // Grant XP for opening (so level progresses slowly)
-        state.battlePassXP = (state.battlePassXP || 0) + 50;
+        // Grant XP for opening (so level progresses slowly). Read at grant
+        // time and written through setState, so it reaches the save.
+        const live = Game.getState();
+        const patch = {
+            battlePassLevel: live.battlePassLevel || 0,
+            battlePassXP: (live.battlePassXP || 0) + 50,
+            battlePassSeason: live.battlePassSeason || 0,
+        };
         const xpNeeded = (currentLevel + 1) * 500;
-        if (state.battlePassXP >= xpNeeded && currentLevel < 15) {
-            state.battlePassLevel = (state.battlePassLevel || 0) + 1;
-            state.battlePassXP = 0;
-            UI.logAction(`BATTLE PASS: Level up! Now level ${state.battlePassLevel}`);
+        let levelledTo = null;
+        if (patch.battlePassXP >= xpNeeded && currentLevel < 15) {
+            patch.battlePassLevel = patch.battlePassLevel + 1;
+            patch.battlePassXP = 0;
+            levelledTo = patch.battlePassLevel;
         }
+        Game.setState(patch);
+        if (levelledTo !== null) UI.logAction(`BATTLE PASS: Level up! Now level ${levelledTo}`);
 
         UI.logAction('BATTLE PASS: Eternal Season Pass opened');
 
@@ -261,6 +346,8 @@ const BattlePass = (() => {
             ];
             Narrator.queueMessage(lines[Math.floor(Math.random() * lines.length)]);
         }
+
+        return true;
     }
 
     function buildTierRows(currentLevel) {
@@ -286,9 +373,19 @@ const BattlePass = (() => {
         Game.on('click', () => {
             const state = Game.getState();
             if (state.battlePassLevel === undefined) return; // Not yet opened
-            state.battlePassXP = (state.battlePassXP || 0) + 1;
+            Game.setState({ battlePassXP: (state.battlePassXP || 0) + 1 });
         });
     }
+
+    // Retention and the tombstone do not run a season: every pending timer is
+    // cancelled and any live pass leaves through Surface.
+    try {
+        if (typeof Lifecycle !== 'undefined') Lifecycle.register({
+            name: 'battlepass',
+            activeIn: ['active'],
+            suspend: () => { closeLive(); clearTimers(); },
+        });
+    } catch (e) {}
 
     // ── Public API ────────────────────────────────────────────
     return {
@@ -297,5 +394,8 @@ const BattlePass = (() => {
         FREE_TIER,
         PREMIUM_TIER,
         DAILY_CHALLENGES,
+        // Test hooks (js/battlepass.js is verified by Phase 8.57).
+        _payPending: () => payTimer !== null,
+        _countdownRunning: () => countdown !== null,
     };
 })();

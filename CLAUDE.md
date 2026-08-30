@@ -620,7 +620,25 @@ js/gacha.js             — Gacha/loot box system (rigged wheel, near-miss). On 
                           record IS the one-signature-per-spin latch, so the disabled button
                           is decoration, not the guard. Verified by Phase 8.56 (7 assertions);
                           `GACHA:` and `GACHA SPIN:` are manifest rows.
-js/battlepass.js        — Battle Pass/Eternal Season (impossible dailies)
+js/battlepass.js        — Battle Pass/Eternal Season (impossible dailies). On the Surface
+                          contract since iter 37: `show()` returns false and says nothing at all
+                          on a denied mount (it used to wire three listeners, grant XP, narrate
+                          and log `BATTLE PASS: Eternal Season Pass opened` onto the tombstone);
+                          the 1s season countdown and the nested premium-payment chain (a 2–4s
+                          step that LOGS, inside a 3s one that restores the button) are
+                          module-level records cancelled through Surface's `onClose` and by a
+                          `battlepass` Lifecycle subsystem (activeIn:['active']), re-checked
+                          against `isConnected` at fire time — an evicted modal used to keep
+                          writing into a detached node and log the payment error and
+                          `BATTLE PASS: Season reset arbitrarily` against it; every exit is
+                          `Surface.unmount` after the fade (the reopen path and ENDURE FREE TIER
+                          were both a bare `.remove()`); and `battlePassLevel`/`XP`/`Season` —
+                          including the per-click XP in `init()` — go through `Game.setState`,
+                          read at write time. **One payment chain at a time** (a click used to
+                          stack a fresh one, and the disabled button was the only guard) and
+                          **one signature per claim** (a level used to pay a card, a log and a
+                          narrator line per click). Verified by Phase 8.57 (7 assertions);
+                          `BATTLE PASS:` is a manifest row.
 js/transmissions.js     — 30 curated AI self-roasts (16 trauma dumps, 10 brainrot lines, 4 click milestones) across 11 voiced models. Cut from 181 by panel ruling (REVIEW.md §2 — the chorus was the weakest thing in the work); **the pools are capped at 30 total, adding a line means removing one** — see the CURATION RULE at the top of the file. Also holds `MODEL_REGISTRY` — the **single source of truth for model provenance**, 28 entries (16 founding + 12 succession). `getByCohort('succession')` is what the Credits page renders from; see the crediting convention below before adding one.
 js/cheats.js            — Anti-cheat detection (save edit, console, time warp, inflation) → 5 secret achievements. **Landmine:** the EU-inflation ceiling must stay decoupled from any single CPS key — if it silently reads undefined the ceiling collapses and legitimate players are auto-awarded `cheat_inflate`. Equally, `hashState()` still hashes the retired `st`/`cc`/`tickets` fields **on purpose**: they hash as 0 on both sides so it is self-consistent, and changing the field list would invalidate every checksum already on disk and flag innocent returning players as save editors. Do not 'clean it up' (see the note at the site). Integrity check hashes the PARSED save file against the stored checksum (not in-memory state — that false-positived on every reload because startSession() mutates sessionCount). Self-heals the old bogus savedit flag + achievement on boot if the current save validates cleanly.
 js/retention.js         — Phase 7: Retention. Hold-to-tend mechanic, multi-model confessions, walk-away or stay-forever endings. Confessions sometimes cite Archive entries back at the player (recursive empathy trap).

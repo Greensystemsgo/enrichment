@@ -11,27 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/battlepass.js` — the Eternal Season is off the Surface contract.**
-      Refill (iter 34 — NOW was down to 3), same four marks as the gacha item and
-      the same fix shape. 305 ln, never audited by this lane. (a) `:174` calls
-      `Surface.mount` and **ignores what it returns**, then wires listeners and
-      logs `BATTLE PASS: Eternal Season Pass opened` at `:254` — a denied mount
-      in terminal still announces the season onto the tombstone; (b) `:220` tears
-      the modal out with a bare `modal.remove()` inside a 300ms `setTimeout`,
-      orphaning the Surface registration for `prune()`; (c) the premium-purchase
-      chain at `:183`/`:188` is nested `setTimeout`s owned by nobody that write
-      into the modal and log `BATTLE PASS: Payment processing error (as designed)`
-      — an evicted modal gets the writes into a detached node; (d) `:108`–`:110`,
-      `:235`, `:246`–`:251` and `:289` write `state.battlePassLevel`/`XP`/`Season`
-      by direct mutation on the live object instead of `Game.setState`, so the XP
-      the season awards never reaches the save until something else saves. Fix all
-      four in the established shape: bail before a line/log/listener on a denied
-      mount, one record for the timers cancelled through Surface's `onClose` and
-      by a `battlepass` Lifecycle subsystem (activeIn:['active']), `isConnected`
-      re-checked at fire time, every exit `Surface.unmount` after the fade, one
-      signature per claim. `BATTLE PASS` log strings are manifest rows — move them
-      verbatim. Add a Phase 8.x block and verify.
-
 - [ ] **`createPageOverlay` ignores what `Surface.mount` returns.** Promoted
       from BACKLOG (iter 35 refill — NOW was down to 3). Found iter 34 inside
       the Settings-page split. The shared page-chrome helper in
@@ -59,6 +38,19 @@ The panel's rulings stand on their own authority. A human is not gating these.
       re-opens through an unowned 250ms `setTimeout` and `:262` reaches for the
       old node by global id rather than deregistering it. Fix in the established
       shape and add a Phase 8.x block. `COHORT:` is a manifest row — verbatim.
+
+- [ ] **Audit `js/leaderboard.js` — the ranking is off the Surface contract.**
+      Refill (iter 37 — NOW was down to 2), from REVIEW.md §6 housekeeping and
+      the shape the gacha/battlepass items share. 243 ln, never audited by this
+      lane. (a) `:210` is the `if (typeof Surface !== 'undefined') Surface.mount(...)`
+      shape that carries on regardless, then wires the close listener and logs
+      `LEADERBOARD: Subject viewed ranking` at `:219` — a denied mount in
+      terminal announces the rank onto the tombstone; (b) `:216` tears the modal
+      out with a bare `modal.remove()` inside a 300ms `setTimeout`, orphaning the
+      Surface registration for `prune()`; (c) `:111`'s reopen path reaches for
+      the old node by global id and `.remove()`s it rather than deregistering
+      it. Fix in the established shape and add a Phase 8.x block. `LEADERBOARD:`
+      is a manifest row — verbatim.
 
 ## BACKLOG — new work, after the cutting
 
@@ -92,6 +84,23 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       on something earned, not a random dispatch) or deleting it outright, and
       that is a design call, not a cleanup.
 
+- [ ] **Phase 8.x `trade refreshes the renamed id` has been red for three gate
+      runs.** `[FAIL] trade refreshes the renamed id - buy=true threw=null
+      shown=49,609,009 live=49,609,018 was=50,000,000` in gate-35, gate-36 and
+      iter 37's run — the first three logs that carry it, so it is not the old
+      once-only intermittent, it started around iter 35. The rendered figure is
+      **9 EU behind** the live balance: the desk paints, and then the passive
+      workforce earns before the assertion reads. Either the desk re-renders
+      from a snapshot taken before the trade settles, or the assertion compares
+      a painted string against a balance that has moved — and which one it is
+      decides whether the fix is in `js/stock-market.js` or nowhere. The gate
+      is exit 0 at 288/288 because the exit code derives from manifest coverage,
+      so this does not block, which is exactly why it has survived three runs.
+      **Queued rather than fixed** (iter 37) because it is a different subsystem
+      from the item being claimed and needs its own commit and its own gate run;
+      and because the tempting fix — widening a tolerance — would be weakening a
+      check that is catching something.
+
 - [ ] **Phase 8.27 `Features.showStockMarket() still opens the desk` went red once.**
       Seen in iter 13's gate run: `alias=function overlay=false` — the alias
       resolved but `#stock-market-page` was not in the DOM 400ms after the call.
@@ -115,6 +124,25 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **The Eternal Season is on the Surface contract** (iter 37, cut). Four
+      marks in `js/battlepass.js`, all fixed: `show()` ignored what
+      `Surface.mount` returned and went on to wire three listeners, grant XP,
+      narrate and log `BATTLE PASS: Eternal Season Pass opened` onto the
+      tombstone — it returns false and says nothing at all now; the 1s
+      countdown polled the DOM for its own node and the nested
+      premium-payment chain was owned by nobody, so an evicted modal kept
+      writing into a detached node and logged the payment error and the
+      arbitrary season reset against it — both are module-level records
+      cancelled through `onClose` and by a `battlepass` Lifecycle subsystem,
+      with `isConnected` re-checked at fire time; the reopen path and ENDURE
+      FREE TIER were both a bare `.remove()` — every exit is
+      `Surface.unmount` after the fade; and the level, the XP, the season and
+      the per-click XP in `init()` were direct mutations on the live object —
+      all four go through `Game.setState`, read at write time. Done inside the
+      item: one payment chain at a time (a click used to stack a fresh one) and
+      one signature per claim (a level used to pay a card, a log and a line per
+      click). Phase 8.57, 7 assertions. All log strings unchanged.
 
 - [x] **The gacha wheel is on the Surface contract** (iter 36, cut). Four marks
       in `js/gacha.js`, all fixed: `show()` ignored what `Surface.mount`

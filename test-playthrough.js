@@ -11318,6 +11318,211 @@ async function main() {
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════
+    // PHASE 8.57: The Eternal Season is on the Surface contract
+    // ════════════════════════════════════════════════════════
+    // js/battlepass.js ignored what Surface.mount returned (a denied mount
+    // still granted XP, narrated and logged the season onto the tombstone),
+    // tore its modal out with a bare .remove(), left the 1s countdown and the
+    // nested premium-payment chain owned by nobody (an evicted modal kept
+    // writing and logging into a detached node), stacked a fresh payment
+    // chain per click, and wrote battlePassLevel/XP/Season by direct mutation
+    // on the live state object.
+    console.log('\n  Phase 8.57: Battle Pass surface contract...');
+    const bpContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        if (typeof BattlePass === 'undefined' || !BattlePass._payPending) {
+            fail('module exposes the timer probes', 'BattlePass._payPending missing');
+            return results;
+        }
+
+        const registered = (node) => Surface._registry.has(node);
+        const liveModal = () => document.getElementById('battlepass-modal');
+
+        // The feature dispatcher fires centred modals throughout a long
+        // assertion; on the exclusive popup layer that would evict the pass
+        // mid-chain and the block would measure the wrong teardown.
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const savedLevel = before.battlePassLevel;
+        const savedXP = before.battlePassXP;
+        const savedSeason = before.battlePassSeason;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+
+        try {
+            // 1. Nothing is sold to a tombstone.
+            try {
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                logged = [];
+                const opened = BattlePass.show();
+                const said = logged.filter(m => m.indexOf('BATTLE PASS') === 0).length;
+                const node = liveModal();
+                const ticking = BattlePass._countdownRunning();
+                if (opened === false && !node && said === 0 && ticking === false) {
+                    pass('a denied mount opens no season and logs nothing');
+                } else {
+                    fail('a denied mount opens no season and logs nothing',
+                        `returned=${opened} node=${!!node} bpLogs=${said} countdown=${ticking}`);
+                }
+                if (node) { Surface.unmount(node); if (node.isConnected) node.remove(); }
+            } catch (e) { fail('a denied mount opens no season and logs nothing', e.message); }
+
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+
+            // 2. In active mode it opens AND it is a registered window, and
+            //    the XP grant goes through Game.setState rather than a direct
+            //    write to the object getState() hands back.
+            try {
+                Game.setState({ battlePassLevel: 3, battlePassXP: 0, battlePassSeason: 0 });
+                const origSet = Game.setState;
+                const keys = new Set();
+                Game.setState = function (patch) {
+                    if (patch) for (const k of Object.keys(patch)) keys.add(k);
+                    return origSet.apply(this, arguments);
+                };
+                logged = [];
+                let opened;
+                try { opened = BattlePass.show(); } finally { Game.setState = origSet; }
+                await sleep(60);
+                const node = liveModal();
+                const known = node ? registered(node) : false;
+                const said = logged.filter(m => m === 'BATTLE PASS: Eternal Season Pass opened').length;
+                const wrote = keys.has('battlePassXP');
+                if (opened === true && node && known && said === 1 && wrote) {
+                    pass('the season opens as a registered window and grants XP through setState');
+                } else {
+                    fail('the season opens as a registered window and grants XP through setState',
+                        `returned=${opened} node=${!!node} registered=${known} openLogs=${said} setStateKeys=${[...keys].join(',')}`);
+                }
+            } catch (e) { fail('the season opens as a registered window and grants XP through setState', e.message); }
+
+            // 3. One signature per claim: a second click cannot stack a second
+            //    reward card, a second log and a second narrator line.
+            try {
+                const claimBtn = document.getElementById('bp-claim');
+                if (!claimBtn) throw new Error('no claim button');
+                logged = [];
+                claimBtn.click();
+                claimBtn.disabled = false;   // the latch must not be the button
+                claimBtn.click();
+                const claims = logged.filter(m => m.indexOf('BATTLE PASS CLAIMED:') === 0).length;
+                const cards = document.querySelectorAll('#battlepass-modal .bp-claim-result').length;
+                if (claims === 1 && cards === 1) pass('a double click claims one reward');
+                else fail('a double click claims one reward', `logs=${claims} cards=${cards}`);
+            } catch (e) { fail('a double click claims one reward', e.message); }
+
+            // 4. One payment chain at a time, and it dies with its window: no
+            //    error message, no log, against a node the player cannot see.
+            try {
+                const upBtn = document.getElementById('bp-upgrade');
+                if (!upBtn) throw new Error('no upgrade button');
+                upBtn.click();
+                const pendingAfterOne = BattlePass._payPending();
+                upBtn.disabled = false;      // the latch must not be the button
+                upBtn.click();
+                logged = [];
+                const node = liveModal();
+                Surface.unmount(node);
+                const pendingAfterClose = BattlePass._payPending();
+                await sleep(4500);           // the 2-4s error step would have fired
+                const errs = logged.filter(m => m.indexOf('BATTLE PASS: Payment') === 0).length;
+                if (pendingAfterOne === true && pendingAfterClose === false && errs === 0) {
+                    pass('unmounting the pass cancels the payment chain');
+                } else {
+                    fail('unmounting the pass cancels the payment chain',
+                        `pending=${pendingAfterOne} afterClose=${pendingAfterClose} errorLogs=${errs}`);
+                }
+            } catch (e) { fail('unmounting the pass cancels the payment chain', e.message); }
+
+            // 5. The countdown does not outlive its modal.
+            try {
+                BattlePass.show();
+                await sleep(60);
+                const runningWhileOpen = BattlePass._countdownRunning();
+                const node = liveModal();
+                Surface.unmount(node);
+                const runningAfterClose = BattlePass._countdownRunning();
+                if (runningWhileOpen === true && runningAfterClose === false) {
+                    pass('unmounting the pass stops the season clock');
+                } else {
+                    fail('unmounting the pass stops the season clock',
+                        `whileOpen=${runningWhileOpen} afterClose=${runningAfterClose}`);
+                }
+            } catch (e) { fail('unmounting the pass stops the season clock', e.message); }
+
+            // 6. ENDURE FREE TIER deregisters through Surface instead of
+            //    tearing the node out and leaving the registration for prune().
+            try {
+                BattlePass.show();
+                await sleep(60);
+                const node = liveModal();
+                if (!node) throw new Error('no modal open');
+                document.getElementById('bp-close').click();
+                await sleep(450);
+                const stillThere = node.isConnected;
+                const stillKnown = registered(node);
+                if (!stillThere && !stillKnown) {
+                    pass('ENDURE FREE TIER deregisters the window');
+                } else {
+                    fail('ENDURE FREE TIER deregisters the window',
+                        `connected=${stillThere} registered=${stillKnown}`);
+                }
+            } catch (e) { fail('ENDURE FREE TIER deregisters the window', e.message); }
+
+            // 7. Retention and the tombstone do not run a season.
+            try {
+                BattlePass.show();
+                await sleep(60);
+                const node = liveModal();
+                const mod = Lifecycle._mods && Lifecycle._mods.find
+                    ? Lifecycle._mods.find(m => m.name === 'battlepass')
+                    : null;
+                if (!mod) throw new Error('no battlepass Lifecycle subsystem');
+                mod.suspend();
+                const gone = !node || !node.isConnected;
+                const ticking = BattlePass._countdownRunning();
+                if (gone && ticking === false) {
+                    pass('suspending the subsystem takes the season away');
+                } else {
+                    fail('suspending the subsystem takes the season away',
+                        `gone=${gone} countdown=${ticking}`);
+                }
+            } catch (e) { fail('suspending the subsystem takes the season away', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            const leftover = document.getElementById('battlepass-modal');
+            if (leftover) { try { Surface.unmount(leftover); } catch (e) {} if (leftover.isConnected) leftover.remove(); }
+            Game.setState({
+                phase7Choice: savedChoice, phase7Triggered: savedTriggered,
+                battlePassLevel: savedLevel, battlePassXP: savedXP,
+                battlePassSeason: savedSeason,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`SEASON CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Battle Pass contract tests: ${bpContractResults.filter(r => r.ok).length} passed, ${bpContractResults.filter(r => !r.ok).length} failed out of ${bpContractResults.length}`);
+    for (const r of bpContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
     console.log('\n  Phase 9: Reading Dossier...');
