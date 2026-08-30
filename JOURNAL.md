@@ -2710,3 +2710,31 @@ which is what makes the four non-enumerable hooks possible; `Object.keys(Game)` 
 (4) Still unswept and next in this shape: `js/the-visit.js` (queued), `js/narrator.js`
 (the `currentTimeout` queue pump has no owner, though `queueMessage`'s isQuiet guard makes it
 currently silent), `js/buildings.js`, `js/handover.js`.
+
+## 72 — 2026-08-30 — cut — the typewriter finishes its sentence on the tombstone
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/narrator.js`:
+`queueMessage` guards on isQuiet but `processQueue` does not, `MAX_QUEUE_SIZE` is 3 and
+`currentTimeout` is cleared by nothing in the file, so up to three queued lines keep
+emitting `narratorMessage` for ~30s after the ending), committed, then took the top item.
+`js/ui.js` now has ONE `ui-narrator` Lifecycle subsystem (activeIn `['active']`, registered
+in `init()` right after `cacheDom()`): the 30ms typewriter and the 1000ms glitch removal are
+one `narratorTimers` record, both re-check `isConnected` at fire time, and suspend clears
+both, drops `.typing`/`.glitch` and finishes the line to its full value instead of leaving
+it cut off mid-word. The entry guard, the attribution bar and the veil text are untouched.
+**Verified:** `.coldframe/verify` GREEN in 279s RC=0. "All promises intact.", playthrough
+OVERALL 288/288 (100.0%), new Phase 8.88 block **8 passed / 0 failed**, `grep -c '[FAIL]'`
+= **0 for the entire run**. Label `NARRATOR TIMER TEST` + all 8 assertion names checked
+against all 175 `pattern:` values (**0 collisions**), so the manifest ceiling is unchanged
+at 288.
+**Result:** DONE
+**Next:** (1) **"Finish the sentence" needed a stomp guard the queue item did not name.**
+`stopTypewriter(true)` only writes the full text back when `#narrator-text` still holds
+`full.slice(0, i)` — our own partial. Retention writes that same node directly, and without
+the check the suspend would have overwritten a confession with the corporate line it was
+suppressing. Assertion 6 pins it.
+(2) The late 8.x blocks run on a page WALK AWAY already wiped, so `#narrator-box` /
+`#narrator-text` are detached orphans by Phase 8.88. `UI._narratorNodes()` hands back the
+exact references `els` holds, so the block re-attaches THOSE rather than building fakes —
+otherwise every `isConnected` check in the module short-circuits and the block is vacuous.
+(3) Still unswept in this shape: `js/narrator.js` (queued), `js/features.js` (queued),
+`js/the-visit.js` (queued), `js/buildings.js`, `js/handover.js`.

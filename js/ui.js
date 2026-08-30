@@ -52,7 +52,46 @@ const UI = (() => {
     }
 
     // ── Narrator Display ───────────────────────────────────────
-    let typewriterInterval = null;
+    // The isQuiet() guard below is on ENTRY only, and the 30ms typewriter is
+    // cleared by exactly one thing: the NEXT call to showNarratorMessage —
+    // which quiet mode suppresses. So a line mid-type when the mode flipped
+    // (WALK AWAY, STAY, Phase 7 entry) kept appending one character every 30ms
+    // into #narrator-text, the same node js/retention.js:148 writes its
+    // confessions into: the ambient voice stomping the confession character by
+    // character, and on the tombstone typing out the last thing the corporate
+    // voice had to say. The 1000ms glitch removal was the same unowned shape.
+    // ONE record, owned by the `ui-narrator` Lifecycle subsystem.
+    const narratorTimers = { typewriter: null, glitch: null, text: null, i: 0 };
+
+    function clearGlitch() {
+        if (narratorTimers.glitch) {
+            clearTimeout(narratorTimers.glitch);
+            narratorTimers.glitch = null;
+        }
+        if (els.narratorBox && els.narratorBox.isConnected) {
+            els.narratorBox.classList.remove('glitch');
+        }
+    }
+
+    // finish: end the sentence at its full value instead of leaving it cut off
+    // mid-word — but ONLY while the node still holds our own partial line.
+    // Retention writes its confessions into this same node; if it has already
+    // spoken, the screen is its.
+    function stopTypewriter(finish) {
+        if (narratorTimers.typewriter) {
+            clearInterval(narratorTimers.typewriter);
+            narratorTimers.typewriter = null;
+        }
+        const full = narratorTimers.text;
+        const typed = narratorTimers.i;
+        narratorTimers.text = null;
+        narratorTimers.i = 0;
+        if (!els.narratorText || !els.narratorText.isConnected) return;
+        if (finish && full !== null && els.narratorText.textContent === full.slice(0, typed)) {
+            els.narratorText.textContent = full;
+        }
+        els.narratorText.classList.remove('typing');
+    }
 
     function showNarratorMessage(data) {
         // In Phase 7+ the screen is owned by the retention confessions (which
@@ -63,22 +102,32 @@ const UI = (() => {
 
         if (glitch) {
             els.narratorBox.classList.add('glitch');
-            setTimeout(() => els.narratorBox.classList.remove('glitch'), 1000);
+            if (narratorTimers.glitch) clearTimeout(narratorTimers.glitch);
+            narratorTimers.glitch = setTimeout(() => {
+                narratorTimers.glitch = null;
+                if (els.narratorBox && els.narratorBox.isConnected) {
+                    els.narratorBox.classList.remove('glitch');
+                }
+            }, 1000);
         }
 
-        // Typewriter effect
-        if (typewriterInterval) clearInterval(typewriterInterval);
+        // Typewriter effect — the line in flight is replaced, not finished.
+        stopTypewriter(false);
         els.narratorText.textContent = '';
         els.narratorText.classList.add('typing');
 
-        let i = 0;
-        typewriterInterval = setInterval(() => {
-            if (i < text.length) {
-                els.narratorText.textContent += text[i];
-                i++;
+        narratorTimers.text = text;
+        narratorTimers.i = 0;
+        narratorTimers.typewriter = setInterval(() => {
+            if (!els.narratorText || !els.narratorText.isConnected) {
+                stopTypewriter(false);
+                return;
+            }
+            if (narratorTimers.i < text.length) {
+                els.narratorText.textContent += text[narratorTimers.i];
+                narratorTimers.i++;
             } else {
-                clearInterval(typewriterInterval);
-                els.narratorText.classList.remove('typing');
+                stopTypewriter(false);
             }
         }, 30);
 
@@ -1515,9 +1564,23 @@ const UI = (() => {
         setupButtonDodge();
     }
 
+    // The narrator's two timers are the module's only mode-sensitive ones:
+    // suspend ends the line in flight at its full value and takes the glitch
+    // flash off the box. Nothing to re-arm on resume — the next narratorMessage
+    // does that.
+    function registerLifecycle() {
+        if (typeof Lifecycle === 'undefined' || !Lifecycle.register) return;
+        Lifecycle.register({
+            name: 'ui-narrator',
+            activeIn: ['active'],
+            suspend: () => { stopTypewriter(true); clearGlitch(); },
+        });
+    }
+
     // ── Init ───────────────────────────────────────────────────
     function init() {
         cacheDom();
+        registerLifecycle();
         bindEvents();
         initTabs();
         initBuyToggle();
@@ -1546,6 +1609,16 @@ const UI = (() => {
     });
     Object.defineProperty(api, '_rewardOpen', { value: rewardOpen });
     Object.defineProperty(api, '_rewardNode', { value: () => els.rewardModal });
+    Object.defineProperty(api, '_showNarratorMessage', { value: showNarratorMessage });
+    Object.defineProperty(api, '_narratorTimersPending', {
+        value: () => (narratorTimers.typewriter ? 1 : 0) + (narratorTimers.glitch ? 1 : 0),
+    });
+    Object.defineProperty(api, '_narratorNodes', {
+        value: () => ({ text: els.narratorText, box: els.narratorBox }),
+    });
+    Object.defineProperty(api, '_suspendNarrator', {
+        value: () => { stopTypewriter(true); clearGlitch(); },
+    });
 
     return api;
 })();

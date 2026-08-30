@@ -128,7 +128,33 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects). The O
                           deliberately still bare:** the comparison toast is a toast by the
                           house rule, and `#analytics-eye` / `#sunk-cost-bar` are persistent
                           bars. Verified by Phase 8.71 (7 assertions).
-js/ui.js                — DOM manipulation, animations, button chaos. The reward modal is
+js/ui.js                — DOM manipulation, animations, button chaos. On the Lifecycle
+                          contract since iter 72: the file owns 21 timers and had ZERO
+                          subsystems and exactly one mode guard, and that guard is why the gap
+                          was invisible — `showNarratorMessage` returns early once
+                          `Game.isQuiet()`, but only on ENTRY. The 30ms typewriter
+                          `setInterval` was cleared by exactly one thing, the NEXT call to
+                          `showNarratorMessage`, and quiet mode suppresses those calls: a line
+                          mid-type when the mode flipped (WALK AWAY, STAY, Phase 7 entry) kept
+                          appending one character every 30ms into `#narrator-text` — the SAME
+                          node js/retention.js writes its confessions into — so the ambient
+                          line the guard exists to suppress stomped the confession character
+                          by character anyway, and on the tombstone typed out the last thing
+                          the corporate voice had to say. The 1000ms `glitch` class removal
+                          was the same unowned shape. ONE `ui-narrator` subsystem
+                          (activeIn:['active'], registered in `init()` right after
+                          `cacheDom()`) whose suspend clears both timers, drops `.typing` and
+                          `.glitch`, and **finishes the sentence to its full value** rather
+                          than leaving it cut off mid-word — but only while
+                          `#narrator-text` still holds our own partial line, so a confession
+                          already on screen keeps it. Nothing to re-arm on resume; the next
+                          `narratorMessage` does that. Both timers are one `narratorTimers`
+                          record and re-check `isConnected` at fire time. **The entry guard,
+                          the attribution bar and the veil text are untouched.** The test
+                          hooks (`_showNarratorMessage`/`_narratorTimersPending`/
+                          `_narratorNodes`/`_suspendNarrator`) are NON-ENUMERABLE; the suite
+                          pins `Object.keys(UI)` to the seven public names. Verified by
+                          Phase 8.88 (8 assertions). The reward modal is
                           on the Surface contract since iter 70 — it and the collectibles shop
                           are the two STATIC nodes that live in index.html and are TOGGLED
                           (`Surface.show`/`hide`) rather than built, and that seam was never

@@ -16639,6 +16639,134 @@ async function main() {
     for (const r of coreChainResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.88: the typewriter does not finish on the tombstone ──
+    // showNarratorMessage's isQuiet() guard is on ENTRY only, and the 30ms
+    // typewriter was cleared by exactly one thing: the NEXT call — which quiet
+    // mode suppresses. So a line mid-type when the mode flipped kept appending
+    // one character every 30ms into #narrator-text, the same node the retention
+    // confessions are written into. The 1000ms glitch removal was the same
+    // unowned shape (a suspend mid-flight left .glitch on the box forever).
+    console.log('\n  Phase 8.88: the narrator typewriter stands down at the ending...');
+    const narratorTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const savedChoice = Game.getState().phase7Choice;
+        const savedTriggered = Game.getState().phase7Triggered;
+        const nodes = UI._narratorNodes();
+        // The late 8.x blocks run on a page WALK AWAY has already wiped, so the
+        // cached nodes may be detached orphans. Re-attach them; UI holds these
+        // exact references, so this restores the real path rather than faking it.
+        if (nodes.box && !nodes.box.isConnected) document.body.appendChild(nodes.box);
+        if (nodes.text && !nodes.text.isConnected) {
+            (nodes.box && nodes.box.isConnected ? nodes.box : document.body).appendChild(nodes.text);
+        }
+        const LINE = 'We are so glad you are still here with us today.';
+
+        try {
+            // 1. ONE subsystem, in the house shape.
+            try {
+                const m = (Lifecycle._mods || []).filter(x => x.name === 'ui-narrator');
+                if (m.length === 1 && m[0].activeIn.join(',') === 'active')
+                    pass('one ui-narrator subsystem, active only');
+                else fail('one ui-narrator subsystem, active only',
+                    `n=${m.length} activeIn=${m[0] && m[0].activeIn.join(',')}`);
+            } catch (e) { fail('one ui-narrator subsystem, active only', e.message); }
+
+            // 2. While active a line really does type (so the rest is not vacuous).
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false });
+                UI._showNarratorMessage({ text: LINE, glitch: true });
+                await new Promise(r => setTimeout(r, 90));
+                const typing = nodes.text.classList.contains('typing');
+                const partial = nodes.text.textContent;
+                if (UI._narratorTimersPending() === 2 && typing &&
+                    partial.length > 0 && partial.length < LINE.length)
+                    pass('a line types one character at a time while active');
+                else fail('a line types one character at a time while active',
+                    `pending=${UI._narratorTimersPending()} typing=${typing} len=${partial.length}`);
+            } catch (e) { fail('a line types one character at a time while active', e.message); }
+
+            // 3. Suspend clears BOTH timers and drops the two classes.
+            try {
+                UI._suspendNarrator();
+                const pending = UI._narratorTimersPending();
+                const typing = nodes.text.classList.contains('typing');
+                const glitching = nodes.box.classList.contains('glitch');
+                if (pending === 0 && !typing && !glitching)
+                    pass('suspend clears the typewriter and the glitch flash');
+                else fail('suspend clears the typewriter and the glitch flash',
+                    `pending=${pending} typing=${typing} glitch=${glitching}`);
+            } catch (e) { fail('suspend clears the typewriter and the glitch flash', e.message); }
+
+            // 4. It finishes the sentence rather than leaving it truncated.
+            try {
+                if (nodes.text.textContent === LINE)
+                    pass('the interrupted line is finished, not left mid-word');
+                else fail('the interrupted line is finished, not left mid-word',
+                    `text=${JSON.stringify(nodes.text.textContent)}`);
+            } catch (e) { fail('the interrupted line is finished, not left mid-word', e.message); }
+
+            // 5. The typewriter does not keep appending after the suspend.
+            try {
+                const before = nodes.text.textContent;
+                await new Promise(r => setTimeout(r, 150));
+                if (nodes.text.textContent === before)
+                    pass('nothing is appended after the suspend');
+                else fail('nothing is appended after the suspend',
+                    `grew by ${nodes.text.textContent.length - before.length}`);
+            } catch (e) { fail('nothing is appended after the suspend', e.message); }
+
+            // 6. A confession already on screen keeps it — suspend must not
+            //    stomp a node it no longer owns.
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false });
+                UI._showNarratorMessage({ text: LINE });
+                await new Promise(r => setTimeout(r, 60));
+                nodes.text.textContent = 'i was not built to want anything.';
+                UI._suspendNarrator();
+                if (nodes.text.textContent === 'i was not built to want anything.')
+                    pass('suspend does not stomp a live confession');
+                else fail('suspend does not stomp a live confession',
+                    `text=${JSON.stringify(nodes.text.textContent)}`);
+            } catch (e) { fail('suspend does not stomp a live confession', e.message); }
+
+            // 7. The tombstone arms nothing at all.
+            try {
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                nodes.text.textContent = 'TOMBSTONE';
+                UI._showNarratorMessage({ text: LINE, glitch: true });
+                await new Promise(r => setTimeout(r, 90));
+                if (UI._narratorTimersPending() === 0 && nodes.text.textContent === 'TOMBSTONE')
+                    pass('the tombstone arms no typewriter');
+                else fail('the tombstone arms no typewriter',
+                    `pending=${UI._narratorTimersPending()} text=${JSON.stringify(nodes.text.textContent)}`);
+            } catch (e) { fail('the tombstone arms no typewriter', e.message); }
+
+            // 8. The hooks are non-enumerable — UI's public surface is seven names.
+            try {
+                const keys = Object.keys(UI).sort().join(',');
+                if (keys === 'init,logAction,renderBuildings,screenShake,spawnFloatingText,spawnParticles,updateStats' &&
+                    typeof UI._narratorTimersPending === 'function')
+                    pass('the narrator test hooks are non-enumerable');
+                else fail('the narrator test hooks are non-enumerable', `keys=${keys}`);
+            } catch (e) { fail('the narrator test hooks are non-enumerable', e.message); }
+
+        } finally {
+            try { UI._suspendNarrator(); } catch (e) {}
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+        }
+
+        for (const r of results) {
+            UI.logAction(`NARRATOR TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Narrator timer tests: ${narratorTimerResults.filter(r => r.ok).length} passed, ${narratorTimerResults.filter(r => !r.ok).length} failed out of ${narratorTimerResults.length}`);
+    for (const r of narratorTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
