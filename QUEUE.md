@@ -99,6 +99,34 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `ui-narrator` subsystem or the seven public names `Object.keys(UI)` is
       pinned to** — CLAUDE.md and Phase 8.88 bind all four.
 
+- [ ] **The sabotages never stop, and their restores are owned by nobody.**
+      Refill (iter 79 — NOW was down to 3). The panel ruled sabotage stops in
+      Phase 7 (the iter-44 chaos ruling, and Retention's own copy says
+      "Sabotages stop"), but `js/mechanics.js` has **no mode guard anywhere near
+      them**: `maybeApplySabotage`/`applySabotage` (`:604`) read only phase and
+      chance, and the nine effect runners own five self-arming chains
+      (`pixelDriftInterval` `:398`, `textCorruptionInterval` `:414`,
+      `fontChaosInterval` `:458`, `zScrambleInterval` `:483`,
+      `humDetuneInterval` `:543`) that are cleared ONLY by `fixSabotage`, i.e. by
+      the player paying. `state.sabotages` is a save key nothing clears on the
+      phase change, so a sabotage live when WALK AWAY lands keeps drifting,
+      corrupting, re-fonting and re-z-indexing forever — on the one screen whose
+      whole point is that the sabotage stopped — and `startSabotageEffects()` on
+      boot re-arms every one of them straight onto a reloaded tombstone. Two
+      nested restores are bare as well (`:431` the 500ms `textContent` put-back,
+      `:464` the 3000ms `fontFamily` put-back), as is `applySabotage`'s 10000ms
+      `sabotageFixAvailable` emit (`:624`) — which offers to sell the player a
+      fix for a sabotage the ending has already made moot. Give the file ONE
+      `mechanics-sabotage` Lifecycle subsystem (activeIn:`['active']`) whose
+      suspend runs every `stop*` — **and note that each `stop*` must undo its
+      styles as `stopPixelDrift` already does**, the traps.js iter-51 lesson —
+      have both entry points refuse once `Game.isQuiet()`, own the two restores
+      and the fix-offer, and re-check at fire time. **Do not touch the
+      `SABOTAGES` table, any sabotage `id`, `fixCost`, the `sabotageHistory`
+      rows the `sabotaged` achievement counts, the `sabotageFixAvailable` event
+      name, or the iter-56 `EFFECT_CHAINS`/`clearEffectTimer` fence** — the
+      manifest, the achievement wall and CLAUDE.md bind all six.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
