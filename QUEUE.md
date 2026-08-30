@@ -63,6 +63,23 @@ The panel's rulings stand on their own authority. A human is not gating these.
       row — verbatim. Note `Features.showStockMarket` is a delegating alias the
       suite calls by name.
 
+- [ ] **Audit `js/transmissions.js` — the brainrot popup is off the Surface
+      contract.** Refill (iter 46 — NOW was down to 3), from REVIEW.md §6
+      housekeeping and the house shape. `showBrainrotPopup()` at `:350` is the
+      `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
+      shape that carries on regardless, so a denied mount in terminal still
+      wires `#brainrot-close`, arms a 15s auto-dismiss and logs `BRAINROT:`
+      onto the tombstone. `ambient` popups coexist by design, so the fade and
+      the auto-dismiss must be **per-node** records (the browser-audit finding
+      shape, iter 43), not module-level; `#brainrot-close` is read off the node
+      already — keep that. Both exits are a bare `popup.remove()` inside a
+      300ms `setTimeout`, orphaning the registration for `prune()`; both should
+      be `Surface.unmount` after the fade, cancelled through `onClose`, plus a
+      `transmissions` Lifecycle subsystem (activeIn:['active']) to drop live
+      popups on the way into retention. **Grep before trusting**: `BRAINROT:`
+      may or may not be a manifest row — the last three queue entries were
+      wrong about that. Add a Phase 8.x block.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
