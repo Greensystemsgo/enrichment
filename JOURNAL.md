@@ -3487,3 +3487,32 @@ the check reads will pass no matter how wrong the key is. Any achievement whose 
 check verbatim is proving nothing — worth a sweep of the other 117 setups for the same shape, but
 that is a different item and a big one. (3) `test-invariants.js` is sealed and stayed untouched;
 this went in as a Phase 8.x block in the playthrough suite.
+
+## 13 — 2026-08-30 — cut — Retune narrator cadence for the 30-line pool
+**Did:** The pools were cut 181 → 30 and no picker anywhere remembered its last line, so at
+pool size 2 (Phase 6's idle voice) a back-to-back repeat was a coin flip. RULED (recorded in
+CLAUDE.md): the guard **DAMPS** the last pick rather than **EXCLUDING** it — exclusion at pool
+size 2 is strict alternation and throws the authored weights away; Phase 6's idle is
+deliberately 77% `"..."` and alternation would flatten it to 50%. Last-served line's weight ×
+`REPEAT_DAMPING` 0.35 in `selectMessage` (keyed `phase:trigger`) and `getVeilMessage` (keyed
+`veil:phase`), and a shared `pickDamped(pool, key)` over `TRAUMA_DUMPS` and `BRAINROT` in
+transmissions.js. Memory is module-local, per session: never state, never saved, never emitted.
+Cadence: the idle emitter went 30s/60s → **45s/135s** (`IDLE_FIRST_MS`/`IDLE_SECOND_MS`, with
+the emitted `duration` derived from them instead of restated — the second beat must stay ≥ 60
+because js/mechanics.js gates its browser notification on `data.duration >= 60`), and the idle
+dispatch rates `0.3`/`0.15` → `IDLE_TRAUMA_CHANCE` 0.15 / `IDLE_BRAINROT_CHANCE` 0.08.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 298s. New Phase 8.111: **9/9 PASS**.
+Measured in the gate: Phase 6 idle back-to-back repeats **64% → 39.6%**, and the dominant line
+still keeps **66.6%** of the voice (alternation would be 50%); transmissions picker 50% → 26.7%
+at pool size 2; trauma dumps 6.3% → 2.3%; veil 50% → 26.7%. `grep -c FAIL` on the full run =
+**0**. OVERALL **289/289 (100.0%)**, unchanged. Label `NARRATOR CADENCE TEST` + all assertion
+names checked against all 176 `pattern:` values — **0 collisions**. `grep -c "PAGE ERROR"` =
+**3**, the same three carried since iter 84. (CLAUDE.md / QUEUE.md / JOURNAL.md were edited
+after the run; the gate reads no markdown.)
+**Result:** DONE
+**Next:** (1) Assertion 9 reads `IDLE_FIRST_MS`/`IDLE_SECOND_MS` off js/game.js source rather
+than waiting 135s for the real chain — if the constants are ever renamed the assertion fails
+loudly rather than silently passing. (2) The next NOW item's line reference was stale after
+this diff and was corrected in place: the three direct `narratorMessage` emits are now
+js/transmissions.js:519/534/549. (3) NOW is down to 3 items — the next iteration should refill
+before claiming.

@@ -20305,6 +20305,154 @@ async function main() {
     for (const r of cookieResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.111: the narrator does not repeat itself at pool size 2 ──
+    // The pools were cut from 181 lines to 30 and the trigger rates were never
+    // retuned. The idle channel is the thinnest — two or three lines per phase
+    // — and NO picker anywhere held a memory of the last line, so a
+    // back-to-back repeat was a coin flip. RULED (iter 13-cut): the guard DAMPS
+    // the last pick rather than EXCLUDING it, because exclusion at pool size 2
+    // is strict alternation and would throw the authored weights away (Phase
+    // 6's idle voice is deliberately 77% "...").
+    console.log('\n  Phase 8.111: narrator repeat damping and idle cadence...');
+    const cadenceResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        // Repeat rate of a picker over N draws: how often the draw equals the
+        // one before it.
+        const repeatRate = (draw, n) => {
+            let prev = null, repeats = 0, counted = 0;
+            for (let i = 0; i < n; i++) {
+                const v = draw();
+                if (prev !== null) { counted++; if (v === prev) repeats++; }
+                prev = v;
+            }
+            return counted ? repeats / counted : 1;
+        };
+
+        try {
+            // 1. The knob exists, is the ruled value, and is NOT enumerable —
+            //    the suite pins Object.keys(Narrator) to the four public names.
+            try {
+                const d = Narrator._repeatDamping();
+                const keys = Object.keys(Narrator).sort().join(',');
+                if (d === 0.35 && keys === 'getDialogue,init,queueMessage,setVeilActive')
+                    pass('damping is 0.35 and the module surface is unchanged');
+                else fail('damping is 0.35 and the module surface is unchanged', `d=${d} keys=${keys}`);
+            } catch (e) { fail('damping is 0.35 and the module surface is unchanged', e.message); }
+
+            // 2. A served line is remembered, keyed by phase+trigger.
+            try {
+                Narrator._resetLastLine();
+                const got = Narrator._selectMessage(6, 'idle', {});
+                const mem = Narrator._lastLine();
+                if (got && mem['6:idle'] === got.text)
+                    pass('the line served is remembered under phase:trigger');
+                else fail('the line served is remembered under phase:trigger',
+                    `got=${got && got.text} mem=${JSON.stringify(mem)}`);
+            } catch (e) { fail('the line served is remembered under phase:trigger', e.message); }
+
+            // 3. Phase 6's two-line idle pool no longer repeats on a coin flip.
+            //    Undamped this pool repeats ~64% of the time; damped ~39%.
+            try {
+                Narrator._resetLastLine();
+                const r = repeatRate(() => Narrator._selectMessage(6, 'idle', {}).text, 2000);
+                if (r < 0.50) pass(`phase 6 idle repeats ${(r * 100).toFixed(1)}% (was ~64%)`);
+                else fail('phase 6 idle back-to-back repeats', `rate=${r.toFixed(3)} expected < 0.50`);
+            } catch (e) { fail('phase 6 idle back-to-back repeats', e.message); }
+
+            // 4. Damping is not exclusion. Strict alternation would serve the
+            //    dominant line exactly 50% of the time; the weights say 77%.
+            try {
+                Narrator._resetLastLine();
+                let dots = 0;
+                for (let i = 0; i < 2000; i++) {
+                    if (Narrator._selectMessage(6, 'idle', {}).text === '...') dots++;
+                }
+                const share = dots / 2000;
+                if (share > 0.55) pass(`the dominant idle line keeps ${(share * 100).toFixed(1)}% of the voice`);
+                else fail('damping is not alternation', `share=${share.toFixed(3)} expected > 0.55`);
+            } catch (e) { fail('damping is not alternation', e.message); }
+
+            // 5. The transmissions picker damps too, on a synthetic pool of two
+            //    (uniform: 50% repeat undamped, ~26% damped).
+            try {
+                const pool = ['a', 'b'];
+                const r = repeatRate(() => Transmissions._pickDamped(pool, 'suite-probe'), 2000);
+                if (r < 0.38) pass(`the transmissions picker repeats ${(r * 100).toFixed(1)}% at pool size 2`);
+                else fail('the transmissions picker damps', `rate=${r.toFixed(3)} expected < 0.38`);
+            } catch (e) { fail('the transmissions picker damps', e.message); }
+
+            // 6. The 16 trauma dumps go through it, and getTraumaDump still
+            //    returns a dump and still tallies.
+            try {
+                const before = Game.getState().transmissionsShown || 0;
+                const dump = Transmissions.getTraumaDump();
+                const mem = Transmissions._lastPick();
+                const tallied = (Game.getState().transmissionsShown || 0) === before + 1;
+                const r = repeatRate(() => Transmissions._pickDamped(Transmissions.TRAUMA_DUMPS, 'suite-trauma').text, 1500);
+                if (dump && dump.text && tallied && typeof mem.trauma === 'number' && r < 0.05)
+                    pass(`trauma dumps repeat ${(r * 100).toFixed(1)}% and still tally`);
+                else fail('trauma dumps damp and tally',
+                    `dump=${!!dump} tallied=${tallied} mem=${mem.trauma} rate=${r.toFixed(3)}`);
+            } catch (e) { fail('trauma dumps damp and tally', e.message); }
+
+            // 7. The veil's second voice is a two-line pool per phase and was
+            //    the one picker with no weights at all.
+            try {
+                Narrator.setVeilActive(true);
+                Narrator._resetLastLine();
+                const r = repeatRate(() => Narrator._getVeilMessage(1), 2000);
+                Narrator.setVeilActive(false);
+                const off = Narrator._getVeilMessage(1);
+                if (r < 0.38 && off === null)
+                    pass(`veil lines repeat ${(r * 100).toFixed(1)}% and stay off when the veil is`);
+                else fail('the veil picker damps', `rate=${r.toFixed(3)} off=${off}`);
+            } catch (e) { Narrator.setVeilActive(false); fail('the veil picker damps', e.message); }
+
+            // 8. The idle dispatch rates were halved for the smaller pools.
+            try {
+                const rates = Transmissions._idleRates();
+                const keys = Object.keys(Transmissions).filter(k => k.charAt(0) === '_');
+                if (rates.trauma === 0.15 && rates.brainrot === 0.08 && keys.length === 0)
+                    pass('idle dispatch rates halved, hooks non-enumerable');
+                else fail('idle dispatch rates halved', `rates=${JSON.stringify(rates)} enumerableHooks=${keys.join(',')}`);
+            } catch (e) { fail('idle dispatch rates halved', e.message); }
+        } catch (e) {
+            fail('narrator cadence suite threw', String(e && e.message || e));
+        } finally {
+            try { Narrator.setVeilActive(false); Narrator._resetLastLine(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`NARRATOR CADENCE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    // 9. The idle emitter itself was slowed, and the second beat must stay at
+    //    or above 60s — js/mechanics.js gates its browser notification on
+    //    `data.duration >= 60`. Read off the source, because waiting 135s for
+    //    the real chain would cost more than the assertion is worth.
+    try {
+        const gameSrc = fs.readFileSync('js/game.js', 'utf8');
+        const first = /const IDLE_FIRST_MS = (\d+);/.exec(gameSrc);
+        const second = /const IDLE_SECOND_MS = (\d+);/.exec(gameSrc);
+        const f = first ? Number(first[1]) : 0;
+        const sec = second ? Number(second[1]) : 0;
+        const ok = f >= 45000 && (f + sec) / 1000 >= 60;
+        cadenceResults.push({
+            name: `idle emitter is ${f / 1000}s then ${(f + sec) / 1000}s, second beat >= 60s`,
+            ok,
+            reason: ok ? undefined : `first=${f} second=${sec}`,
+        });
+    } catch (e) {
+        cadenceResults.push({ name: 'idle emitter cadence', ok: false, reason: e.message });
+    }
+    console.log(`    Narrator cadence tests: ${cadenceResults.filter(r => r.ok).length} passed, ${cadenceResults.filter(r => !r.ok).length} failed out of ${cadenceResults.length}`);
+    for (const r of cadenceResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

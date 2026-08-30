@@ -11,16 +11,8 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Retune narrator cadence for the 30-line pool.** The trigger
-      probabilities (0.3 trauma, 0.15 brainrot) and the 30s/60s idle emitter
-      were sized for 181 lines. The idle channel is the thin one: pools of 2-3
-      per phase, and in Phase 6 one sentence is ~77% of the idle voice by
-      weight. No pool anywhere has a no-immediate-repeat guard, so at pool size
-      2 a back-to-back repeat is a coin flip. Add last-index memory to the
-      pickers and reduce idle chatter frequency to match the smaller pool.
-
 - [ ] **Transmissions bypass the narrator queue and stomp lines mid-type.**
-      `js/transmissions.js:432-455` emits `narratorMessage` directly, skipping
+      `js/transmissions.js:519/534/549` emits `narratorMessage` directly, skipping
       `queueMessage`'s spacing and 4s throttle, so at a 60s idle boundary the
       trauma dump overwrites the idle line as it types.
 
@@ -268,6 +260,15 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 13-cut) **Retune narrator cadence for the 30-line pool.** RULED: the
+      guard DAMPS the last pick (weight x0.35), it does not EXCLUDE it — exclusion at
+      pool size 2 is strict alternation and would throw the authored weights away
+      (Phase 6's idle voice is deliberately 77% "..."). `selectMessage` +
+      `getVeilMessage` (narrator.js) and `pickDamped` over TRAUMA_DUMPS/BRAINROT
+      (transmissions.js). Idle emitter 30s/60s -> 45s/135s; idle dispatch rates
+      0.3/0.15 -> 0.15/0.08. Measured: phase 6 idle repeats 64% -> 39.6%, dominant
+      line keeps 66.6%. Phase 8.111, 9/9.
 
 - [x] (iter 12-cut) **The `cookie_clicker` achievement is permanently unearnable**
       — DONE. `js/achievements.js` reads `s.cookieAccepted` now, the key the
