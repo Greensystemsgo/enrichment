@@ -9587,6 +9587,223 @@ async function main() {
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════
+    // PHASE 8.48: js/existential.js — the existential MODALS
+    // ════════════════════════════════════════════════════════
+    // Extracted from js/features.js (REVIEW.md §6), pass 1 of 3. What this
+    // asserts: the pool entries kept their ids and now reach the module,
+    // features.js carries none of the implementation, every payout goes
+    // through Game.setState against the LIVE balance and reaches the SAVE
+    // (all three used to mutate `Game.getState().eu` in place), each modal
+    // resolves exactly once (paradox let you open all three doors), the
+    // connection interval dies with its window instead of ticking into a
+    // detached node, a mode change releases everything in flight, and a
+    // suppressed mount says nothing at all.
+    console.log('\n  Phase 8.48: Existential modal module...');
+    const existModResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const IDS = ['turing-modal', 'human-validation-modal', 'paradox-modal'];
+        const wipe = () => IDS.forEach(id => {
+            const m = document.getElementById(id);
+            if (m) { try { Surface.unmount(m); } catch (e) {} m.remove(); }
+        });
+        const logText = () => {
+            const el = document.getElementById('action-log-text');
+            return el ? el.textContent : '';
+        };
+        const countLog = (needle) => logText().split(needle).length - 1;
+        const setActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        const savedEU = Game.getState().eu;
+        setActive();
+        wipe();
+        Existential._releaseAll();
+
+        try {
+            // ── The module exists; the pool entries kept their ids ──
+            try {
+                const mod = typeof Existential !== 'undefined'
+                    && typeof Existential.turingSincerityTest === 'function'
+                    && typeof Existential.humanValidationBuffer === 'function'
+                    && typeof Existential.paradoxOfChoice === 'function';
+                const pool = (Features.getPoolState() || {}).pool || [];
+                const ids = ['turing-sincerity-test', 'human-centric-validation', 'paradox-of-choice'];
+                const entries = ids.every(id => pool.some(f => f.id === id));
+                if (mod && entries) pass('module present and all three pool entries kept their ids');
+                else fail('module present', `module=${mod} entries=${entries} pool=${pool.length}`);
+            } catch (e) { fail('module present', e.message); }
+
+            // ── features.js carries none of it, the module carries all of it ──
+            try {
+                const feat = await (await fetch('js/features.js')).text();
+                const mod = await (await fetch('js/existential.js')).text();
+                // Match the markup and the log strings, never the words: the
+                // banner recording the move names all three features on purpose.
+                const featClean = !feat.includes('connection-disconnect')
+                    && !feat.includes('paradox-btn')
+                    && !feat.includes('SINCERITY AUDIT')
+                    && !feat.includes("UI.logAction('HUMAN VALIDATION");
+                const modHas = mod.includes('TURING SINCERITY TEST: 50-word essay required')
+                    && mod.includes('HUMAN VALIDATION: Connection buffer initiated')
+                    && mod.includes('PARADOX OF CHOICE: Selected')
+                    && mod.includes('paradox-btn')
+                    && mod.includes('turing-input');
+                if (featClean && modHas) pass('one owner of the three existential modals');
+                else fail('one owner', `featuresClean=${featClean} moduleHas=${modHas}`);
+            } catch (e) { fail('one owner', e.message); }
+
+            // ── One of each at a time; the check reads the DOM ──
+            try {
+                // One at a time, and one AT a time: all three sit on the
+                // exclusive popup layer, so they cannot be opened together —
+                // the second would evict the first. Each is checked alone.
+                const opens = [
+                    ['turing-modal', Existential.turingSincerityTest],
+                    ['human-validation-modal', Existential.humanValidationBuffer],
+                    ['paradox-modal', Existential.paradoxOfChoice],
+                ].map(([id, open]) => {
+                    wipe();
+                    Existential._releaseAll();
+                    const first = open();
+                    const second = open();
+                    return `${id}:${first}/${second}/${document.querySelectorAll('#' + id).length}`;
+                }).join(' ');
+                const want = 'turing-modal:true/false/1 human-validation-modal:true/false/1 paradox-modal:true/false/1';
+                if (opens === want) pass('a second dispatch while one is open opens nothing');
+                else fail('one at a time', opens);
+            } catch (e) { fail('one at a time', e.message); }
+            finally { wipe(); Existential._releaseAll(); }
+
+            // ── Paradox: one door, not three ──
+            try {
+                wipe();
+                Game.setState({ eu: 50000 });
+                const before = countLog('PARADOX OF CHOICE: Selected');
+                Existential.paradoxOfChoice();
+                const btns = document.querySelectorAll('#paradox-modal .paradox-btn');
+                btns.forEach(b => b.click());
+                const lines = countLog('PARADOX OF CHOICE: Selected') - before;
+                const resolved = Array.from(btns).filter(b => b.textContent !== 'CLICK ME').length;
+                if (btns.length === 3 && lines === 1 && resolved === 1) pass('opening all three doors resolves exactly one of them');
+                else fail('one door', `buttons=${btns.length} lines=${lines} resolved=${resolved}`);
+            } catch (e) { fail('one door', e.message); }
+            finally { wipe(); Existential._releaseAll(); }
+
+            // ── Turing: paid through Game.setState, off the LIVE balance, once ──
+            try {
+                wipe();
+                Game.setState({ eu: 1000 });
+                Existential.turingSincerityTest();
+                const input = document.querySelector('#turing-modal #turing-input');
+                input.value = new Array(60).fill('word').join(' ');
+                input.dispatchEvent(new Event('input'));
+                const submit = document.querySelector('#turing-modal #turing-submit');
+                // The passive workforce earns while the essay is being written.
+                // A snapshot payout would roll all of it away.
+                Game.setState({ eu: Game.getState().eu + 7777 });
+                // The old code did `Game.getState().eu += bonus` and emitted by
+                // hand, so nothing went through setState at all. Count the
+                // writes: exactly one proves both the path and the latch.
+                const realSet = Game.setState;
+                let euWrites = 0;
+                Game.setState = function (patch) {
+                    if (patch && Object.prototype.hasOwnProperty.call(patch, 'eu')) euWrites++;
+                    return realSet.call(Game, patch);
+                };
+                let after;
+                try {
+                    submit.click();
+                    submit.click();          // a second signature must buy nothing
+                    after = Game.getState().eu;
+                } finally { Game.setState = realSet; }
+                const gained = after - 8777;
+                if (euWrites === 1 && gained >= 100 && gained < 600) pass('the verdict pays through Game.setState, off the live balance, exactly once');
+                else fail('turing payout', `euWrites=${euWrites} gained=${gained}`);
+            } catch (e) { fail('turing payout', e.message); }
+            finally { wipe(); Existential._releaseAll(); }
+
+            // ── The connection clock does not outlive its window ──
+            try {
+                wipe();
+                Existential._releaseAll();
+                Game.setState({ eu: 1000 });
+                Existential.humanValidationBuffer();
+                await sleep(1150);           // one tick has landed
+                const bar = document.querySelector('#human-validation-modal #connection-bar');
+                const filled = bar && bar.style.width !== '0%';
+                const held = Existential._liveCount();
+                const frozen = bar ? bar.style.width : null;
+                document.getElementById('human-validation-modal').remove();  // a bare teardown
+                await sleep(1200);           // a tick that must not happen
+                const released = Existential._liveCount() === 0;
+                const still = bar && bar.style.width === frozen;
+                if (filled && held === 1 && released && still) pass('a torn-out buffer releases its interval instead of ticking into nothing');
+                else fail('connection clock', `filled=${filled} held=${held} released=${released} still=${still}`);
+            } catch (e) { fail('connection clock', e.message); }
+            finally { wipe(); Existential._releaseAll(); }
+
+            // ── A mode change releases everything in flight ──
+            try {
+                wipe();
+                setActive();
+                Existential._releaseAll();
+                Existential.humanValidationBuffer();
+                await sleep(1100);
+                const before = Existential._liveCount();
+                Game.setState({ phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const after = Existential._liveCount();
+                if (before === 1 && after === 0) pass('leaving the active game releases the buffer rather than letting it wake and bail');
+                else fail('lifecycle suspend', `before=${before} after=${after}`);
+            } catch (e) { fail('lifecycle suspend', e.message); }
+            finally { setActive(); wipe(); Existential._releaseAll(); }
+
+            // ── Nothing is asked of a tombstone ──
+            try {
+                wipe();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const needles = ['TURING SINCERITY TEST:', 'HUMAN VALIDATION:', 'PARADOX OF CHOICE:'];
+                const before = needles.map(countLog);
+                const opened = [
+                    Existential.turingSincerityTest(),
+                    Existential.humanValidationBuffer(),
+                    Existential.paradoxOfChoice(),
+                ];
+                await sleep(60);
+                const nodes = IDS.filter(id => !!document.getElementById(id)).length;
+                // The log window holds 50 entries and only ever shrinks under
+                // eviction, so "never grew" is the sound form of "said nothing".
+                const grew = needles.some((n, i) => countLog(n) > before[i]);
+                const refused = opened.every(o => o === false);
+                if (refused && nodes === 0 && !grew) pass('a suppressed surface means no modal, no node and no line on the log');
+                else fail('terminal silence', `opened=${opened.join()} nodes=${nodes} grew=${grew}`);
+            } catch (e) { fail('terminal silence', e.message); }
+            finally { setActive(); wipe(); Existential._releaseAll(); }
+
+        } finally {
+            setActive();
+            wipe();
+            Existential._releaseAll();
+            Game.setState({ eu: savedEU });
+        }
+
+        for (const r of results) {
+            UI.logAction(`EXISTENTIAL MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Existential module tests: ${existModResults.filter(r => r.ok).length} passed, ${existModResults.filter(r => !r.ok).length} failed out of ${existModResults.length}`);
+    for (const r of existModResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
     console.log('\n  Phase 9: Reading Dossier...');

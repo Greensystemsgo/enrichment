@@ -76,6 +76,44 @@ js/save-export.js       — The data-portability joke: the fake `.enrichment` fi
                           bare `modal.remove()`, orphaning the Surface registration; every exit
                           is `Surface.unmount` after the fade, with the fade timer cancelled
                           through `onClose`. Loads after media.js, before features.js.
+js/existential.js       — The existential features, pass 1 of 3: the three MODALS on the
+                          exclusive `popup` layer. The Turing Sincerity Test (fifty words,
+                          and an analysis that admits it may have been a cache flush), the
+                          Human-Centric Validation Buffer (stay twenty seconds, that's all I
+                          ask) and The Paradox of Choice (three doors, and the house built
+                          all three). Extracted from js/features.js (REVIEW.md §6). Public API
+                          `Existential.turingSincerityTest()` / `humanValidationBuffer()` /
+                          `paradoxOfChoice()`; **no alias is owed** — none of the three was
+                          ever in the `Features` return object. **The POOL ENTRIES stay in
+                          features.js and keep their ids** (test-playthrough.js looks
+                          `paradox-of-choice` up by id and calls its `fn`), so the table is
+                          the seam. `TURING SINCERITY TEST:`, `HUMAN VALIDATION:` and
+                          `PARADOX OF CHOICE:` are manifest rows and moved verbatim, as did
+                          `#turing-input` (**load-bearing outside this file** — js/archive.js
+                          maps that exact id to `turing_sincerity.essay`), `#connection-bar` /
+                          `#connection-pct` / `#connection-disconnect` (the suite's modal
+                          sweeps click it) and `.paradox-btn`. The shared plumbing items 2/3
+                          extend lives here: `raise(node, layer, onClose)`, the `hold()`/
+                          `releaseAll()` live-effect registry, and ONE `existential` Lifecycle
+                          subsystem (activeIn:['active']) whose suspend releases everything in
+                          flight. **Every payout goes through `Game.setState`, read at click
+                          time** — all three used to do `Game.getState().eu += bonus` with a
+                          hand-rolled `Game.emit('currencyUpdate')`, so nothing went through
+                          setState and the paradox deduction never reached the save; a modal
+                          can sit on screen for twenty seconds while the passive workforce
+                          earns, and a snapshot payout rolled all of it away. **One signature
+                          per modal** — paradox let you open all three doors: three payouts,
+                          three log lines, three stacked close timers. **Nothing is asked of a
+                          tombstone:** all three carried on regardless of what `Surface.mount`
+                          returned and two narrated BEFORE mounting, so a denied mount still
+                          narrated, logged and wired listeners; every entry point bails before
+                          a line, a log or a listener. The connection interval was owned by
+                          nobody (cleared only by its own two handlers) and read
+                          `#connection-bar` off `document` rather than off itself — it is in
+                          the registry, scoped to its own node, and re-checks `isConnected` at
+                          fire time. Every exit is `Surface.unmount` after the fade, with the
+                          fade timer cancelled through `onClose`. Loads after
+                          slider-challenge.js, before features.js.
 js/slider-challenge.js  — The calibration test: Fallout lockpicking turned sideways. A green
                           zone that narrows as the narrator hardens (24 − 3·phase, floored at
                           8%), one second of preview you are not allowed to touch, a six-second

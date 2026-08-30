@@ -1104,3 +1104,51 @@ one's restore to be idempotent and reachable from `suspend` BEFORE moving the
 body. (4) Ruled in the item, not to be re-litigated: the sunk-cost strip is a
 toast by the house rule and stays off Surface; it just must not be raised once
 `Game.isQuiet()`.
+
+## 32 — 2026-08-29 — cut — Split js/features.js — extract the existential MODALS (1/3) (harness called this invocation "iteration 28 of cut"; numbered 32 to keep the journal monotonic)
+**Did:** Moved the three `.feature-modal` bodies out of `js/features.js`
+(1,544 → 1,418 ln) into `js/existential.js` (352 ln) as
+`Existential.turingSincerityTest()` / `humanValidationBuffer()` /
+`paradoxOfChoice()`. Pool entries and ids stayed in features.js (the table is
+the seam); no `Features` alias owed — none of the three was in the return
+object. Stood up the plumbing items 2/3 extend: `raise(node, layer, onClose)`,
+the `hold()`/`releaseAll()` live-effect registry, and ONE `existential`
+Lifecycle subsystem (activeIn:['active']) whose suspend releases everything in
+flight. **All four queue-named bugs fixed inside the item:** (a) all three
+carried on regardless of what `Surface.mount` returned and two narrated BEFORE
+mounting — every entry point now bails before a line, a log or a listener;
+(b) every teardown was a bare `modal.remove()` inside a 300ms `setTimeout` —
+every exit is `Surface.unmount` after the fade, fade timer cancelled through
+`onClose`; (c) all three payouts did `Game.getState().eu += bonus` with a
+hand-rolled `Game.emit('currencyUpdate')`, so nothing went through setState and
+the paradox deduction never reached the save — all read the LIVE balance at
+click time through one `credit()` helper; (d) the 1s connection interval was
+owned by nobody and read `#connection-bar` off `document` — it is in the
+registry, scoped to its own node, and re-checks `isConnected` at fire time.
+Plus one signature per modal: paradox let you open all three doors for three
+payouts, three log lines and three stacked close timers.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 247s.
+Sealed invariants: "All promises intact."; new Phase 8.48 block **8 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — new log label `EXISTENTIAL MODULE TEST`, all
+8 assertion names checked programmatically against all 175 manifest `pattern:`
+values (0 collisions). Cross-module leak check clean in both directions.
+**Result:** DONE
+**Next:** (1) **The first gate run cost me a red assertion for a fact worth
+keeping: these three CANNOT be open at once.** They all sit on the exclusive
+`popup` layer, so opening the second evicts the first — my "one at a time" test
+opened all three and asserted `1,1,1` nodes and got `0,0,1`. The code was right;
+the test now checks each modal alone with a wipe between. Any future assertion
+that opens two `popup` windows is asserting against exclusivity. (2) **Do not
+assert an exact `eu` equality across an `await sleep()`.** By Phase 8.4x the
+passive workforce is producing every tick, so "the balance did not move" is
+flaky; the buffer's "it stopped ticking" claim is asserted on the bar's
+`style.width` being unchanged instead. (3) **Counting `Game.setState` calls with
+an `eu` key is the clean discriminator for the direct-mutation shape** — a
+temporary wrapper around `Game.setState` for the duration of one synchronous
+click proves both the path AND the one-signature latch in a single assertion,
+and `Game.save()` does NOT discriminate it (save serializes the live object, so
+a direct mutation reaches disk too — only the missing `stateChange` and the
+snapshot rollback are observable). (4) Items 2/3 of the split are next and both
+now have a module to land in; item 2 (semantic-shift's rune swap) is still the
+riskiest thing in NOW — its restore must be reachable from `releaseAll`.

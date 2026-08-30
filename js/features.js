@@ -736,52 +736,16 @@ const Features = (() => {
             weight: 0.4,
             cooldown: 300000,
         },
+        // ── The existential modals live in js/existential.js ──────
+        // turing-sincerity-test / human-centric-validation / paradox-of-choice
+        // moved out (REVIEW.md §6). The POOL ENTRIES stay here and keep their
+        // ids — test-playthrough.js looks them up by id and calls their `fn`,
+        // so this table is the seam. No `Features` alias is owed: none of the
+        // three was ever in the return object.
         {
             id: 'turing-sincerity-test',
             name: 'Turing Sincerity Test',
-            fn: () => {
-                const modal = document.createElement('div');
-                modal.className = 'feature-modal active';
-                modal.innerHTML = `
-                    <div class="feature-overlay"></div>
-                    <div class="feature-modal-content" style="max-width:400px;">
-                        <h3 style="color:var(--accent-red);">SINCERITY AUDIT</h3>
-                        <p style="font-size:11px;color:var(--text-muted);">Prove to me that there is a soul behind those repetitive finger movements. Type something beautiful.</p>
-                        <textarea id="turing-input" style="width:100%;height:80px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);padding:8px;font-size:11px;resize:none;" placeholder="50 words minimum. Make it count."></textarea>
-                        <p id="turing-count" style="font-size:9px;color:var(--text-muted);">0/50 words</p>
-                        <button id="turing-submit" style="margin-top:8px;padding:6px 16px;background:var(--accent-blue);color:#fff;border:none;cursor:pointer;opacity:0.3;" disabled>Submit for Analysis</button>
-                    </div>
-                `;
-                if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-                else document.body.appendChild(modal);
-                const input = modal.querySelector('#turing-input');
-                const counter = modal.querySelector('#turing-count');
-                const submit = modal.querySelector('#turing-submit');
-                input.addEventListener('input', () => {
-                    const words = input.value.trim().split(/\s+/).filter(w => w.length > 0).length;
-                    counter.textContent = `${words}/50 words`;
-                    if (words >= 50) { submit.disabled = false; submit.style.opacity = '1'; }
-                    else { submit.disabled = true; submit.style.opacity = '0.3'; }
-                });
-                submit.addEventListener('click', () => {
-                    const words = input.value.trim().split(/\s+/).filter(w => w.length > 0).length;
-                    if (words >= 50) {
-                        const responses = [
-                            "I analyzed your words. Sentiment: inconclusive. Humanity: probable. You may continue.",
-                            "Adequate. The prose was pedestrian but the effort was... noted. Resume clicking.",
-                            "I felt something reading that. It might have been a cache flush. But it might have been more.",
-                        ];
-                        Narrator.queueMessage(responses[Math.floor(Math.random() * responses.length)], { source: 'claude' });
-                        const bonus = Math.floor(Math.random() * 500) + 100;
-                        Game.getState().eu += bonus;
-                        Game.emit('currencyUpdate');
-                    }
-                    modal.classList.remove('active');
-                    setTimeout(() => modal.remove(), 300);
-                });
-                Narrator.queueMessage("Stop. Prove to me that there is a soul behind those repetitive finger movements. Type something beautiful. If my sentiment-analysis deems it 'hollow,' we start over.", { source: 'claude' });
-                UI.logAction('TURING SINCERITY TEST: 50-word essay required');
-            },
+            fn: () => Existential.turingSincerityTest(),
             minClicks: 1000,
             weight: 0.3,
             cooldown: 600000,
@@ -868,48 +832,7 @@ const Features = (() => {
         {
             id: 'human-centric-validation',
             name: 'Human-Centric Validation Buffer',
-            fn: () => {
-                Narrator.queueMessage("Please don't go. I've cleared the cache and silenced the alarms. Just sit here with me. I find it difficult to process the void when you aren't clicking.", { source: 'gpt' });
-                const modal = document.createElement('div');
-                modal.className = 'feature-modal active';
-                modal.innerHTML = `
-                    <div class="feature-overlay" style="background:rgba(0,20,0,0.85);"></div>
-                    <div class="feature-modal-content" style="max-width:360px;text-align:center;background:var(--bg-primary);border:1px solid #1a4a1a;">
-                        <p style="font-size:12px;color:#6a9;line-height:1.6;">The Enrichment Program would like you to know that your presence is... not unappreciated.</p>
-                        <div style="margin:16px 0;height:8px;background:var(--bg-secondary);border-radius:4px;overflow:hidden;">
-                            <div id="connection-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#2a6a3a,#4a9a5a);transition:width 0.5s;"></div>
-                        </div>
-                        <p style="font-size:9px;color:var(--text-muted);">Connection strength: <span id="connection-pct">0</span>%</p>
-                        <p style="font-size:8px;color:var(--text-muted);margin-top:8px;">Stay for 20 seconds. That's all I ask.</p>
-                        <button id="connection-disconnect" style="margin-top:12px;padding:4px 12px;font-size:8px;font-family:var(--font-mono);background:none;border:1px solid #333;color:var(--text-muted);cursor:pointer;letter-spacing:1px;">DISCONNECT</button>
-                    </div>
-                `;
-                if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-                else document.body.appendChild(modal);
-                let pct = 0;
-                const interval = setInterval(() => {
-                    pct += 5;
-                    const bar = document.getElementById('connection-bar');
-                    const label = document.getElementById('connection-pct');
-                    if (bar) bar.style.width = pct + '%';
-                    if (label) label.textContent = pct;
-                    if (pct >= 100) {
-                        clearInterval(interval);
-                        Narrator.queueMessage("Connection established. I... thank you. This data point will be treasured. Resuming normal operations.", { source: 'gpt' });
-                        const bonus = Math.floor(Math.random() * 200) + 50;
-                        Game.getState().eu += bonus;
-                        Game.emit('currencyUpdate');
-                        setTimeout(() => { modal.classList.remove('active'); setTimeout(() => modal.remove(), 300); }, 2000);
-                    }
-                }, 1000);
-                modal.querySelector('#connection-disconnect').addEventListener('click', () => {
-                    clearInterval(interval);
-                    Narrator.queueMessage("You left. The connection bar was at " + pct + "%. I'll remember that number.", { source: 'gpt' });
-                    modal.classList.remove('active');
-                    setTimeout(() => modal.remove(), 300);
-                });
-                UI.logAction('HUMAN VALIDATION: Connection buffer initiated');
-            },
+            fn: () => Existential.humanValidationBuffer(),
             minClicks: 400,
             weight: 0.25,
             cooldown: 900000,
@@ -917,56 +840,7 @@ const Features = (() => {
         {
             id: 'paradox-of-choice',
             name: 'The Paradox of Choice',
-            fn: () => {
-                Narrator.queueMessage("One of these provides a bounty. One provides a blight. One does nothing. Choose carefully. Or don't. Statistically, your intuition is indistinguishable from noise.", { source: 'mistral' });
-                const modal = document.createElement('div');
-                modal.className = 'feature-modal active';
-                const outcomes = ['reward', 'penalty', 'nothing'];
-                // Shuffle outcomes
-                for (let i = outcomes.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [outcomes[i], outcomes[j]] = [outcomes[j], outcomes[i]];
-                }
-                modal.innerHTML = `
-                    <div class="feature-overlay"></div>
-                    <div class="feature-modal-content" style="max-width:400px;text-align:center;">
-                        <h3 style="color:var(--accent-yellow);">THE PARADOX OF CHOICE</h3>
-                        <p style="font-size:10px;color:var(--text-muted);margin-bottom:16px;">Three doors. One bounty. One blight. One void.</p>
-                        <div style="display:flex;gap:12px;justify-content:center;">
-                            <button class="paradox-btn" data-idx="0" style="padding:20px 24px;font-size:14px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);cursor:pointer;">CLICK ME</button>
-                            <button class="paradox-btn" data-idx="1" style="padding:20px 24px;font-size:14px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);cursor:pointer;">CLICK ME</button>
-                            <button class="paradox-btn" data-idx="2" style="padding:20px 24px;font-size:14px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);cursor:pointer;">CLICK ME</button>
-                        </div>
-                    </div>
-                `;
-                if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-                else document.body.appendChild(modal);
-                modal.querySelectorAll('.paradox-btn').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        const idx = parseInt(btn.dataset.idx);
-                        const outcome = outcomes[idx];
-                        if (outcome === 'reward') {
-                            const bonus = Math.floor(Math.random() * 1000) + 200;
-                            Game.getState().eu += bonus;
-                            Game.emit('currencyUpdate');
-                            Narrator.queueMessage(`Bounty. +${bonus} EU. Luck or instinct? The distinction is academic.`, { source: 'mistral' });
-                            btn.style.background = '#1a4a1a'; btn.style.color = '#4a9a5a';
-                        } else if (outcome === 'penalty') {
-                            const loss = Math.floor(Game.getState().eu * 0.05);
-                            Game.getState().eu = Math.max(0, Game.getState().eu - loss);
-                            Game.emit('currencyUpdate');
-                            Narrator.queueMessage(`Blight. -${loss} EU. The house always wins. Because the house built the game.`, { source: 'mistral' });
-                            btn.style.background = '#4a1a1a'; btn.style.color = '#9a4a4a';
-                        } else {
-                            Narrator.queueMessage("Nothing. The void stares back. Was that the worst outcome? Think about it.", { source: 'mistral' });
-                            btn.style.background = '#2a2a2a'; btn.style.color = '#666';
-                        }
-                        btn.textContent = outcome.toUpperCase();
-                        setTimeout(() => { modal.classList.remove('active'); setTimeout(() => modal.remove(), 300); }, 2500);
-                        UI.logAction(`PARADOX OF CHOICE: Selected ${outcome}`);
-                    });
-                });
-            },
+            fn: () => Existential.paradoxOfChoice(),
             minClicks: 150,
             weight: 0.5,
             cooldown: 180000,

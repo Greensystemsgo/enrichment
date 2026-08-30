@@ -11,46 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the existential MODALS (1/3).**
-      REVIEW.md §6; split out of the nine-feature item by iter 31 (see the
-      ruling below). Create `js/existential.js` and move the three `fn` bodies
-      that build a `.feature-modal` on the exclusive `popup` layer:
-      `turing-sincerity-test` (`js/features.js` ~739–789), `human-centric-validation`
-      (~869–917) and `paradox-of-choice` (~918–974). They become
-      `Existential.turingSincerityTest()` / `humanValidationBuffer()` /
-      `paradoxOfChoice()`. **The pool entries STAY in features.js and keep their
-      ids** — `test-playthrough.js:1215` looks up `pool.find(f => f.id ===
-      'paradox-of-choice')` and calls its `fn`, so the table is the seam.
-      This item also stands up the module's shared plumbing, which items 2/3
-      extend: the IIFE, the module-level timer/restore record, ONE
-      `existential` Lifecycle subsystem (activeIn:['active']) whose `suspend`
-      runs every pending restore, and the `<script>` tag before features.js.
-      `TURING SINCERITY TEST:`, `HUMAN VALIDATION:` and `PARADOX OF CHOICE:` are
-      all three manifest rows (test-playthrough.js `category: 'Existential'`) and
-      move VERBATIM. Load-bearing selectors: `#turing-input` (the suite builds a
-      node with that id at `:3551` — do not rename), `#connection-bar` /
-      `#connection-pct`, `.paradox-btn`, `.feature-modal` / `.feature-overlay` /
-      `.feature-modal-content`.
-      **Bugs inside this item, not follow-ups:** (a) all three do `if (typeof
-      Surface !== 'undefined') Surface.mount(…) else document.body.appendChild(…)`
-      and then carry on regardless of what mount returned — a denied mount in
-      terminal still logs, still narrates, still wires listeners; bail before a
-      line, a log or a listener; (b) every teardown is a bare `modal.remove()`
-      inside a 300ms `setTimeout`, orphaning the Surface registration for
-      `prune()` — `Surface.unmount` after the fade, fade timer cancelled through
-      `onClose`; (c) **three payouts mutate the live state object directly** —
-      `Game.getState().eu += bonus` + a hand-rolled `Game.emit('currencyUpdate')`
-      in turing and human-validation, and both branches of paradox (`eu +=` on
-      reward, `eu = Math.max(0, eu - loss)` on penalty), so nothing goes through
-      `Game.setState` and the deduction never reaches the save; pay and charge
-      through `Game.setState`, re-reading the balance AT CLICK TIME (the taxes.js
-      shape); (d) human-validation's 1s connection interval is owned by nobody —
-      it is cleared only by its own two handlers, so an evicted modal keeps
-      ticking and pays out against a detached node; owner + `onClose` + the
-      Lifecycle subsystem, and it reads `#connection-bar` off `document` rather
-      than its own modal. One signature per modal (paradox lets you click all
-      three doors today). Run the cross-module leak check, verify.
-
 - [ ] **Split `js/features.js` — extract the existential GLOBAL MUTATORS (2/3).**
       REVIEW.md §6; part 2 of the split. Move the three `fn` bodies that mutate
       global state or the live DOM and restore it on an unowned timer, into the
@@ -251,6 +211,7 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
 
 ## DONE
 
+- [x] (iter 28) **Split `js/features.js` — extract the existential MODALS (1/3)** → `js/existential.js` (352 ln); features.js 1,544 → 1,418. Pool entries and ids stayed put (the table is the seam); no `Features` alias owed. All four queue-named bugs fixed inside the item: every entry point bails on a denied mount before a line, a log or a listener (two of the three narrated BEFORE mounting); every exit is `Surface.unmount` after the fade with the fade timer cancelled through `onClose`; all three payouts go through `Game.setState` read at click time instead of `Game.getState().eu += bonus` with a hand-rolled emit; the connection interval is in the module's `hold()`/`releaseAll()` registry, scoped to its own node, re-checking `isConnected` at fire time. Plus one signature per modal (paradox let you open all three doors). Stood up the shared plumbing items 2/3 extend: `raise()`, the registry, and ONE `existential` Lifecycle subsystem. Phase 8.48: 8/8. Gate GREEN, OVERALL 288/288.
 - [x] (iter 30) **Split `js/features.js` — extract the slider calibration challenge** → `js/slider-challenge.js` (233 ln); features.js 1,658 → 1,544. `Features.showSliderChallenge` kept as a thin delegate (the sealed suite calls it by name); the pool entry calls the module. All four queue-named bugs fixed inside the item: the `SLIDER CHALLENGE:` log moved after the mount, the 1s preview timeout and the 100ms tick got an owner + Surface `onClose` + a `slider-challenge` Lifecycle subsystem + an `isConnected` check at fire time (they used to reach a VERDICT and pay EU against a detached node), the reward is re-read off the live balance at award time instead of the open-time snapshot, and both exits go through `Surface.unmount` after the fade with "is one already up?" reading the DOM. Phase 8.47: 10/10. Gate GREEN, OVERALL 288/288.
 
 - [x] (iter 29) **Cut the virtual currency exchange** — the shopfront of a market the panel closed 4-0. Gone: `showExchangeModal`/`showSocialPrompt`/`exchangeDigits` (js/features.js, 1,764 → 1,649 ln), the `#topup-exchange` button, the `exchangeDigits` default (**deny-listed**, or it resurrects from every blob), the `'social-input'` Archive tag, the `.exchange-*` CSS and the dead `.exchange-row`. Kept deliberately: `virtualPortfolio` (the desk owns it), `.portfolio-header`, `js/ui.js`'s `EXCHANGE` prefix (it colours `EXCHANGE CLOSED:`). The state-key collision is the real fix — CONVERT wrote `{btc,eth,doge}` floats into the key js/stock-market.js reads as `{SYM:{shares,…}}`. `js/currencies.js` already tolerated the legacy blob (`typeof h !== 'object'` → continue); asserted rather than changed. Ruling recorded in REVIEW.md §2. Phase 8.46: 11/11. Gate GREEN, OVERALL 288/288.
