@@ -11,28 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The auto-clicker and the idle timer outlive the ending.** Refill
-      (iter 68 — NOW was down to 3). `js/game.js` is core, so it has never been
-      swept the way the feature modules were, and two of its own chains have no
-      owner and no mode guard. `updateAutoClicker()` (`js/game.js:841`) arms an
-      interval at `1000 / state.autoClickRate` that does `state.eu++;
-      state.lifetimeEU++; updateInvestmentScore(); emit('autoClick', …)` — and
-      NOTHING ever stops it. The master tick is a `core-tick` Lifecycle subsystem
-      suspended in terminal, so after WALK AWAY the tombstone has no clock — but
-      the auto-clicker keeps paying, up to `autoClickRate` EU a second, forever,
-      and `js/ui.js:1424` (`Game.on('autoClick', scheduleUpdateStats)`) keeps
-      repainting the stats off it. `startIdleTimer()` (`js/game.js:830`) is the
-      same shape: a 30s/60s `emit('idle', …)` chain that `js/narrator.js:674`
-      turns into `throttledMessage('idle')` — the narrator asking where you went,
-      on the screen that exists because you left. Give game.js's two chains ONE
-      Lifecycle subsystem in the house shape (activeIn:`['active','retention']`,
-      matching `core-tick`) whose suspend clears both and whose resume re-arms
-      only what the state actually calls for (`autoClickRate > 0`), and make both
-      arming functions refuse once `Game.isQuiet()` is terminal. **Do not touch
-      `state.autoClickRate` itself, `updateAutoClicker`'s public export
-      (`js/mechanics.js:26`/`:1305` and `startSession` all call it), or the
-      `autoClick`/`idle` event names** — three modules listen on them.
-
 - [ ] **The typewriter finishes its sentence on the tombstone.** Refill (iter 69
       — NOW was down to 3). `js/ui.js` owns 21 timers, **zero** Lifecycle
       subsystems and exactly one mode guard, and that one guard is the reason the
@@ -249,6 +227,33 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 71) **The auto-clicker and the idle timer outlive the ending.** Refill
+      (iter 68 — NOW was down to 3). `js/game.js` is core, so it has never been
+      swept the way the feature modules were, and two of its own chains have no
+      owner and no mode guard. `updateAutoClicker()` (`js/game.js:841`) arms an
+      interval at `1000 / state.autoClickRate` that does `state.eu++;
+      state.lifetimeEU++; updateInvestmentScore(); emit('autoClick', …)` — and
+      NOTHING ever stops it. The master tick is a `core-tick` Lifecycle subsystem
+      suspended in terminal, so after WALK AWAY the tombstone has no clock — but
+      the auto-clicker keeps paying, up to `autoClickRate` EU a second, forever,
+      and `js/ui.js:1424` (`Game.on('autoClick', scheduleUpdateStats)`) keeps
+      repainting the stats off it. `startIdleTimer()` (`js/game.js:830`) is the
+      same shape: a 30s/60s `emit('idle', …)` chain that `js/narrator.js:674`
+      turns into `throttledMessage('idle')` — the narrator asking where you went,
+      on the screen that exists because you left. Give game.js's two chains ONE
+      Lifecycle subsystem in the house shape (activeIn:`['active','retention']`,
+      matching `core-tick`) whose suspend clears both and whose resume re-arms
+      only what the state actually calls for (`autoClickRate > 0`), and make both
+      arming functions refuse once `Game.isQuiet()` is terminal. **Do not touch
+      `state.autoClickRate` itself, `updateAutoClicker`'s public export
+      (`js/mechanics.js:26`/`:1305` and `startSession` all call it), or the
+      `autoClick`/`idle` event names** — three modules listen on them.
+      DONE: one `core-chains` Lifecycle subsystem (activeIn active+retention,
+      matching `core-tick`); both arming functions refuse once
+      `isTerminalPhase7()`; the interval re-checks at fire time; hooks
+      non-enumerable. Phase 8.87, 8/8. Gate 288/288, 0 FAIL.
+
 
 - [x] **The two STATIC toggle modals read the answer** (iter 70, cut).
       `showRewardModal` (`js/ui.js`) and the shop button (`js/collectibles.js`)

@@ -2680,3 +2680,33 @@ active class — a detached static node therefore reports "open" forever. That a
 why the first two runs failed with `timers=0 open=true`, and it is the signature to look for.
 (4) `Surface.hide` has exactly three callers (ui.js ×2, collectibles.js ×1), all on the
 default `active` class, which is what makes the unregistered-node fallback safe.
+
+## 71 — 2026-08-30 — cut — the auto-clicker and the idle timer outlive the ending
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/the-visit.js`: 11
+timers, zero Lifecycle subsystems, zero mode guards — an 18-second sequence nothing can
+stand down, and three closing lines that write `#narrator-text` on top of live confessions),
+committed, then took the top item. `js/game.js` now has ONE `core-chains` Lifecycle
+subsystem (activeIn `['active','retention']`, matching `core-tick` — same kind of clock)
+whose suspend runs `stopAutoClicker()` + `stopIdleTimer()` and whose resume re-arms only what
+the state calls for. Both arming functions refuse once `isTerminalPhase7()`, and the
+auto-click interval re-checks at fire time; registered inside `startSession` after
+`refreshMode()`, so a reload straight onto a tombstone registers already-suspended.
+`state.autoClickRate`, the `autoClick`/`idle` event names and `updateAutoClicker`'s export
+are untouched.
+**Verified:** `.coldframe/verify` GREEN in 261s RC=0. "All promises intact.", playthrough
+OVERALL 288/288 (100.0%), new Phase 8.87 block **8 passed / 0 failed**, `grep -c '[FAIL]'`
+= **0 for the entire run**. Label `CORE CHAINS TEST` + all 8 assertion names checked against
+all 175 `pattern:` values (**0 collisions**), so the manifest ceiling is unchanged at 288.
+**Result:** DONE
+**Next:** (1) **The refusal had to live in `updateAutoClicker` itself, not at its call
+sites** — it is a public export and `js/mechanics.js:26`, `:1305` and `startSession` all call
+it; a guard at the boot site would have been re-opened by the upgrade path.
+(2) `Game.setState({phase7Choice:'walk_away'})` alone flips `isTerminalPhase7()` —
+`deriveMode()` reads state directly, so no `refreshMode()` is needed to test a refusal, and
+retention (`phase7Triggered` true, `phase7Choice` null) is a genuinely different mode worth
+asserting apart from terminal.
+(3) `js/game.js` had NO `api` local — the module returned an object literal. It has one now,
+which is what makes the four non-enumerable hooks possible; `Object.keys(Game)` is unchanged.
+(4) Still unswept and next in this shape: `js/the-visit.js` (queued), `js/narrator.js`
+(the `currentTimeout` queue pump has no owner, though `queueMessage`'s isQuiet guard makes it
+currently silent), `js/buildings.js`, `js/handover.js`.

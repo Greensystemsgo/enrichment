@@ -16522,6 +16522,123 @@ async function main() {
     for (const r of toggleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.87: game.js's own two chains stand down at the ending ──
+    // The master tick is a `core-tick` lifecycle subsystem and stops on the
+    // terminal screens — but the auto-clicker interval and the idle chain,
+    // armed by the same file, were owned by nobody. Nothing ever cleared
+    // `autoClickInterval`, so the tombstone kept paying up to `autoClickRate`
+    // EU a second forever with js/ui.js repainting the stats off every
+    // 'autoClick'; and `resetIdleTimer` kept emitting 'idle', which
+    // js/narrator.js turns into the "where did you go?" line — on the screen
+    // that exists because they went.
+    console.log('\n  Phase 8.87: the auto-clicker and the idle timer stand down...');
+    const coreChainResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const savedChoice = Game.getState().phase7Choice;
+        const savedTriggered = Game.getState().phase7Triggered;
+        const savedRate = Game.getState().autoClickRate;
+
+        try {
+            // 1. ONE subsystem, in the house shape, in the same modes as core-tick.
+            try {
+                const m = (Lifecycle._mods || []).filter(x => x.name === 'core-chains');
+                if (m.length === 1 && m[0].activeIn.join(',') === 'active,retention')
+                    pass('one core-chains subsystem, active and retention');
+                else fail('one core-chains subsystem, active and retention',
+                    `n=${m.length} activeIn=${m[0] && m[0].activeIn.join(',')}`);
+            } catch (e) { fail('one core-chains subsystem, active and retention', e.message); }
+
+            // 2. While the game is active both chains really do arm (so the
+            //    refusal assertions below are not vacuous).
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false, autoClickRate: 5 });
+                Game._resumeCoreChains();
+                if (Game._autoClickLive() === true && Game._idleLive() === true)
+                    pass('the auto-clicker and idle timer arm while active');
+                else fail('the auto-clicker and idle timer arm while active',
+                    `auto=${Game._autoClickLive()} idle=${Game._idleLive()}`);
+            } catch (e) { fail('the auto-clicker and idle timer arm while active', e.message); }
+
+            // 3. Suspend takes both away.
+            try {
+                Game._suspendCoreChains();
+                if (Game._autoClickLive() === false && Game._idleLive() === false)
+                    pass('suspend clears both core chains');
+                else fail('suspend clears both core chains',
+                    `auto=${Game._autoClickLive()} idle=${Game._idleLive()}`);
+            } catch (e) { fail('suspend clears both core chains', e.message); }
+
+            // 4. Terminal: updateAutoClicker() is a public export three modules
+            //    call — it must refuse to arm rather than re-open the till.
+            try {
+                Game.setState({ phase7Choice: 'walk_away' });
+                Game.updateAutoClicker();
+                if (Game._autoClickLive() === false)
+                    pass('the tombstone refuses to arm the auto-clicker');
+                else fail('the tombstone refuses to arm the auto-clicker',
+                    `auto=${Game._autoClickLive()}`);
+            } catch (e) { fail('the tombstone refuses to arm the auto-clicker', e.message); }
+
+            // 5. Terminal: the idle chain refuses too — and a live one is dropped.
+            try {
+                Game.setState({ phase7Choice: 'walk_away' });
+                Game._resumeCoreChains();
+                if (Game._idleLive() === false)
+                    pass('the tombstone refuses to arm the idle timer');
+                else fail('the tombstone refuses to arm the idle timer',
+                    `idle=${Game._idleLive()}`);
+            } catch (e) { fail('the tombstone refuses to arm the idle timer', e.message); }
+
+            // 6. RETENTION is not the ending — the hold-to-tend screen still has
+            //    a clock, so both chains stay armed there (matching core-tick).
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: true });
+                Game._resumeCoreChains();
+                if (Game._autoClickLive() === true && Game._idleLive() === true)
+                    pass('retention still arms both core chains');
+                else fail('retention still arms both core chains',
+                    `auto=${Game._autoClickLive()} idle=${Game._idleLive()}`);
+            } catch (e) { fail('retention still arms both core chains', e.message); }
+
+            // 7. Resume re-arms only what the state actually calls for.
+            try {
+                Game.setState({ phase7Choice: null, phase7Triggered: false, autoClickRate: 0 });
+                Game._resumeCoreChains();
+                if (Game._autoClickLive() === false && Game._idleLive() === true)
+                    pass('resume re-arms only what the state calls for');
+                else fail('resume re-arms only what the state calls for',
+                    `auto=${Game._autoClickLive()} idle=${Game._idleLive()}`);
+            } catch (e) { fail('resume re-arms only what the state calls for', e.message); }
+
+            // 8. The hooks are non-enumerable and the public export is untouched.
+            try {
+                const keys = Object.keys(Game);
+                const leaked = keys.filter(k => k.charAt(0) === '_' &&
+                    ['_autoClickLive','_idleLive','_suspendCoreChains','_resumeCoreChains'].indexOf(k) !== -1);
+                if (leaked.length === 0 && typeof Game.updateAutoClicker === 'function' &&
+                    typeof Game._autoClickLive === 'function')
+                    pass('the core-chains test hooks are non-enumerable');
+                else fail('the core-chains test hooks are non-enumerable', `leaked=${leaked.join(',')}`);
+            } catch (e) { fail('the core-chains test hooks are non-enumerable', e.message); }
+
+        } finally {
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered,
+                autoClickRate: savedRate });
+            try { Game._suspendCoreChains(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`CORE CHAINS TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Core chain tests: ${coreChainResults.filter(r => r.ok).length} passed, ${coreChainResults.filter(r => !r.ok).length} failed out of ${coreChainResults.length}`);
+    for (const r of coreChainResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

@@ -825,30 +825,76 @@ const Game = (() => {
     }
 
     // ── Idle Detection ─────────────────────────────────────────
-    function resetIdleTimer() {
+    //
+    // The idle chain emits 'idle', which js/narrator.js turns into the
+    // "where did you go?" line. On the tombstone that line is the one thing
+    // the ending must not be able to say — the screen exists BECAUSE they
+    // left. Nothing arms it once the game is over, and the core-chains
+    // lifecycle subsystem takes a live one away on the way in.
+    function stopIdleTimer() {
         if (idleTimer) clearTimeout(idleTimer);
+        idleTimer = null;
+    }
+
+    function resetIdleTimer() {
+        stopIdleTimer();
+        if (isTerminalPhase7()) return;
         idleTimer = setTimeout(() => {
+            idleTimer = null;
+            if (isTerminalPhase7()) return;
             state.idleWarnings++;
             emit('idle', { duration: 30, warnings: state.idleWarnings });
             // Set up escalating idle warnings
             idleTimer = setTimeout(() => {
+                idleTimer = null;
+                if (isTerminalPhase7()) return;
                 emit('idle', { duration: 60, warnings: state.idleWarnings });
             }, 30000);
         }, 30000);
     }
 
     // ── Auto-Clicker System ────────────────────────────────────
-    function updateAutoClicker() {
+    //
+    // The master clock is a lifecycle subsystem and stops on the terminal
+    // screens; this interval was not, and nothing ever cleared it — so the
+    // tombstone kept paying up to `autoClickRate` EU a second forever, with
+    // js/ui.js repainting the stats off every 'autoClick'.
+    function stopAutoClicker() {
         if (autoClickInterval) clearInterval(autoClickInterval);
+        autoClickInterval = null;
+    }
+
+    function updateAutoClicker() {
+        stopAutoClicker();
+        if (isTerminalPhase7()) return;
         if (state.autoClickRate > 0) {
             const msPerClick = 1000 / state.autoClickRate;
             autoClickInterval = setInterval(() => {
+                // Re-checked at fire time: a teardown that bypasses the
+                // subsystem must not leave the tombstone earning.
+                if (isTerminalPhase7()) { stopAutoClicker(); return; }
                 state.eu++;
                 state.lifetimeEU++;
                 updateInvestmentScore();
                 emit('autoClick', { eu: state.eu, rate: state.autoClickRate });
             }, msPerClick);
         }
+    }
+
+    // Both of game.js's own self-arming chains, under ONE subsystem in the
+    // house shape — the same modes as core-tick (index.html), because they
+    // are the same kind of clock. Resume re-arms only what the state calls
+    // for: updateAutoClicker() is a no-op at autoClickRate 0.
+    let coreChainsRegistered = false;
+    function registerCoreChains() {
+        if (coreChainsRegistered || typeof Lifecycle === 'undefined') return;
+        coreChainsRegistered = true;
+        Lifecycle.register({
+            name: 'core-chains',
+            activeIn: ['active', 'retention'],
+            resume: () => { updateAutoClicker(); resetIdleTimer(); },
+            suspend: () => { stopAutoClicker(); stopIdleTimer(); },
+        });
     }
 
     // ── Session Management ─────────────────────────────────────
@@ -888,6 +934,11 @@ const Game = (() => {
 
         // Start idle detection
         resetIdleTimer();
+
+        // Both chains above are lifecycle-owned. Registered after
+        // refreshMode() so it reconciles against the loaded mode — a reload
+        // straight onto a tombstone registers already-suspended.
+        registerCoreChains();
 
         if (!terminal) {
             if (hadSave) {
@@ -994,7 +1045,7 @@ const Game = (() => {
     }
 
     // ── Public API ─────────────────────────────────────────────
-    return {
+    const api = {
         on,
         off,
         emit,
@@ -1032,4 +1083,13 @@ const Game = (() => {
         defaultState,
         formatNumber,
     };
+
+    // Test hooks. NON-ENUMERABLE (the house shape) — they are not part of the
+    // public API and must not show up in `Object.keys(Game)`.
+    Object.defineProperty(api, '_autoClickLive', { value: () => autoClickInterval !== null });
+    Object.defineProperty(api, '_idleLive', { value: () => idleTimer !== null });
+    Object.defineProperty(api, '_suspendCoreChains', { value: () => { stopAutoClicker(); stopIdleTimer(); } });
+    Object.defineProperty(api, '_resumeCoreChains', { value: () => { updateAutoClicker(); resetIdleTimer(); } });
+
+    return api;
 })();
