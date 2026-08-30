@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/minigames.js` — the three overlays are off the Surface contract.**
+- [~] (iter 41) **Audit `js/minigames.js` — the three overlays are off the Surface contract.**
       Refill (iter 38 — NOW was down to 3), from REVIEW.md §6 housekeeping and
       the shape gacha/battlepass/cohort share. 1,425 ln, never audited by this
       lane, three separate mounts. (a) `:129` (betrayal games), `:990` (the
@@ -58,6 +58,23 @@ The panel's rulings stand on their own authority. A human is not gating these.
       (c) `:303`'s auto-dismiss is another unowned `setTimeout`. Fix in the
       established shape and add a Phase 8.x block. `SECURITY AUDIT:` is a
       manifest row — verbatim.
+
+- [ ] **Audit `js/chaos.js` — the six chaos events are off the Surface contract.**
+      Refill (iter 41 — NOW was down to 3), from REVIEW.md §6 housekeeping and
+      the shape gacha/battlepass/cohort/leaderboard share. 374 ln, four separate
+      mounts, never audited by this lane. (a) `:86` (the 90s banner, `chaos`),
+      `:126` (the matrix canvas), `:248` (the shared container) and `:297` (the
+      floating close button) are all the
+      `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that carries
+      on regardless — and `CHAOS EVENT:` is logged at `:239`, NINE lines ABOVE the
+      mount, so a denied mount in terminal announces the event onto the tombstone
+      and then runs its whole setup; (b) `:93`, `:155`, `:314` and `:317` tear
+      nodes out with a bare `.remove()`, orphaning the Surface registration for
+      `prune()`; (c) the `:266` countdown interval, the `:273` auto-end timeout
+      and the `:301` close-button reveal are owned by nobody, so an evicted event
+      keeps counting down and logs `CHAOS EVENT ENDED:` against a detached node.
+      Fix in the established shape and add a Phase 8.x block. `CHAOS EVENT:` and
+      `CHAOS EVENT ENDED:` are manifest rows — verbatim.
 
 ## BACKLOG — new work, after the cutting
 
