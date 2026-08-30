@@ -97,6 +97,31 @@ The panel's rulings stand on their own authority. A human is not gating these.
       name, or the iter-56 `EFFECT_CHAINS`/`clearEffectTimer` fence** — the
       manifest, the achievement wall and CLAUDE.md bind all six.
 
+- [ ] **Escrowed EU pays out onto the tombstone.** Refill (iter 80 — NOW was
+      down to 3). `js/game.js:635` is the last bare timer in the core file:
+      when the `suspiciousActivity` sabotage escrows a click, `handleClick`
+      arms a handle-less 10000ms `setTimeout` that does
+      `state.eu += clickVal.gross; state.lifetimeEU += clickVal.gross;`
+      **straight onto the object `getState()` hands back** and then emits
+      `escrowRelease`. Two faults in one shape. (1) It is a direct mutation of
+      the kind iter 60/63/65 swept everywhere else — no `setState`, so nothing
+      emits `stateChange` and nothing is merged; the balance rides to disk only
+      because the serializer happens to read the same object. (2) It is owned by
+      NOBODY. Iter 71 put the master tick, the auto-clicker and the idle chain
+      under `core-tick`/`core-chains`, but this one was missed, and ten seconds
+      is long enough for WALK AWAY to land inside it: the payout still fires,
+      `js/ui.js:1535` floats "+N EU RELEASED" onto the wiped body and
+      `js/sounds.js:655` plays the release cue on the tombstone. Escrow is a
+      SABOTAGE payout, so it must stop with the sabotage (the iter-44 chaos
+      ruling). Put every pending release in ONE record owned by the existing
+      `core-chains` subsystem — but decide and RECORD which way a suspend
+      settles them (paying immediately on suspend keeps the player's EU, which
+      is the fair reading, versus dropping it) — write through `Game.setState`
+      read at FIRE time, and refuse to arm once `isTerminalPhase7()`. **Do not
+      touch `computeClickValue`, the `escrowHeld`/`escrowRelease` event names or
+      payload, `clickVal.escrowed`, or the `suspiciousActivity` upgrade entry** —
+      ui.js, sounds.js and the manifest bind them.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
