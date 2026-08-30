@@ -2379,3 +2379,37 @@ being asserted — the iter-59 evictor shape.
 pass XP, click milestones, calm streak). Phase 8.78's three emits log `CLICK MILESTONE:
 7000 clicks` as a side effect; harmless, but do not read the dossier for click counts near
 this block.
+
+## 62 — 2026-08-30 — cut — the assertions that raced the master tick
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed the CYOA finale's
+`state.eu += 50` direct mutation — the one path iter 41 missed while fixing the quiz
+reward and `minigamesPlayed`), committed, then took the top item. Swept
+`test-playthrough.js` for the iter-58 shape with two greps rather than by eye — (a) a
+`getState().eu`/`lifetimeEU`/`getTotalCPS()` read within 25 lines AFTER an `await` in the
+same try block, (b) a `const X = ...getState().eu` captured BEFORE an `await` and used
+after it. **7 sites found, 7 fixed, 0 left**: the stock desk's `a BUY debits EU in lots`
+(`spent % 500 === 0` across a 200ms wait), mortality's colliding-key sale (`s1.eu -
+euBefore === 100`) and its one-sale-per-visit refusal, both tax assertions (`after ===
+1250000 - bill`, `paid === spent`), the slider payout whose baseline was the 1000 EU set
+before a 1150ms preview, and the traps' terminal-silence equality. Every handler involved
+is synchronous (checked in `js/mortality.js` and `js/taxes.js` at the listener), so each
+fix moves the paired read into the click's OWN turn and leaves the sleep where it was for
+the DOM check that still needs it. **No tolerance widened, no wait lengthened, no wait
+deleted.** The two sites iter 58 already fixed (Phase 8.52's `#stock-balance-eu` pair)
+were re-checked and are correct; the `#eu-display` gaslight-restore read at ~15010 and the
+`.building-cps` scrape at ~2014 are synchronous and were left alone.
+**Verified:** `.coldframe/verify` GREEN in 282s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = **0 for the entire run**, and
+all 7 touched assertions individually `[PASS]` in the log (lines 494/550/552/568/569/715/763
+of `.coldframe/verify.log`). No assertion name changed, so the manifest ceiling is
+unchanged at 288.
+**Result:** DONE
+**Next:** (1) The two scanners are worth re-running after any new Phase 8.x block; both are
+~15 lines of Python over the file's lines and cost nothing next to a 280s gate run. Shape
+(b) is the one that hides: the capture reads fine, the await looks unrelated, and the
+comparison is forty lines down.
+(2) Scanner (b) still reports the FIXED sites, because the capture is legitimately before
+the await and only its PARTNER read moved. Read the pair before believing it.
+(3) Nothing in `js/` was touched this iteration — the product was correct at all 7 sites,
+which is the same verdict iter 58 reached. Do not go looking for a module bug behind this
+class of red.

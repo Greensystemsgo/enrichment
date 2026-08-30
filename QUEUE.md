@@ -11,20 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Sweep the suite for the stale-paint assertion shape.** Refill (iter 59 —
-      NOW was down to 3), from JOURNAL iter 58 follow-up (1). Iter 58 proved the
-      Phase 8.52 intermittent was never a product bug: the master tick is 1000ms,
-      so ANY assertion that paints/reads a rendered figure, sleeps, and then
-      compares it against a freshly-read `Game.getState().eu` (or a CPS-derived
-      number) is a coin flip that goes red whenever a tick lands inside the
-      window. Grep `test-playthrough.js` for that shape — a `page.evaluate` that
-      reads `.eu`/`lifetimeEU`/`getTotalCPS()` on one side of a
-      `waitForTimeout`/`sleep` and compares it to a string scraped before it —
-      and put both reads in ONE synchronous turn, the iter-58 fix. **Do not widen
-      a tolerance and do not lengthen a wait**; if a site genuinely needs the
-      balance to move, force it (`Game.setState`) rather than hoping for a tick.
-      Report the count of sites found and the count fixed, even if it is zero.
-
 - [ ] **`js/collectibles.js` writes the tallies by direct live-object mutation.**
       Refill (iter 60 — NOW was down to 3). Third module of the same house-rule
       class as the two items above, and it needs its own commit and its own gate
@@ -196,6 +182,21 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Sweep the suite for the stale-paint assertion shape** (iter 62, cut).
+      7 sites found, 7 fixed; 0 left. The shape: a value captured on one side of
+      an `await` and compared against a balance read on the other, where the 1s
+      master tick earns passive CPS inside the wait. `js/stock-market.js`'s BUY
+      (`spent % 500 === 0`), the mortality colliding-key sale and the one-sale-
+      per-visit refusal, both tax assertions (`after === 1250000 - bill` and
+      `paid === spent`), the slider payout's 1000-EU baseline taken before a
+      1150ms preview, and the traps' terminal-silence equality. Every handler
+      involved is synchronous, so each fix moves the paired read into the
+      click's OWN turn — **no tolerance widened, no wait lengthened, no wait
+      removed**, and the sleeps stay where they were for the DOM checks that
+      still need them. The two sites iter 58 already fixed (Phase 8.52's painted
+      `#stock-balance-eu` pair) were re-checked and are correct. Scanners kept in
+      the journal entry so the next sweep is a grep, not a re-derivation.
 
 - [x] **`js/features.js` pays the streak reward by direct live-object mutation**
       (iter 61, cut). The `streakContinue` handler's `s.eu += bonus` /

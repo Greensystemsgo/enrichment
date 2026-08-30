@@ -6479,9 +6479,13 @@ async function main() {
             const beforeBuys = (Game.getState().tradeStats || {}).totalBuys || 0;
             const doge = overlay && overlay.querySelector('[data-action="buy"][data-sym="DOGE"]');
             if (doge) doge.click();
+            // `executeTrade` settles synchronously, so the balance is read in
+            // the SAME turn as the click. Across an await the 1s master tick
+            // lands sometimes and the passive workforce earns, which turns
+            // `spent % 500 === 0` into a coin flip (iter 58's finding).
+            const spent = before - Number(Game.getState().eu);
             await new Promise(r => setTimeout(r, 200));
             const st = Game.getState();
-            const spent = before - Number(st.eu);
             const held = st.virtualPortfolio && st.virtualPortfolio.DOGE ? st.virtualPortfolio.DOGE.shares : 0;
             const buys = (st.tradeStats || {}).totalBuys || 0;
             if (spent > 0 && spent % 500 === 0 && held > 0 && buys > beforeBuys)
@@ -7218,12 +7222,15 @@ async function main() {
             const m = await appraise(40);
             const euBefore = Game.getState().eu;
             m.querySelector('#mortality-liquidate').click();
+            // Same turn as the click: the handler is synchronous and the
+            // master tick must not be allowed to add to the 100 EU.
+            const euAfterSale = Game.getState().eu;
             await sleep(60);
             const s1 = Game.getState();
             // now let the OTHER owner of the old key write its own meaning
             Game.setState({ yearsLiquidated: 0.000123 });
             const s2 = Game.getState();
-            const paid = s1.eu - euBefore === 100;
+            const paid = euAfterSale - euBefore === 100;
             const survives = s2.yearsSold === 1;
             const separate = s2.yearsLiquidated !== s2.yearsSold;
             const shows = m.textContent.includes('37 years');   // 78 - 40 - 1
@@ -7253,8 +7260,10 @@ async function main() {
             const disabled = btn.disabled;
             btn.disabled = false;                 // force the handler to run anyway
             btn.click(); btn.click();
-            await sleep(60);
+            // Both reads in the click's own turn — an exact-equality claim
+            // across an await is a coin flip on the 1s master tick.
             const soldAfter = Game.getState().yearsSold, euAfter = Game.getState().eu;
+            await sleep(60);
             await wipe();
             if (disabled && soldAfter === soldBefore && euAfter === euBefore)
                 pass('the second visit-sale is refused: the button is disabled and the handler pays nothing even when forced');
@@ -7448,8 +7457,10 @@ async function main() {
                 // Passive production while the audit sits on screen.
                 Game.setState({ eu: 1000000 + 250000 });
                 btn.click();
-                await sleep(60);
+                // The pay handler is synchronous: read in its own turn, or a
+                // master tick inside the wait adds CPS to the expected figure.
                 const after = Game.getState().eu;
+                await sleep(60);
                 if (after === 1250000 - bill)
                     pass(`bill (${bill}) subtracted from the balance at click time, not the open-time snapshot`);
                 else
@@ -7468,9 +7479,12 @@ async function main() {
                 fail('assessment bills once', 'no #tax-pay');
             } else {
                 btn.click(); btn.click(); btn.click();
-                await sleep(60);
+                // Same turn as the clicks: `paid === spent` compares a tally
+                // against a balance delta, and a tick inside a wait moves one
+                // of them without moving the other.
                 const paid = Game.getState().totalTaxesPaid || 0;
                 const spent = 500000 - Game.getState().eu;
+                await sleep(60);
                 if (paid > 0 && paid === spent)
                     pass(`three clicks bill once (totalTaxesPaid=${paid}, EU spent=${spent})`);
                 else
@@ -9526,12 +9540,16 @@ async function main() {
                 range.dispatchEvent(new Event('input'));
                 // The passive workforce earns while the player aims. A snapshot
                 // payout would roll this away.
-                Game.setState({ eu: Game.getState().eu + 7777 });
+                // The baseline is the balance as it stands NOW, not the 1000
+                // set before the 1150ms preview — the master tick earns inside
+                // that wait, and `gained` would carry the tick's CPS with it.
+                const baseline = Game.getState().eu + 7777;
+                Game.setState({ eu: baseline });
                 modal.querySelector('#slider-lock').click();
                 const after = Game.getState().eu;
-                const gained = after - 8777;
+                const gained = after - baseline;
                 if (gained >= 10 && gained < 1000) pass('winning adds to the balance at award time, it does not restore the balance at open time');
-                else fail('live payout', `after=${after} gained=${gained}`);
+                else fail('live payout', `after=${after} gained=${gained} baseline=${baseline}`);
             } catch (e) { fail('live payout', e.message); }
 
             // ── The verdict auto-closes through Surface ──
@@ -10359,13 +10377,17 @@ async function main() {
                     Traps.showMathCaptcha(() => { continued = true; }, () => {}),
                     Traps.checkDailyBonus(),
                 ];
+                // All three refusals are synchronous, so the balance claim is
+                // settled in the same turn as the calls; only the DOM check
+                // needs the wait.
+                const euAfter = Game.getState().eu;
                 await sleep(60);
                 const nodes = (document.getElementById('evil-button') ? 1 : 0)
                     + document.querySelectorAll('.captcha-modal, .daily-bonus-modal').length;
                 const grew = needles.some((n, i) => countLog(n) > before[i]);
                 const refused = opened.every(o => o === false);
                 const daySpent = Game.getState().lastDailyBonus !== null;
-                if (refused && nodes === 0 && !grew && Game.getState().eu === euBefore && !daySpent && continued) {
+                if (refused && nodes === 0 && !grew && euAfter === euBefore && !daySpent && continued) {
                     pass('on the tombstone: no button, no verification, no ration and no line on the log');
                 } else {
                     fail('terminal silence for the traps', `opened=${opened.join()} nodes=${nodes} grew=${grew} daySpent=${daySpent} continued=${continued}`);
