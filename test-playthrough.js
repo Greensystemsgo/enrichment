@@ -14130,7 +14130,15 @@ async function main() {
         let logged = [];
         UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
 
-        const sweep = async () => { nodes().forEach(n => { Surface.unmount(n); n.remove(); }); Surface._prune(); await sleep(20); };
+        // The block runs against an EMPTY popup layer. The firing now refuses to
+        // take the screen off a centred modal the player opened, so a leftover
+        // `popup` window from an earlier block would read here as a (correct)
+        // refusal — which is the whole intermittent this suite was carrying.
+        const sweep = async () => {
+            nodes().forEach(n => { Surface.unmount(n); n.remove(); });
+            [...Surface._registry].forEach(([n, m]) => { if (m.layer === 'popup') Surface.unmount(n); });
+            Surface._prune(); await sleep(20);
+        };
         const setMode = (choice, triggered) => {
             Game.setState({ phase7Choice: choice, phase7Triggered: triggered });
             if (Game.refreshMode) Game.refreshMode();
@@ -14473,6 +14481,58 @@ async function main() {
                 }
                 await sweep();
             } catch (e) { fail('a second report replaces the first and deregisters it', e.message); }
+
+            // 9. THE EVICTOR. The `popup` layer is EXCLUSIVE, so a firing that
+            //    mounts while the player is reading a centred modal CLOSES it.
+            //    That was a real product bug (the one-shot arrives unasked and
+            //    takes the screen off something you opened) and the source of a
+            //    ~1-run-in-3 red in two unrelated suite blocks: the 90s poller
+            //    landing between another block's mount and its read. It waits
+            //    now — and a refusal spends NOTHING.
+            try {
+                goActive(); await sweep();
+                Game.setState({ synchSeen: 0 }); logged = [];
+                const incumbent = document.createElement('div');
+                incumbent.id = 'synch-test-incumbent';
+                Surface.mount(incumbent, { layer: 'popup' });
+                const busy = Synchronicity._popupLayerBusy();
+                const ret = await Synchronicity.show();
+                const seen = Game.getState().synchSeen || 0;
+                const spoke = logged.some(l => l.includes('SYNCHRONICITY:'));
+                const survived = incumbent.isConnected && registered(incumbent);
+                if (busy === true && ret === false && !nodes().length && seen === 0 && !spoke && survived) {
+                    pass('an occupied popup layer defers the firing and the incumbent modal survives');
+                } else {
+                    fail('an occupied popup layer defers the firing and the incumbent modal survives',
+                        `busy=${busy} ret=${ret} count=${nodes().length} synchSeen=${seen} spoke=${spoke} survived=${survived}`);
+                }
+                Surface.unmount(incumbent);
+                await sweep();
+            } catch (e) { fail('an occupied popup layer defers the firing and the incumbent modal survives', e.message); }
+
+            // 10. Deferred, not lost: the moment the screen clears, the same
+            //     firing lands. A refusal must not burn the once-per-save shot.
+            try {
+                goActive(); await sweep();
+                Game.setState({ synchSeen: 0 }); logged = [];
+                const incumbent = document.createElement('div');
+                Surface.mount(incumbent, { layer: 'popup' });
+                const refused = await Synchronicity.show();
+                Surface.unmount(incumbent);
+                const deferredSeen = Game.getState().synchSeen || 0;
+                const eligibleNow = Synchronicity._eligible(Game.getState());
+                const landed = await Synchronicity.show();
+                const seen = Game.getState().synchSeen || 0;
+                const lines = logged.filter(l => l.includes('SYNCHRONICITY:')).length;
+                if (refused === false && deferredSeen === 0 && eligibleNow === true
+                    && landed === true && nodes().length === 1 && seen === 1 && lines === 1) {
+                    pass('the deferred firing lands intact once the screen clears');
+                } else {
+                    fail('the deferred firing lands intact once the screen clears',
+                        `refused=${refused} deferredSeen=${deferredSeen} eligible=${eligibleNow} landed=${landed} count=${nodes().length} synchSeen=${seen} lines=${lines}`);
+                }
+                await sweep();
+            } catch (e) { fail('the deferred firing lands intact once the screen clears', e.message); }
 
         } finally {
             UI.logAction = origLog;

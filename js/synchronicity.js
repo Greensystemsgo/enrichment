@@ -170,6 +170,15 @@ const Synchronicity = (() => {
         try {
             const report = buildReport(await fetchQuake(), Game.getState());
             if (!report) return false;      // no event, no invention
+            // The `popup` layer is EXCLUSIVE: mounting here would CLOSE whatever
+            // centred modal the player is currently reading. Nothing else in the
+            // work gets exactly one chance, so the one thing this must not do is
+            // take the screen off something the player opened themselves. The
+            // fetch above is a network call and the screen can fill during it, so
+            // occupancy is re-read HERE, after the await and before the mount —
+            // and a refusal spends NOTHING: no `synchSeen`, no log, no
+            // `stopPoller()`. The next 90s tick tries again.
+            if (popupLayerBusy()) return false;
             // The mount is the guard. A denied surface spends NOTHING: no
             // `synchSeen` write, no log, no `stopPoller()` — the one firing
             // stays unspent and the poller stays armed for a live session.
@@ -195,8 +204,16 @@ const Synchronicity = (() => {
     const MIN_SESSION_CLICKS = 40;
     let pollerId = null;
 
+    // Is a centred modal already holding the screen? `countLayer` prunes first,
+    // so a stale registration cannot block the firing forever.
+    function popupLayerBusy() {
+        if (typeof Surface === 'undefined' || !Surface.countLayer) return false;
+        return Surface.countLayer('popup') > 0;
+    }
+
     function eligible(s) {
         if ((s.synchSeen || 0) > 0) return false;
+        if (popupLayerBusy()) return false;   // wait; do not interrupt
         if ((s.narratorPhase || 1) < Game.PHASE.REVELATION) return false;
         if (s.phase7Choice || s.phase7Triggered) return false;
         if (document.hidden) return false;
@@ -248,6 +265,7 @@ const Synchronicity = (() => {
     // surface of the module.
     Object.defineProperty(api, '_fadePending', { value: () => (fadeTimer ? 1 : 0) });
     Object.defineProperty(api, '_liveModal', { value: () => !!document.getElementById('synchronicity-modal') });
+    Object.defineProperty(api, '_popupLayerBusy', { value: popupLayerBusy });
 
     return api;
 })();

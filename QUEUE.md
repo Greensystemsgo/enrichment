@@ -11,25 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The intermittent popup-eviction class: Phase 8.53 and Phase 8.27 both go
-      red ~1 run in 3, on the same shape.** Refill (iter 56 — NOW was down to 3),
-      from JOURNAL iter 54 follow-up (2) and iter 55 follow-up (4). Two
-      assertions in two different blocks fail the same way: something evicts a
-      just-mounted modal off the EXCLUSIVE `popup` layer inside the few hundred
-      ms the assertion waits. Iter 54 logged `[FAIL] sweep closes the TOS through
-      its own button - matched=null modal=false` while an isolated 6x repro of
-      the exact steps returned `ret=true nodes=1` six times out of six; iter 13
-      logged `[FAIL] Features.showStockMarket() still opens the desk -
-      alias=function overlay=false` with the very next assertion passing. The
-      suite runs its blocks against a LIVE page, so an ambient dispatch, a
-      feature-pool tick or a leftover `popup` window from an earlier block can
-      land between the mount and the read. **Find the evictor before changing
-      anything** — instrument `Surface` to log what displaced the node
-      (`setExclusiveLayers` closes the incumbent, so the arbiter knows), then fix
-      the block that leaks, not the assertion. **Do NOT widen a wait or relax a
-      check**; both are catching a real eviction, and the gate is exit 0 either
-      way because the exit code derives from manifest coverage.
-
 - [ ] **`js/mechanics.js` pays and bills by direct live-object mutation.** Refill
       (iter 57 — NOW was down to 3), from JOURNAL iter 56 follow-up (2), which
       recorded it deliberately unfixed so a lifecycle change would not become an
@@ -113,6 +94,20 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       invasive concessions you click through by habit; Phase 7 produces the
       timestamps.
 
+- [ ] **The other unannounced popup mounts have not been asked to wait.** Found
+      iter 59 while naming the synchronicity evictor. The `popup` layer is
+      EXCLUSIVE, so anything that mounts there off a TIMER rather than off a
+      player action closes whatever centred modal is open. Synchronicity's 90s
+      poller is fixed; the remaining self-triggering popup mounts are
+      `Traps.checkDailyBonus()` (2s after init), `PluginPopup.armAdBlockShame()`
+      (a modal 60s after the probe) and its 30-minute nag interval, and
+      `Fomo.showReturning()` (3s after the `returning` event). All of them are
+      early or rare enough that the suite has never caught one, which is exactly
+      why they should be checked deliberately rather than waited for. **Queued
+      rather than fixed** because it is three other modules and the honest
+      question — is "wait for an empty screen" the right rule for an ad-block nag,
+      or is interrupting the joke? — is a design call per module, not a cleanup.
+
 - [ ] **The music player has no way in.** Found iter 26 while extracting it.
       `Media.showMusicPlayer()` has no feature-pool entry and no in-game caller
       — grepped `js/`, `index.html`, `test-playthrough.js`: the only caller is
@@ -169,6 +164,20 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 59) **The intermittent popup-eviction class: Phase 8.53 and Phase 8.27
+      both go red ~1 run in 3.** Evictor NAMED before anything changed, with a
+      deterministic repro: `js/synchronicity.js`'s once-per-save firing mounts on
+      the EXCLUSIVE `popup` layer from a 90s poller, at a moment set by a USGS
+      network call — so it closes whatever centred modal the suite (or the player)
+      just opened. Repro with the TOS up: `before=true fired=true after=false`.
+      It is a real product bug, not test flake: the one thing in the work that
+      gets exactly one chance was taking the screen off something the player
+      opened themselves. Fixed by making it WAIT — `popupLayerBusy()` in
+      `eligible()` and again inside `show()` after the await and before the mount
+      — and a refusal spends nothing, so the firing defers to the next tick rather
+      than burning. No wait widened, no check relaxed. Phase 8.73 8 -> 10
+      assertions; gate GREEN 271s, 288/288, 0 `[FAIL]` in the whole run.
 
 - [x] (iter 57) **Phase 8.67 assertions 5 and 6 counted a non-node-scoped timer.**
       `_timersPending()` folded the 30s bubble burst in with the notice's own fade

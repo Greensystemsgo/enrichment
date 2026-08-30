@@ -2272,3 +2272,42 @@ NOT this shape — it is a real evictor on a live page. Do not close it with a s
 read.
 (3) `js/stock-market.js` still has no live-balance subscription and must not grow one; the
 new Phase 8.52 assertion fails if it does, which is deliberate.
+
+## 59 — 2026-08-30 — cut — The one correlation was the evictor
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed a sweep for the
+stale-paint assertion shape, from iter 58 follow-up 1), committed, then took the top item.
+NAMED THE EVICTOR BEFORE CHANGING ANYTHING, with a deterministic repro rather than gate
+roulette: `js/synchronicity.js`'s once-per-save firing mounts on the EXCLUSIVE `popup`
+layer, from a 90s poller, at a moment fixed by a USGS network call — so it CLOSES whatever
+centred modal is open. Repro (stubbed quake, TOS up): `before=true fired=true after=false`;
+after the fix `before=true fired=false after=true`. That also explains the calendar-shaped
+intermittency the queue described as "~1 run in 3": `significant_day.geojson` returns
+`count: 0` on most days (it does today), so the poller only ever fires on days a
+significant quake exists — and on those days it lands wherever in the 10-minute run the
+network puts it, which is why iter 54 saw it in Phase 8.53 and iter 13 in Phase 8.27 while
+isolated repros passed 6/6. It is a REAL PRODUCT BUG, not test flake: the one thing in the
+work that gets exactly one chance was taking the screen off something the player opened.
+It waits now — `popupLayerBusy()` (`Surface.countLayer('popup') > 0`, which prunes first,
+so a stale registration cannot block it forever) is checked in `eligible()` and again
+inside `show()` AFTER the USGS await and before the mount, because the screen can fill
+during the fetch; a refusal returns false before the `synchSeen` write, the log and
+`stopPoller()`, so the firing is DEFERRED to the next 90s tick, never spent. Phase 8.73's
+`sweep()` now clears the popup layer too (the block turns on an empty one). **No wait was
+widened and no check was relaxed.**
+**Verified:** `.coldframe/verify` GREEN in 271s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), Phase 8.73 **10 passed / 0 failed** (was 8/8),
+`grep -c '[FAIL]'` = **0 for the entire run**. Both new assertion names checked
+programmatically against all 175 `pattern:` values — 0 collisions; manifest ceiling
+unchanged at 288. `_popupLayerBusy` is NON-ENUMERABLE, the house shape.
+**Result:** DONE
+**Next:** (1) Filed to BACKLOG: the OTHER self-triggering popup mounts have not been asked
+to wait — `Traps.checkDailyBonus()` (2s), `PluginPopup.armAdBlockShame()` (a modal 60s
+after the probe, plus a 30-minute nag interval) and `Fomo.showReturning()` (3s after
+`returning`). Same exclusivity, same shape; all early or rare enough that the suite has
+never caught one.
+(2) The REVERSE direction is deliberately untouched: the synchronicity report can still be
+evicted the instant after it mounts, and by then the firing IS spent. That is the design
+(the fade drains through `onClose`, Phase 8.73 assertion 6 covers it) — do not "fix" it by
+making the report un-evictable.
+(3) The deterministic-repro method beat waiting for the gate: stub the network, force the
+state, call the module directly, and read the victim node. Cheaper than three 270s runs.
