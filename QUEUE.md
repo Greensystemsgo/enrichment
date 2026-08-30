@@ -53,6 +53,21 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `onClose` contract, the `musicAudio` one-track-at-a-time rule and the
       `media` Lifecycle subsystem are fenced.
 
+- [ ] **Three popup mounts still interrupt whatever the player is reading.**
+      Promoted from BACKLOG (iter 84 refill; NOW was down to 3; found iter 59).
+      The `popup` layer is EXCLUSIVE, so anything mounting there off a TIMER
+      rather than off a player action closes the centred modal that is already
+      open. Synchronicity's 90s poller was taught to WAIT (`popupLayerBusy()`,
+      re-checked after its await, deferring rather than spending the firing);
+      the three that were never asked are `Traps.checkDailyBonus()` (2s after
+      init), `PluginPopup.armAdBlockShame()`'s 60s guilt modal + its 30-minute
+      nag, and `Fomo.showReturning()` (3s after the `returning` event).
+      **Make the call per module and record it** in CLAUDE.md — "wait for an
+      empty screen" is right for the daily ration, and may be wrong for an
+      ad-block nag, where interrupting IS the joke. Each module's existing
+      Surface/`onClose`/Lifecycle contract is fenced; SPLIT if all three do not
+      fit one iteration.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
@@ -106,7 +121,8 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       than fixed** because it is another module's sealed-adjacent test block,
       needs its own commit, and reproducing it means several ~280s gate runs.
 
-- [ ] **The other unannounced popup mounts have not been asked to wait.** Found
+- [x] **The other unannounced popup mounts have not been asked to wait.**
+      PROMOTED TO NOW (iter 84); this entry is kept only for the diagnosis. Found
       iter 59 while naming the synchronicity evictor. The `popup` layer is
       EXCLUSIVE, so anything that mounts there off a TIMER rather than off a
       player action closes whatever centred modal is open. Synchronicity's 90s
