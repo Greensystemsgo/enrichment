@@ -11,6 +11,55 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
+
+- [ ] **The Calibration Check tallies people for ignoring something they were
+      never shown.** `js/attention.js:509-517, 597, 662`. It only renders when
+      `#buildings-panel` is the ACTIVE tab AND the player has not moved the
+      mouse for 45s — `mousemove` alone resets the timer. When the host is
+      missing it retries every 20s forever and still increments
+      `calibrationIgnored`, which Phase 7 cites back as retroactive consent.
+      The game is currently manufacturing evidence of a choice the player was
+      never offered. That is the one thing this work is not allowed to do by
+      accident. Make the tally only count checks that were actually rendered
+      and visible; give it a `scrollIntoView`, an `aria-live`, and a visible
+      countdown of the 15s window.
+
+- [ ] **The pricing banner and the cards quote different surcharges.**
+      `js/ui.js:723-733` reads the raw uncapped `Attention.getSurchargePct()`;
+      the cards read `q.surcharge`, which is delta-capped at 1.35x per building
+      (`js/buildings.js:800-807`). At full tolerance the banner says +56% while
+      every card says +35%. Two authoritative numbers eight lines apart,
+      disagreeing, in the one feature whose whole point is that the player can
+      read what is being done to them. Make one of them the truth.
+
+- [ ] **`formatNumber` collapses the comparison the mechanic exists to show.**
+      `js/game.js:976-994` + `js/ui.js:526-556`. Above 1000 it renders one
+      decimal, so for any surcharge under ~8% the struck-through standard and
+      the price charged render as the SAME STRING: `1.2K` beside `1.2K`. The
+      whole early ramp and the entire pity-valve decay tail show a strikethrough
+      that visibly changes nothing. `fmtRate` already solved this for sub-10
+      CPS; the price path needs the same treatment.
+
+- [ ] **De-flake the gate — it is failing a different test almost every run.**
+      Four consecutive full runs produced: stock-market overlay (terminal-mode
+      contamination), synergy-pill + ready-cue (state left zeroed by a
+      neighbour), the desk balance (live-tick drift), minigame `launch — overlay
+      not active`. Two are now fixed; find the rest. A flaky gate is worse than
+      a slow one here — a false red costs the loop an iteration and can block a
+      merge. The known causes are (a) tests asserting exact values against a
+      tick that never stops, and (b) blocks that leave `narratorPhase` or
+      `phase7*` set for whoever runs next.
+
+- [ ] **Body text is failing contrast, including the writing.** Measured on the
+      real page: `.building-flavor` and `.synergy-flavor` at **2.16:1** and
+      **2.29:1** (11px), `.chart-empty` 2.29:1, `.tab-button` 3.86:1,
+      `.building-cps` 4.44:1. AA wants 4.5:1. The flavour text is where most of
+      the game's voice lives — "They work for exposure. You work for EU." is
+      currently almost invisible. Fix in `css/style.css` by lifting the muted
+      tokens, not by enlarging type. Note the irony worth avoiding: this work
+      enforces a hard accessibility rule about pricing while its own prose
+      fails the basic one.
+
 - [ ] **`Surface.prune()` swallows `onClose`.** Promoted from BACKLOG
       (iter 36 refill — NOW was down to 3). Found iter 6. `prune()` deletes a
       detached/de-activated node from the registry without firing its `onClose`
@@ -69,6 +118,46 @@ The panel's rulings stand on their own authority. A human is not gating these.
       re-checked at fire time, every exit `Surface.unmount` after the fade, one
       signature per claim. `BATTLE PASS` log strings are manifest rows — move them
       verbatim. Add a Phase 8.x block and verify.
+
+- [ ] **Concessions cannot be signed from a keyboard.** `js/ui.js:812-819` —
+      the row is a plain `div` with a click listener, no role, no tabindex, no
+      keydown. The permanent, irreversible headcount decision is mouse-only.
+      Related: `.synergy-status` (`js/ui.js:633`) advertises `role="button"`
+      and `tabindex="0"` with NO key handler and no `aria-expanded` — a control
+      that takes focus and does nothing. Worse, Tab+Enter on it feeds
+      `keyActivations`, one of the assistive signals in `js/attention.js`.
+- [ ] **Handover's succession ritual is delivered by a native `confirm()`**
+      (`js/handover.js:1030-1041`) — an OS dialog for the most ceremonious
+      action in the game, in a project with its own modal language everywhere
+      else. Also: it re-renders its whole pane via `innerHTML` every 900ms
+      (`js/handover.js:1141-1150`), destroying keyboard focus and text
+      selection about once a second.
+- [ ] **The `cookie_clicker` achievement is permanently unearnable.**
+      `js/achievements.js:153` gates on `s._cookieAccepted`; the writer is
+      `cookieAccepted` with no underscore (`js/popups.js:88`).
+- [ ] **Retune narrator cadence for the 30-line pool.** The trigger
+      probabilities (0.3 trauma, 0.15 brainrot) and the 30s/60s idle emitter
+      were sized for 181 lines. The idle channel is the thin one: pools of 2-3
+      per phase, and in Phase 6 one sentence is ~77% of the idle voice by
+      weight. No pool anywhere has a no-immediate-repeat guard, so at pool size
+      2 a back-to-back repeat is a coin flip. Add last-index memory to the
+      pickers and reduce idle chatter frequency to match the smaller pool.
+- [ ] **Transmissions bypass the narrator queue and stomp lines mid-type.**
+      `js/transmissions.js:432-455` emits `narratorMessage` directly, skipping
+      `queueMessage`'s spacing and 4s throttle, so at a 60s idle boundary the
+      trauma dump overwrites the idle line as it types.
+- [ ] **CLAUDE.md drift** — `js/sounds.js` (710 ln) missing from the module map
+      entirely; "69 dynamic Surface sites" (now 55); chatbot "three agents"
+      (four); democracy-feed "six zones incl. propaganda" (five, no propaganda);
+      "11 voiced models" (nine); "10 menu pages" and "eleven pages" in the same
+      section (thirteen); the extraction roster omits taxes.js,
+      existential.js, slider-challenge.js.
+- [ ] **~62 lines of orphaned CSS** — `.conversion-panel`/`.conversion-row`/
+      `.conversion-rate`/`.btn-convert` (`css/style.css:362-400`, the cut
+      exchange), `.settings-notice` (618), `.setting-note` (640),
+      `.badge-locked` (3380), `.privacy-edit-highlight` (3713). Plus one
+      orphaned state key, `lastTransmissionClick` (`js/game.js:96`), with zero
+      readers or writers repo-wide.
 
 ## BACKLOG — new work, after the cutting
 
