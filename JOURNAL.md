@@ -3109,3 +3109,37 @@ manifest row, so the silent path costs no coverage. (3) `emit('escrowHeld')` is 
 `click()` — sounds.js plays a cue off it — but a click cannot reach it on a tombstone (no button),
 so it was left alone rather than widened past the item's fence. (4) Remaining unswept in this
 shape: `js/buildings.js` and `js/handover.js` (now top of NOW).
+
+## 84 — 2026-08-30 — cut — js/buildings.js and js/handover.js have never been swept
+**Did:** Audited the last two unswept modules against the four shapes and fixed what was there.
+Both came back CLEAN on three of them — buildings.js owns no DOM and no Surface mount at all,
+handover.js mounts nothing, and every state write in both files already copied before merging
+(`purchase`, `purchaseSynergy`, `sampleCPSHistory`, `tickGeneration`, `pushRecord`,
+`sampleAttendance`, `handover()`'s patch). The finding was four bare `setTimeout`s of ONE shape,
+all of which SPEAK: `checkMilestones`' 1500ms/2000ms narrator beats, and the ambient memory line
+armed 9000ms off `returning` and 6000ms off `phaseChange` — no handle, no owner, no guard read
+after the arm. `phaseChange` fires on the way INTO Phase 7 and nine seconds is long enough for the
+ending to land inside the wait; the only thing keeping those lines off the tombstone was
+`Narrator.queueMessage`'s own entry guard from iter 75, i.e. a second module's guard doing this
+one's job. Both files now go through the arm-and-refuse shape (`armMilestone` / `armMemory`:
+refuse once `Game.isQuiet()`, re-read at FIRE time, delete the record before the body runs) under
+new `buildings-milestones` / `handover-memory` Lifecycle subsystems (activeIn:`['active']`)
+registered in each `init()`, so a reload onto a tombstone registers already-suspended. **Nothing
+is put back by either beat, so a suspend DROPS rather than RUNS** — the traps.js iter-51
+distinction cuts the other way for a timer that only speaks. Price curve, 1.35× cap, concession
+contract, `buildingsRetired`, the milestone tables, the `buildingMilestone` emit, the three
+manifest log strings and the `axis` rule untouched. Also refilled NOW 3→4 in a separate commit.
+**Verified:** `.coldframe/verify` GREEN in 289s RC=0. Playthrough OVERALL **288/288 (100.0%)**,
+new Phase 8.100 block **8 passed / 0 failed**, `grep -c '[FAIL]'` = **0 for the entire run**.
+Label `UNSWEPT MODULE TEST` + all 8 assertion names checked against all 175 `pattern:` values
+(**0 collisions**), so the manifest ceiling is unchanged at 288.
+**Result:** DONE
+**Next:** (1) **Every module in the work is now on the timer/Lifecycle/`setState` contract.** The
+sweep that ran from iter 21 to here is finished; there is no "still unswept in this shape" list
+left to carry forward. (2) The block spies by reassigning `Narrator.queueMessage` and restoring
+it in `finally` — that is the only way to observe a beat that is *supposed* to be silent, since
+`queueMessage` itself refuses when quiet and would swallow the evidence either way. (3) Noted but
+NOT fixed, because it is a design call and outside this item's fence: `Buildings.tickGeneration`
+rides `core-tick`, which is activeIn `['active','retention']`, so the passive workforce keeps
+earning on the retention screen where "the numbers stop". Worth a ruling from someone; it is not
+a leak. (4) NOW is at 3 after this — the next iteration refills first.

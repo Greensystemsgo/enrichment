@@ -11,20 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`js/buildings.js` and `js/handover.js` have never been swept.** Refill
-      (iter 82 — NOW was down to 2). Every other module in the work has been
-      through the timer/Lifecycle/`setState` contract; these two have not been
-      looked at once. Audit both for the four known shapes — a bare
-      `setTimeout`/`setInterval` with no owner, a mount that carries on
-      regardless of what `Surface.mount` returned, a write onto the object
-      `Game.getState()` hands back, and a chain that keeps firing once
-      `Game.isQuiet()` — and fix what is there in ONE commit per file if the
-      findings are small, or SPLIT if they are not. **Do not touch** the price
-      curve `S(t,n)`, `B_t`, the 1.35× per-purchase delta cap, the
-      `'locked'/'available'/'purchased'` concession contract, `buildingsRetired`,
-      the `BUILDING PURCHASED:`/`SYNERGY PURCHASED:`/`PROTOCOL ASCENSION:` log
-      strings, or the `axis` display-only rule.
-
 - [ ] **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
       cached.** Promoted from BACKLOG (iter 82 refill; found iter 81).
       `js/the-visit.js:186` rebuilds `#the-visit-scaffold` with its own
@@ -204,6 +190,24 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`js/buildings.js` and `js/handover.js` have never been swept** (iter 84,
+      cut). Audited both against the four shapes. **buildings.js**: no DOM, no
+      Surface mount, and every write already copied before merging — the one
+      finding was `checkMilestones`' two bare `setTimeout`s (1500ms/2000ms)
+      queueing narrator lines with no handle and no fire-time guard.
+      **handover.js**: same audit, same single shape — the ambient memory line
+      armed 9000ms off `returning` and 6000ms off `phaseChange`, and
+      `phaseChange` fires on the way INTO Phase 7, so only `Narrator`'s own
+      entry guard (iter 75) was keeping the line off the tombstone. Both files
+      take the arm-and-refuse shape (`armMilestone`/`armMemory`: refuse once
+      `Game.isQuiet()`, re-read at FIRE time, drop the record first) under new
+      `buildings-milestones` / `handover-memory` Lifecycle subsystems
+      (activeIn:`['active']`) registered in each `init()`. **Nothing is put
+      back by either, so a suspend never RUNS one.** Price curve, delta cap,
+      concession contract, `buildingsRetired`, the three manifest log strings
+      and the `axis` rule untouched. Phase 8.100, 8/8; gate 288/288, 0 [FAIL].
+      **Every module in the work is now on the timer contract.**
 
 - [x] **The sabotages never stop, and their restores are owned by nobody**
       (iter 82, cut). `js/mechanics.js`: ONE `mechanics-sabotage` Lifecycle

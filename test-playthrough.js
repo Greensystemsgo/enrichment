@@ -18479,6 +18479,163 @@ async function main() {
     for (const r of escrowResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.100: the last two unswept modules ──
+    // js/buildings.js and js/handover.js had never been through the timer
+    // contract. Between them they held four bare setTimeouts that SPEAK —
+    // checkMilestones' 1500/2000ms narrator beats and the memory line's
+    // 9000ms 'returning' / 6000ms 'phaseChange' beats — with no handle, no
+    // owner and no fire-time guard. NINE SECONDS is long enough for the
+    // ending to land inside the wait, and 'phaseChange' fires on the way INTO
+    // Phase 7. Both files take the arm-and-refuse shape (ui.js's armChaos):
+    // refuse once Game.isQuiet(), re-read at FIRE time, and a suspend drops.
+    console.log('\n  Phase 8.100: the milestone and memory beats have an owner...');
+    const milestoneResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+        };
+        const quiet = (on) => Game.setState({
+            phase7Triggered: on ? true : !!saved.triggered,
+            phase7Choice: on ? 'walk_away' : (saved.choice || null),
+        });
+
+        const realQueue = Narrator.queueMessage;
+        let spoke = 0;
+        Narrator.queueMessage = function () { spoke++; };
+
+        try {
+            // 1 — an active arm files a record and says nothing yet
+            try {
+                quiet(false);
+                Buildings._suspendMilestones();
+                spoke = 0;
+                const rec = Buildings._armMilestone('a line', 5000);
+                const pending = Buildings._milestonesPending();
+                if (rec && pending === 1 && spoke === 0)
+                    pass('a milestone beat is filed, not spoken');
+                else fail('a milestone beat is filed, not spoken', `rec=${!!rec} pending=${pending} spoke=${spoke}`);
+            } catch (e) { fail('a milestone beat is filed, not spoken', e.message); }
+
+            // 2 — a suspend drops the pending beat, and it never speaks
+            try {
+                spoke = 0;
+                Buildings._suspendMilestones();
+                const pending = Buildings._milestonesPending();
+                if (pending === 0 && spoke === 0)
+                    pass('a suspend drops the milestone beat unspoken');
+                else fail('a suspend drops the milestone beat unspoken', `pending=${pending} spoke=${spoke}`);
+            } catch (e) { fail('a suspend drops the milestone beat unspoken', e.message); }
+
+            // 3 — nothing is armed onto a tombstone at all
+            try {
+                quiet(true);
+                spoke = 0;
+                const rec = Buildings._armMilestone('a line', 50);
+                const pending = Buildings._milestonesPending();
+                if (rec === null && pending === 0 && spoke === 0)
+                    pass('a quiet game arms no milestone beat');
+                else fail('a quiet game arms no milestone beat', `rec=${rec} pending=${pending} spoke=${spoke}`);
+            } catch (e) { fail('a quiet game arms no milestone beat', e.message); }
+
+            // 4 — the guard is re-read at FIRE time, not only at arm time
+            try {
+                quiet(false);
+                Buildings._suspendMilestones();
+                spoke = 0;
+                Buildings._armMilestone('a line', 60);
+                quiet(true);            // the ending lands inside the wait
+                await wait(220);
+                const pending = Buildings._milestonesPending();
+                if (spoke === 0 && pending === 0)
+                    pass('a milestone beat re-reads the guard at fire time');
+                else fail('a milestone beat re-reads the guard at fire time', `spoke=${spoke} pending=${pending}`);
+            } catch (e) { fail('a milestone beat re-reads the guard at fire time', e.message); }
+
+            // 5 — and it still speaks when the game is running
+            try {
+                quiet(false);
+                Buildings._suspendMilestones();
+                spoke = 0;
+                Buildings._armMilestone('a line', 60);
+                await wait(220);
+                const pending = Buildings._milestonesPending();
+                if (spoke === 1 && pending === 0)
+                    pass('a live milestone beat still lands and clears itself');
+                else fail('a live milestone beat still lands and clears itself', `spoke=${spoke} pending=${pending}`);
+            } catch (e) { fail('a live milestone beat still lands and clears itself', e.message); }
+
+            // 6 — handover's memory line takes the same shape
+            try {
+                quiet(false);
+                Handover._suspendMemory();
+                spoke = 0;
+                const armed = Handover._armMemory('a memory', 5000);
+                const before = Handover._memoryPending();
+                Handover._suspendMemory();
+                const after = Handover._memoryPending();
+                quiet(true);
+                const denied = Handover._armMemory('a memory', 50);
+                if (armed && before === 1 && after === 0 && denied === null &&
+                    Handover._memoryPending() === 0 && spoke === 0)
+                    pass('the memory line is owned and refuses a quiet game');
+                else fail('the memory line is owned and refuses a quiet game',
+                    `armed=${!!armed} before=${before} after=${after} denied=${denied} spoke=${spoke}`);
+            } catch (e) { fail('the memory line is owned and refuses a quiet game', e.message); }
+
+            // 7 — nine seconds is long enough for the ending: fire-time guard
+            try {
+                quiet(false);
+                Handover._suspendMemory();
+                spoke = 0;
+                Handover._armMemory('a memory', 60);
+                quiet(true);
+                await wait(220);
+                if (spoke === 0 && Handover._memoryPending() === 0)
+                    pass('a memory line re-reads the guard at fire time');
+                else fail('a memory line re-reads the guard at fire time',
+                    `spoke=${spoke} pending=${Handover._memoryPending()}`);
+            } catch (e) { fail('a memory line re-reads the guard at fire time', e.message); }
+
+            // 8 — the new hooks are non-enumerable in both files
+            try {
+                const hidden = ['_milestonesPending', '_armMilestone', '_suspendMilestones',
+                                '_memoryPending', '_armMemory', '_suspendMemory'];
+                const leakedB = Object.keys(Buildings).filter(k => hidden.indexOf(k) !== -1);
+                const leakedH = Object.keys(Handover).filter(k => hidden.indexOf(k) !== -1);
+                const intact = typeof Buildings.purchase === 'function' &&
+                               typeof Buildings.quote === 'function' &&
+                               typeof Handover.handover === 'function' &&
+                               typeof Handover._sealRecord === 'function';
+                if (leakedB.length === 0 && leakedH.length === 0 && intact)
+                    pass('the sweep hooks are non-enumerable and both APIs are intact');
+                else fail('the sweep hooks are non-enumerable and both APIs are intact',
+                    `leakedB=${leakedB.join(',')} leakedH=${leakedH.join(',')} intact=${intact}`);
+            } catch (e) { fail('the sweep hooks are non-enumerable and both APIs are intact', e.message); }
+
+        } finally {
+            Narrator.queueMessage = realQueue;
+            try { Buildings._suspendMilestones(); } catch (e) {}
+            try { Handover._suspendMemory(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+            });
+        }
+
+        for (const r of results) {
+            UI.logAction(`UNSWEPT MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Unswept module tests: ${milestoneResults.filter(r => r.ok).length} passed, ${milestoneResults.filter(r => !r.ok).length} failed out of ${milestoneResults.length}`);
+    for (const r of milestoneResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
