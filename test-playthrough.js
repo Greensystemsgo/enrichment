@@ -10223,6 +10223,233 @@ async function main() {
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════
+    // PHASE 8.51: The three attention traps (js/traps.js)
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.51: Attention trap module...');
+    const trapModResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const logText = () => {
+            const el = document.getElementById('action-log-text');
+            return el ? el.textContent : '';
+        };
+        const countLog = (needle) => logText().split(needle).length - 1;
+        const setActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false, narratorPhase: 4 });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const wipe = () => {
+            Traps.removeEvilButton();
+            ['evil-button'].forEach(id => {
+                const n = document.getElementById(id);
+                if (n) { try { Surface.unmount(n); } catch (e) {} n.remove(); }
+            });
+            document.querySelectorAll('.captcha-modal, .daily-bonus-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                n.remove();
+            });
+        };
+        // Counts Game.setState calls carrying an `eu` key for the duration of
+        // one synchronous action. The direct-mutation shape this module was
+        // built out of is invisible to Game.save() (save serializes the live
+        // object either way) — only the missing setState is observable.
+        const countEuSetState = (fn) => {
+            const real = Game.setState;
+            let n = 0;
+            Game.setState = (patch) => { if (patch && 'eu' in patch) n++; return real.call(Game, patch); };
+            try { fn(); } finally { Game.setState = real; }
+            return n;
+        };
+
+        setActive();
+        wipe();
+
+        try {
+            // ── The evil button is a Surface window on `ambient` ──
+            try {
+                wipe();
+                const opened = Traps.spawnEvilButton();
+                const node = document.getElementById('evil-button');
+                const reg = node && Surface._registry ? Surface._registry.get(node) : null;
+                if (opened === true && node && reg && reg.layer === 'ambient') {
+                    pass('the evil button goes through Surface on the ambient layer');
+                } else {
+                    fail('evil button is a Surface window', `opened=${opened} node=${!!node} layer=${reg ? reg.layer : 'none'}`);
+                }
+            } catch (e) { fail('evil button is a Surface window', e.message); }
+            finally { wipe(); }
+
+            // ── One button, and the check reads the DOM ──
+            try {
+                wipe();
+                Traps.spawnEvilButton();
+                const second = Traps.spawnEvilButton();
+                const count = document.querySelectorAll('#evil-button, .evil-button').length;
+                if (second === false && count === 1) pass('a second spawn is refused and only one button exists');
+                else fail('one evil button at a time', `second=${second} count=${count}`);
+            } catch (e) { fail('one evil button at a time', e.message); }
+            finally { wipe(); }
+
+            // ── The bill goes through setState, not a hand-rolled emit ──
+            try {
+                wipe();
+                Game.setState({ eu: 10000 });
+                Traps.spawnEvilButton();
+                const node = document.getElementById('evil-button');
+                const before = Game.getState().eu;
+                const calls = countEuSetState(() => node.click());
+                const after = Game.getState().eu;
+                if (calls === 1 && after < before) pass('the evil button bills through one setState read at click time');
+                else fail('evil button bills through setState', `calls=${calls} before=${before} after=${after}`);
+            } catch (e) { fail('evil button bills through setState', e.message); }
+            finally { wipe(); }
+
+            // ── The despawn timer has an owner ──
+            try {
+                wipe();
+                Traps.spawnEvilButton();
+                const live = Traps._evilTimersLive();
+                const node = document.getElementById('evil-button');
+                Surface.unmount(node);
+                const after = Traps._evilTimersLive();
+                const second = Traps.removeEvilButton();
+                if (live === true && after === false && second === false) {
+                    pass('the despawn timer dies with the node and removal is idempotent');
+                } else {
+                    fail('despawn timer is owned', `live=${live} after=${after} secondRemove=${second}`);
+                }
+            } catch (e) { fail('despawn timer is owned', e.message); }
+            finally { wipe(); }
+
+            // ── The Lifecycle subsystem takes the button away ──
+            try {
+                wipe();
+                Traps.spawnEvilButton();
+                const had = !!document.getElementById('evil-button');
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                await sleep(50);
+                // By CLASS as well as id: the first version of the suspend
+                // started a fade and then drained its own timer record, so the
+                // node stayed on screen at opacity 0 with `.fading` forever.
+                const gone = !document.querySelector('#evil-button, .evil-button');
+                const timersDead = Traps._evilTimersLive() === false;
+                if (had && gone && timersDead) pass('entering the tombstone removes a button that was already up');
+                else fail('lifecycle removes the button', `had=${had} gone=${gone} timersDead=${timersDead}`);
+            } catch (e) { fail('lifecycle removes the button', e.message); }
+            finally { setActive(); wipe(); }
+
+            // ── Nothing is billed, paid or logged onto a tombstone ──
+            try {
+                wipe();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true, lastDailyBonus: null });
+                if (Game.refreshMode) Game.refreshMode();
+                const needles = ['EVIL BUTTON:', 'CAPTCHA:', 'DAILY BONUS:'];
+                const before = needles.map(countLog);
+                const euBefore = Game.getState().eu;
+                let continued = false;
+                const opened = [
+                    Traps.spawnEvilButton(),
+                    Traps.showMathCaptcha(() => { continued = true; }, () => {}),
+                    Traps.checkDailyBonus(),
+                ];
+                await sleep(60);
+                const nodes = (document.getElementById('evil-button') ? 1 : 0)
+                    + document.querySelectorAll('.captcha-modal, .daily-bonus-modal').length;
+                const grew = needles.some((n, i) => countLog(n) > before[i]);
+                const refused = opened.every(o => o === false);
+                const daySpent = Game.getState().lastDailyBonus !== null;
+                if (refused && nodes === 0 && !grew && Game.getState().eu === euBefore && !daySpent && continued) {
+                    pass('on the tombstone: no button, no verification, no ration and no line on the log');
+                } else {
+                    fail('terminal silence for the traps', `opened=${opened.join()} nodes=${nodes} grew=${grew} daySpent=${daySpent} continued=${continued}`);
+                }
+            } catch (e) { fail('terminal silence for the traps', e.message); }
+            finally { setActive(); wipe(); }
+
+            // ── One signature per captcha ──
+            try {
+                wipe();
+                const before = countLog('CAPTCHA:');
+                Traps.showMathCaptcha(() => {}, () => {});
+                await sleep(60);
+                const modal = document.querySelector('.captcha-modal');
+                const btn = modal.querySelector('#captcha-submit');
+                btn.click();
+                btn.click();
+                btn.click();
+                const grew = countLog('CAPTCHA:') - before;
+                await sleep(450);
+                const gone = !document.querySelector('.captcha-modal');
+                const orphan = Surface._registry ? Surface._registry.has(modal) : false;
+                if (grew === 1 && gone && !orphan) pass('three VERIFY clicks reach one verdict and the modal deregisters');
+                else fail('one signature per captcha', `grew=${grew} gone=${gone} orphan=${orphan}`);
+            } catch (e) { fail('one signature per captcha', e.message); }
+            finally { wipe(); }
+
+            // ── The ration pays the live balance through setState ──
+            try {
+                wipe();
+                Game.setState({ lastDailyBonus: null, eu: 5000, streakDays: 4 });
+                const before = Game.getState().eu;
+                // Read synchronously: the passive workforce ticks, so anything
+                // across an await turns an exact-equality claim into a coin flip.
+                const setStateCalls = countEuSetState(() => { Traps.checkDailyBonus(); });
+                const after = Game.getState().eu;
+                const claim = document.getElementById('daily-bonus-claim');
+                const today = new Date().toISOString().split('T')[0];
+                // streakDays 4 -> 10 + 4*5 = 30 EU, plus floor(4/3)*7 = 7 streak.
+                if (setStateCalls === 1 && after === before + 37 && !!claim && Game.getState().lastDailyBonus === today) {
+                    pass('the daily ration pays the live balance through one setState and shows a CLAIM button');
+                } else {
+                    fail('daily ration pays through setState', `setStateCalls=${setStateCalls} before=${before} after=${after} claim=${!!claim}`);
+                }
+            } catch (e) { fail('daily ration pays through setState', e.message); }
+            finally { wipe(); }
+
+            // ── The ration is once per day ──
+            try {
+                wipe();
+                Game.setState({ lastDailyBonus: new Date().toISOString().split('T')[0], eu: 5000 });
+                const before = Game.getState().eu;
+                const second = Traps.checkDailyBonus();
+                if (second === false && Game.getState().eu === before) pass('a day already claimed dispenses nothing');
+                else fail('one ration per day', `second=${second} eu=${Game.getState().eu} before=${before}`);
+            } catch (e) { fail('one ration per day', e.message); }
+            finally { wipe(); }
+
+            // ── The two owed aliases still resolve, and reach the module ──
+            try {
+                const aliasOk = typeof Features.showMathCaptcha === 'function'
+                    && typeof Features._getDailyMessage === 'function';
+                const msg = Features._getDailyMessage(9);
+                const modular = typeof Traps.getDailyMessage === 'function'
+                    && msg === Traps.getDailyMessage(9);
+                const gone = typeof Features.spawnEvilButton === 'undefined'
+                    && typeof Features.checkDailyBonus === 'undefined';
+                if (aliasOk && modular && gone) pass('both owed aliases delegate to Traps and nothing else was left behind');
+                else fail('owed aliases delegate', `alias=${aliasOk} modular=${modular} gone=${gone}`);
+            } catch (e) { fail('owed aliases delegate', e.message); }
+            finally { wipe(); }
+
+        } finally {
+            setActive();
+            wipe();
+        }
+
+        for (const r of results) {
+            UI.logAction(`TRAP MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Trap module tests: ${trapModResults.filter(r => r.ok).length} passed, ${trapModResults.filter(r => !r.ok).length} failed out of ${trapModResults.length}`);
+    for (const r of trapModResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
     console.log('\n  Phase 9: Reading Dossier...');

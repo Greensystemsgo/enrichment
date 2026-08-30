@@ -28,6 +28,7 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects)
 js/ui.js                — DOM manipulation, animations, button chaos
 js/popups.js            — Cookie consent, ads, 6 categorized fact modals
 js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js,
+                          the three attention traps (evil button, math captcha, daily ration) to js/traps.js,
                           the Enrichment Exchange to js/stock-market.js, the leaderboard to js/leaderboard.js,
                           the customer-service chatbot to js/chatbot.js, the browser security audit to
                           js/browser-audit.js, the Terms of Service
@@ -160,6 +161,54 @@ js/existential.js       — The existential features, all 3 passes complete. Pas
                           fire time. Every exit is `Surface.unmount` after the fade, with the
                           fade timer cancelled through `onClose`. Loads after
                           slider-challenge.js, before features.js.
+js/traps.js             — The three attention traps: the evil button (a second, smaller button
+                          that SUBTRACTS 5% of your balance and waits three clicks to see how long
+                          you go without noticing), the math captcha (four-digit addition that
+                          punishes you for getting it right and forgives you for getting it wrong)
+                          and the daily ration. Extracted from features.js (REVIEW.md §6). Public
+                          API `Traps.spawnEvilButton()` / `removeEvilButton()` /
+                          `showMathCaptcha(onSuccess,onFail)` / `checkDailyBonus()`; **two aliases
+                          ARE owed** — the sealed suite calls `Features.showMathCaptcha()` and
+                          `Features._getDailyMessage()` by name, so both stay as thin delegates,
+                          while the `evil-button` POOL ENTRY stays in features.js with its id (the
+                          suite looks it up by id and calls its `fn`). `EVIL BUTTON:` is a manifest
+                          row and moved verbatim, as did `CAPTCHA: Correct answer (flagged as
+                          suspicious)` / `CAPTCHA: Incorrect answer (shown mercy)` and
+                          `DAILY BONUS:` — **js/ui.js colours the log line on the `DAILY BONUS`
+                          prefix**. `#evil-button` / `.evil-button` / `.evil-button.fading`
+                          (tools/smoke-test.js queries the class), `#captcha-answer` /
+                          `#captcha-submit`, `#daily-bonus-claim` and the `.captcha-*` /
+                          `.daily-bonus-*` / `.daily-reward` classes moved verbatim.
+                          **The evil button was off Surface entirely** — appended straight to
+                          `#game-container`, so the terminal suppressor never saw it, its click
+                          handler had no terminal guard, and its 30–60s despawn `setTimeout` was
+                          owned by nobody: a button spawned in the minute before Phase 7 sat on the
+                          tombstone still billing 5% of the balance per click, with no surface left
+                          to take it away. It is an `ambient` window now (`.evil-button` is
+                          `position:fixed`, so moving it off `#game-container` does not move it),
+                          the despawn and fade timers are one record cancelled through Surface's
+                          `onClose`, a `traps` Lifecycle subsystem (activeIn:['active']) removes it
+                          on the way into retention, `removeEvilButton(immediate?)` is idempotent
+                          and "is one already up?" reads the DOM. **The suspend path must pass
+                          `immediate`** — a fade is a pending timer, and a suspend that also drained
+                          the timer record left the node on screen at opacity 0 with `.fading` on it
+                          forever (Phase 8.51 caught it). **Nothing is charged, paid or logged onto a
+                          tombstone:** the captcha and the ration both did
+                          `if (typeof Surface !== 'undefined') Surface.mount(…) else appendChild`
+                          and carried on regardless — a denied mount paid the bonus, logged
+                          `DAILY BONUS:` and left no CLAIM button, and the captcha was worse (no
+                          modal, no input, and `onSuccess` never called, so whatever asked for
+                          verification hung forever). Both bail before a line, a log or a payout,
+                          the captcha calls the caller's continuation on the way out, and the day
+                          is NOT marked spent when the ration was refused. **The ration paid by
+                          direct mutation** — `state.eu += …` on the live object plus `Game.save()`,
+                          never `setState`, so the HUD showed the old balance until the next tick;
+                          same for the evil button's `_evilButtonClicks++` and its hand-rolled
+                          `Game.emit('stateChange', state)`. Both go through `Game.setState` read at
+                          click time. Both teardowns were a bare `modal.remove()` inside a 300ms
+                          `setTimeout`; every exit is `Surface.unmount` after the fade, cancelled
+                          through `onClose`, and there is one signature per captcha. Loads after
+                          existential.js, before features.js.
 js/slider-challenge.js  — The calibration test: Fallout lockpicking turned sideways. A green
                           zone that narrows as the narrator hardens (24 − 3·phase, floored at
                           8%), one second of preview you are not allowed to touch, a six-second

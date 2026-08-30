@@ -127,132 +127,17 @@ const Features = (() => {
         }
     }
 
-    let evilButtonActive = false;
-    let evilButtonEl = null;
-
-    function spawnEvilButton() {
-        if (evilButtonActive || evilButtonEl) return;
-        const phase = Game.getState().narratorPhase;
-        if (phase < Game.PHASE.ENCOURAGEMENT) return;
-
-        evilButtonActive = true;
-
-        evilButtonEl = document.createElement('button');
-        evilButtonEl.className = 'evil-button';
-        evilButtonEl.id = 'evil-button';
-        evilButtonEl.textContent = 'Enrich';
-
-        // Random corner position
-        const positions = [
-            { top: '80px', right: '15px' },
-            { bottom: '120px', right: '15px' },
-            { top: '80px', left: '15px' },
-            { bottom: '120px', left: '15px' },
-        ];
-        const pos = positions[Math.floor(Math.random() * positions.length)];
-        Object.assign(evilButtonEl.style, pos);
-
-        evilButtonEl.addEventListener('click', () => {
-            const state = Game.getState();
-            const loss = Math.max(1, Math.floor(state.eu * 0.05));
-            Game.setState({ eu: Math.max(0, state.eu - loss) });
-            UI.spawnFloatingText(`-${loss} EU`, evilButtonEl);
-            UI.logAction(`EVIL BUTTON: Subject lost ${loss} EU`);
-
-            // Only reveal after a few clicks
-            if (!state._evilButtonClicks) state._evilButtonClicks = 0;
-            state._evilButtonClicks++;
-
-            if (state._evilButtonClicks === 3) {
-                Narrator.queueMessage("That smaller button? It's been subtracting your Engagement Units. You didn't notice for three clicks. Interesting.");
-            }
-
-            Game.emit('stateChange', state);
-        });
-
-        document.getElementById('game-container').appendChild(evilButtonEl);
-
-        // Despawn after 30-60 seconds
-        setTimeout(() => {
-            removeEvilButton();
-        }, 30000 + Math.random() * 30000);
-    }
-
-    function removeEvilButton() {
-        if (evilButtonEl) {
-            evilButtonEl.classList.add('fading');
-            setTimeout(() => {
-                if (evilButtonEl) evilButtonEl.remove();
-                evilButtonEl = null;
-                evilButtonActive = false;
-            }, 500);
-        }
-    }
-
-
     // ═══════════════════════════════════════════════════════════
-    // MATH CAPTCHA — To dismiss sabotage notifications
+    // THE THREE ATTENTION TRAPS — moved to js/traps.js (REVIEW.md §6)
     // ═══════════════════════════════════════════════════════════
-
-    function showMathCaptcha(onSuccess, onFail) {
-        const a = 1000 + Math.floor(Math.random() * 9000);
-        const b = 1000 + Math.floor(Math.random() * 9000);
-        const correctAnswer = a + b;
-
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal captcha-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content captcha-content">
-                <div class="captcha-header">HUMAN VERIFICATION REQUIRED</div>
-                <div class="captcha-subtitle">Please solve this simple arithmetic problem to continue.</div>
-                <div class="captcha-problem">${a.toLocaleString()} + ${b.toLocaleString()} = ?</div>
-                <input type="text" class="captcha-input" id="captcha-answer" placeholder="Enter your answer" autocomplete="off">
-                <button class="btn-feature" id="captcha-submit">VERIFY HUMANITY</button>
-                <div class="captcha-note">This is a routine verification. All participants must comply.</div>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        const input = modal.querySelector('#captcha-answer');
-        input.focus();
-
-        const submit = () => {
-            const answer = parseInt(input.value.replace(/,/g, ''), 10);
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-
-            if (answer === correctAnswer) {
-                // Punish for being correct
-                const punishments = [
-                    "Correct. Suspiciously fast. Your response time has been flagged for review.",
-                    "That's... right. Nobody gets these right on the first try. Are you using a calculator? That would be cheating. We're watching.",
-                    "Correct answer detected. Cross-referencing with known bot patterns... inconclusive. You may proceed. Under observation.",
-                    "Right. A human wouldn't normally solve 4-digit addition that quickly. Your humanity score has been... adjusted.",
-                ];
-                Narrator.queueMessage(punishments[Math.floor(Math.random() * punishments.length)]);
-                UI.logAction('CAPTCHA: Correct answer (flagged as suspicious)');
-                if (onSuccess) onSuccess();
-            } else {
-                // Be weirdly nice about being wrong
-                const mercies = [
-                    "Incorrect. That's very human of you. Proceeding anyway.",
-                    "Wrong answer. Don't worry — mathematical ability isn't correlated with enrichment potential. Probably.",
-                    "That's not right. But honestly? We respect the attempt. The real answer was " + correctAnswer.toLocaleString() + ". Moving on.",
-                ];
-                Narrator.queueMessage(mercies[Math.floor(Math.random() * mercies.length)]);
-                UI.logAction('CAPTCHA: Incorrect answer (shown mercy)');
-                if (onFail) onFail();
-                else if (onSuccess) onSuccess(); // Still proceed — the mercy
-            }
-        };
-
-        modal.querySelector('#captcha-submit').addEventListener('click', submit);
-        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
-    }
-
+    // The evil button, the math captcha and the daily ration live in `Traps`
+    // now. **Two aliases ARE owed** and are in the return object below —
+    // the sealed suite calls `Features.showMathCaptcha()` and
+    // `Features._getDailyMessage()` by name. The `evil-button` POOL ENTRY
+    // stays in this file with its id (the suite looks it up by id and calls
+    // its `fn`) and now calls `Traps.spawnEvilButton()`, which does its own
+    // "is one already up?" check against the DOM — the old
+    // `evilButtonActive` flag could not see a node Surface had taken away.
 
     // ═══════════════════════════════════════════════════════════
     // THE AD SWARM — moved to js/ads.js (REVIEW.md §6)
@@ -263,80 +148,6 @@ const Features = (() => {
     // module. Note the ads mount on the `ambient` layer, which coexists by
     // design: two of them can be up at once, so nothing in there may key
     // on a global id.
-
-
-    // ═══════════════════════════════════════════════════════════
-    // DAILY BONUS — Keep 'em coming back
-    // ═══════════════════════════════════════════════════════════
-
-    function checkDailyBonus() {
-        const state = Game.getState();
-        const today = new Date().toISOString().split('T')[0];
-
-        if (state.lastDailyBonus === today) return;
-
-        state.lastDailyBonus = today;
-        const streakDays = state.streakDays || 1;
-
-        // Escalating daily bonus
-        const bonusEU = 10 + streakDays * 5;
-        // The streak kicker used to pay Satisfaction Tokens (1 per 3 days, worth
-        // 7 EU each). Same value, paid in the only currency there is now.
-        const bonusStreak = streakDays >= 3 ? Math.floor(streakDays / 3) * 7 : 0;
-
-        state.eu += bonusEU + bonusStreak;
-        state.lifetimeEU += bonusEU + bonusStreak;
-
-        // Show daily bonus popup
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal daily-bonus-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content daily-bonus-content">
-                <div class="daily-bonus-header">📅 DAILY ENRICHMENT BONUS</div>
-                <div class="daily-bonus-day">Day ${streakDays}</div>
-                <div class="daily-bonus-rewards">
-                    <div class="daily-reward">+${bonusEU} EU</div>
-                    ${bonusStreak > 0 ? `<div class="daily-reward bonus-st">+${bonusStreak} EU streak bonus</div>` : ''}
-                    ${streakDays >= 7 ? '<div class="daily-reward bonus-special">🛡️ Streak Shield Active</div>' : ''}
-                </div>
-                <div class="daily-bonus-message">${getDailyMessage(streakDays)}</div>
-                <button class="btn-feature" id="daily-bonus-claim">CLAIM ENRICHMENT</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        modal.querySelector('#daily-bonus-claim').addEventListener('click', () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-            UI.spawnFloatingText(`+${bonusEU} EU`, document.getElementById('click-button'));
-        });
-
-        if (streakDays >= 7) {
-            state.streakShieldActive = true;
-        }
-
-        UI.logAction(`DAILY BONUS: Day ${streakDays}, +${bonusEU + bonusStreak} EU`);
-        Game.save();
-    }
-
-    function getDailyMessage(days) {
-        if (days === 1) {
-            // Day 1 is BOTH a first-ever visit and a post-lapse streak reset.
-            // Don't greet a brand-new player with "welcome back."
-            const firstEver = (Game.getState().sessionCount || 1) <= 1;
-            return firstEver
-                ? "Welcome to the Enrichment Program. Your first daily ration has been dispensed. There will be more. There will always be more."
-                : "Welcome back. Your streak reset to one — we don't hold grudges. Your ration has been dispensed.";
-        }
-        if (days < 3) return "Consecutive attendance noted. Your reliability is... appreciated.";
-        if (days < 7) return `${days} days in a row. You're developing a pattern. We like patterns.`;
-        if (days < 14) return `A full week of daily compliance. Most humans can't maintain a habit this long. You're not most humans.`;
-        if (days < 30) return `${days} consecutive days. Your brain's reward pathways have been successfully rewired. You're welcome.`;
-        return `${days} days. At this point, you're not coming back for the bonus. You're coming back because you can't stop. And that's okay. We can't stop either.`;
-    }
 
 
     // ═══════════════════════════════════════════════════════════
@@ -621,7 +432,7 @@ const Features = (() => {
         {
             id: 'evil-button',
             name: 'Suspicious Button',
-            fn: () => { if (!evilButtonActive) spawnEvilButton(); },
+            fn: () => Traps.spawnEvilButton(),
             minClicks: 50,
             weight: 1,
             cooldown: 60000,
@@ -1095,7 +906,7 @@ const Features = (() => {
         Achievements.init();
 
         // Daily bonus check
-        setTimeout(() => checkDailyBonus(), 2000);
+        setTimeout(() => Traps.checkDailyBonus(), 2000);
 
         // Ad blocker detection — check if our AADS iframe loaded
         setTimeout(() => PluginPopup.detectAdBlocker(), 5000);
@@ -1301,7 +1112,7 @@ const Features = (() => {
 
     return {
         init,
-        showMathCaptcha,
+        showMathCaptcha: (onSuccess, onFail) => Traps.showMathCaptcha(onSuccess, onFail),
         // Aliases: the sealed suite calls both of these by name (js/media.js).
         showMusicPlayer: (...a) => Media.showMusicPlayer(...a),
         show90sBanner: (...a) => Media.show90sBanner(...a),
@@ -1324,6 +1135,6 @@ const Features = (() => {
         // Test hooks
         _TOS_TERMS: TermsOfService.terms(),
         _TOS_VERSIONS: TermsOfService.versions(),
-        _getDailyMessage: getDailyMessage,
+        _getDailyMessage: (days) => Traps.getDailyMessage(days),
     };
 })();

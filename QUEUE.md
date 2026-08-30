@@ -11,50 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the three attention traps (evil button,
-      math captcha, daily bonus).** REVIEW.md §6. `js/features.js` 113–330
-      (~215 ln) behind three comment banners: `spawnEvilButton`/
-      `removeEvilButton`, `showMathCaptcha`, `checkDailyBonus`/`getDailyMessage`.
-      Move to `js/traps.js` as `Traps.spawnEvilButton()` / `removeEvilButton()` /
-      `showMathCaptcha(onSuccess,onFail)` / `checkDailyBonus()`. **One alias IS
-      owed** — the sealed suite calls `Features.showMathCaptcha()` by name
-      (`test-playthrough.js:1047/1144`), so keep a thin delegate; the `evil-button`
-      pool entry STAYS in features.js with its id (`:1127` looks it up by id and
-      calls its `fn`) and the `init()` 2s `checkDailyBonus` call points at the
-      module. `EVIL BUTTON:` is a manifest row (`test-playthrough.js:44`) and
-      moves verbatim, as do `CAPTCHA: Correct answer (flagged as suspicious)` /
-      `CAPTCHA: Incorrect answer (shown mercy)` and `DAILY BONUS:` —
-      **`js/ui.js:142` colours on the `DAILY BONUS` prefix, keep it**. Load-bearing
-      selectors: `#evil-button` and `.evil-button`/`.evil-button.fading`
-      (`tools/smoke-test.js:224` queries the class), `#captcha-answer`/
-      `#captcha-submit`, `#daily-bonus-claim`, and the `.captcha-*` /
-      `.daily-bonus-*` / `.daily-reward` rules css/style.css keys on
-      (2076–2101, 2352–2400).
-      **The known bug shapes are visible from the outside and are part of this
-      item, not follow-ups:** (a) **the evil button is off Surface entirely** —
-      it is appended to `#game-container`, so the terminal suppressor never sees
-      it, its click handler has no terminal guard, and its 30–60s despawn timeout
-      is owned by nobody: a button spawned just before Phase 7 sits on the
-      tombstone still billing 5% of the balance per click; it goes through
-      Surface (`ambient`), the despawn timer gets an owner + `onClose` + a `traps`
-      Lifecycle subsystem (activeIn:['active']), and `removeEvilButton` stays
-      idempotent and reachable from suspend; (b) **shape six, again** — the
-      captcha and the daily bonus both do `if (typeof Surface !== 'undefined')
-      Surface.mount(...) else document.body.appendChild(...)` and carry on
-      regardless, so a denied mount still pays the bonus, logs `DAILY BONUS:` and
-      leaves the player no CLAIM button (the captcha worse: no modal, no input,
-      and `onSuccess` is never called — whatever asked for verification hangs);
-      bail on a null mount before a line, a log or a payout, and call the caller's
-      continuation; (c) **both teardowns are a bare `modal.remove()` inside a
-      300ms `setTimeout`**, orphaning the Surface registration for `prune()` —
-      `Surface.unmount` after the fade, fade timer cancelled through `onClose`;
-      (d) **the daily bonus pays by direct mutation** — `state.eu += …;
-      state.lifetimeEU += …; state.streakShieldActive = true` on the live object
-      followed by `Game.save()`, never `Game.setState`, so nothing emits
-      `stateChange` and the HUD shows the old balance until the next tick; pay
-      through `setState`. Add the script tag before features.js, run the
-      cross-module leak check, verify.
-
 - [ ] **The desk still speaks Tickets.** Promoted from BACKLOG (found iter 29).
       `js/stock-market.js` renders `🎫` beside three values in
       `renderPortfolio()` (`:356`, `:362`, `:364`) and the EU balance carries the
@@ -181,6 +137,34 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 35) **Split `js/features.js` — extract the three attention traps**
+      → `js/traps.js` (382 ln); features.js 1,329 → 1,140 ln. `Traps.spawnEvilButton()` /
+      `removeEvilButton(immediate?)` / `showMathCaptcha()` / `checkDailyBonus()`.
+      **Two aliases owed, not one** — the queue named `Features.showMathCaptcha`;
+      `Features._getDailyMessage` is also called by the sealed suite
+      (`:5229/5231`, the day-1 copy assertion) and both are thin delegates now.
+      The `evil-button` pool entry stayed with its id. All four queue-named bugs
+      fixed inside the item: (a) the evil button was off Surface entirely
+      (appended to `#game-container`, no terminal guard on the click, a 30–60s
+      despawn `setTimeout` owned by nobody) — it is an `ambient` window, the
+      timers are one record cancelled through `onClose`, and a `traps` Lifecycle
+      subsystem takes it away on the way into retention; (b) the captcha and the
+      ration both mounted-or-appended and carried on regardless — both bail
+      before a line, a log or a payout, the captcha calls the caller's
+      continuation so nothing hangs, and a refused ration does not spend the day;
+      (c) both bare `modal.remove()` teardowns are `Surface.unmount` after the
+      fade; (d) the ration paid by direct mutation plus `Game.save()`, and the
+      evil button did `state._evilButtonClicks++` with a hand-rolled
+      `Game.emit('stateChange', state)` — both go through `Game.setState` read at
+      click time. **The first gate run cost a red assertion for a fact worth
+      keeping:** the Lifecycle `suspend` called `removeEvilButton()` and then
+      `clearEvilTimers()`, cancelling the fade it had just scheduled, so the node
+      stayed on the tombstone at opacity 0 with `.fading` on it forever.
+      `removeEvilButton` grew an `immediate` path and the suspend uses it.
+      **Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` GREEN in 247s —
+      invariants "All promises intact.", Phase 8.51 **10 passed / 0 failed**,
+      playthrough OVERALL 288/288 (100.0%), 0 `[FAIL]`, exit 0.
 
 - [x] (iter 34) **Split `js/features.js` — extract the existential DECORATIONS (3/3).**
       `heat-death-paradox` / `extinction-awareness-ping` / `sunk-cost-reinforcement`

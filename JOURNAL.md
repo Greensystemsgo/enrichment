@@ -1238,3 +1238,50 @@ takes the 300ms fade path on suspend — assert node removal after ~400ms, not
 (3) The features.js split is COMPLETE for the existential nine; the next split
 item (the three attention traps → `js/traps.js`) is the last one queued and is
 the biggest remaining block in the file (~215 ln, 113–330).
+
+## 35 — 2026-08-29 — cut — Split js/features.js — extract the three attention traps
+**Did:** Refilled NOW from 3 to 4 (the pages.js Settings-page split, REVIEW.md
+§6 — pages.js is the biggest file in the repo now at 1,900 ln), then moved the
+evil button, the math captcha and the daily ration out of `js/features.js`
+(1,329 → 1,140 ln) into `js/traps.js` (382 ln). **The queue said one alias was
+owed; it is two** — the sealed suite calls `Features._getDailyMessage()` at
+`:5229/5231` as well as `Features.showMathCaptcha()`, so both stay as thin
+delegates; the `evil-button` pool entry kept its id in features.js. All four
+queue-named bugs fixed inside the item: (a) **the evil button was off Surface
+entirely** — appended to `#game-container`, so the terminal suppressor never saw
+it, no terminal guard on the click handler, and a 30–60s despawn `setTimeout`
+owned by nobody: a button spawned in the minute before Phase 7 sat on the
+tombstone still billing 5% of the balance per click. It is an `ambient` window
+now (`.evil-button` is `position:fixed`, so the move off `#game-container` does
+not move it), the despawn/fade timers are one record cancelled through
+Surface's `onClose`, and a `traps` Lifecycle subsystem (activeIn:['active'])
+removes it outright; (b) shape six for both modals — bail on a denied mount
+before a line, a log or a payout, the captcha calls the caller's continuation
+(mercy is the house default) so nothing hangs waiting on a modal that was never
+allowed to exist, and a refused ration does **not** mark the day spent;
+(c) both bare `modal.remove()` teardowns are `Surface.unmount` after the fade;
+(d) the ration paid by `state.eu += …` + `Game.save()` and the evil button did
+`state._evilButtonClicks++` with a hand-rolled `Game.emit('stateChange', state)`
+— both go through `Game.setState`, read at click time. Plus one signature per
+captcha (three VERIFY clicks used to reach three verdicts).
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 247s
+(first run 261s, one red). Sealed invariants "All promises intact."; new
+Phase 8.51 block **10 passed / 0 failed**; playthrough OVERALL 288/288 (100.0%),
+`grep -c '[FAIL]'` = 0 over the whole run, exit 0. Manifest ceiling unchanged at
+288 — new log label `TRAP MODULE TEST`, all 30 assertion names checked
+programmatically against all 175 manifest `pattern:` values (0 collisions).
+Cross-module leak check clean in both directions.
+**Result:** DONE
+**Next:** (1) **A Lifecycle `suspend` that calls a fade-then-unmount teardown and
+then drains the timer record cancels its own fade.** That is what cost me the
+first gate run: the node stayed on the tombstone at opacity 0 with `.fading` on
+it forever — present to `getElementById`, invisible to a human. `removeEvilButton`
+took an `immediate` path (the `raise`/`hold` `immediate` flag from iter 29, same
+shape) and the suspend uses it. Any suspend that tears down through a fade wants
+the same. (2) **Assert node removal by CLASS as well as id.** `!getElementById`
+would have gone green against a node that was still there — it was the
+`.evil-button` class query that made the claim honest. (3) `js/features.js` is
+down to 1,140 ln and the last queued split for it is gone; the file's remaining
+mass is the feature pool table itself, which is the seam and should stay.
+`js/pages.js` (1,900 ln) is now the biggest file and its Settings-page split is
+queued in NOW.
