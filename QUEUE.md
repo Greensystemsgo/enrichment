@@ -11,28 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/chatbot.js` — customer service is off the Surface contract.**
-      Refill (iter 43 — NOW was down to 3), from REVIEW.md §6 housekeeping and
-      the shape gacha/battlepass/cohort/leaderboard/minigames/archive share.
-      227 ln, one `ambient` mount, never audited by this lane. (a) `:142` is the
-      `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that carries
-      on regardless — a denied mount in terminal still binds four option buttons
-      and the close button, logs `CHATBOT:` at `:222` and queues TWO narrator
-      lines onto the tombstone; worse, `messagesEl`/`optionsEl` are read off
-      `document` by global id right after the mount, so on a denied mount they
-      are `null` and the first option click throws. (b) The reply chain
-      (`:178` a 1.5–4s timeout that writes the agent's response, nested with a
-      `:185` 500ms timeout that re-renders the option buttons) is owned by
-      nobody — an evicted widget keeps writing into a detached node, and a
-      pending chain can re-arm options after the goodbye. (c) The goodbye
-      (`:212` 1500ms + `:214` 300ms) is unowned too and ends in a bare
-      `widget.remove()` after the unmount. (d) No `onClose`, no Lifecycle
-      subsystem, and "am I open?" already reads the DOM — keep that. Fix in the
-      established shape (bail before a line/log/listener, one owned fade record,
-      `Surface.unmount` on every exit, a `chatbot` Lifecycle subsystem
-      activeIn:['active']) and add a Phase 8.x block. `CHATBOT:` is a manifest
-      row — verbatim.
-
 - [ ] **Audit `js/taxes.js` — the assessment and the inflation events ignore the
       mount result.** Refill (iter 45 — NOW was down to 2), from REVIEW.md §6
       housekeeping and the house shape. The module was audited in the economy
@@ -76,9 +54,8 @@ The panel's rulings stand on their own authority. A human is not gating these.
       300ms `setTimeout`, orphaning the registration for `prune()`; both should
       be `Surface.unmount` after the fade, cancelled through `onClose`, plus a
       `transmissions` Lifecycle subsystem (activeIn:['active']) to drop live
-      popups on the way into retention. **Grep before trusting**: `BRAINROT:`
-      may or may not be a manifest row — the last three queue entries were
-      wrong about that. Add a Phase 8.x block.
+      popups on the way into retention. `BRAINROT:` **is** a manifest row
+      (line 88, category Chaos — grepped iter 46) and must move verbatim. Add a Phase 8.x block.
 
 ## BACKLOG — new work, after the cutting
 
@@ -156,6 +133,29 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Audit `js/chatbot.js` — customer service is on the Surface
+      contract.** (iter 46) `show()` returns **false** and says nothing at all
+      on a denied mount: it was the `if (typeof Surface !== 'undefined')
+      Surface.mount(...) else appendChild` shape, so a denied mount in terminal
+      still bound five listeners, logged `CHATBOT:` and queued two narrator
+      lines onto the tombstone — and `messagesEl`/`optionsEl` were read off
+      `document` by global id, so on a denied mount they were `null` and the
+      first option click threw (they are scoped to the widget now, proven with
+      a decoy earlier in document order). **The reply chain had no owner** — a
+      1.5–4s beat nested with a 500ms option re-arm, so an evicted widget kept
+      writing into a detached node and a reply in flight could put the options
+      back AFTER the goodbye; every timer, the goodbye's 1500ms + 300ms
+      included, is a record on ONE live widget, cancelled through Surface's
+      `onClose`, by a `chatbot` Lifecycle subsystem (activeIn:['active']) and by
+      the close button before it speaks, re-checked against `isConnected` at
+      fire time. `endWidget()` is idempotent and clears `live` FIRST so the
+      unmount cannot re-enter through the `onClose` it is about to fire. The
+      goodbye's `Surface.unmount(widget); widget.remove();` is one unmount. The
+      DOM-based "am I open?" check was kept. Test hooks are non-enumerable —
+      Phase 8.29 asserts `Object.keys(Chatbot)` is exactly `show`. **The queue
+      entry was right this time:** `CHATBOT:` IS a manifest row (line 51).
+      Phase 8.66, 7 assertions, all green.
 
 - [x] **Audit `js/popups.js` — the six fact modals are on the Surface
       contract.** (iter 45) `renderCategoryModal` read what `Surface.mount`

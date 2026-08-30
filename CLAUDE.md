@@ -569,7 +569,30 @@ js/chatbot.js           — AI customer service: two potatoes and some wire. The
                           reached it through `Features`, so no alias is owed; the feature-pool entry calls
                           `Chatbot.show()` directly. The `CHATBOT:` log string and the `#chatbot-close`
                           selector are load-bearing (manifest row + suite) and moved verbatim. Its
-                          "am I open?" check reads the DOM, never a latched flag. Loads before leaderboard.js.
+                          "am I open?" check reads the DOM, never a latched flag. On the Surface
+                          contract since iter 46: `show()` returns **false** and says nothing at all
+                          on a denied mount — it was the
+                          `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
+                          shape that carried on regardless, so a denied mount in terminal still bound
+                          five listeners, logged `CHATBOT:` and queued TWO narrator lines onto the
+                          tombstone. **`messagesEl`/`optionsEl` were read off `document` by global
+                          id** right after the mount, so on a denied mount they were `null` and the
+                          first option click threw; they are scoped to the widget now. **The reply
+                          chain had no owner** — a 1.5–4s beat that writes the agent's response,
+                          nested with a 500ms beat that re-arms the option buttons, so an evicted
+                          widget kept writing into a detached node and a reply in flight could put
+                          the options back AFTER the goodbye; every timer (including the goodbye's
+                          own 1500ms + 300ms) is a record on ONE live widget, cancelled through
+                          Surface's `onClose`, by a `chatbot` Lifecycle subsystem
+                          (activeIn:['active']) and by the close button before it speaks, and
+                          re-checked against `isConnected` at fire time. `endWidget()` is idempotent
+                          and clears `live` FIRST so the unmount cannot re-enter through the
+                          `onClose` it is about to fire. Every exit is `Surface.unmount` — the
+                          goodbye did `Surface.unmount(widget); widget.remove();`. **The test hooks
+                          are NON-ENUMERABLE** (`_timersPending`/`_live`/`_closeLive`): Phase 8.29
+                          asserts `Object.keys(Chatbot).sort().join(',') === 'show'` exactly, with no
+                          underscore filter. Verified by Phase 8.66 (7 assertions).
+                          Loads before leaderboard.js.
 js/leaderboard.js       — The Global Enrichment Leaderboard: the 8-billionaire pool, the `BILLION_TO_EU` peg,
                           the fabricated rank arithmetic and the EU-band job titles. Extracted from features.js
                           (REVIEW.md §6). Public API `Leaderboard.show()` / `getPlayerPosition()` /

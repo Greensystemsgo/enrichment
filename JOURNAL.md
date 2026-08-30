@@ -1832,3 +1832,38 @@ deterministic — the remaining audits with async entry points (taxes, stock-mar
 reuse that trick rather than waiting on a live API.
 (3) The `trade refreshes the renamed id` assertion passed again — seven greens after three
 reds; the BACKLOG item stands as intermittent.
+
+## 46 — 2026-08-29 — cut — Audit js/chatbot.js: customer service is off the Surface contract
+**Did:** Refilled NOW from 3 to 4 (audit `js/transmissions.js` — the brainrot popup is
+the same carry-on-regardless mount with two bare `.remove()` exits and a 15s
+auto-dismiss owned by nobody), then took the claimed item. `showChatbot()` put on the
+house shape: (1) it was the `if (typeof Surface !== 'undefined') Surface.mount(...)
+else appendChild` shape — it returns `false` before a listener, the `CHATBOT:` log or
+either narrator line, and `true` on a live open; (2) `messagesEl`/`optionsEl` were read
+off `document` by global id right after the mount, so on a denied mount they were
+`null` and the first option click threw — scoped to the widget now, proven with a decoy
+carrying both ids earlier in document order; (3) the 1.5–4s reply beat, its nested
+500ms option re-arm and the 1500ms+300ms goodbye were owned by nobody — one live record
+owns every timer, cancelled through Surface's `onClose`, by a `chatbot` Lifecycle
+subsystem (activeIn:['active']) and by the close button before it speaks, each
+re-checked against `isConnected` at fire time; a reply in flight could previously put
+the options back AFTER the goodbye. `endWidget()` is idempotent and clears `live` FIRST
+so the unmount cannot re-enter through the `onClose` it fires. The goodbye's
+`Surface.unmount(widget); widget.remove();` is one unmount. DOM-based "am I open?" kept.
+**Verified:** `ENRICHMENT_TEST_PORT=8126 .coldframe/verify` — GREEN in 253s.
+Invariants "All promises intact."; new Phase 8.66 block **7 passed / 0 failed**; the
+pre-existing Phase 8.29 block still 6/6; playthrough OVERALL 288/288 (100.0%),
+`grep -c '[FAIL]'` = **0** over the whole run, exit 0. Manifest ceiling unchanged at
+288 — new log label `BOT CONTRACT TEST`, all 7 assertion names plus the label checked
+programmatically against all 175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **The exact-keys trap fired again** — Phase 8.29 asserts
+`Object.keys(Chatbot).sort().join(',') === 'show'` with no underscore filter, so the
+three hooks went on via `Object.defineProperty(..., { enumerable: false })`. That is now
+two modules (browser-audit, chatbot); check the module's own surface assertion first.
+(2) The `chatbot` Lifecycle assertion (`goTerminal()` then read the DOM synchronously)
+works because `Game.refreshMode` emits `modeChange` and `Lifecycle.syncAll` is
+synchronous — reusable for the taxes/stock-market/transmissions audits still queued.
+(3) `js/features.js:699` (the `democracy-promo` pool entry) is the same carry-on
+mount with two bare `modal.remove()` exits, still unaudited and not yet queued — it
+lives in features.js rather than its own module, which is why it keeps being missed.

@@ -12949,6 +12949,212 @@ async function main() {
     for (const r of factContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.66: customer service is on the Surface contract ──
+    // `showChatbot` was the `if (typeof Surface !== 'undefined') Surface.mount()`
+    // shape that carried on regardless, so a denied mount in terminal still bound
+    // five listeners, logged `CHATBOT:` and queued two narrator lines onto the
+    // tombstone — and `messagesEl`/`optionsEl` were read off `document` by global
+    // id, so on a denied mount they were null and the first option click threw.
+    // The 1.5-4s reply beat, its nested 500ms option re-arm and the 1.5s+300ms
+    // goodbye were owned by nobody: an evicted widget kept writing into a
+    // detached node, and a reply in flight could re-arm the options after the
+    // goodbye had already been said.
+    console.log('\n  Phase 8.66: chatbot surface contract...');
+    const botContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const widgetOf = () => document.getElementById('chatbot-widget');
+        const sweep = () => {
+            Chatbot._closeLive();
+            document.querySelectorAll('#chatbot-widget').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.isConnected) n.remove();
+            });
+            document.querySelectorAll('.chatbot-decoy').forEach(n => n.remove());
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live open returns true, registers on Surface and announces itself.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Chatbot.show();
+                const node = widgetOf();
+                const said = logged.some(l => l.includes('CHATBOT: '));
+                if (ret === true && node && registered(node) && Chatbot._live() === node && said) {
+                    pass('a live open returns true, registers on Surface and announces itself');
+                } else {
+                    fail('a live open returns true, registers on Surface and announces itself',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said}`);
+                }
+                sweep();
+            } catch (e) { fail('a live open returns true, registers on Surface and announces itself', e.message); }
+
+            // 2. A denied mount says nothing at all — no node, no log, no timer.
+            try {
+                sweep();
+                goTerminal();
+                logged = [];
+                const ret = Chatbot.show();
+                const node = widgetOf();
+                const said = logged.some(l => l.includes('CHATBOT: '));
+                if (ret === false && !node && !said && Chatbot._timersPending() === 0 && Chatbot._live() === null) {
+                    pass('a denied mount returns false and says nothing at all');
+                } else {
+                    fail('a denied mount returns false and says nothing at all',
+                        `ret=${ret} node=${!!node} logged=${said} timers=${Chatbot._timersPending()}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a denied mount returns false and says nothing at all', e.message); }
+
+            // 3. The panes are scoped to the widget, not looked up on `document`.
+            //    A decoy earlier in document order used to win getElementById.
+            try {
+                goActive();
+                sweep();
+                const decoy = document.createElement('div');
+                decoy.className = 'chatbot-decoy';
+                decoy.innerHTML = '<div id="chatbot-messages"></div><div id="chatbot-options"></div>';
+                document.body.insertBefore(decoy, document.body.firstChild);
+                Chatbot.show();
+                const w = widgetOf();
+                const opt = w && w.querySelector('.chatbot-option');
+                if (opt) opt.click();
+                await sleep(60);
+                const inWidget = w ? w.querySelectorAll('.chatbot-msg-user').length : -1;
+                const inDecoy = decoy.querySelector('#chatbot-messages').children.length;
+                if (inWidget === 1 && inDecoy === 0) {
+                    pass('the message pane is scoped to the widget, not to the document');
+                } else {
+                    fail('the message pane is scoped to the widget, not to the document',
+                        `inWidget=${inWidget} inDecoy=${inDecoy}`);
+                }
+                sweep();
+            } catch (e) { fail('the message pane is scoped to the widget, not to the document', e.message); }
+
+            // 4. The reply beat is an owned timer: an eviction drains it.
+            try {
+                goActive();
+                sweep();
+                Chatbot.show();
+                const w = widgetOf();
+                const opt = w && w.querySelector('.chatbot-option');
+                if (opt) opt.click();
+                await sleep(60);
+                const armed = Chatbot._timersPending();
+                Surface.unmount(w);
+                const drained = Chatbot._timersPending();
+                if (armed >= 1 && drained === 0 && Chatbot._live() === null && !w.isConnected) {
+                    pass('an eviction drains the reply beat instead of writing into a detached node');
+                } else {
+                    fail('an eviction drains the reply beat instead of writing into a detached node',
+                        `armed=${armed} drained=${drained} live=${Chatbot._live() !== null} connected=${w.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('an eviction drains the reply beat instead of writing into a detached node', e.message); }
+
+            // 5. The goodbye cancels the reply in flight and the options never
+            //    come back after it — the old 500ms re-arm outlived the farewell.
+            try {
+                goActive();
+                sweep();
+                Chatbot.show();
+                const w = widgetOf();
+                const opt = w && w.querySelector('.chatbot-option');
+                if (opt) opt.click();
+                await sleep(60);
+                w.querySelector('#chatbot-close').click();
+                await sleep(2200);
+                const optionsBack = w.querySelector('#chatbot-options').style.display !== 'none';
+                const goodbyes = [...w.querySelectorAll('.chatbot-msg-text')]
+                    .filter(el => el.textContent.startsWith('Goodbye!')).length;
+                const gone = !widgetOf() && !w.isConnected && !registered(w);
+                if (!optionsBack && goodbyes === 1 && gone && Chatbot._timersPending() === 0) {
+                    pass('the goodbye cancels the reply in flight and never re-arms the options');
+                } else {
+                    fail('the goodbye cancels the reply in flight and never re-arms the options',
+                        `optionsBack=${optionsBack} goodbyes=${goodbyes} gone=${gone} timers=${Chatbot._timersPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('the goodbye cancels the reply in flight and never re-arms the options', e.message); }
+
+            // 6. The goodbye's own two timers are owned too: an eviction
+            //    mid-farewell leaves nothing pending against the dead node.
+            try {
+                goActive();
+                sweep();
+                Chatbot.show();
+                const w = widgetOf();
+                w.querySelector('#chatbot-close').click();
+                const armed = Chatbot._timersPending();
+                Surface.unmount(w);
+                if (armed >= 1 && Chatbot._timersPending() === 0 && Chatbot._live() === null) {
+                    pass('an eviction mid-goodbye leaves no timer pending against the dead node');
+                } else {
+                    fail('an eviction mid-goodbye leaves no timer pending against the dead node',
+                        `armed=${armed} pending=${Chatbot._timersPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('an eviction mid-goodbye leaves no timer pending against the dead node', e.message); }
+
+            // 7. Customer service does not follow the player into retention.
+            try {
+                goActive();
+                sweep();
+                Chatbot.show();
+                const w = widgetOf();
+                const up = !!w && registered(w);
+                goTerminal();
+                const gone = !widgetOf() && !w.isConnected;
+                if (up && gone && Chatbot._live() === null && Chatbot._timersPending() === 0) {
+                    pass('the Lifecycle suspend drops the widget on the way out of active');
+                } else {
+                    fail('the Lifecycle suspend drops the widget on the way out of active',
+                        `up=${up} gone=${gone} live=${Chatbot._live() !== null}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('the Lifecycle suspend drops the widget on the way out of active', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`BOT CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Chatbot contract tests: ${botContractResults.filter(r => r.ok).length} passed, ${botContractResults.filter(r => !r.ok).length} failed out of ${botContractResults.length}`);
+    for (const r of botContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
