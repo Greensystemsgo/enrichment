@@ -60,6 +60,23 @@ The panel's rulings stand on their own authority. A human is not gating these.
       save) and the `CYOA:` log strings verbatim. Verify the HUD moves on the
       click, not on the next master tick.
 
+- [ ] **`js/pages.js` mutates the live `userProfile` object before handing it
+      to `setState`.** Refill (iter 63 — NOW was down to 3). The settings-page
+      shape, verbatim (CLAUDE.md records it fixed there at iter 34, and the same
+      three sites in `js/pages.js` were never swept): the avatar picker's emoji
+      handler (~ln 249) and its file-upload `reader.onload` (~ln 270) both do
+      `const profile = Game.getState().userProfile; profile.avatar = emoji;
+      profile.customAvatar = null; Game.setState({ userProfile: profile })` — the
+      writes land on the object `getState()` hands back BEFORE the merge, so the
+      pre-merge state is already changed, `setState` merges an object into itself,
+      and anything that reads state between the mutation and the merge (a
+      `stateChange` listener re-entering, the save serializer) sees a value the
+      merge never sanctioned. `trackPageVisit` (~ln 286) does the same to the
+      `pagesVisited` array. Copy before writing at all three sites (spread the
+      profile object, slice the array), keep `AVATAR CHANGED:` /
+      `AVATAR UPLOADED:` and the `pagesVisited` achievement contract verbatim,
+      and do not touch `renderMenu()` or the page chrome.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
