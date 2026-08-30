@@ -11,25 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] (iter 36) **The desk still speaks Tickets.** Promoted from BACKLOG (found iter 29).
-      `js/stock-market.js` renders `🎫` beside three values in
-      `renderPortfolio()` (`:356`, `:362`, `:364`) and the EU balance carries the
-      id `#stock-balance-tk` (`:101`, re-read at `:327`) — both name Tickets, the
-      terminal tier of the EU→ST→CC→DB→TK chain the panel closed 4-0
-      (`ECONOMY_REDESIGN.md` §8). The module's own header comment at `:16–19`
-      already says the desk was re-listed in EU, so the file contradicts itself
-      on screen: the label beside the balance reads `EU` and the portfolio rows
-      beneath it read `🎫`. Replace the three glyphs with `EU` and rename the id
-      to `#stock-balance-eu` (**both sites, `:101` and `:327` — the refresh path
-      queries it by that exact string**). Grep first: `stock-balance-tk` appears
-      **nowhere** outside those two lines (checked `js/`, `css/`, `index.html`,
-      `test-playthrough.js`, `test-invariants.js`, `tools/`), and `🎫` appears
-      nowhere else in `js/`; confirm that still holds before renaming, and if the
-      sealed suite has since grown a reference, keep the id and cut only the
-      glyphs. No log string moves and no manifest row is touched. Add a
-      Phase 8.x assertion that the open desk shows no `🎫` anywhere in
-      `#stock-market-page` and that the balance element resolves, then verify.
-
 - [ ] **Dead `#tos-accept-btn` selector in the suite's modal sweeps.**
       Promoted from BACKLOG (iter 34 refill — NOW was down to 3). Found iter 10.
       `test-playthrough.js` lists `'#tos-accept-btn'` in three `clearModals()`
@@ -143,6 +124,22 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 36) **The desk still speaks Tickets.** `js/stock-market.js`: the
+      three `🎫` in `renderPortfolio()` (holding value, total value, P&L) are
+      `EU`, and `#stock-balance-tk` is `#stock-balance-eu` at both sites — the
+      markup at `:101` and the post-trade refresh at `:327`, which re-reads the
+      element by that exact string and would have been a TypeError on null.
+      Re-grepped before renaming: the old id appeared nowhere outside those two
+      lines, so nothing was owed an alias. The three remaining `🎫` in the repo
+      are deliberate and were left alone — `js/battlepass.js:32` (a reward
+      emoji), `js/currencies.js:186` (the legacy-holdings redemption line, which
+      must name the retired unit) and `js/pages.js:688` (the billing page saying
+      Tickets are DISCONTINUED). The desk's own remaining "ticket" mentions are
+      the header comments recording why it was re-listed.
+      **Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` GREEN in 233s —
+      invariants "All promises intact.", new Phase 8.52 **5 passed / 0 failed**,
+      playthrough OVERALL 288/288 (100.0%), 0 `[FAIL]`, exit 0.
 
 - [x] (iter 35) **Split `js/features.js` — extract the three attention traps**
       → `js/traps.js` (382 ln); features.js 1,329 → 1,140 ln. `Traps.spawnEvilButton()` /

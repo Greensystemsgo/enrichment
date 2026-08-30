@@ -10450,6 +10450,117 @@ async function main() {
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════
+    // PHASE 8.52: The desk is denominated in EU, not Tickets
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.52: Desk denomination...');
+    const deskUnitResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const TICKET = String.fromCodePoint(0x1F3AB);
+
+        const before = Game.getState();
+        const savedPortfolio = JSON.parse(JSON.stringify(before.virtualPortfolio || {}));
+        const savedEu = before.eu;
+
+        const overlayOf = () => document.getElementById('stock-market-page');
+        const closeDesk = () => {
+            const el = overlayOf();
+            if (!el) return;
+            try { Surface.unmount(el); } catch (e) {}
+            if (el.isConnected) el.remove();
+        };
+        // The desk is a 'popup' surface and Surface denies every popup once the
+        // save reads as terminal Phase 7; 8.x leaves it that way.
+        const openDesk = async () => {
+            closeDesk();
+            Game.setState({ phase7Choice: null, phase7Triggered: false, eu: 50000000 });
+            if (Game.refreshMode) Game.refreshMode();
+            StockMarket.show();
+            await sleep(400);
+            return overlayOf();
+        };
+
+        try {
+            Game.setState({ virtualPortfolio: { BTC: { shares: 3, totalSpent: 1000 } } });
+
+            // ── The balance element answers to its EU name ──
+            try {
+                const overlay = await openDesk();
+                const eu = overlay && overlay.querySelector('#stock-balance-eu');
+                const tk = document.getElementById('stock-balance-tk');
+                if (eu && !tk) pass('the balance element resolves as stock-balance-eu and the tk id is gone');
+                else fail('balance element is named in EU', `eu=${!!eu} tk=${!!tk}`);
+            } catch (e) { fail('balance element is named in EU', e.message); }
+
+            // ── Nothing on the open desk is priced in Tickets ──
+            try {
+                const overlay = overlayOf() || await openDesk();
+                const rows = overlay.querySelectorAll('.portfolio-row').length;
+                const glyphs = (overlay.textContent.split(TICKET).length - 1)
+                    + (overlay.innerHTML.split(TICKET).length - 1);
+                if (rows > 0 && glyphs === 0) pass('the open desk shows no ticket glyph anywhere, holdings included');
+                else fail('desk shows no ticket glyph', `rows=${rows} glyphs=${glyphs}`);
+            } catch (e) { fail('desk shows no ticket glyph', e.message); }
+
+            // ── The portfolio rows and the total say EU ──
+            try {
+                const overlay = overlayOf() || await openDesk();
+                const value = overlay.querySelector('.portfolio-value');
+                const total = overlay.querySelector('.portfolio-total');
+                const valueOk = !!value && /\d\s+EU$/.test(value.textContent.trim());
+                const totalOk = !!total && (total.textContent.match(/EU/g) || []).length >= 2;
+                if (valueOk && totalOk) pass('holding value, total and P&L are all denominated in EU');
+                else fail('portfolio denominated in EU', `value=${value ? value.textContent.trim() : 'none'} totalEU=${total ? (total.textContent.match(/EU/g) || []).length : 0}`);
+            } catch (e) { fail('portfolio denominated in EU', e.message); }
+
+            // ── The refresh path queries the renamed id, not the old one ──
+            // executeTrade() re-reads the balance element by id after every
+            // trade; against the old string that is a TypeError on null and the
+            // desk stops updating mid-trade.
+            try {
+                const overlay = overlayOf() || await openDesk();
+                await sleep(600); // prices land (network, with a local fallback)
+                const buy = overlay.querySelector('[data-action="buy"]');
+                const el = () => overlay.querySelector('#stock-balance-eu');
+                const shown = () => (el() ? el().textContent : '');
+                const wasShown = shown();
+                let threw = null;
+                if (buy) { try { buy.click(); } catch (e) { threw = e.message; } }
+                await sleep(100);
+                const live = Game.getState().eu.toLocaleString();
+                if (buy && !threw && el() && shown() === live && shown() !== wasShown) {
+                    pass('a trade refreshes the balance through the renamed id');
+                } else {
+                    fail('trade refreshes the renamed id', `buy=${!!buy} threw=${threw} shown=${shown()} live=${live} was=${wasShown}`);
+                }
+            } catch (e) { fail('trade refreshes the renamed id', e.message); }
+
+            // ── And the source carries neither name ──
+            try {
+                const src = await fetch('js/stock-market.js').then(r => r.text());
+                const tk = src.split('stock-balance-tk').length - 1;
+                const glyphs = src.split(TICKET).length - 1;
+                if (tk === 0 && glyphs === 0) pass('js/stock-market.js contains no tk id and no ticket glyph');
+                else fail('source carries neither name', `tk=${tk} glyphs=${glyphs}`);
+            } catch (e) { fail('source carries neither name', e.message); }
+
+        } finally {
+            closeDesk();
+            Game.setState({ virtualPortfolio: savedPortfolio, eu: savedEu });
+        }
+
+        for (const r of results) {
+            UI.logAction(`DESK DENOMINATION TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Desk denomination tests: ${deskUnitResults.filter(r => r.ok).length} passed, ${deskUnitResults.filter(r => !r.ok).length} failed out of ${deskUnitResults.length}`);
+    for (const r of deskUnitResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
     console.log('\n  Phase 9: Reading Dossier...');

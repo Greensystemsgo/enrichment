@@ -98,7 +98,7 @@ const StockMarket = (() => {
                     <div class="stock-container">
                         <p class="page-subtitle">Trade your hard-earned Engagement Units for volatile digital assets. What could go wrong?</p>
                         <div class="stock-balance">
-                            <span>Available: <strong id="stock-balance-tk">${euBalance().toLocaleString()}</strong> EU</span>
+                            <span>Available: <strong id="stock-balance-eu">${euBalance().toLocaleString()}</strong> EU</span>
                         </div>
                         <div id="stock-portfolio" class="stock-portfolio"></div>
                         <div id="stock-ticker" class="stock-ticker">Loading live prices...</div>
@@ -324,7 +324,7 @@ const StockMarket = (() => {
         // Refresh display
         renderStockCards(overlay);
         renderPortfolio(overlay);
-        overlay.querySelector('#stock-balance-tk').textContent = euBalance().toLocaleString();
+        overlay.querySelector('#stock-balance-eu').textContent = euBalance().toLocaleString();
         if (typeof UI !== 'undefined' && UI.updateStats) UI.updateStats(Game.getState());
     }
 
@@ -353,15 +353,15 @@ const StockMarket = (() => {
                     <div class="portfolio-row">
                         <span class="portfolio-sym">${sym}</span>
                         <span class="portfolio-shares">${data.shares} shares</span>
-                        <span class="portfolio-value">${currentValue} 🎫</span>
+                        <span class="portfolio-value">${currentValue} EU</span>
                         <span class="portfolio-pnl" style="color:${color}">${pnl >= 0 ? '+' : ''}${pnl} (${pnlPct}%)</span>
                     </div>
                 `;
             }).join('') +
             `<div class="portfolio-total">
-                <span>Total Value: ${totalValue} 🎫</span>
+                <span>Total Value: ${totalValue} EU</span>
                 <span style="color:${totalValue - totalCost >= 0 ? 'var(--accent-green)' : 'var(--accent-red)'}">
-                    P&L: ${totalValue - totalCost >= 0 ? '+' : ''}${totalValue - totalCost} 🎫
+                    P&L: ${totalValue - totalCost >= 0 ? '+' : ''}${totalValue - totalCost} EU
                 </span>
             </div>`;
     }

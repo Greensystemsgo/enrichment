@@ -1285,3 +1285,30 @@ down to 1,140 ln and the last queued split for it is gone; the file's remaining
 mass is the feature pool table itself, which is the seam and should stay.
 `js/pages.js` (1,900 ln) is now the biggest file and its Settings-page split is
 queued in NOW.
+
+## 36 — 2026-08-29 — cut — The desk still speaks Tickets
+**Did:** Refilled NOW from 3 to 4 (promoted `Surface.prune()` swallows
+`onClose`), then took the last of the closed currency chain out of the trading
+desk: the three `🎫` in `renderPortfolio()` are `EU`, and `#stock-balance-tk` is
+`#stock-balance-eu` at both sites — the markup and the post-trade refresh that
+re-reads it by that exact string. Nothing outside those two lines referenced the
+old id, so no alias was owed and no manifest row moved. The other three `🎫` in
+the repo are deliberate (a battle-pass reward emoji, the legacy-redemption line
+in currencies.js, and the billing page saying Tickets are DISCONTINUED) and were
+left alone.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 233s.
+Invariants "All promises intact."; new Phase 8.52 block **5 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0. Manifest
+ceiling unchanged at 288 — new log label `DESK DENOMINATION TEST`, all 11
+assertion names checked programmatically against all 175 manifest `pattern:`
+values (0 collisions).
+**Result:** DONE
+**Next:** (1) The glyph assertion must build the emoji with
+`String.fromCodePoint(0x1F3AB)`, not a literal — the block also fetches
+`js/stock-market.js` and greps its source, so a literal in the test would be
+fine but a literal in a *source-grep* assertion is the comment-self-match trap
+from iter 33. (2) The refresh-path check is the one worth keeping: it clicks a
+real BUY and asserts the balance element's text equals the live balance, which
+is the only way to prove `:327` resolves — a rename that missed it fails
+silently everywhere else. (3) `js/pages.js` (1,900 ln) is still the biggest file
+and its Settings-page split is two items down in NOW.
