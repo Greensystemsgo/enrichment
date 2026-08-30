@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The desk still speaks Tickets.** Promoted from BACKLOG (found iter 29).
+- [~] (iter 36) **The desk still speaks Tickets.** Promoted from BACKLOG (found iter 29).
       `js/stock-market.js` renders `🎫` beside three values in
       `renderPortfolio()` (`:356`, `:362`, `:364`) and the EU balance carries the
       id `#stock-balance-tk` (`:101`, re-read at `:327`) — both name Tickets, the
@@ -71,6 +71,23 @@ The panel's rulings stand on their own authority. A human is not gating these.
       be `Game.setState`. Add the script tag before pages.js, run the
       cross-module leak check, verify.
 
+- [ ] **`Surface.prune()` swallows `onClose`.** Promoted from BACKLOG
+      (iter 36 refill — NOW was down to 3). Found iter 6. `prune()` deletes a
+      detached/de-activated node from the registry without firing its `onClose`
+      hook, so every window that keeps external state (a flag, a timer, an
+      interval) leaks it whenever the node leaves the DOM by any path other than
+      `Surface.unmount()`/`close()`. Since iter 6 the mount sites have grown a
+      lot of `onClose` hooks — the media music stop, the slider countdown, the
+      subscription meter, the save-export chain, the traps despawn — and every
+      one of them is exactly the state this drops. Fix: fire `onClose` from
+      `prune()` (and from `clearExcept`/`closeAll` if they bypass it), and make
+      the hooks idempotent, since `onClose` may now fire twice for the same
+      window (unmount-then-prune). Audit every registered `onClose` for
+      double-fire safety before flipping it — that is the bulk of the work and
+      it is why this is its own commit. Add a Phase 8.x assertion that a node
+      removed with a bare `.remove()` followed by `Surface.prune()` runs its
+      `onClose` exactly once, then verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
@@ -118,17 +135,6 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       and because widening the 400ms wait would be weakening a check that has
       just caught something, which is the one thing the loop forbids. Related:
       the `Surface.prune()` item below.
-
-- [ ] **`Surface.prune()` swallows `onClose`.** Found in iter 6 while extracting
-      the stock market. `prune()` deletes a detached/de-activated node from the
-      registry without firing its `onClose` hook, so every window that keeps
-      external state (a flag, a timer, an interval) leaks it whenever the node
-      leaves the DOM by any path other than `Surface.close()`. The desk was fixed
-      locally by reading the DOM instead of trusting its flag; the other 68 mount
-      sites were not audited. **Queued rather than fixed** because firing
-      `onClose` from `prune()` changes the contract for every registered window
-      at once — several hooks are probably not idempotent — and that is its own
-      commit with its own verification, not a rider on a file split.
 
 ## OVERTURNED
 
