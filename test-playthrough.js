@@ -16130,6 +16130,139 @@ async function main() {
     for (const r of ledgerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.84: the narrator's one-shot latch ──
+    // `js/narrator.js` latched a one-shot with
+    // `Game.getState().narratorMessagesShown.push(msg.text)` — a write onto the
+    // object `getState()` hands back, from inside `selectMessage`, a
+    // pure-looking selector the render path calls. Nothing emitted
+    // `stateChange`, the array persisted only because the serializer walked the
+    // same reference, and a listener re-entering mid-selection saw a latch the
+    // merge had never sanctioned. `narratorMessagesShown` is nested state, so
+    // it goes through setState WHOLE.
+    console.log('\n  Phase 8.84: a one-shot narrator line latches whole...');
+    const oneShotResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const savedShown = (Game.getState().narratorMessagesShown || []).slice();
+        const realRandom = Math.random;
+
+        // The first eligible line always wins with a roll of 0, so the pick is
+        // deterministic and phase 1 / click's first entry is the one-shot.
+        const firstEligible = () => { Math.random = () => 0; };
+
+        const firstSeen = (fn) => {
+            let seen = null;
+            const h = () => { if (!seen) seen = { ...Game.getState() }; };
+            Game.on('stateChange', h);
+            try { return { ret: fn(), seen }; }
+            finally { Game.off('stateChange', h); }
+        };
+
+        const ONE_SHOT = Narrator.getDialogue()[1].click[0];
+
+        try {
+            // 1. The pool entry this block drives really is a one-shot.
+            try {
+                if (ONE_SHOT && ONE_SHOT.oneShot === true && typeof ONE_SHOT.text === 'string')
+                    pass('phase 1 click opens with a one-shot line');
+                else fail('phase 1 click opens with a one-shot line',
+                    `oneShot=${ONE_SHOT && ONE_SHOT.oneShot}`);
+            } catch (e) { fail('phase 1 click opens with a one-shot line', e.message); }
+
+            // 2. Choosing it replaces the array — the merge saw the write.
+            try {
+                Game.setState({ narratorMessagesShown: [] });
+                const held = Game.getState().narratorMessagesShown;
+                firstEligible();
+                const got = Narrator._selectMessage(1, 'click');
+                Math.random = realRandom;
+                const now = Game.getState().narratorMessagesShown;
+                if (got && got.text === ONE_SHOT.text && now !== held &&
+                    now.includes(ONE_SHOT.text))
+                    pass('a one-shot latches through setState');
+                else fail('a one-shot latches through setState',
+                    `text=${got && got.text} same=${now === held} in=${now.includes(ONE_SHOT.text)}`);
+            } catch (e) { Math.random = realRandom; fail('a one-shot latches through setState', e.message); }
+
+            // 3. ...and the array handed out beforehand is NOT written into.
+            try {
+                Game.setState({ narratorMessagesShown: [] });
+                const held = Game.getState().narratorMessagesShown;
+                firstEligible();
+                Narrator._selectMessage(1, 'click');
+                Math.random = realRandom;
+                if (held.length === 0)
+                    pass('the held narratorMessagesShown array is not mutated');
+                else fail('the held narratorMessagesShown array is not mutated',
+                    `held=${JSON.stringify(held)}`);
+            } catch (e) { Math.random = realRandom; fail('the held narratorMessagesShown array is not mutated', e.message); }
+
+            // 4. A stateChange listener woken by the latch sees it — that is the
+            //    whole point of routing the write through setState.
+            try {
+                Game.setState({ narratorMessagesShown: [] });
+                firstEligible();
+                const { seen } = firstSeen(() => Narrator._selectMessage(1, 'click'));
+                Math.random = realRandom;
+                if (seen && Array.isArray(seen.narratorMessagesShown) &&
+                    seen.narratorMessagesShown.includes(ONE_SHOT.text))
+                    pass('a stateChange listener sees the latched line');
+                else fail('a stateChange listener sees the latched line',
+                    `seen=${seen && JSON.stringify(seen.narratorMessagesShown)}`);
+            } catch (e) { Math.random = realRandom; fail('a stateChange listener sees the latched line', e.message); }
+
+            // 5. The one-shot contract itself: a latched line is never chosen a
+            //    second time, whatever the roll.
+            try {
+                Game.setState({ narratorMessagesShown: [ONE_SHOT.text] });
+                firstEligible();
+                const got = Narrator._selectMessage(1, 'click');
+                Math.random = realRandom;
+                if (got && got.text !== ONE_SHOT.text)
+                    pass('a latched one-shot is never chosen again');
+                else fail('a latched one-shot is never chosen again',
+                    `text=${got && got.text}`);
+            } catch (e) { Math.random = realRandom; fail('a latched one-shot is never chosen again', e.message); }
+
+            // 6. ...and choosing an ordinary line writes NOTHING at all.
+            try {
+                Game.setState({ narratorMessagesShown: [ONE_SHOT.text] });
+                const held = Game.getState().narratorMessagesShown;
+                firstEligible();
+                const got = Narrator._selectMessage(1, 'click');
+                Math.random = realRandom;
+                const now = Game.getState().narratorMessagesShown;
+                if (got && now === held && now.length === 1)
+                    pass('an ordinary line writes nothing');
+                else fail('an ordinary line writes nothing',
+                    `same=${now === held} len=${now.length}`);
+            } catch (e) { Math.random = realRandom; fail('an ordinary line writes nothing', e.message); }
+
+            // 7. The selector is a test hook, not public API.
+            try {
+                const keys = Object.keys(Narrator).sort().join(',');
+                if (keys === 'getDialogue,init,queueMessage,setVeilActive' &&
+                    typeof Narrator._selectMessage === 'function')
+                    pass('the selector hook is non-enumerable');
+                else fail('the selector hook is non-enumerable', `keys=${keys}`);
+            } catch (e) { fail('the selector hook is non-enumerable', e.message); }
+
+        } finally {
+            Math.random = realRandom;
+            Game.setState({ narratorMessagesShown: savedShown });
+        }
+
+        for (const r of results) {
+            UI.logAction(`NARRATOR ONE-SHOT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Narrator one-shot tests: ${oneShotResults.filter(r => r.ok).length} passed, ${oneShotResults.filter(r => !r.ok).length} failed out of ${oneShotResults.length}`);
+    for (const r of oneShotResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

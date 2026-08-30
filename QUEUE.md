@@ -11,22 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`js/narrator.js` latches one-shot lines by pushing into the live
-      state array.** Refill (iter 65 — NOW was down to 3). Found by re-running
-      the iter-63 scan with the INLINE binding shape the first pass missed
-      (`Game.getState().k.push(...)`, no intermediate `const`): `js/narrator.js:542`
-      does `Game.getState().narratorMessagesShown.push(msg.text)` and
-      `js/narrator.js:517` reads that same array back as the one-shot guard. It is
-      the only remaining hit of that shape in `js/`. The push lands on the object
-      `getState()` hands back, so nothing emits `stateChange` and the array is
-      persisted only because the serializer happens to walk the same reference —
-      and the write happens inside `pickMessage`, a PURE-looking selector called
-      from the render path, so a listener that re-enters mid-selection sees a
-      latch the merge never sanctioned. `narratorMessagesShown` is a nested array
-      (`js/game.js:68`), so it goes through `Game.setState` WHOLE (concat, do not
-      splice in place). Keep the one-shot contract exactly: a line latches when it
-      is CHOSEN, not when it is rendered, and `includes(msg.text)` stays the guard.
-
 - [ ] **`js/sounds.js` nags the tombstone from the title bar.** Refill (iter 66
       — NOW was down to 3). The module is not in CLAUDE.md's structure list and
       has never been swept: it owns four `setInterval` chains and has no
@@ -207,6 +191,26 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`js/narrator.js` latches one-shot lines by pushing into the live
+      state array.** Refill (iter 65 — NOW was down to 3). Found by re-running
+      the iter-63 scan with the INLINE binding shape the first pass missed
+      (`Game.getState().k.push(...)`, no intermediate `const`): `js/narrator.js:542`
+      does `Game.getState().narratorMessagesShown.push(msg.text)` and
+      `js/narrator.js:517` reads that same array back as the one-shot guard. It is
+      the only remaining hit of that shape in `js/`. The push lands on the object
+      `getState()` hands back, so nothing emits `stateChange` and the array is
+      persisted only because the serializer happens to walk the same reference —
+      and the write happens inside `pickMessage`, a PURE-looking selector called
+      from the render path, so a listener that re-enters mid-selection sees a
+      latch the merge never sanctioned. `narratorMessagesShown` is a nested array
+      (`js/game.js:68`), so it goes through `Game.setState` WHOLE (concat, do not
+      splice in place). Keep the one-shot contract exactly: a line latches when it
+      is CHOSEN, not when it is rendered, and `includes(msg.text)` stays the guard.
+      **DONE (iter 68)** — `shownOneShots()`/`latchOneShot()` route the latch
+      through `Game.setState` with `concat`; the unreachable `eligible[0]`
+      fallback latches too. Verified by Phase 8.84 (7 assertions).
+
 
 - [x] **`js/transmissions.js` and `js/mechanics.js` write three small keys by
       live-object mutation.** Found by the iter-63 scan, queued rather than

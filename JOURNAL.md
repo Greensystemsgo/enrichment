@@ -2576,3 +2576,36 @@ other listeners can re-enter `setState` and inflate the count.
 `fixSabotage` / `doReroll` are all already in their public APIs — no new test hook was owed.
 (3) The iter-63 direct-mutation class now has ONE NOW item left (`js/narrator.js:542`), and
 it is the top of the queue.
+
+## 68 — 2026-08-30 — cut — narrator one-shots latch through setState
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/game.js`'s two
+unowned chains: `updateAutoClicker()` arms an interval that does `state.eu++;
+state.lifetimeEU++; emit('autoClick', …)` and nothing ever stops it, so after WALK AWAY
+the tombstone has no master tick but the auto-clicker keeps paying forever and
+`js/ui.js:1424` keeps repainting off it; `startIdleTimer()` is the same shape feeding
+`js/narrator.js:674` `throttledMessage('idle')` — the narrator asking where you went, on
+the screen that exists because you left), committed, then took the top item.
+`selectMessage` latched a one-shot with `Game.getState().narratorMessagesShown.push(text)`
+from inside a pure-looking selector the render path calls. Two helpers now own it:
+`shownOneShots()` (the guard, tolerant of a non-array) and `latchOneShot()` (`concat`
+through `Game.setState`, no duplicate write). The unreachable `eligible[0]` fallback
+latched nothing at all and now goes through the same path. The contract is unchanged — a
+line latches when it is CHOSEN, `includes(msg.text)` is still the guard.
+**Verified:** `.coldframe/verify` GREEN in 269s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), new Phase 8.84 block **7 passed / 0 failed**,
+`grep -c '[FAIL]'` = **0 for the entire run**. Manifest ceiling unchanged at 288 — the
+label `NARRATOR ONE-SHOT TEST` and all 7 assertion names checked programmatically against
+all 175 `pattern:` values (**0 collisions**).
+**Result:** DONE
+**Next:** (1) `selectMessage` is not in the `Narrator` public API, so a NON-ENUMERABLE
+`_selectMessage` hook was added (`Object.defineProperty`, the house shape); assertion 7
+pins `Object.keys(Narrator)` to exactly `getDialogue,init,queueMessage,setVeilActive`.
+(2) **`Math.random = () => 0` makes `selectMessage` deterministic** — a roll of 0 always
+returns the FIRST eligible entry, and `dialogue[1].click[0]` is a one-shot. Reusable for
+any weighted-pool selector in this repo; restore in a `finally`.
+(3) The iter-63 direct-mutation class is now CLOSED: re-running the inline scan
+(`grep -rnE "getState\(\)\.[A-Za-z_.]+(\+\+|--| = |\.push\(|\.splice\()" js/`) returns
+**zero hits** across `js/`.
+(4) The BACKLOG entry "`purchaseUpgrade` applies all 18 upgrade effects by direct
+live-object mutation" is STALE — CLAUDE.md records it as swept at iter 64 (the committing
+Proxy view). Whoever touches BACKLOG next should retire it rather than claim it.
