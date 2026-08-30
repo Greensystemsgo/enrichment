@@ -14618,6 +14618,195 @@ async function main() {
     for (const r of agreementContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.75: the compliance pause is on the Surface contract ──
+    // `mountModal()` discarded what `Surface.mount` returned AND the click
+    // button was LOCKED eleven lines above it, so a terminal Phase 7
+    // suppression killed the game's primary button and put no task on screen
+    // to release it — self-healed only by the 500ms watchdog. Below that a
+    // denied mount still wired every task's listeners, armed the cooling
+    // period's 1s interval and the hold task's 100ms interval (which LOGS
+    // `PATIENCE CALIBRATION:`), and logged the break itself.
+    console.log('\n  Phase 8.75: forced break surface contract...');
+    const breakContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const nodes = () => [...document.querySelectorAll('#forced-break-modal')];
+        const btn = () => document.getElementById('click-button');
+        const isLocked = () => btn().style.pointerEvents === 'none';
+        const pending = () => ForcedBreak._timersPending();
+
+        const before = Game.getState();
+        const saved = {
+            phase7Choice: before.phase7Choice,
+            phase7Triggered: before.phase7Triggered,
+            forcedBreaksCompleted: before.forcedBreaksCompleted,
+        };
+        const ORIG_LABEL = btn().textContent;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = async () => {
+            nodes().forEach(n => { Surface.unmount(n); n.remove(); });
+            Surface._prune();
+            await sleep(60);
+            const b = btn();
+            b.style.pointerEvents = ''; b.style.opacity = '';
+            b.textContent = ORIG_LABEL;
+        };
+        const setMode = (choice, triggered) => {
+            Game.setState({ phase7Choice: choice, phase7Triggered: triggered });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goActive = () => setMode(null, false);
+        const goTerminal = () => setMode('walk_away', true);
+        // Force one of the five tasks, deterministically.
+        const showType = (t) => {
+            const real = Math.random;
+            Math.random = () => [0.0, 0.25, 0.45, 0.65, 0.85][t];
+            try { return ForcedBreak.show(); } finally { Math.random = real; }
+        };
+
+        try {
+            // 1. A live break mounts through Surface, takes the lock, and the
+            //    task that needs no timer arms none.
+            try {
+                goActive(); await sweep();
+                const ret = showType(2);                     // moving target
+                const all = nodes();
+                const ok = ret === true && all.length === 1 && registered(all[0])
+                    && isLocked() && btn().textContent === '🔒 LOCKED' && pending() === 0;
+                if (ok) pass('a live pause mounts through Surface, takes the button lock, and arms no timer');
+                else fail('a live pause mounts through Surface, takes the button lock, and arms no timer',
+                    `ret=${ret} count=${all.length} reg=${all[0] ? registered(all[0]) : 'n/a'} locked=${isLocked()} label=${btn().textContent} timers=${pending()}`);
+                await sweep();
+            } catch (e) { fail('a live pause mounts through Surface, takes the button lock, and arms no timer', e.message); }
+
+            // 2. THE ONE THAT MATTERS. A denied mount must not take the lock:
+            //    the primary click button is the whole game.
+            try {
+                goActive(); await sweep();
+                goTerminal(); logged = [];
+                const ret = showType(1);                     // cooling period
+                await sleep(60);
+                const spoke = logged.some(l => l.includes('FORCED BREAK:'));
+                const ok = ret === false && nodes().length === 0 && !isLocked()
+                    && btn().textContent === ORIG_LABEL && !spoke && pending() === 0;
+                if (ok) pass('terminal: a denied mount takes no button lock, raises no task, arms no timer and logs nothing');
+                else fail('terminal: a denied mount takes no button lock, raises no task, arms no timer and logs nothing',
+                    `ret=${ret} count=${nodes().length} locked=${isLocked()} label=${btn().textContent} spoke=${spoke} timers=${pending()}`);
+                goActive(); await sweep();
+            } catch (e) { fail('terminal: a denied mount takes no button lock, raises no task, arms no timer and logs nothing', e.message); }
+
+            // 3. The cooling period cannot outlive its window. An eviction off
+            //    the exclusive layer drains the 1s interval AND frees the lock.
+            try {
+                goActive(); await sweep();
+                showType(1);
+                const m = nodes()[0];
+                const armed = pending();
+                Surface.unmount(m);
+                const drained = pending();
+                const freed = !isLocked() && btn().textContent === ORIG_LABEL;
+                if (armed === 1 && drained === 0 && freed)
+                    pass('an eviction drains the cooling period and gives the button back in the same breath');
+                else fail('an eviction drains the cooling period and gives the button back in the same breath',
+                    `armed=${armed} drained=${drained} freed=${freed}`);
+                await sweep();
+            } catch (e) { fail('an eviction drains the cooling period and gives the button back in the same breath', e.message); }
+
+            // 4. The hold task's 100ms interval LOGS on overshoot. It used to be
+            //    owned by nobody, so an evicted calibration kept reporting.
+            try {
+                goActive(); await sweep();
+                showType(4);                                 // patience calibration
+                const m = nodes()[0];
+                const hold = m.querySelector('#break-hold-btn');
+                hold.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                const armed = pending();
+                Surface.unmount(m);
+                const drained = pending();
+                if (armed === 1 && drained === 0)
+                    pass('the calibration ticker dies with its window, so nothing is calibrated on a detached node');
+                else fail('the calibration ticker dies with its window, so nothing is calibrated on a detached node',
+                    `armed=${armed} drained=${drained}`);
+                await sweep();
+            } catch (e) { fail('the calibration ticker dies with its window, so nothing is calibrated on a detached node', e.message); }
+
+            // 5. One completion per pause, one pending teardown. Retyping the
+            //    word fires the handler again; it must not stack a second
+            //    unlock timer or bill a second break.
+            try {
+                goActive(); await sweep();
+                Game.setState({ forcedBreaksCompleted: 0 });
+                showType(0);                                 // type the word
+                await sleep(150);                            // let the 100ms focus timer retire
+                const m = nodes()[0];
+                const word = m.querySelector('div[style*="letter-spacing:8px"]').textContent.trim();
+                const input = m.querySelector('#break-input');
+                input.value = word; input.dispatchEvent(new Event('input'));
+                input.value = word; input.dispatchEvent(new Event('input'));
+                input.value = word; input.dispatchEvent(new Event('input'));
+                const armed = pending();
+                await sleep(1000);
+                const billed = Game.getState().forcedBreaksCompleted || 0;
+                const ok = armed === 1 && billed === 1 && !m.isConnected && !registered(m) && pending() === 0;
+                if (ok) pass('three matches arm one unlock, bill one pause, and deregister the window');
+                else fail('three matches arm one unlock, bill one pause, and deregister the window',
+                    `armed=${armed} billed=${billed} connected=${m.isConnected} reg=${registered(m)} timers=${pending()}`);
+                await sweep();
+            } catch (e) { fail('three matches arm one unlock, bill one pause, and deregister the window', e.message); }
+
+            // 6. A bare .remove() reaped by prune() still fires onClose.
+            try {
+                goActive(); await sweep();
+                showType(1);
+                const m = nodes()[0];
+                const armed = pending();
+                m.remove();
+                Surface._prune();
+                const drained = pending();
+                const freed = !isLocked();
+                if (armed === 1 && drained === 0 && freed)
+                    pass('a prune fires onClose, drains the reaped ticker and releases the lock');
+                else fail('a prune fires onClose, drains the reaped ticker and releases the lock',
+                    `armed=${armed} drained=${drained} freed=${freed}`);
+                await sweep();
+            } catch (e) { fail('a prune fires onClose, drains the reaped ticker and releases the lock', e.message); }
+
+            // 7. Public surface unchanged — the hooks are non-enumerable.
+            try {
+                const surface = Object.keys(ForcedBreak).sort().join(',');
+                const hooks = typeof ForcedBreak._timersPending === 'function'
+                    && typeof ForcedBreak._closeLive === 'function';
+                if (surface === 'show' && hooks)
+                    pass('the contract hooks are non-enumerable and the public surface is unchanged');
+                else fail('the contract hooks are non-enumerable and the public surface is unchanged',
+                    `surface=${surface} hooks=${hooks}`);
+            } catch (e) { fail('the contract hooks are non-enumerable and the public surface is unchanged', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            await sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`PAUSE CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Forced break contract tests: ${breakContractResults.filter(r => r.ok).length} passed, ${breakContractResults.filter(r => !r.ok).length} failed out of ${breakContractResults.length}`);
+    for (const r of breakContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

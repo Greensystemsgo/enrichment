@@ -614,6 +614,25 @@ js/forced-break.js      — The forced interaction breaks: five compliance tasks
                           idempotent and reachable three ways: task completion, Surface's `onClose`, and a
                           500ms watchdog for teardowns that bypass Surface (`node.remove()`,
                           `Surface.prune()`). "Is a break already up?" reads the DOM, never a latched flag.
+                          On the Surface contract since iter 55: `mountModal()` DISCARDED what
+                          `Surface.mount` returned and the button was **LOCKED eleven lines above it**,
+                          so a terminal Phase 7 suppression killed the game's primary click button and
+                          put no task on screen to release it — self-healed only because the watchdog
+                          noticed `!modal.isConnected`, i.e. a lock undone by a heartbeat rather than by
+                          a contract, and half a second of a dead button every time. **The lock is taken
+                          AFTER the mount now**: `mountModal()` returns false on a denial, all five
+                          variants bail on it before a listener or a timer, and `show()` returns
+                          **false** before the narrator line and the `FORCED BREAK:` log (which was the
+                          function's LAST statement, so it fired after everything). The `popup` layer is
+                          exclusive and `liveModal()` refuses a second break, so the 100ms focus, the
+                          completion `setTimeout(unlockButton, …)`, the 300ms fade, the cooling period's
+                          1s interval and the hold task's 100ms interval (which LOGS
+                          `PATIENCE CALIBRATION:` on overshoot/early release) are ONE module-level
+                          `timers` record, drained by Surface's `onClose` and by the watchdog, each
+                          re-checking `isConnected` at fire time. One completion per pause is a `done`
+                          latch, separate from the lock. The test hooks (`_timersPending`/`_closeLive`)
+                          are NON-ENUMERABLE — Phase 8.32 asserts `Object.keys(ForcedBreak)` is exactly
+                          `show`. Verified by Phase 8.75 (7 assertions).
                           Loads after terms-of-service.js, before features.js.
 js/terms-of-service.js  — The Terms of Service gauntlet: the 39-clause house pool plus seven complete
                           agreements drafted in their own voices by the model panel, served one at random,

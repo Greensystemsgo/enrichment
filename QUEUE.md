@@ -11,30 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/forced-break.js` — `mountModal()` discards its own mount.**
-      Refill (iter 52 — NOW was down to 3), from the same sweep. `:89` is
-      `if (typeof Surface !== 'undefined') Surface.mount(modal, {...});` with the
-      return **discarded**, and this file is the one where that matters most:
-      `showForcedBreak()` **LOCKS the primary click button** (`:47`) before the
-      modal exists, so a terminal Phase 7 suppression kills the button and puts
-      no task on screen to release it. It self-heals only because the 500ms
-      watchdog notices `!modal.isConnected` — a lock released by a heartbeat, not
-      by a contract, and the file's own header calls a stuck lock "the worst
-      failure available in this file". Below that, a denied mount still logs
-      `FORCED BREAK: Button locked, compliance task required` (`:336`, the LAST
-      statement — so it fires after everything), wires every task's listeners,
-      and arms the per-variant timers: the wait-timer's 1s `setInterval` (`:141`),
-      the hold task's `setInterval` (`:266`) which LOGS `PATIENCE CALIBRATION:` on
-      overshoot/early-release, and four `setTimeout(unlockButton, …)` — all owned
-      by nobody, so an eviction off the exclusive `popup` layer leaves them
-      writing into a detached node and logging against it. Bail before the LOCK,
-      a listener, a timer or a log; own every timer in ONE module-level record
-      (the `popup` layer is exclusive) cancelled through the existing `onClose`
-      alongside `releaseButton`, and re-check `isConnected` at fire time. Keep
-      the watchdog as a watchdog. `FORCED BREAK:` and `PATIENCE CALIBRATION:` are
-      claimed as manifest rows — **grep the manifest before believing it.**
-      Add a Phase 8.x block.
-
 - [ ] **`js/mechanics.js` — six `effectTimers` chains have no Lifecycle owner.**
       Refill (iter 54 — NOW was down to 2), from JOURNAL iter 51 follow-up (3).
       `open-source-guilt` is the only Lifecycle subsystem in the file, so the
@@ -168,6 +144,19 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Audit `js/forced-break.js` — `mountModal()` discards its own mount.**
+      DONE iter 55. The lock is taken AFTER the mount now: `mountModal()` returns
+      false on a denial, all five variants bail on it before a listener or a
+      timer, and `show()` returns false before the narrator line and the
+      `FORCED BREAK:` log. The 100ms focus, the completion unlock, the 300ms
+      fade, the cooling period's 1s interval and the hold task's 100ms interval
+      are ONE module-level `timers` record drained by `onClose` and by the
+      watchdog, each re-checking `isConnected` at fire time; the watchdog stays a
+      watchdog. `done` is a separate latch from the lock. Both `FORCED BREAK:`
+      and `PATIENCE CALIBRATION:` ARE manifest rows (grepped) and moved verbatim.
+      Phase 8.75, 7/7; Phase 8.32 still 7/7.
+
 
 - [x] **Audit `js/terms-of-service.js` — the gauntlet ignores its own mount.** (iter 54)
       `show()` returns false and says nothing on a denied mount; the 300ms fade and the

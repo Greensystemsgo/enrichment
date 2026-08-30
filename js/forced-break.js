@@ -24,6 +24,27 @@
 // evictions), and a watchdog for teardowns that bypass Surface entirely
 // (`node.remove()`, `Surface.prune()` — see QUEUE BACKLOG). "Is a break
 // already up?" reads the DOM, never a latched flag.
+//
+// ⚠ THE LOCK IS TAKEN *AFTER* THE MOUNT, NEVER BEFORE (iter 55). `mountModal`
+// used to discard what `Surface.mount` returned, and the button was locked
+// eleven lines above it — so a terminal Phase 7 suppression killed the primary
+// click button and put no task on screen to release it. It self-healed only
+// because the 500ms watchdog noticed `!modal.isConnected`: a lock undone by a
+// heartbeat rather than by a contract, and a half-second of a dead button
+// every time. `mountModal()` returns false on a denial, every variant bails on
+// it before a listener or a timer, and `show()` returns false before the
+// narrator line and the `FORCED BREAK:` log. The watchdog survives as a
+// watchdog — for the teardowns Surface never sees.
+//
+// ⚠ EVERY TIMER IS A MODULE-LEVEL RECORD. The `popup` layer is exclusive and
+// `liveModal()` refuses a second break, so there is one task at a time by
+// construction: the 100ms focus, the completion `setTimeout(unlockButton, …)`,
+// the 300ms fade, the cooling period's 1s interval and the hold task's 100ms
+// interval live in one `timers` record, drained by Surface's `onClose` and by
+// the watchdog, and each re-checks `isConnected` at fire time. They used to be
+// owned by nobody, so an eviction off the exclusive layer left the cooling
+// period counting down into a detached node and the hold task logging
+// `PATIENCE CALIBRATION:` against it.
 
 const ForcedBreak = (() => {
 
@@ -38,16 +59,22 @@ const ForcedBreak = (() => {
 
     function liveModal() { return document.getElementById('forced-break-modal'); }
 
+    // One break at a time (exclusive layer + the liveModal() refusal), so one
+    // record. `clearTimeout`/`clearInterval` share an id space, so a single
+    // helper drains a slot whichever kind it holds.
+    const TIMER_KEYS = ['focus', 'unlock', 'fade', 'wait', 'hold'];
+    const timers = { focus: null, unlock: null, fade: null, wait: null, hold: null };
+    const clearTimer = (k) => {
+        if (timers[k] === null) return;
+        clearTimeout(timers[k]); clearInterval(timers[k]);
+        timers[k] = null;
+    };
+    const clearAllTimers = () => TIMER_KEYS.forEach(clearTimer);
+
     function showForcedBreak() {
         const btn = document.getElementById('click-button');
-        if (!btn) return;
-        if (liveModal()) return; // a break already holds the button
-
-        // Lock the button
-        btn.style.pointerEvents = 'none';
-        btn.style.opacity = '0.3';
-        const origText = btn.textContent;
-        btn.textContent = '🔒 LOCKED';
+        if (!btn) return false;
+        if (liveModal()) return false; // a break already holds the button
 
         const breakType = Math.floor(Math.random() * 5);
 
@@ -55,28 +82,38 @@ const ForcedBreak = (() => {
         modal.className = 'feature-modal active';
         modal.id = 'forced-break-modal';
 
-        let released = false;
+        let locked = false;      // is the click button ours right now?
+        let done = false;        // one completion per break
+        let origText = null;     // captured at LOCK time, i.e. after the mount
         let watchdog = null;
 
         // Give the button back. Idempotent, and the ONLY place the lock is
         // undone — every teardown path routes through here.
         const releaseButton = () => {
-            if (released) return;
-            released = true;
             if (watchdog) { clearInterval(watchdog); watchdog = null; }
+            if (!locked) return;
+            locked = false;
             btn.style.pointerEvents = '';
             btn.style.opacity = '';
             btn.textContent = origText;
         };
 
+        // Surface's own teardowns: the lock comes back AND every timer the
+        // task armed dies with the window it was painting into.
+        const onSurfaceClose = () => { releaseButton(); clearAllTimers(); };
+
         // Passing the task. Guarded because three of the five variants can
         // fire twice (retype the word, hit the target a sixth time inside the
         // 300ms grace) and a break should be billed once.
         const unlockButton = () => {
-            if (released) return;
+            if (done) return;
+            done = true;
             releaseButton();
+            clearTimer('wait'); clearTimer('hold'); clearTimer('unlock'); clearTimer('focus');
             modal.classList.remove('active');
-            setTimeout(() => {
+            clearTimer('fade');
+            timers.fade = setTimeout(() => {
+                timers.fade = null;
                 if (typeof Surface !== 'undefined') Surface.unmount(modal);
                 else if (modal.parentNode) modal.remove();
             }, 300);
@@ -85,10 +122,25 @@ const ForcedBreak = (() => {
             Game.setState({ forcedBreaksCompleted: (Game.getState().forcedBreaksCompleted || 0) + 1 });
         };
 
+        // Mount FIRST, lock SECOND. A denied mount takes nothing: no lock, no
+        // watchdog, no listeners, no timers, no log.
         const mountModal = () => {
-            if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup', id: 'forced-break', onClose: releaseButton });
-            else document.body.appendChild(modal);
-            watchdog = setInterval(() => { if (!modal.isConnected) releaseButton(); }, 500);
+            if (typeof Surface !== 'undefined') {
+                if (!Surface.mount(modal, { layer: 'popup', id: 'forced-break', onClose: onSurfaceClose })) return false;
+            } else {
+                document.body.appendChild(modal);
+            }
+            origText = btn.textContent;
+            btn.style.pointerEvents = 'none';
+            btn.style.opacity = '0.3';
+            btn.textContent = '🔒 LOCKED';
+            locked = true;
+            // Watchdog, not contract: teardowns that bypass Surface entirely
+            // (a bare .remove(), Surface.prune()) never fire onClose.
+            watchdog = setInterval(() => {
+                if (!modal.isConnected) { releaseButton(); clearAllTimers(); }
+            }, 500);
+            return true;
         };
 
         if (breakType === 0) {
@@ -106,15 +158,19 @@ const ForcedBreak = (() => {
                     <div id="break-status" style="font-size:9px;color:var(--text-muted);margin-top:8px;"></div>
                 </div>
             `;
-            mountModal();
+            if (!mountModal()) return false;
             const input = modal.querySelector('#break-input');
             const status = modal.querySelector('#break-status');
-            setTimeout(() => input.focus(), 100);
+            timers.focus = setTimeout(() => { timers.focus = null; if (input.isConnected) input.focus(); }, 100);
             input.addEventListener('input', () => {
                 if (input.value.toUpperCase() === word) {
                     status.textContent = 'COMPLIANCE VERIFIED';
                     status.style.color = 'var(--accent-green)';
-                    setTimeout(unlockButton, 500);
+                    if (timers.unlock !== null) return;
+                    timers.unlock = setTimeout(() => {
+                        timers.unlock = null;
+                        if (modal.isConnected) unlockButton();
+                    }, 500);
                 }
             });
         } else if (breakType === 1) {
@@ -134,19 +190,19 @@ const ForcedBreak = (() => {
                     <div style="font-size:8px;color:var(--text-muted);">Your patience is being monitored.</div>
                 </div>
             `;
-            mountModal();
+            if (!mountModal()) return false;
             let remaining = waitTime;
             const bar = modal.querySelector('#break-bar');
             const countdown = modal.querySelector('#break-countdown');
-            const timer = setInterval(() => {
+            timers.wait = setInterval(() => {
                 // The cooling period cannot outlive its own window — count
                 // down to a completion nobody is watching and the log lies.
-                if (!modal.isConnected) { clearInterval(timer); return; }
+                if (!modal.isConnected) { clearTimer('wait'); return; }
                 remaining--;
                 countdown.textContent = remaining;
                 bar.style.width = ((waitTime - remaining) / waitTime * 100) + '%';
                 if (remaining <= 0) {
-                    clearInterval(timer);
+                    clearTimer('wait');
                     unlockButton();
                 }
             }, 1000);
@@ -165,7 +221,7 @@ const ForcedBreak = (() => {
                     <div id="break-hits" style="font-size:12px;color:var(--accent-gold);margin-top:8px;">0 / 5</div>
                 </div>
             `;
-            mountModal();
+            if (!mountModal()) return false;
             let hits = 0;
             const arena = modal.querySelector('#break-arena');
             const target = modal.querySelector('#break-target');
@@ -184,7 +240,11 @@ const ForcedBreak = (() => {
                 hits++;
                 hitsDisplay.textContent = `${hits} / 5`;
                 if (hits >= 5) {
-                    setTimeout(unlockButton, 300);
+                    if (timers.unlock !== null) return;
+                    timers.unlock = setTimeout(() => {
+                        timers.unlock = null;
+                        if (modal.isConnected) unlockButton();
+                    }, 300);
                 } else {
                     moveTarget();
                 }
@@ -202,17 +262,21 @@ const ForcedBreak = (() => {
                     <div id="break-riddle-status" style="font-size:9px;color:var(--text-muted);margin-top:6px;"></div>
                 </div>
             `;
-            mountModal();
+            if (!mountModal()) return false;
             const input = modal.querySelector('#break-riddle-input');
             const submitBtn = modal.querySelector('#break-riddle-submit');
             const status = modal.querySelector('#break-riddle-status');
-            setTimeout(() => input.focus(), 100);
+            timers.focus = setTimeout(() => { timers.focus = null; if (input.isConnected) input.focus(); }, 100);
 
             const checkAnswer = () => {
                 if (input.value.trim().toLowerCase().includes(riddle.a)) {
                     status.textContent = 'CORRECT. Cognitive function: adequate.';
                     status.style.color = 'var(--accent-green)';
-                    setTimeout(unlockButton, 500);
+                    if (timers.unlock !== null) return;
+                    timers.unlock = setTimeout(() => {
+                        timers.unlock = null;
+                        if (modal.isConnected) unlockButton();
+                    }, 500);
                 } else {
                     status.textContent = 'INCORRECT. Try again. Your career depends on it.';
                     status.style.color = 'var(--accent-red)';
@@ -236,12 +300,11 @@ const ForcedBreak = (() => {
                     <div id="break-hold-status" style="font-size:10px;color:var(--text-muted);">0.0 / 5.0 seconds</div>
                 </div>
             `;
-            mountModal();
+            if (!mountModal()) return false;
             const holdBtn = modal.querySelector('#break-hold-btn');
             const bar = modal.querySelector('#break-hold-bar');
             const status = modal.querySelector('#break-hold-status');
             let holdStart = 0;
-            let holdInterval = null;
 
             let failCount = 0;
             const OVERSHOOT_MESSAGES = [
@@ -263,7 +326,11 @@ const ForcedBreak = (() => {
                 holdBtn.style.borderColor = 'var(--accent-green)';
                 holdBtn.style.background = 'rgba(58, 107, 58, 0.3)';
                 holdBtn.textContent = 'HOLDING...';
-                holdInterval = setInterval(() => {
+                clearTimer('hold');
+                timers.hold = setInterval(() => {
+                    // The calibration cannot outlive its own window: this
+                    // branch LOGS, and a detached node is not a player.
+                    if (!modal.isConnected) { clearTimer('hold'); return; }
                     const elapsed = (Date.now() - holdStart) / 1000;
                     const pct = Math.min(100, (elapsed / 5) * 100);
                     bar.style.width = pct + '%';
@@ -276,8 +343,7 @@ const ForcedBreak = (() => {
                         holdBtn.textContent = 'RELEASE!';
                     }
                     if (elapsed >= 7) {
-                        clearInterval(holdInterval);
-                        holdInterval = null;
+                        clearTimer('hold');
                         failCount++;
                         const msg = OVERSHOOT_MESSAGES[(failCount - 1) % OVERSHOOT_MESSAGES.length]
                             .replace(/\{t\}/g, elapsed.toFixed(1)).replace(/\{n\}/g, failCount);
@@ -298,9 +364,8 @@ const ForcedBreak = (() => {
             };
 
             const endHold = () => {
-                if (holdInterval) {
-                    clearInterval(holdInterval);
-                    holdInterval = null;
+                if (timers.hold !== null) {
+                    clearTimer('hold');
                     const elapsed = (Date.now() - holdStart) / 1000;
                     if (elapsed >= 5 && elapsed < 7) {
                         // Success — released in the window
@@ -332,9 +397,18 @@ const ForcedBreak = (() => {
             holdBtn.addEventListener('touchend', endHold);
         }
 
+        // Reached only through a live mount — every variant returns false above.
         Narrator.queueMessage("Mandatory break. Regulations require periodic proof that you're not a bot. Ironic, given who's asking.");
         UI.logAction('FORCED BREAK: Button locked, compliance task required');
+        return true;
     }
 
-    return { show: showForcedBreak };
+    const api = { show: showForcedBreak };
+    // Contract hooks. NON-ENUMERABLE: Phase 8.32 asserts
+    // Object.keys(ForcedBreak).sort().join(',') === 'show', with no filter.
+    Object.defineProperty(api, '_timersPending', {
+        value: () => TIMER_KEYS.reduce((n, k) => n + (timers[k] !== null ? 1 : 0), 0),
+    });
+    Object.defineProperty(api, '_closeLive', { value: () => !!liveModal() });
+    return api;
 })();

@@ -2144,3 +2144,39 @@ filed as new work; it is the same intermittent class already in BACKLOG.
 After that, `grep -n "Surface.mount(" js/ | grep -v "const mounted"` leaves only the
 `phase7`-layer mounts in `js/retention.js` / `js/the-visit.js`, EXEMPT by construction — do not
 queue them.
+
+## 55 — 2026-08-30 — cut — Audit js/forced-break.js: the lock is taken before the door exists
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (promoted the `trade refreshes the
+renamed id` desk race out of BACKLOG), committed, then took the top item. `mountModal()` reads
+what `Surface.mount` returns and **the button lock moved BELOW it** — it was eleven lines above,
+so a terminal Phase 7 suppression killed the game's primary click button and put no task on
+screen to release it, self-healing only when the 500ms watchdog noticed `!modal.isConnected`
+(a lock undone by a heartbeat, not by a contract, and half a second of dead button every time).
+All five variants `return false` on a denied mount before a listener or a timer, and `show()`
+returns false before the narrator line and the `FORCED BREAK:` log — which was the function's
+LAST statement, so it fired after everything. The `popup` layer is exclusive and `liveModal()`
+refuses a second break, so the 100ms focus, the completion `setTimeout(unlockButton, …)`, the
+300ms fade, the cooling period's 1s interval and the hold task's 100ms interval (which LOGS
+`PATIENCE CALIBRATION:`) are ONE module-level `timers` record, drained by `onClose` and by the
+watchdog and re-checked against `isConnected` at fire time. `done` is now a latch separate from
+the lock, so a completed break cannot bill twice. Two hooks added NON-ENUMERABLE (Phase 8.32
+asserts `Object.keys(ForcedBreak) === 'show'`).
+**Verified:** `.coldframe/verify` run TWICE. Run 1 (port 8136) GREEN in 269s RC=0, Phase 8.75
+**6 passed / 1 failed**; run 2 (port 8137, after the fix) GREEN in 276s RC=0, Phase 8.75
+**7 passed / 0 failed**. Both runs: invariants "All promises intact.", playthrough OVERALL
+288/288 (100.0%), pre-existing Phase 8.32 still 7/7. Manifest ceiling unchanged at 288 — new log
+label `PAUSE CONTRACT TEST`, all 7 assertion names plus the label checked programmatically
+against all 175 `pattern:` values (**0 collisions**). `grep -c '[FAIL]'` = 1 in run 2, the known
+bubble-variant one (see Next).
+**Result:** DONE
+**Next:** (1) Run 1's failure was **my assertion, not the product**: `armed=2` because the 100ms
+focus timer was still pending when the count was read three input events later. Fixed by
+sleeping 150ms so the focus timer retires first — do NOT relax such a count to `<= 2`.
+(2) The queue's manifest claim was RIGHT — `FORCED BREAK:` (row 63) and `PATIENCE CALIBRATION:`
+(row 64) are both real rows.
+(3) **The carry-on-mount sweep is FINISHED.** `grep -n "Surface.mount(" js/ | grep -v "const
+mounted"` now leaves only the `phase7`-layer mounts in `js/retention.js` / `js/the-visit.js`,
+which are EXEMPT from the suppressor by construction. Do not queue them as if they were the
+same bug.
+(4) Run 2's one FAIL is the known bubble-variant accounting item, now **second in NOW**
+(`armed=2 drained=1`) — a live reproduction is in `/tmp/gate55b.log`'s Phase 8.67 block.
