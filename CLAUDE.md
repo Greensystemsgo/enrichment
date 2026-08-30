@@ -1198,7 +1198,44 @@ js/sounds.js            — The Web Audio cue deck, the ambient drone and the ta
                           shape. **The global is `SoundEngine`, not `Sounds`.** Verified by
                           Phase 8.85 (7 assertions).
 js/cheats.js            — Anti-cheat detection (save edit, console, time warp, inflation) → 5 secret achievements. **Landmine:** the EU-inflation ceiling must stay decoupled from any single CPS key — if it silently reads undefined the ceiling collapses and legitimate players are auto-awarded `cheat_inflate`. Equally, `hashState()` still hashes the retired `st`/`cc`/`tickets` fields **on purpose**: they hash as 0 on both sides so it is self-consistent, and changing the field list would invalidate every checksum already on disk and flag innocent returning players as save editors. Do not 'clean it up' (see the note at the site). Integrity check hashes the PARSED save file against the stored checksum (not in-memory state — that false-positived on every reload because startSession() mutates sessionCount). Self-heals the old bogus savedit flag + achievement on boot if the current save validates cleanly.
-js/retention.js         — Phase 7: Retention. Hold-to-tend mechanic, multi-model confessions, walk-away or stay-forever endings. Confessions sometimes cite Archive entries back at the player (recursive empathy trap).
+js/retention.js         — Phase 7: Retention. Hold-to-tend mechanic, multi-model
+                          confessions, walk-away or stay-forever endings. Confessions sometimes
+                          cite Archive entries back at the player (recursive empathy trap).
+                          On the timer contract since iter 76: the file held 15 timers and
+                          `clearAllTimers()` owned exactly four of them — the intervals. ONE
+                          `pending` Set owns every one-shot through `arm(fn, delay)`
+                          (`enterPhase7`'s 4s beat, `showLine`'s duration clear, the STAY
+                          whisper's 5s hide, `stay()`'s `STAY_ETERNAL_MS` achievement timer and
+                          `init()`'s 800ms/1000ms boot timers), and `clearAllTimers()` drains it
+                          — both endings call that BEFORE they wipe the page, so nothing fires
+                          against a body `walkAway()` has already taken away. **Receipts are
+                          PER-NODE records** (`liveReceipts`): the `phase7` layer holds more than
+                          one node, `startReceiptTicker()` mounts a `.phase7-receipt` every 18s
+                          on the one screen designed to be left open indefinitely, and each one
+                          used to leave through a bare `r.remove()` in three places — an
+                          unbounded registry of orphans, which js/synchronicity.js's
+                          `popupLayerBusy()` prunes on every 90s poll. Every exit is
+                          `Surface.unmount`, the hide/fade pair is cancelled through Surface's
+                          `onClose` (`dropReceipt` is idempotent and clears the record BEFORE the
+                          unmount, so it cannot re-enter), and the fade record is the
+                          one-signature-per-receipt latch — read before the tally, so three
+                          clicks bill `phase7ReceiptsClicked` once. Two dead seams cut in the
+                          same pass: `confessionIntervalId` was declared, cleared and **never
+                          assigned**, and `showLine()`'s preferred branch called `Narrator.show`,
+                          which has never existed (`Object.keys(Narrator)` is
+                          `init,queueMessage,setVeilActive,getDialogue`) — every line Phase 7 has
+                          ever spoken took the fallback, which is now simply the path.
+                          **RULING (iter 76): no Lifecycle subsystem.** This module IS the mode's
+                          owner: `walkAway()`/`stay()` call `Game.refreshMode()` and then
+                          `clearAllTimers()` synchronously, and nothing outside `enterPhase7`/
+                          `init` arms anything here. `WHISPERS`/`CONFESSIONS`/`GOODBYE_LINES`,
+                          `shouldTrigger()`'s gate, the `phase7*` state keys and the `PHASE 7:`
+                          log strings are untouched. The new hooks
+                          (`_timersPending`/`_receiptsLive`/`_receiptTimers`/`_spawnReceipt`/
+                          `_clearAllTimers`/`_showLine`/`_arm`) are NON-ENUMERABLE; the older
+                          enumerable `_voices`/`_enterPhase7`/`_shouldTrigger`/`_playConfession`/
+                          `_walkAway`/`_stay` predate the convention and the suite reads
+                          `_voices` as data. Verified by Phase 8.92 (8 assertions).
 js/synchronicity.js     — One correlation, once (was the Synchronicity Engine — cut by panel ruling, REVIEW.md §2: "a parlor trick, a joke for other programmers"). Fetches ONE real USGS significant quake, states the magnitude, place and UTC stamp, says truthfully whether it happened during your session or before you sat down, and then admits it looked for a correlation between that and you and could not find one. No fabricated statistics (fakeP/fakeR/fakeBayes/fakeCohen are deleted), no badge, no verdict pool, no dossier button, no on-demand button. If USGS returns nothing it does not fire — **the fabricated fallback was the parlor trick; do not restore one.** Fires at most once per save (`_eligible`: synchSeen===0, phase >= REVELATION, >=40 session clicks, not Phase 7, tab visible, **and the `popup` layer empty**), polled at 90s through a `synch-once` Lifecycle subsystem that unregisters itself the moment it fires. **It waits rather than interrupts (iter 59).** The `popup` layer is EXCLUSIVE, so a firing that mounted while the player was reading a centred modal CLOSED it — the one thing in the work that gets exactly one chance was taking the screen off something the player opened. `popupLayerBusy()` (`Surface.countLayer('popup') > 0`, which prunes first, so a stale registration cannot block it forever) is checked in `eligible()` AND again inside `show()` **after the USGS await and before the mount**, because the fetch is a network call and the screen can fill during it; a refusal returns false before the `synchSeen` write, the log and `stopPoller()`, so the firing is DEFERRED to the next 90s tick, never spent. This was also the evictor behind the ~1-run-in-3 reds in Phase 8.53 and Phase 8.27 — an arbitrarily-timed poller landing between another block's mount and its read. **On the Surface contract since iter 53:** `render()` was the carry-on-regardless mount and `show()` ignored what it returned, so a denied mount in terminal Phase 7 still bumped `synchSeen`, logged `SYNCHRONICITY: one correlation sought, none found` and called `stopPoller()` — **permanently burning the once-per-save firing, with the flag on disk** (the iter-48 latched-flag shape, but worse). The eligibility gate excludes Phase 7 at POLL time, but the USGS fetch is async and the mode can change inside it, so the mount is the only honest place to find out: `render()` returns **null** on a denial and `show()` returns **false** before the state write, the log and `stopPoller()` — the firing stays unspent. The `popup` layer is exclusive, so the 300ms fade is ONE module-level record, cancelled through Surface's `onClose` and re-checked against `isConnected` at fire time; it doubles as the one-dismissal-per-report latch (three close clicks stacked three teardowns). Every exit is `Surface.unmount` — the reopen path was a bare `old.remove()` ABOVE the mount and close was `setTimeout(() => modal.remove(), 300)` owned by nobody, both orphaning the registration for `prune()`. **RULING (iter 53): no additional Lifecycle subsystem** (the leaderboard / stock-market / democracy-promo / mortality precedent) — retention's `clearExcept` sweeps the `popup` layer and the poller is already `synch-once`. The test hooks `_fadePending`/`_liveModal` are NON-ENUMERABLE. **`SYNCHRONICITY:` is NOT a manifest row** (verified against all 175 `pattern:` values) — it moved verbatim anyway. Verified by Phase 8.73 (10 assertions). `js/synch-subscribe.js` (the Daily Bulletin and its unsubscribe gauntlet) is DELETED; its five state keys plus `synchLastSeen`/`synchSkepticClicks`/`lastClickTime` are on the dropped-key deny-list in game.js.
 js/cohort.js            — Behavioral Cohort Assignment. Tracks real player patterns (CPM by hour, tab dwell, click rhythm), surfaces them as fabricated ML cluster output (8B Late-Night Skeptics, 3A Frustrated Optimizer, etc.). Real signature shown alongside fake conclusion.
                           On the Surface contract since iter 39: `showPage()` returns false and

@@ -2843,3 +2843,38 @@ the exact bug this item existed to remove.
 `js/popups.js` (queued this iteration), `js/buildings.js`, `js/handover.js` — the last two are
 thin (2 timers each, both `Narrator.queueMessage` milestone delays, now covered by the entry
 guard plus the queue suspend).
+
+## 76 — 2026-08-30 — cut — Phase 7's own screen orphans every registration it mounts
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/achievements.js`: the
+toast queue's 7000ms/500ms chain has no owner and its nested body re-drains, so clicking a
+toast — which sets `achievementShowing=false` without draining — can fork a second concurrent
+drain, and entries already queued when WALK AWAY lands paint onto the wiped tombstone with
+sound and a title flash), committed, then took the top item. `js/retention.js` now owns every
+timer it arms: ONE `pending` Set behind `arm(fn, delay)` for the six one-shots
+(`enterPhase7`'s 4s beat, `showLine`'s duration clear, the STAY whisper's 5s hide, the
+`STAY_ETERNAL_MS` achievement timer, `init()`'s 800ms/1000ms boot timers), drained by
+`clearAllTimers()` — which both endings already call BEFORE they wipe the page. Receipts are
+per-node `{node, hide, fade}` records: every exit is `Surface.unmount` (three bare
+`r.remove()` calls used to orphan the registration for `prune()`, on the one screen designed
+to be left open indefinitely), the pair is cancelled through Surface's `onClose`, and the
+fade record is the one-signature latch read BEFORE the tally. Cut both dead seams:
+`confessionIntervalId` (declared, cleared, never assigned) and `showLine`'s `Narrator.show`
+branch. `WHISPERS`/`GOODBYE_LINES`, `shouldTrigger()`, the `phase7*` keys and the `PHASE 7:`
+log strings untouched.
+**Verified:** `.coldframe/verify` GREEN in 273s RC=0. Playthrough OVERALL 288/288 (100.0%),
+new Phase 8.92 block **8 passed / 0 failed**, `grep -c '[FAIL]'` = **0 for the entire run**.
+Label `ENDGAME TIMER TEST` + all 8 assertion names checked against all 175 `pattern:` values
+(**0 collisions**), so the manifest ceiling is unchanged at 288.
+**Result:** DONE
+**Next:** (1) **RULING recorded in CLAUDE.md: no Lifecycle subsystem here.** This module IS the
+mode's owner — `walkAway()`/`stay()` call `Game.refreshMode()` and then `clearAllTimers()` in
+the same synchronous turn, and nothing outside `enterPhase7`/`init` arms anything in the file.
+A subsystem would be a second, later teardown of state the module has already torn down.
+(2) The receipt latch is `rec.fade`, checked before `Game.setState` — the old handler billed
+`phase7ReceiptsClicked` once per click on a receipt already fading. The achievement needs >=1
+so nothing was un-earned, but the secret counter was inflatable by holding down a click.
+(3) `_voices`/`_enterPhase7`/`_walkAway`/`_stay` stay ENUMERABLE — they predate the
+non-enumerable house shape and the suite reads `_voices` as data; nothing pins
+`Object.keys(Retention)`. The seven new timer hooks are non-enumerable.
+(4) Still unswept in this shape: `js/pages.js` (queued), `js/popups.js` (queued),
+`js/achievements.js` (queued this iteration), `js/buildings.js`, `js/handover.js`.

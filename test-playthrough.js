@@ -17190,6 +17190,160 @@ async function main() {
     for (const r of narratorQueueResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.92: Phase 7's own screen owns its timers ──
+    // js/retention.js held 15 timers and clearAllTimers() owned four of them.
+    // Every receipt left through a bare r.remove() that orphaned its Surface
+    // registration for prune(), on the one screen designed to be left open
+    // indefinitely; the per-receipt hide/fade pair, the stay whisper, the
+    // eternal-symbiosis timer, the enterPhase7 beat, showLine's duration and
+    // the two boot timers had no handle at all.
+    console.log('\n  Phase 8.92: the endgame screen owns every timer it arms...');
+    const retentionTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+            clicked: Game.getState().phase7ReceiptsClicked,
+        };
+
+        try {
+            Game.setState({ phase7Choice: null, phase7Triggered: true });
+            Retention._clearAllTimers();
+
+            // 1. Every one-shot is a record, and clearAllTimers drains it.
+            try {
+                Retention._arm(() => {}, 60000);
+                Retention._arm(() => {}, 60000);
+                const armed = Retention._timersPending();
+                Retention._clearAllTimers();
+                if (armed === 2 && Retention._timersPending() === 0)
+                    pass('a one-shot is a record and the drain empties it');
+                else fail('a one-shot is a record and the drain empties it',
+                    `armed=${armed} after=${Retention._timersPending()}`);
+            } catch (e) { fail('a one-shot is a record and the drain empties it', e.message); }
+
+            // 2. showLine's duration timer is owned, not bare.
+            try {
+                Retention._clearAllTimers();
+                Retention._showLine('a line with an owner', { duration: 60000 });
+                const el = document.getElementById('narrator-text');
+                const wrote = el && el.textContent === 'a line with an owner';
+                const owned = Retention._timersPending() === 1;
+                Retention._clearAllTimers();
+                if (wrote && owned) pass('the spoken line arms an owned expiry');
+                else fail('the spoken line arms an owned expiry',
+                    `wrote=${wrote} pending=${owned}`);
+            } catch (e) { fail('the spoken line arms an owned expiry', e.message); }
+
+            // 3. ...and the expiry only clears its OWN line.
+            try {
+                Retention._clearAllTimers();
+                Retention._showLine('the line that expires', { duration: 50 });
+                const el = document.getElementById('narrator-text');
+                if (el) el.textContent = 'something else said after';
+                await sleep(140);
+                const kept = el && el.textContent === 'something else said after';
+                if (kept) pass('an expiry never wipes a line it did not write');
+                else fail('an expiry never wipes a line it did not write',
+                    `text=${el && el.textContent}`);
+            } catch (e) { fail('an expiry never wipes a line it did not write', e.message); }
+
+            // 4. A receipt is a registered window with its own hide record.
+            try {
+                Retention._clearAllTimers();
+                const node = Retention._spawnReceipt();
+                const live = Retention._receiptsLive();
+                const timers = Retention._receiptTimers();
+                const onLayer = Surface.countLayer('phase7');
+                if (node && node.isConnected && live === 1 && timers === 1 && onLayer >= 1)
+                    pass('a receipt is registered and owns its own hide');
+                else fail('a receipt is registered and owns its own hide',
+                    `connected=${node && node.isConnected} live=${live} timers=${timers} layer=${onLayer}`);
+                Retention._clearAllTimers();
+            } catch (e) { fail('a receipt is registered and owns its own hide', e.message); }
+
+            // 5. THE BUG: a receipt taken away by Surface drains its own pair.
+            try {
+                Retention._clearAllTimers();
+                const node = Retention._spawnReceipt();
+                const armed = Retention._receiptTimers();
+                Surface.unmount(node);
+                if (armed === 1 && Retention._receiptsLive() === 0 &&
+                    Retention._receiptTimers() === 0 && !node.isConnected)
+                    pass('an eviction drains the receipt pair through onClose');
+                else fail('an eviction drains the receipt pair through onClose',
+                    `armed=${armed} live=${Retention._receiptsLive()} timers=${Retention._receiptTimers()}`);
+            } catch (e) { fail('an eviction drains the receipt pair through onClose', e.message); }
+
+            // 6. The exit is Surface.unmount — no orphan left for prune().
+            try {
+                Retention._clearAllTimers();
+                const before = Surface.countLayer('phase7');
+                const node = Retention._spawnReceipt();
+                node.click();                       // → caught → 1500ms fade
+                await sleep(1700);
+                const after = Surface.countLayer('phase7');
+                if (!node.isConnected && after === before && Retention._receiptsLive() === 0)
+                    pass('a dismissed receipt deregisters instead of orphaning');
+                else fail('a dismissed receipt deregisters instead of orphaning',
+                    `connected=${node.isConnected} before=${before} after=${after} live=${Retention._receiptsLive()}`);
+            } catch (e) { fail('a dismissed receipt deregisters instead of orphaning', e.message); }
+
+            // 7. One signature per receipt — a second click bills nothing.
+            try {
+                Retention._clearAllTimers();
+                Game.setState({ phase7ReceiptsClicked: 0 });
+                const node = Retention._spawnReceipt();
+                node.click(); node.click(); node.click();
+                const billed = Game.getState().phase7ReceiptsClicked;
+                const fades = Retention._receiptTimers();
+                Retention._clearAllTimers();
+                if (billed === 1 && fades === 1)
+                    pass('three clicks on one receipt stack one teardown');
+                else fail('three clicks on one receipt stack one teardown',
+                    `billed=${billed} fades=${fades}`);
+            } catch (e) { fail('three clicks on one receipt stack one teardown', e.message); }
+
+            // 8. clearAllTimers takes every live receipt off the screen, and
+            //    the dead Narrator.show branch is gone (it never existed).
+            try {
+                Retention._clearAllTimers();
+                const a = Retention._spawnReceipt();
+                const b = Retention._spawnReceipt();
+                const liveBefore = Retention._receiptsLive();
+                Retention._clearAllTimers();
+                const gone = !a.isConnected && !b.isConnected;
+                const noShow = typeof Narrator.show === 'undefined';
+                const hidden = Object.keys(Retention).indexOf('_spawnReceipt') === -1 &&
+                               typeof Retention._spawnReceipt === 'function';
+                if (liveBefore === 2 && gone && Retention._receiptsLive() === 0 && noShow && hidden)
+                    pass('the drain clears the screen and the dead branch is gone');
+                else fail('the drain clears the screen and the dead branch is gone',
+                    `before=${liveBefore} gone=${gone} noShow=${noShow} hidden=${hidden}`);
+            } catch (e) { fail('the drain clears the screen and the dead branch is gone', e.message); }
+        } finally {
+            try { Retention._clearAllTimers(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: saved.triggered,
+                phase7ReceiptsClicked: saved.clicked || 0,
+            });
+            try { if (Game.refreshMode) Game.refreshMode(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`ENDGAME TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Endgame timer tests: ${retentionTimerResults.filter(r => r.ok).length} passed, ${retentionTimerResults.filter(r => !r.ok).length} failed out of ${retentionTimerResults.length}`);
+    for (const r of retentionTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
