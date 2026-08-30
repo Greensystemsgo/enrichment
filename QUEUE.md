@@ -37,6 +37,17 @@ The panel's rulings stand on their own authority. A human is not gating these.
       declaration can never hide behind one — this is narrowing what the scan
       READS, not what it forbids.
 
+- [ ] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
+      (promoted from BACKLOG, iter 17-cut refill; found iter 85.)
+      `Retention.dimChrome()` sets every `.ticker-val` to an em-dash —
+      "Numbers stop" is the phase's thesis — and then `updateStats` writes
+      `state.eu` straight back into `els.tickerEU` on the very next `tick`
+      (core-tick is activeIn:['active','retention']), so the stomp is live in
+      ordinary Phase 7 today. The ruling is yours: either `updateStats` stands
+      down wholesale once `Game.isQuiet()`, or Retention owns the blanking on
+      every repaint. Record it in CLAUDE.md; the suite reads ticker text in
+      places, so check those before choosing.
+
 ## BACKLOG — new work, after the cutting
 
 - [ ] **Nothing has ever swept the whole stylesheet for orphans.** Found
@@ -105,7 +116,8 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       verification — find the thrower (add a stack capture to the pageerror
       handler), fix it, and assert 0 page errors.
 
-- [ ] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
+- [x] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
+      PROMOTED TO NOW (iter 17-cut); this entry is kept only for the diagnosis.
       Found iter 85, adjacent to the re-cache work. `Retention.dimChrome()`
       sets every `.ticker-val` to an em-dash — "Numbers stop" is the phase's
       thesis — and then `updateStats` writes `state.eu` straight back into
