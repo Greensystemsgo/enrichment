@@ -11,17 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
-      (promoted from BACKLOG, iter 17-cut refill; found iter 85.)
-      `Retention.dimChrome()` sets every `.ticker-val` to an em-dash —
-      "Numbers stop" is the phase's thesis — and then `updateStats` writes
-      `state.eu` straight back into `els.tickerEU` on the very next `tick`
-      (core-tick is activeIn:['active','retention']), so the stomp is live in
-      ordinary Phase 7 today. The ruling is yours: either `updateStats` stands
-      down wholesale once `Game.isQuiet()`, or Retention owns the blanking on
-      every repaint. Record it in CLAUDE.md; the suite reads ticker text in
-      places, so check those before choosing.
-
 - [ ] **Three `PAGE ERROR: Cannot read properties of null (reading 'classList')`
       in every gate run.** (promoted from BACKLOG, iter 18-cut refill; found
       iter 85, pre-existing since at least iter 84.) Two fire inside Phase 8.94
@@ -261,6 +250,19 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`updateStats` repaints the tickers Phase 7 deliberately blanked**
+      (iter 20, cut). `Retention.dimChrome()` blanks every `.ticker-val` to an
+      em-dash and Phase 7's own first line is "I turned off the numbers"; then
+      `js/ui.js`'s `updateStats` wrote `state.eu` back into the ticker on the
+      next `tick`, because `core-tick` is activeIn:['active','retention'].
+      **RULING: the PAINTER stands down, Retention keeps the blanking** —
+      `updateStats` returns early on `chaosQuiet()`, in the FUNCTION rather than
+      at its ten call sites, because every node it touches is one of the six
+      blanked cells plus the dimmed `#eu-display` and a button label that was
+      already Retention's. Blanking on every repaint would be a repaint fighting
+      a repaint once a second, forever. Phase 8.117 pins BOTH halves, 8/8; gate
+      289/289.
 
 - [x] **The static contrast scan read comments as declarations** (iter 19, cut).
       Phase 8.107's two source-text assertions strip comments before they

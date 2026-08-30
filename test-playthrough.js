@@ -21025,6 +21025,109 @@ async function main() {
         }, wireResults);
     } catch (e) {}
 
+    // ── Phase 8.117: the numbers stop, and stay stopped ──
+    // Retention's dimChrome() writes an em-dash into every `.ticker-val` and
+    // the phase's own first line is "I turned off the numbers" — and then
+    // ui.js's updateStats wrote `state.eu` straight back into the ticker on
+    // the very next tick, because `core-tick` is activeIn:['active','retention'].
+    // RULING (iter 20-cut): the PAINTER stands down; Retention keeps owning the
+    // blanking. Both halves are pinned here, because either one alone is wrong:
+    // a guard without the blanking leaves stale numbers, and blanking without
+    // the guard is a repaint fighting a repaint once a second, forever.
+    console.log('\n  Phase 8.117: the tickers Phase 7 blanked stay blank...');
+    const frzResults = [];
+    const frzOk = (name, cond, reason) => frzResults.push({ name, ok: !!cond, reason: cond ? '' : (reason || '') });
+    try {
+        const live = await page.evaluate(async () => {
+            // Long enough for a REAL master tick to land (1s), not just the
+            // synthetic one — the stomp rode the ordinary clock.
+            const settle = () => new Promise(r => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(r)), 1200));
+            const cells = () => Array.from(document.querySelectorAll('#currency-ticker .ticker-val'));
+            const blank = () => cells().forEach(el => el.textContent = '—');
+            const dashes = () => cells().filter(el => el.textContent === '—').length;
+            const euEl = document.getElementById('ticker-eu')
+                ? document.getElementById('ticker-eu').querySelector('.ticker-val') : null;
+            const bigEU = document.getElementById('eu-display');
+            const goActive = () => { Game.setState({ phase7Choice: null, phase7Triggered: false }); if (Game.refreshMode) Game.refreshMode(); };
+            const goRetention = () => { Game.setState({ phase7Choice: null, phase7Triggered: true }); if (Game.refreshMode) Game.refreshMode(); };
+            const goTerminal = () => { Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true }); if (Game.refreshMode) Game.refreshMode(); };
+            const out = { count: cells().length, ids: cells().map(el => el.id || (el.parentElement && el.parentElement.id) || '?') };
+
+            // 1. Active: the painter still paints (the positive control — a
+            //    guard that never lets anything through proves nothing).
+            goActive();
+            blank();
+            Game.setState({ eu: 424242 });
+            await settle();
+            out.activeEU = euEl ? euEl.textContent : null;
+            out.activeDashes = dashes();
+
+            // 2/4. Retention: blanked cells survive a state change AND a tick,
+            //      and the dimmed #eu-display stops moving with them.
+            goRetention();
+            blank();
+            if (bigEU) bigEU.textContent = 'FROZEN';
+            Game.setState({ eu: 999111 });
+            Game.emit('tick', { delta: 1 });
+            await settle();
+            out.retentionDashes = dashes();
+            out.retentionBig = bigEU ? bigEU.textContent : null;
+
+            // 3. Terminal is quiet too.
+            goTerminal();
+            blank();
+            Game.setState({ eu: 777333 });
+            Game.emit('tick', { delta: 1 });
+            await settle();
+            out.terminalDashes = dashes();
+
+            // 5. No latch: the guard derives from the mode on every call, so
+            //    coming back to active repaints without anything re-arming.
+            goActive();
+            Game.setState({ eu: 515151 });
+            await settle();
+            out.backEU = euEl ? euEl.textContent : null;
+            out.backDashes = dashes();
+            return out;
+        });
+        frzOk('active mode still repaints the ticker',
+            !!live.activeEU && live.activeEU !== '—' && live.activeDashes === 0,
+            `eu=${live.activeEU} dashes=${live.activeDashes}/${live.count}`);
+        frzOk('retention leaves every blanked cell blank', live.count > 0 && live.retentionDashes === live.count,
+            `dashes=${live.retentionDashes}/${live.count}`);
+        frzOk('terminal leaves every blanked cell blank', live.count > 0 && live.terminalDashes === live.count,
+            `dashes=${live.terminalDashes}/${live.count}`);
+        frzOk('the dimmed EU display stops moving too', live.retentionBig === 'FROZEN', `shown=${live.retentionBig}`);
+        frzOk('the stand-down is not a latch', live.backDashes === 0 && !!live.backEU && live.backEU !== '—',
+            `eu=${live.backEU} dashes=${live.backDashes}/${live.count}`);
+        frzOk('every ticker cell is one Retention blanks', live.count === 6, `cells=${live.count} [${live.ids.join(',')}]`);
+    } catch (e) {
+        frzResults.push({ name: 'ticker freeze runtime', ok: false, reason: String(e && e.message || e) });
+    }
+    try {
+        // Comments stripped (the eighth scanner to need it) — the ruling
+        // comment sitting on top of updateStats quotes the guard verbatim.
+        const stripJs = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const uiSrc = stripJs(fs.readFileSync('js/ui.js', 'utf8'));
+        const retSrc = stripJs(fs.readFileSync('js/retention.js', 'utf8'));
+        const callSites = (uiSrc.match(/[^\w.]updateStats\(/g) || []).length - 1; // minus the declaration
+        frzOk('the guard is in the function, not at the call sites',
+            /function updateStats\(state\)\s*\{\s*if \(chaosQuiet\(\)\) return;/.test(uiSrc) && callSites >= 5,
+            `guarded=${/function updateStats\(state\)\s*\{\s*if \(chaosQuiet\(\)\) return;/.test(uiSrc)} sites=${callSites}`);
+        frzOk('Retention still owns the blanking',
+            /querySelectorAll\('\.ticker-val'\)[\s\S]{0,80}—/.test(retSrc),
+            'dimChrome no longer writes an em-dash into .ticker-val');
+    } catch (e) {
+        frzResults.push({ name: 'ticker freeze scan', ok: false, reason: String(e && e.message || e) });
+    }
+    console.log(`    Ticker freeze tests: ${frzResults.filter(r => r.ok).length} passed, ${frzResults.filter(r => !r.ok).length} failed out of ${frzResults.length}`);
+    for (const r of frzResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    try {
+        await page.evaluate((rows) => {
+            for (const r of rows) UI.logAction(`TICKER FREEZE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }, frzResults);
+    } catch (e) {}
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

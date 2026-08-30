@@ -3701,3 +3701,32 @@ goes quietly blind.** 8.115/8.116 have the floor; none of them has a control tha
 still MATCHES. Cheap to add if a later iteration is already in one. (3) The scan reads css/, js/
 and index.html — **CLAUDE.md is not scanned**, which is why the ruling there can quote the
 forbidden bytes freely.
+
+## 20 — 2026-08-30 — cut — updateStats repainted the tickers Phase 7 blanked
+**Did:** NOW was at 2, so it was refilled to 4 first (promoted the iter-90 number-pair audit and
+the Phase-7/pages contrast coverage) in its own commit. Then the claim: `Retention.dimChrome()`
+writes an em-dash into every `.ticker-val` and the phase's first line is "I turned off the
+numbers", and `js/ui.js`'s `updateStats` wrote `state.eu` straight back on the next `tick`
+(`core-tick` is activeIn:['active','retention'], so the stomp was live in ordinary Phase 7, not
+just after the ending). **RULING: the painter stands down; Retention keeps owning the blanking.**
+`updateStats` returns early on `chaosQuiet()` — in the FUNCTION, not at its ten call sites,
+because every node it touches is one of the six blanked cells (all six ticker values carry
+`.ticker-val`) plus the dimmed `#eu-display` and a button label that was already Retention's. The
+other option — Retention re-blanking on every repaint — is a repaint fighting a repaint once a
+second, forever. Durable half: **Phase 8.117 `TICKER FREEZE TEST`**, which pins BOTH halves,
+because a guard without the blanking leaves stale numbers and blanking without the guard is the
+stomp; plus a positive control in active mode and a no-latch check (the guard derives from the
+mode on every call). Ruling in CLAUDE.md.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 298s. Phase 8.117: **8/8 PASS**.
+`grep -c "\[FAIL\]"` on the full run = **0**. OVERALL **289/289 (100.0%)** — features 170/170,
+achievements 113/113, popups 6/6, unchanged. `grep -c "PAGE ERROR"` = **3**, the same three
+carried since iter 84 (the next NOW item). Label `TICKER FREEZE TEST` + all 11 assertion names
+checked as substrings against every `pattern:` value — **0 collisions**.
+**Next:** (1) The retention-mode assertions wait a real 1.2s so an actual master tick lands rather
+than trusting a synthetic `Game.emit('tick')` — worth copying; the synthetic emit alone would have
+passed against a guard that only caught `stateChange`. (2) `#eu-display` is NOT blanked by
+dimChrome, it just freezes at 0.18 opacity. That was deliberate (the ruling says the rest is "the
+last thing that was true"), but if a later iteration wants the panel fully dark it is a
+one-line addition to `dimChrome`, not a change to the painter. (3) The three PAGE ERRORs are next
+and they are inside Phase 8.94; nothing in this iteration touched them.
+**Result:** DONE

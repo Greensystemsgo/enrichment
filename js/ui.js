@@ -256,7 +256,22 @@ const UI = (() => {
     }
 
     // ── Stats Update ───────────────────────────────────────────
+    // RULING (iter 20-cut): the painter STANDS DOWN once the mode is quiet.
+    // Retention's dimChrome() writes an em-dash into every `.ticker-val` and
+    // the phase's own first line is "I turned off the numbers" — and then this
+    // function wrote `state.eu` straight back into the ticker on the very next
+    // `tick`, because `core-tick` is activeIn:['active','retention']. Every
+    // node it touches is one of those blanked values (all six ticker cells are
+    // `.ticker-val`), plus the dimmed `#eu-display` and the button label that
+    // already belongs to Retention — so there is nothing here worth painting
+    // after the numbers stop. Blanking from Retention on every repaint would
+    // be a repaint fighting a repaint once a second, forever. The guard reads
+    // the mode DIRECTLY (never a cached flag) and lives in the FUNCTION rather
+    // than at its ten call sites. What is left on the dimmed panel simply
+    // stops moving: the tickers are em-dashes, the rest is the last thing that
+    // was true.
     function updateStats(state) {
+        if (chaosQuiet()) return;
         const fmt = Game.formatNumber;
         if (els.clickCount) els.clickCount.textContent = fmt(state.totalClicks);
         if (els.euDisplay) els.euDisplay.textContent = fmt(state.eu);

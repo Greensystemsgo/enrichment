@@ -322,7 +322,27 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (8 effects). The O
                           deliberately still bare:** the comparison toast is a toast by the
                           house rule, and `#analytics-eye` / `#sunk-cost-bar` are persistent
                           bars. Verified by Phase 8.71 (7 assertions).
-js/ui.js                — DOM manipulation, animations, button chaos. **The concessions are
+js/ui.js                — DOM manipulation, animations, button chaos. **The numbers STOP in
+                          Phase 7 since iter 20-cut.** `Retention.dimChrome()` writes an em-dash
+                          into every `.ticker-val` and the phase's own first line is "I turned
+                          off the numbers" — and then `updateStats` wrote `state.eu` straight
+                          back into `els.tickerEU` on the very next `tick`, because `core-tick`
+                          is activeIn:['active','retention']. Unlike the button label this handle
+                          was never stale, so the stomp was live in ordinary Phase 7. **RULING
+                          (iter 20-cut): the PAINTER stands down; Retention keeps owning the
+                          blanking.** `updateStats` returns early once `Game.isQuiet()`
+                          (`chaosQuiet()`, read DIRECTLY from the mode, never a cached flag, and
+                          in the FUNCTION rather than at its ten call sites) — every node it
+                          touches is one of the six blanked cells (all six ticker values carry
+                          `.ticker-val`), plus the dimmed `#eu-display` and the button label that
+                          already belonged to Retention, so there is nothing left worth painting
+                          after the numbers stop. Blanking from Retention on every repaint was
+                          the other option and is a repaint fighting a repaint once a second,
+                          forever. What is left on the 0.18-opacity panel simply stops moving:
+                          the tickers are em-dashes, the rest is the last thing that was true.
+                          Verified by Phase 8.117 (8 assertions, both halves pinned — a guard
+                          without the blanking leaves stale numbers, blanking without the guard
+                          is the stomp). **The concessions are
                           signable from a keyboard since iter 10-cut.** A concession retires
                           workers permanently — the one cost in the work that is never refunded —
                           and `.synergy-item` was a bare `div` with a click listener: no role, no
