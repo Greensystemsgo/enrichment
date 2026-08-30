@@ -89,6 +89,32 @@ The panel's rulings stand on their own authority. A human is not gating these.
       appears nowhere in the repo, and verify. The gate cost that made this a
       BACKLOG item is no longer a reason: every iteration runs the gate anyway.
 
+- [ ] **Split `js/pages.js` — extract the Settings page.** REVIEW.md §6 names
+      `pages.js` by line count and it is now the biggest file in the repo
+      (1,900 ln). `js/pages.js` 367–671 (~305 ln): `showSettingsPage`,
+      `setupSettingsInteractions` and `triggerFlashbang` — one page, one
+      contiguous block, every setting denied. Move to `js/settings-page.js` as
+      `SettingsPage.show()`; **an alias IS owed** — `Pages.showSettingsPage` is
+      called by name by `tools/smoke-test.js:308` and named in the suite's page
+      sweep (`test-playthrough.js:570`), so keep a thin delegate on `Pages`, and
+      the footer/dropdown wiring in `pages.js` points at the module. The
+      `SETTINGS PAGE:` log string is a manifest row (`test-playthrough.js:107`)
+      and moves verbatim. Grep before moving: the page's handlers reach
+      `SaveExport.exportSave()`/`showImportModal()` (`:623`/`:629`) and
+      `createPageOverlay`/`closePage`/`escapeHTML` stay in `pages.js`, so the
+      new module either imports them off `Pages` or the seam moves with them —
+      decide and write the ruling in the module header. `triggerFlashbang` is
+      called from the delete-account path only; confirm with a grep before
+      taking it. Load-bearing selectors to move verbatim: `#settings-page`,
+      `#btn-change-pw`/`#pw-status`/`#set-current-pw`/`#set-new-pw`/
+      `#set-confirm-pw`, `#pref-darkmode`, `#pref-volume`, `#btn-save-settings`,
+      `#set-username`/`#set-displayname`, `#btn-delete-account`,
+      `#setting-exit`, `#btn-export-save`/`#btn-import-save`. Apply the same
+      audit the features.js splits applied: any bare `.remove()` on a Surface
+      window, any timer with no owner, any direct `state.x =` write that should
+      be `Game.setState`. Add the script tag before pages.js, run the
+      cross-module leak check, verify.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
