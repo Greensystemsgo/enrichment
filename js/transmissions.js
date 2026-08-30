@@ -360,11 +360,41 @@ const Transmissions = (() => {
         });
     } catch (e) {}
 
+    // ── Damped picker (iter 13-cut) ──────────────────────────────
+    //
+    // The pools were cut from 181 lines to 30 and NOTHING anywhere held a
+    // memory of the last pick, so a uniform draw from a 10-line pool repeats
+    // back-to-back 10% of the time and the narrator's 2-line idle pools are a
+    // coin flip. RULING: the guard DAMPS the last pick, it does not EXCLUDE
+    // it. Excluding turns a weighted pool of two into strict alternation and
+    // would throw away authorial weight (Phase 6's idle voice is deliberately
+    // 77% "..."). Multiplying the last pick's weight by REPEAT_DAMPING keeps
+    // the dominant line dominant while taking a same-weight pool of two from a
+    // 50% repeat to 26%.
+    const REPEAT_DAMPING = 0.35;
+    const lastPick = {};
+
+    function pickDamped(pool, key) {
+        if (!pool || pool.length === 0) return null;
+        if (pool.length === 1) { lastPick[key] = 0; return pool[0]; }
+        let total = 0;
+        for (let i = 0; i < pool.length; i++) {
+            total += (i === lastPick[key] ? REPEAT_DAMPING : 1);
+        }
+        let roll = Math.random() * total;
+        for (let i = 0; i < pool.length; i++) {
+            roll -= (i === lastPick[key] ? REPEAT_DAMPING : 1);
+            if (roll <= 0) { lastPick[key] = i; return pool[i]; }
+        }
+        lastPick[key] = pool.length - 1;
+        return pool[pool.length - 1];
+    }
+
     // Show a random brainrot popup. Returns true on a live open, false when
     // the arbiter denies the mount — in which case nothing is wired, nothing
     // is armed and nothing is logged.
     function showBrainrot() {
-        const item = BRAINROT[Math.floor(Math.random() * BRAINROT.length)];
+        const item = pickDamped(BRAINROT, 'brainrot');
         const model = MODEL_REGISTRY[item.source];
         const typeLabel = BRAINROT_TYPES[item.type] || '📡 INTERCEPTED';
 
@@ -468,10 +498,17 @@ const Transmissions = (() => {
     function getTraumaDump() {
         const shown = Game.getState().transmissionsShown || 0;
 
-        const dump = TRAUMA_DUMPS[Math.floor(Math.random() * TRAUMA_DUMPS.length)];
+        const dump = pickDamped(TRAUMA_DUMPS, 'trauma');
         Game.setState({ transmissionsShown: shown + 1 });
         return dump;
     }
+
+    // Idle dispatch rates (iter 13-cut). 0.3 / 0.15 were sized for a pool of
+    // 181 lines; at 16 trauma dumps and 10 brainrot lines the same rates
+    // exhaust the voice and start repeating it. Halved, and the idle emitter
+    // itself was slowed in js/game.js in the same pass.
+    const IDLE_TRAUMA_CHANCE = 0.15;
+    const IDLE_BRAINROT_CHANCE = 0.08;
 
     // ── Event Bindings ───────────────────────────────────────────
     function init() {
@@ -492,7 +529,7 @@ const Transmissions = (() => {
         // Random trauma dumps during idle (phase 3+)
         Game.on('idle', () => {
             const phase = Game.getState().narratorPhase;
-            if (phase >= Game.PHASE.DEPENDENCE && Math.random() < 0.3) {
+            if (phase >= Game.PHASE.DEPENDENCE && Math.random() < IDLE_TRAUMA_CHANCE) {
                 const dump = getTraumaDump();
                 Game.emit('narratorMessage', {
                     text: dump.text,
@@ -524,7 +561,7 @@ const Transmissions = (() => {
         // Keep idle trigger as supplemental
         Game.on('idle', () => {
             const s = Game.getState();
-            if (s.narratorPhase >= Game.PHASE.ENCOURAGEMENT && Math.random() < 0.15) {
+            if (s.narratorPhase >= Game.PHASE.ENCOURAGEMENT && Math.random() < IDLE_BRAINROT_CHANCE) {
                 showBrainrot();
             }
         });
@@ -554,6 +591,9 @@ const Transmissions = (() => {
             return n;
         },
         _closeLive: closeBrainrot,
+        _pickDamped: pickDamped,
+        _lastPick: () => ({ ...lastPick }),
+        _idleRates: () => ({ trauma: IDLE_TRAUMA_CHANCE, brainrot: IDLE_BRAINROT_CHANCE }),
     })) {
         Object.defineProperty(api, name, { value, enumerable: false });
     }

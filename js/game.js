@@ -134,6 +134,11 @@ const Game = (() => {
             wuWeiEngine: false,
             sentimentalDecay: false,
 
+            // Cookie consent. Written by js/popups.js's ACCEPT handler and
+            // read by the `cookie_clicker` achievement — declared here so the
+            // key is a real part of the schema rather than one setState invents.
+            cookieAccepted: false,
+
             // Reward system
             rewardsReceived: 0,
             calmClickStreak: 0,
@@ -886,6 +891,15 @@ const Game = (() => {
         idleTimer = null;
     }
 
+    // The cadence was 30s then 60s, sized for a narrator pool of 181 lines.
+    // The pools were cut to 30 (js/transmissions.js) and the idle channel is
+    // the thinnest of them — two or three lines per phase — so at 30s the
+    // voice ran out and started repeating itself. Slowed to 45s then 135s
+    // (iter 13-cut); the second beat stays >= 60 because js/mechanics.js's
+    // browser notification is gated on `data.duration >= 60`.
+    const IDLE_FIRST_MS = 45000;
+    const IDLE_SECOND_MS = 90000;
+
     function resetIdleTimer() {
         stopIdleTimer();
         if (isTerminalPhase7()) return;
@@ -893,14 +907,17 @@ const Game = (() => {
             idleTimer = null;
             if (isTerminalPhase7()) return;
             state.idleWarnings++;
-            emit('idle', { duration: 30, warnings: state.idleWarnings });
+            emit('idle', { duration: IDLE_FIRST_MS / 1000, warnings: state.idleWarnings });
             // Set up escalating idle warnings
             idleTimer = setTimeout(() => {
                 idleTimer = null;
                 if (isTerminalPhase7()) return;
-                emit('idle', { duration: 60, warnings: state.idleWarnings });
-            }, 30000);
-        }, 30000);
+                emit('idle', {
+                    duration: (IDLE_FIRST_MS + IDLE_SECOND_MS) / 1000,
+                    warnings: state.idleWarnings,
+                });
+            }, IDLE_SECOND_MS);
+        }, IDLE_FIRST_MS);
     }
 
     // ── Auto-Clicker System ────────────────────────────────────

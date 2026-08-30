@@ -11,20 +11,8 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The `cookie_clicker` achievement is permanently unearnable.**
-      `js/achievements.js:153` gates on `s._cookieAccepted`; the writer is
-      `cookieAccepted` with no underscore (`js/popups.js:88`).
-
-- [ ] **Retune narrator cadence for the 30-line pool.** The trigger
-      probabilities (0.3 trauma, 0.15 brainrot) and the 30s/60s idle emitter
-      were sized for 181 lines. The idle channel is the thin one: pools of 2-3
-      per phase, and in Phase 6 one sentence is ~77% of the idle voice by
-      weight. No pool anywhere has a no-immediate-repeat guard, so at pool size
-      2 a back-to-back repeat is a coin flip. Add last-index memory to the
-      pickers and reduce idle chatter frequency to match the smaller pool.
-
 - [ ] **Transmissions bypass the narrator queue and stomp lines mid-type.**
-      `js/transmissions.js:432-455` emits `narratorMessage` directly, skipping
+      `js/transmissions.js:519/534/549` emits `narratorMessage` directly, skipping
       `queueMessage`'s spacing and 4s throttle, so at a 60s idle boundary the
       trauma dump overwrites the idle line as it types.
 
@@ -42,7 +30,35 @@ The panel's rulings stand on their own authority. A human is not gating these.
       orphaned state key, `lastTransmissionClick` (`js/game.js:96`), with zero
       readers or writers repo-wide.
 
+- [ ] **`--accent-yellow` is used and never defined.** (promoted from BACKLOG,
+      iter 14-cut refill; found iter 9-cut.) `js/ads.js:225` sets
+      `color:var(--accent-yellow)` on "HOT SINGLES NEAR <city>"; the token is
+      in no `:root` block, so the declaration is invalid at computed-value
+      time and the element silently INHERITS. Grep for other users before
+      deciding whether to define it or delete the reference.
+
+- [ ] **The `currencyConverted` reward listener is wired to a dead event.**
+      (promoted from BACKLOG, iter 14-cut refill; found iter 3-cut.)
+      `js/features.js` still binds `Game.on('currencyConverted', …)` for a
+      "FIRST CONVERSION REWARD" — the 5-tier exchange was CUT (currencies.js /
+      ECONOMY_REDESIGN.md §8), so nothing emits that event and the reward is
+      unreachable. Either delete the listener and the log string, or point it at
+      a live signal. Check the rest of the reward section for the same shape
+      while you are in there.
+
 ## BACKLOG — new work, after the cutting
+
+- [ ] **Achievement setups that mirror their own check prove nothing.** Found
+      iter 12-cut. `cookie_clicker` read `PASS` in every run for months while
+      being unearnable, because the suite's setup wrote the same phantom key
+      the check read. There are 117 other rows in the achievement sweep and any
+      whose `setup` is the check restated is a tautology — it proves the table
+      is internally consistent, not that the game can reach the state. Sweep
+      them: for each, name the module and line that actually writes the key.
+      **Queued rather than fixed** because it is 118 rows across a dozen
+      subsystems and each real finding is its own fix with its own writer to
+      wire up — it would blow an iteration, and Phase 8.110 assertion 5 already
+      fences the specific `_`-prefixed variant of the bug.
 
 - [ ] **The static contrast scan reads comments as declarations.** Found
       iter 11-cut: a CSS comment quoting the forbidden declaration verbatim
@@ -65,14 +81,6 @@ The panel's rulings stand on their own authority. A human is not gating these.
       needs a RULING about which of those are decorative before it is a fix —
       which is why it is queued rather than done.
 
-- [ ] **`--accent-yellow` is used and never defined.** (iter 9-cut, found while
-      fixing the ad cards.) `js/ads.js:225` sets
-      `color:var(--accent-yellow)` on "HOT SINGLES NEAR <city>"; the token is
-      in no `:root` block, so the declaration is invalid at computed-value
-      time and the element silently INHERITS. Grep for other users before
-      deciding whether to define it or delete the reference.
-
-
 - [ ] **The gate's exit code cannot see a failed assertion.** Found iter 8-cut
       while de-flaking. `test-playthrough.js:19589` — `exitCode = report.totalPct
       >= 85 ? 0 : 1`, i.e. FEATURE_MANIFEST coverage only, so a `fail()` in any
@@ -92,16 +100,6 @@ The panel's rulings stand on their own authority. A human is not gating these.
       building card is not the only place the work prints two of them next to each
       other: the Concessions quota-vs-fee line, the handover Tenure grant beside the
       cost, and the stock desk's P&L. `UI._fmtPricePair` is the shape to reuse.
-
-- [ ] **The `currencyConverted` reward listener is wired to a dead event.**
-      Found iter 3 (cut) while wiring the music gift; queued rather than fixed
-      because it is a different subsystem (the closed EU exchange) and wants its
-      own verification. `js/features.js` still binds
-      `Game.on('currencyConverted', …)` for a "FIRST CONVERSION REWARD" —
-      the 5-tier exchange was CUT (currencies.js / ECONOMY_REDESIGN.md §8), so
-      nothing emits that event and the reward is unreachable. Either delete the
-      listener and the log string, or point it at a live signal. Check the rest
-      of the reward section for the same shape while you are in there.
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
 
@@ -260,6 +258,31 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 13-cut) **Retune narrator cadence for the 30-line pool.** RULED: the
+      guard DAMPS the last pick (weight x0.35), it does not EXCLUDE it — exclusion at
+      pool size 2 is strict alternation and would throw the authored weights away
+      (Phase 6's idle voice is deliberately 77% "..."). `selectMessage` +
+      `getVeilMessage` (narrator.js) and `pickDamped` over TRAUMA_DUMPS/BRAINROT
+      (transmissions.js). Idle emitter 30s/60s -> 45s/135s; idle dispatch rates
+      0.3/0.15 -> 0.15/0.08. Measured: phase 6 idle repeats 64% -> 39.6%, dominant
+      line keeps 66.6%. Phase 8.111, 9/9.
+
+- [x] (iter 12-cut) **The `cookie_clicker` achievement is permanently unearnable**
+      — DONE. `js/achievements.js` reads `s.cookieAccepted` now, the key the
+      ACCEPT handler actually writes. The misspelling was unearnable by
+      CONSTRUCTION, not just by accident: `save()` refuses any key starting
+      with `_`, so even a writer would not have survived a reload. Declared
+      `cookieAccepted: false` in `defaultState()` so the achievement depends on
+      a real schema key rather than one `setState` invents. The suite was
+      hiding it — the achievement sweep set the fictional key itself — so that
+      setup now exercises the real one. New Phase 8.110 (8 assertions) pins the
+      end-to-end path (the real `#cookie-accept` button earns it), the
+      negative (the underscore key earns nothing), the reason (a save round
+      trip drops `_`-keys and keeps this one), and the GENERAL guard: no
+      achievement's `check` may read a `_`-prefixed key, with `_scorchedEarth`
+      allow-listed because game.js's `startSession()` rebuilds it from
+      localStorage every boot, i.e. it is session-local on purpose.
 
 - [x] (iter 11-cut) **Handover's succession ritual is delivered by a native `confirm()`**
       — DONE. The ritual is a `popup`-layer window on the full Surface

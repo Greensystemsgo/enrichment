@@ -571,6 +571,26 @@ const Narrator = (() => {
         Game.setState({ narratorMessagesShown: shown.concat([text]) });
     }
 
+    // ── Repeat damping (iter 13-cut) ───────────────────────────
+    //
+    // The idle pools are two or three lines per phase and NOTHING remembered
+    // the last pick, so a back-to-back repeat at pool size 2 was a coin flip.
+    // RULING: the guard DAMPS the last line, it does not EXCLUDE it —
+    // excluding turns a weighted pool of two into strict alternation and
+    // throws the authorship away (Phase 6's idle voice is deliberately 77%
+    // "..."; forced alternation would make it 50%). The last-chosen line's
+    // weight is multiplied by REPEAT_DAMPING, so a same-weight pool of two
+    // goes from a 50% repeat to 26% and a dominant line stays dominant.
+    // Memory is per phase+trigger and per session only — it is module-local,
+    // never state, never saved.
+    const REPEAT_DAMPING = 0.35;
+    const lastLine = {};
+
+    function damped(msg, key) {
+        const w = msg.weight || 1;
+        return lastLine[key] === msg.text ? w * REPEAT_DAMPING : w;
+    }
+
     function selectMessage(phase, trigger, context) {
         const pool = dialogue[phase]?.[trigger];
         if (!pool || pool.length === 0) return null;
@@ -584,12 +604,15 @@ const Narrator = (() => {
 
         if (eligible.length === 0) return null;
 
-        // Weighted random selection
-        const totalWeight = eligible.reduce((sum, msg) => sum + (msg.weight || 1), 0);
+        const key = `${phase}:${trigger}`;
+
+        // Weighted random selection, with the last line served here damped.
+        const totalWeight = eligible.reduce((sum, msg) => sum + damped(msg, key), 0);
         let roll = Math.random() * totalWeight;
         for (const msg of eligible) {
-            roll -= (msg.weight || 1);
+            roll -= damped(msg, key);
             if (roll <= 0) {
+                lastLine[key] = msg.text;
                 // Template substitution
                 let text = msg.text;
                 if (context) {
@@ -610,6 +633,7 @@ const Narrator = (() => {
 
         // Unreachable in practice (the roll always lands), but if it ever is
         // reached the line has still been chosen, so it still latches.
+        lastLine[key] = eligible[0].text;
         if (eligible[0].oneShot) latchOneShot(eligible[0].text);
         return { text: eligible[0].text, source: eligible[0].source || null };
     }
@@ -618,8 +642,17 @@ const Narrator = (() => {
     function getVeilMessage(phase) {
         if (!veilActive) return null;
         const pool = veilDialogue[phase];
-        if (!pool) return null;
-        return pool[Math.floor(Math.random() * pool.length)];
+        if (!pool || pool.length === 0) return null;
+        const key = `veil:${phase}`;
+        if (pool.length === 1) { lastLine[key] = pool[0]; return pool[0]; }
+        const weightOf = (line) => (lastLine[key] === line ? REPEAT_DAMPING : 1);
+        let roll = Math.random() * pool.reduce((sum, line) => sum + weightOf(line), 0);
+        for (const line of pool) {
+            roll -= weightOf(line);
+            if (roll <= 0) { lastLine[key] = line; return line; }
+        }
+        lastLine[key] = pool[pool.length - 1];
+        return pool[pool.length - 1];
     }
 
     // ── Message Queueing & Display ─────────────────────────────
@@ -837,6 +870,10 @@ const Narrator = (() => {
     Object.defineProperty(api, '_processQueue', { value: processQueue });
     Object.defineProperty(api, '_suspendQueue', { value: suspendQueue });
     Object.defineProperty(api, '_armBoot', { value: armBoot });
+    Object.defineProperty(api, '_getVeilMessage', { value: getVeilMessage });
+    Object.defineProperty(api, '_lastLine', { value: () => ({ ...lastLine }) });
+    Object.defineProperty(api, '_resetLastLine', { value: () => { for (const k of Object.keys(lastLine)) delete lastLine[k]; } });
+    Object.defineProperty(api, '_repeatDamping', { value: () => REPEAT_DAMPING });
 
     return api;
 })();

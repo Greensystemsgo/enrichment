@@ -3459,3 +3459,60 @@ now costs one string build per tick and bounds nothing that matters. (3) `Handov
 exists for the suite and for anything that replaces the pane node out of band — if a future
 caller swaps `#handover-pane`'s contents without going through `render()`, the cache is stale and
 that hook is the answer.
+
+## 12 — 2026-08-30 — cut — The `cookie_clicker` achievement is permanently unearnable
+**Did:** `js/achievements.js:153` gated on `s._cookieAccepted`; the ACCEPT handler writes
+`cookieAccepted`, no underscore (`js/popups.js:92`). Two names, one of them fictional, so nobody
+who has ever accepted the cookie could earn it. It was unearnable by CONSTRUCTION rather than by
+accident — `save()` (js/game.js:460) refuses any key starting with `_`, so even a writer would not
+have survived a reload. The check reads the real key now, and `cookieAccepted: false` is declared
+in `defaultState()` so the achievement depends on a schema key rather than one `setState` invents.
+The suite was concealing the bug: the achievement sweep's setup set `_cookieAccepted` itself, so
+the row read PASS while the game could never produce it — that setup now writes the real key.
+Checked the whole wall for the same shape: `_scorchedEarth` is the only other `_`-gated check and
+it is legitimate (startSession rebuilds it from localStorage every boot), so it is allow-listed
+rather than changed.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 304s. New Phase 8.110: **8/8 PASS**.
+`grep -c FAIL` on the full run = **0**. OVERALL **289/289 (100.0%)**, unchanged. Label
+`CONSENT ACHIEVEMENT TEST` + all 8 assertion names checked as substrings against all 176
+`pattern:` values — **0 collisions**. `grep -c "PAGE ERROR"` = **3**, the same three carried since
+iter 84. `cookie_clicker` now shows `[PASS]` off the key the game writes, and the run logs a real
+`ACHIEVEMENT UNLOCKED: Cookie Acceptance` from a genuine `#cookie-accept` click.
+**Result:** DONE
+**Next:** (1) Assertion 5 is the durable half — it walks every `Achievements.getAll()` entry's
+`check.toString()` for `_`-prefixed reads and fails on any that is not allow-listed, so the next
+achievement written against a phantom key fails the gate instead of shipping green for months.
+(2) The general lesson is about the SUITE, not the game: a manifest row whose setup writes the key
+the check reads will pass no matter how wrong the key is. Any achievement whose setup mirrors its
+check verbatim is proving nothing — worth a sweep of the other 117 setups for the same shape, but
+that is a different item and a big one. (3) `test-invariants.js` is sealed and stayed untouched;
+this went in as a Phase 8.x block in the playthrough suite.
+
+## 13 — 2026-08-30 — cut — Retune narrator cadence for the 30-line pool
+**Did:** The pools were cut 181 → 30 and no picker anywhere remembered its last line, so at
+pool size 2 (Phase 6's idle voice) a back-to-back repeat was a coin flip. RULED (recorded in
+CLAUDE.md): the guard **DAMPS** the last pick rather than **EXCLUDING** it — exclusion at pool
+size 2 is strict alternation and throws the authored weights away; Phase 6's idle is
+deliberately 77% `"..."` and alternation would flatten it to 50%. Last-served line's weight ×
+`REPEAT_DAMPING` 0.35 in `selectMessage` (keyed `phase:trigger`) and `getVeilMessage` (keyed
+`veil:phase`), and a shared `pickDamped(pool, key)` over `TRAUMA_DUMPS` and `BRAINROT` in
+transmissions.js. Memory is module-local, per session: never state, never saved, never emitted.
+Cadence: the idle emitter went 30s/60s → **45s/135s** (`IDLE_FIRST_MS`/`IDLE_SECOND_MS`, with
+the emitted `duration` derived from them instead of restated — the second beat must stay ≥ 60
+because js/mechanics.js gates its browser notification on `data.duration >= 60`), and the idle
+dispatch rates `0.3`/`0.15` → `IDLE_TRAUMA_CHANCE` 0.15 / `IDLE_BRAINROT_CHANCE` 0.08.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 298s. New Phase 8.111: **9/9 PASS**.
+Measured in the gate: Phase 6 idle back-to-back repeats **64% → 39.6%**, and the dominant line
+still keeps **66.6%** of the voice (alternation would be 50%); transmissions picker 50% → 26.7%
+at pool size 2; trauma dumps 6.3% → 2.3%; veil 50% → 26.7%. `grep -c FAIL` on the full run =
+**0**. OVERALL **289/289 (100.0%)**, unchanged. Label `NARRATOR CADENCE TEST` + all assertion
+names checked against all 176 `pattern:` values — **0 collisions**. `grep -c "PAGE ERROR"` =
+**3**, the same three carried since iter 84. (CLAUDE.md / QUEUE.md / JOURNAL.md were edited
+after the run; the gate reads no markdown.)
+**Result:** DONE
+**Next:** (1) Assertion 9 reads `IDLE_FIRST_MS`/`IDLE_SECOND_MS` off js/game.js source rather
+than waiting 135s for the real chain — if the constants are ever renamed the assertion fails
+loudly rather than silently passing. (2) The next NOW item's line reference was stale after
+this diff and was corrected in place: the three direct `narratorMessage` emits are now
+js/transmissions.js:519/534/549. (3) NOW is down to 3 items — the next iteration should refill
+before claiming.
