@@ -248,7 +248,7 @@ const Features = (() => {
     // through Features by name: js/pages.js (the leaderboard menu row) wants
     // `showLeaderboard`, and the sealed suite wants `getPlayerLeaderboardPosition`
     // and `getPlayerTitle`. Nothing else of the ranking lives here any more.
-    function showLeaderboard() { Leaderboard.show(); }
+    function showLeaderboard() { return Leaderboard.show(); }
     function getPlayerLeaderboardPosition() { return Leaderboard.getPlayerPosition(); }
     function getPlayerTitle(lifetimeEU) { return Leaderboard.getPlayerTitle(lifetimeEU); }
 

@@ -11,19 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/leaderboard.js` — the ranking is off the Surface contract.**
-      Refill (iter 37 — NOW was down to 2), from REVIEW.md §6 housekeeping and
-      the shape the gacha/battlepass items share. 243 ln, never audited by this
-      lane. (a) `:210` is the `if (typeof Surface !== 'undefined') Surface.mount(...)`
-      shape that carries on regardless, then wires the close listener and logs
-      `LEADERBOARD: Subject viewed ranking` at `:219` — a denied mount in
-      terminal announces the rank onto the tombstone; (b) `:216` tears the modal
-      out with a bare `modal.remove()` inside a 300ms `setTimeout`, orphaning the
-      Surface registration for `prune()`; (c) `:111`'s reopen path reaches for
-      the old node by global id and `.remove()`s it rather than deregistering
-      it. Fix in the established shape and add a Phase 8.x block. `LEADERBOARD:`
-      is a manifest row — verbatim.
-
 - [ ] **Audit `js/minigames.js` — the three overlays are off the Surface contract.**
       Refill (iter 38 — NOW was down to 3), from REVIEW.md §6 housekeeping and
       the shape gacha/battlepass/cohort share. 1,425 ln, never audited by this
@@ -148,6 +135,25 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **The ranking is on the Surface contract** (iter 40, cut). Three marks in
+      `js/leaderboard.js`, all fixed: `show()` ignored what `Surface.mount`
+      returned and went on to wire the close listener, log `LEADERBOARD: Subject
+      viewed ranking …` and narrate the player's rank onto the tombstone — it
+      returns `false` and says nothing at all now, `true` on a live open, and the
+      rank arithmetic stays silent and runs either way; ACCEPT RANKING was a bare
+      `modal.remove()` inside a 300ms `setTimeout` and the reopen path
+      `.remove()`d the old node by global id, both orphaning the registration for
+      `prune()` — every exit is `Surface.unmount` after the fade; and the fade
+      timer was owned by nobody, so it fired against an evicted node — it is ONE
+      module-level record cancelled through Surface's `onClose`, and three CLOSE
+      clicks stack one fade. Done inside the item: `UI.logAction`/
+      `Narrator.queueMessage` are guarded like every other module's, and the
+      `Features.showLeaderboard` delegate forwards the return value instead of
+      swallowing it. **Ruling:** the ranking owns no other timer and no state of
+      its own, so it gets NO Lifecycle subsystem — retention's `clearExcept`
+      sweeps the `popup` layer and the suppressor denies anything after it.
+      Phase 8.60, 7 assertions, 7/7.
 
 - [x] **`js/cohort.js` is on the Surface contract** (iter 39, cut). `showPage()`
       ignored what `Surface.mount` returned, so a mount denied by the terminal

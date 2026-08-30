@@ -538,7 +538,21 @@ js/leaderboard.js       — The Global Enrichment Leaderboard: the 8-billionaire
                           (REVIEW.md §6). Public API `Leaderboard.show()` / `getPlayerPosition()` /
                           `getPlayerTitle(eu)`; `Features.showLeaderboard` (pages.js calls it) and
                           `getPlayerLeaderboardPosition`/`getPlayerTitle` (the suite calls them) stay as
-                          delegating aliases. Loads before stock-market.js.
+                          delegating aliases. On the Surface contract since iter 40: `show()`
+                          returns false and says nothing at all on a denied mount (it used to
+                          wire the close listener, log `LEADERBOARD: Subject viewed ranking …`
+                          and narrate the player's rank onto the tombstone); the rank arithmetic
+                          is silent and runs either way. Every exit is `Surface.unmount` after
+                          the fade — ACCEPT RANKING was a bare `modal.remove()` inside a 300ms
+                          `setTimeout` and the reopen path `.remove()`d the old node by global
+                          id, both orphaning the registration for `prune()` — and the fade is
+                          ONE module-level record cancelled through Surface's `onClose`, so it
+                          cannot fire against an evicted node and three CLOSE clicks stack one
+                          fade. It owns no other timer and no state of its own, so it needs no
+                          Lifecycle subsystem: retention's `clearExcept` sweeps the `popup`
+                          layer and the suppressor denies anything after it. Verified by
+                          Phase 8.60 (7 assertions); `LEADERBOARD:` is a manifest row. Loads
+                          before stock-market.js.
 js/stock-market.js      — The Enrichment Exchange: three live crypto prices (CoinGecko, with a fallback) and a
                           fake desk around them — lot pricing at `EU_PER_LOT = 500`, buy/sell, P&L, `tradeStats`.
                           Extracted from features.js (REVIEW.md §6). Public API is one entry point,

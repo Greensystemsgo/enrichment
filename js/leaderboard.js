@@ -15,6 +15,21 @@
 // `Features.showLeaderboard` survives as a delegating alias because
 // js/pages.js calls it by that name; `getPlayerLeaderboardPosition` and
 // `getPlayerTitle` survive because the sealed suite calls them by theirs.
+//
+// SURFACE CONTRACT (iter 40). Three marks, all of the house shape:
+//  * `show()` ignored what `Surface.mount` returned and went on to wire the
+//    close listener, log `LEADERBOARD: Subject viewed ranking …` and narrate —
+//    so a mount denied by the terminal suppressor announced the player's rank
+//    onto the tombstone. It returns false and says nothing at all now, and
+//    true on a live open. The rank arithmetic is silent and runs either way.
+//  * Every exit is `Surface.unmount` after the fade. CLOSE tore the node out
+//    with a bare `modal.remove()` inside a 300ms `setTimeout` and the reopen
+//    path `.remove()`d the old node by global id — both orphaned the Surface
+//    registration for `prune()`. The fade timer is owned and cancelled
+//    through Surface's `onClose`, so it cannot fire against an evicted node.
+//  * There is no other timer here and no state of its own, so the ranking
+//    needs no Lifecycle subsystem: retention's `clearExcept` sweeps the
+//    `popup` layer and the suppressor denies anything after it.
 
 const Leaderboard = (() => {
 
@@ -40,6 +55,24 @@ const Leaderboard = (() => {
     // bottom title. Both constants below are pinned to the live economy's
     // scale and must move with it.
     const BILLION_TO_EU = 420_000;   // $1B ≈ 420K EU. Top of the pool ≈ 101M EU.
+
+    const FADE_MS = 300;
+
+    // The one pending fade. Module-level because there is only ever one
+    // ranking, and because Surface's `onClose` has to be able to reach it.
+    let fadeTimer = null;
+
+    function clearFade() {
+        if (fadeTimer) { clearTimeout(fadeTimer); fadeTimer = null; }
+    }
+
+    // Leave through Surface so the registration goes with the node.
+    function closeLive() {
+        const live = document.getElementById('leaderboard-modal');
+        if (!live) return;
+        if (typeof Surface !== 'undefined') Surface.unmount(live);
+        else live.remove();
+    }
 
     function generateLeaderboardSnapshot() {
         const timeSeed = Math.floor(Date.now() / 60000);
@@ -107,8 +140,10 @@ const Leaderboard = (() => {
     }
 
     function showLeaderboard() {
-        const existing = document.getElementById('leaderboard-modal');
-        if (existing) existing.remove();
+        // A reopen leaves through Surface, so the outgoing ranking's onClose
+        // fires and its pending fade dies with it.
+        closeLive();
+        clearFade();
 
         const state = Game.getState();
         const lifetimeEU = state.lifetimeEU || 0;
@@ -207,16 +242,27 @@ const Leaderboard = (() => {
             </div>
         `;
 
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
+        // A denied mount says nothing at all: no listener, no log, no line.
+        const mounted = (typeof Surface !== 'undefined')
+            ? Surface.mount(modal, { layer: 'popup', onClose: clearFade })
+            : (document.body.appendChild(modal), modal);
+        if (!mounted) return false;
+
         requestAnimationFrame(() => modal.classList.add('active'));
 
         modal.querySelector('#lb-close').addEventListener('click', () => {
+            if (fadeTimer) return;            // already leaving
             modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
+            fadeTimer = setTimeout(() => {
+                fadeTimer = null;
+                if (typeof Surface !== 'undefined') Surface.unmount(modal);
+                else modal.remove();
+            }, FADE_MS);
         });
 
-        UI.logAction(`LEADERBOARD: Subject viewed ranking (#${playerRank.toLocaleString()} of ${totalPlayers.toLocaleString()})`);
+        if (typeof UI !== 'undefined' && UI.logAction) {
+            UI.logAction(`LEADERBOARD: Subject viewed ranking (#${playerRank.toLocaleString()} of ${totalPlayers.toLocaleString()})`);
+        }
 
         const narratorLines = billionairesPassed === 0 ? [
             `You're ranked #${playerRank.toLocaleString()}. Elon has ${(snapshot[0].eu / 1_000_000).toFixed(0)} million EU. You have ${lifetimeEU.toLocaleString()}. The gap is... educational.`,
@@ -232,12 +278,17 @@ const Leaderboard = (() => {
             `"${playerTitle}." The title suits you. The leaderboard is starting to look like YOUR leaderboard.`,
             `At this rate, the only thing between you and #1 is... clicking. Just more clicking. Forever.`,
         ];
-        Narrator.queueMessage(narratorLines[Math.floor(Math.random() * narratorLines.length)]);
+        if (typeof Narrator !== 'undefined' && Narrator.queueMessage) {
+            Narrator.queueMessage(narratorLines[Math.floor(Math.random() * narratorLines.length)]);
+        }
+        return true;
     }
 
     return {
         show: showLeaderboard,
         getPlayerPosition: getPlayerLeaderboardPosition,
-        getPlayerTitle
+        getPlayerTitle,
+        // Test hook (js/leaderboard.js is verified by Phase 8.60).
+        _fadePending: () => fadeTimer !== null
     };
 })();

@@ -6538,7 +6538,10 @@ async function main() {
 
         // ── Three public names, and the pool itself left features.js ──
         try {
-            const surface = Object.keys(Leaderboard).sort().join(',');
+            // Underscore-prefixed keys are test hooks by house convention (see
+            // Cohort._rerunPending, Gacha._spinPending) and are not part of the
+            // public surface this assertion pins; the three PUBLIC names are.
+            const surface = Object.keys(Leaderboard).filter(k => k[0] !== '_').sort().join(',');
             const featuresClean = typeof Features.generateLeaderboardSnapshot === 'undefined'
                 && typeof Features.LEADERBOARD_POOL === 'undefined'
                 && typeof Features.safeTotalCPS === 'undefined';
@@ -11870,6 +11873,168 @@ async function main() {
     });
     console.log(`    Cohort contract tests: ${cohortContractResults.filter(r => r.ok).length} passed, ${cohortContractResults.filter(r => !r.ok).length} failed out of ${cohortContractResults.length}`);
     for (const r of cohortContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ── Phase 8.60: the ranking is on the Surface contract ──
+    // show() ignored what Surface.mount returned, so a mount denied by the
+    // terminal suppressor still wired the close listener, logged
+    // `LEADERBOARD: Subject viewed ranking …` and narrated onto the tombstone.
+    // CLOSE tore the node out with a bare modal.remove() inside a 300ms
+    // setTimeout and the reopen path .remove()d the old node by global id —
+    // both orphaned the Surface registration for prune(), and the fade timer
+    // was owned by nobody, so it fired against an evicted node.
+    console.log('\n  Phase 8.60: leaderboard surface contract...');
+    const lbContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const savedExclusive = Surface.getExclusiveLayers();
+        const before = Game.getState();
+        const savedChoice = before.phase7Choice;
+        const savedTriggered = before.phase7Triggered;
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+        Surface.setExclusiveLayers([]);
+        const sweep = () => {
+            const n = document.getElementById('leaderboard-modal');
+            if (n) { try { Surface.unmount(n); } catch (e) {} if (n.isConnected) n.remove(); }
+        };
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live mount registers, reports true and files the ranking.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Leaderboard.show();
+                const node = document.getElementById('leaderboard-modal');
+                const said = logged.some(l => l.includes('Subject viewed ranking'));
+                if (ret === true && node && registered(node) && said) {
+                    pass('a live ranking mounts, registers and reports true');
+                } else {
+                    fail('a live ranking mounts, registers and reports true',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} logged=${said}`);
+                }
+            } catch (e) { fail('a live ranking mounts, registers and reports true', e.message); }
+
+            // 2. ACCEPT RANKING deregisters through Surface instead of orphaning it.
+            try {
+                sweep();
+                Leaderboard.show();
+                const node = document.getElementById('leaderboard-modal');
+                node.querySelector('#lb-close').click();
+                await sleep(420);
+                if (!registered(node) && !node.isConnected) {
+                    pass('closing the ranking deregisters the window');
+                } else {
+                    fail('closing the ranking deregisters the window',
+                        `registered=${registered(node)} connected=${node.isConnected}`);
+                }
+            } catch (e) { fail('closing the ranking deregisters the window', e.message); }
+
+            // 3. A reopen deregisters the outgoing node rather than .remove()ing it.
+            try {
+                sweep();
+                Leaderboard.show();
+                const first = document.getElementById('leaderboard-modal');
+                Leaderboard.show();
+                const second = document.getElementById('leaderboard-modal');
+                if (second && second !== first && !registered(first) && !first.isConnected && registered(second)) {
+                    pass('a reopen deregisters the outgoing ranking');
+                } else {
+                    fail('a reopen deregisters the outgoing ranking',
+                        `same=${second === first} oldReg=${registered(first)} oldConn=${first.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('a reopen deregisters the outgoing ranking', e.message); }
+
+            // 4. ONE fade at a time: a second CLOSE click stacks nothing.
+            try {
+                sweep();
+                Leaderboard.show();
+                const node = document.getElementById('leaderboard-modal');
+                const btn = node.querySelector('#lb-close');
+                btn.click();
+                const first = Leaderboard._fadePending();
+                btn.click();
+                btn.click();
+                await sleep(420);
+                const gone = !node.isConnected && !registered(node) && !Leaderboard._fadePending();
+                if (first === true && gone) pass('three CLOSE clicks stack one fade');
+                else fail('three CLOSE clicks stack one fade',
+                    `pending=${first} conn=${node.isConnected} reg=${registered(node)} still=${Leaderboard._fadePending()}`);
+                sweep();
+            } catch (e) { fail('three CLOSE clicks stack one fade', e.message); }
+
+            // 5. The pending fade dies with its window.
+            try {
+                sweep();
+                Leaderboard.show();
+                const node = document.getElementById('leaderboard-modal');
+                node.querySelector('#lb-close').click();
+                if (!Leaderboard._fadePending()) throw new Error('no fade was pending to cancel');
+                Surface.unmount(node);
+                const still = Leaderboard._fadePending();
+                await sleep(420);
+                if (!still && !node.isConnected) pass('an evicted ranking cancels its pending fade');
+                else fail('an evicted ranking cancels its pending fade', `pending=${still} conn=${node.isConnected}`);
+                sweep();
+            } catch (e) { fail('an evicted ranking cancels its pending fade', e.message); }
+
+            // 6. The alias js/pages.js calls still opens the ranking and forwards.
+            try {
+                sweep();
+                const ret = Features.showLeaderboard();
+                const node = document.getElementById('leaderboard-modal');
+                if (ret === true && node && registered(node)) pass('the renamed alias still opens the ranking');
+                else fail('the renamed alias still opens the ranking', `ret=${ret} node=${!!node}`);
+                sweep();
+            } catch (e) { fail('the renamed alias still opens the ranking', e.message); }
+
+            // 7. Nothing is ranked onto the tombstone: no node, no log, no line.
+            try {
+                goTerminal();
+                sweep();
+                logged = [];
+                const ret = Leaderboard.show();
+                const node = document.getElementById('leaderboard-modal');
+                const said = logged.some(l => l.includes('Subject viewed ranking'));
+                if (ret === false && !node && !said) {
+                    pass('a denied ranking says nothing at all');
+                } else {
+                    fail('a denied ranking says nothing at all',
+                        `ret=${ret} node=${!!node} logged=${said}`);
+                }
+            } catch (e) { fail('a denied ranking says nothing at all', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            Surface.setExclusiveLayers(savedExclusive);
+            sweep();
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`RANKING CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Leaderboard contract tests: ${lbContractResults.filter(r => r.ok).length} passed, ${lbContractResults.filter(r => !r.ok).length} failed out of ${lbContractResults.length}`);
+    for (const r of lbContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════

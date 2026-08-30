@@ -1605,3 +1605,42 @@ timer died with its window" assertable without waiting the timer out.
 reads the DOM rather than trusting a module-level handle. Leave it; the stale
 registration is reaped by `prune()`, which now fires `onClose` and clears the
 pending re-run.
+
+## 40 — 2026-08-29 — cut — Audit js/leaderboard.js: the ranking is off the Surface contract
+**Did:** Refilled NOW from 3 to 4 (audit `js/archive.js` — the export ceremony
+logs `ARCHIVE EXPORT REQUESTED:` eighty lines above its mount), then took the
+claimed item. All three leaderboard marks fixed in the established shape:
+(1) `show()` ignored the mount result and then wired the close listener, logged
+`LEADERBOARD: Subject viewed ranking …` and queued a narrator line quoting the
+player's rank — it returns `false` before a listener, a log or a line, `true` on
+a live open, and the rank arithmetic stays silent arithmetic that runs either
+way; (2) the reopen path (`existing.remove()` by global id) and ACCEPT RANKING
+(a bare `modal.remove()` inside a 300ms `setTimeout`) both orphaned the Surface
+registration for `prune()` — every exit is `Surface.unmount` after the fade,
+through a `closeLive()` helper that reads the DOM; (3) the fade timer was owned
+by nobody, so an evicted ranking's teardown outlived it — one module-level
+record cancelled through Surface's `onClose`, and it doubles as the
+one-fade-at-a-time latch. Done inside the item: `UI.logAction`/
+`Narrator.queueMessage` guarded like every other module's, and
+`Features.showLeaderboard` forwards the return value. **Ruling recorded in
+QUEUE.md and CLAUDE.md:** no Lifecycle subsystem — the module owns no other
+timer and no state of its own.
+**Verified:** `ENRICHMENT_TEST_PORT=8120 .coldframe/verify` — GREEN in 266s.
+Invariants "All promises intact."; new Phase 8.60 block **7 passed / 0 failed**;
+the existing leaderboard module block still green (public surface, three aliases,
+reopen/close); playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = **0**
+over the whole run, exit 0. Manifest ceiling unchanged at 288 — new log label
+`RANKING CONTRACT TEST`, all 7 assertion names checked programmatically against
+all 175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **The existing module test pins `Object.keys(Leaderboard)` exactly**,
+so adding the `_fadePending` hook broke it. I did NOT delete the assertion: it now
+filters underscore-prefixed keys and still pins the three PUBLIC names verbatim,
+with the house convention (`Cohort._rerunPending`, `Gacha._spinPending`) written
+into the comment. Any future audit that adds a hook to a module with an exact
+public-surface assertion will hit the same wall — filter, do not loosen.
+(2) `Leaderboard._fadePending()` is the probe AND the latch, same trick as
+`Cohort._rerunPending()`; the remaining audits (minigames, archive,
+browser-audit) all have unowned fades and can reuse it verbatim.
+(3) The `trade refreshes the renamed id` assertion passed again — three greens
+after three reds, so the BACKLOG item stands as intermittent.
