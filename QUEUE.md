@@ -63,6 +63,28 @@ The panel's rulings stand on their own authority. A human is not gating these.
       established shape and add a Phase 8.x block. The six `… FACT:` labels and
       `FACT ACKNOWLEDGED` are manifest rows — verbatim.
 
+- [ ] **Audit `js/chatbot.js` — customer service is off the Surface contract.**
+      Refill (iter 43 — NOW was down to 3), from REVIEW.md §6 housekeeping and
+      the shape gacha/battlepass/cohort/leaderboard/minigames/archive share.
+      227 ln, one `ambient` mount, never audited by this lane. (a) `:142` is the
+      `if (typeof Surface !== 'undefined') Surface.mount(...)` shape that carries
+      on regardless — a denied mount in terminal still binds four option buttons
+      and the close button, logs `CHATBOT:` at `:222` and queues TWO narrator
+      lines onto the tombstone; worse, `messagesEl`/`optionsEl` are read off
+      `document` by global id right after the mount, so on a denied mount they
+      are `null` and the first option click throws. (b) The reply chain
+      (`:178` a 1.5–4s timeout that writes the agent's response, nested with a
+      `:185` 500ms timeout that re-renders the option buttons) is owned by
+      nobody — an evicted widget keeps writing into a detached node, and a
+      pending chain can re-arm options after the goodbye. (c) The goodbye
+      (`:212` 1500ms + `:214` 300ms) is unowned too and ends in a bare
+      `widget.remove()` after the unmount. (d) No `onClose`, no Lifecycle
+      subsystem, and "am I open?" already reads the DOM — keep that. Fix in the
+      established shape (bail before a line/log/listener, one owned fade record,
+      `Surface.unmount` on every exit, a `chatbot` Lifecycle subsystem
+      activeIn:['active']) and add a Phase 8.x block. `CHATBOT:` is a manifest
+      row — verbatim.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
