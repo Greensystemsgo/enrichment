@@ -262,10 +262,67 @@ const UI = (() => {
         }
     }
 
+    // ── Chaos / effect timers ──────────────────────────────────
+    // Iter 72 gave the narrator's two timers an owner and stopped there; the
+    // file's other nineteen were bare, and the live ones are all on the game's
+    // primary button. buttonChaosEffect() read no mode at all, so the sabotage
+    // the panel ruled stops in Phase 7 (the iter-44 chaos ruling) kept firing
+    // on the retention screen — and its vanish branch sets buttonChaosLocked,
+    // opacity 0 and pointerEvents none, then hands the ONLY restore to a
+    // handle-less setTimeout of up to 2000ms. Nothing else ever cleared that
+    // lock, so a teardown inside the window (walkAway() wipes the body) left
+    // the click button invisible, unclickable and locked for the life of the
+    // page. ONE record for all of it, under the `ui-chaos` subsystem.
+    //
+    // Two shapes, and the difference is load-bearing (the traps.js iter-51
+    // lesson): a RESTORE puts something back — a class, an inline style, an
+    // orphan node — so it always arms and a suspend CLEARS IT AND RUNS IT,
+    // because a suspend that drops the timer without undoing its effect
+    // strands the node. A plain one-shot SPAWNS something, so it refuses once
+    // the mode is quiet and a suspend simply drops it.
+    const chaosTimers = new Set();
+
+    function chaosQuiet() {
+        return typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet();
+    }
+
+    function armRestore(fn, delay) {
+        const rec = { id: null, undo: fn };
+        rec.id = setTimeout(() => {
+            chaosTimers.delete(rec);
+            fn();
+        }, delay);
+        chaosTimers.add(rec);
+        return rec;
+    }
+
+    function armChaos(fn, delay) {
+        if (chaosQuiet()) return null;
+        const rec = { id: null, undo: null };
+        rec.id = setTimeout(() => {
+            chaosTimers.delete(rec);
+            if (chaosQuiet()) return;
+            fn();
+        }, delay);
+        chaosTimers.add(rec);
+        return rec;
+    }
+
+    function suspendChaos() {
+        const recs = Array.from(chaosTimers);
+        chaosTimers.clear();
+        recs.forEach((rec) => {
+            clearTimeout(rec.id);
+            if (rec.undo) rec.undo();
+        });
+    }
+
     // ── Click Effects ──────────────────────────────────────────
     function clickEffect() {
         els.clickButton.classList.add('clicked');
-        setTimeout(() => els.clickButton.classList.remove('clicked'), 150);
+        armRestore(() => {
+            if (els.clickButton) els.clickButton.classList.remove('clicked');
+        }, 150);
 
         const state = Game.getState();
         const cv = state._lastClickValue || { net: 1, gross: 1, taxAmount: 0, escrowed: false, displayDelay: 0 };
@@ -277,14 +334,22 @@ const UI = (() => {
             } else {
                 spawnFloatingText(`+${cv.net} EU`, els.clickButton);
                 if (cv.taxAmount > 0) {
-                    setTimeout(() => spawnFloatingText(`TAX: -${cv.taxAmount}`, els.clickButton), 200);
+                    armChaos(() => {
+                        if (els.clickButton && els.clickButton.isConnected) {
+                            spawnFloatingText(`TAX: -${cv.taxAmount}`, els.clickButton);
+                        }
+                    }, 200);
                 }
             }
         };
 
-        // Dopamine Throttle: delay the visual feedback
+        // Dopamine Throttle: delay the visual feedback. The throttle is up to
+        // several seconds, which is long enough for the ending to land inside
+        // the wait — so this one is a spawn, and it refuses.
         if (cv.displayDelay > 0) {
-            setTimeout(showFloat, cv.displayDelay);
+            armChaos(() => {
+                if (els.clickButton && els.clickButton.isConnected) showFloat();
+            }, cv.displayDelay);
         } else {
             showFloat();
         }
@@ -313,12 +378,14 @@ const UI = (() => {
             float.classList.add('float-up');
         });
 
-        setTimeout(() => float.remove(), 1000);
+        armRestore(() => float.remove(), 1000);
     }
 
     function screenShake() {
         els.gameContainer.classList.add('shake');
-        setTimeout(() => els.gameContainer.classList.remove('shake'), 300);
+        armRestore(() => {
+            if (els.gameContainer) els.gameContainer.classList.remove('shake');
+        }, 300);
     }
 
     // ── Reward Modal ───────────────────────────────────────────
@@ -1334,21 +1401,23 @@ const UI = (() => {
             particle.style.background = colors[Math.floor(Math.random() * colors.length)];
 
             document.body.appendChild(particle);
-            setTimeout(() => particle.remove(), 1000);
+            armRestore(() => particle.remove(), 1000);
         }
     }
 
     // ── Streak Break Effect ────────────────────────────────────
     function streakBreakEffect() {
         document.body.classList.add('streak-broken');
-        setTimeout(() => document.body.classList.remove('streak-broken'), 3000);
+        armRestore(() => document.body.classList.remove('streak-broken'), 3000);
     }
 
     // ── Phase Change Effect ────────────────────────────────────
     function phaseChangeEffect(phase) {
         document.body.setAttribute('data-phase', phase);
         els.gameContainer.classList.add('phase-transition');
-        setTimeout(() => els.gameContainer.classList.remove('phase-transition'), 2000);
+        armRestore(() => {
+            if (els.gameContainer) els.gameContainer.classList.remove('phase-transition');
+        }, 2000);
     }
 
     // ── Button Dodge (sabotage) ────────────────────────────────
@@ -1356,13 +1425,14 @@ const UI = (() => {
         if (!els.clickButton) return;
 
         els.clickButton.addEventListener('mouseover', () => {
+            if (chaosQuiet()) return;
             if (!document.body.classList.contains('sabotage-dodge')) return;
             if (Math.random() < 0.3) {
                 const dx = (Math.random() - 0.5) * 60;
                 const dy = (Math.random() - 0.5) * 30;
                 els.clickButton.style.transform = `translate(${dx}px, ${dy}px)`;
-                setTimeout(() => {
-                    els.clickButton.style.transform = '';
+                armRestore(() => {
+                    if (els.clickButton) els.clickButton.style.transform = '';
                 }, 1000);
             }
         });
@@ -1374,6 +1444,11 @@ const UI = (() => {
     let buttonChaosLocked = false;
 
     function buttonChaosEffect(event) {
+        // The panel ruled sabotage stops in Phase 7 (the iter-44 chaos ruling)
+        // and this function read no mode at all — it was gated on narratorPhase
+        // alone, which never falls back, so the button kept wandering,
+        // resizing, recolouring and VANISHING on the retention screen.
+        if (chaosQuiet()) return;
         const phase = Game.getState().narratorPhase;
         if (phase <= 1 || buttonChaosLocked) return;
 
@@ -1418,19 +1493,26 @@ const UI = (() => {
             btn.style.opacity = '0';
             btn.style.pointerEvents = 'none';
             const duration = phase >= 5 ? 800 + Math.random() * 1200 : 300 + Math.random() * 400;
-            setTimeout(() => {
+            // The lock is released by this body and by NOTHING else, so it has
+            // to be a restore: a suspend runs it, and it puts the button back
+            // even if the node it captured has since left the page.
+            armRestore(() => {
+                buttonChaosLocked = false;
+                if (!btn) return;
                 btn.style.opacity = '1';
                 btn.style.pointerEvents = '';
-                buttonChaosLocked = false;
-                // Teleport on reappear (phase 5+)
-                if (phase >= 5) forceButtonTeleport();
+                // Teleport on reappear (phase 5+). Stands down of its own
+                // accord once quiet, so a suspend running this restore does
+                // not move the button as it leaves.
+                if (phase >= 5 && btn.isConnected) forceButtonTeleport();
             }, duration);
         } else if (roll < c.vanish + c.color) {
             // Color shift
             const hue = Math.floor(Math.random() * 360);
             btn.style.borderColor = `hsl(${hue}, 60%, 50%)`;
             btn.style.color = `hsl(${hue}, 40%, 70%)`;
-            setTimeout(() => {
+            armRestore(() => {
+                if (!btn) return;
                 btn.style.borderColor = '';
                 btn.style.color = '';
             }, 2000);
@@ -1440,26 +1522,28 @@ const UI = (() => {
             const maxScale = phase >= 5 ? 1.4 : 1.2;
             const scale = minScale + Math.random() * (maxScale - minScale);
             btn.style.transform = `scale(${scale})`;
-            setTimeout(() => { btn.style.transform = ''; }, 1500);
+            armRestore(() => { if (btn) btn.style.transform = ''; }, 1500);
         } else if (roll < c.vanish + c.color + c.resize + c.wander) {
             // Wander
             const maxOffset = phase >= 5 ? 40 : (phase >= 4 ? 20 : 10);
             const dx = (Math.random() - 0.5) * maxOffset * 2;
             const dy = (Math.random() - 0.5) * maxOffset * 2;
             btn.style.transform = `translate(${dx}px, ${dy}px)`;
-            setTimeout(() => { btn.style.transform = ''; }, 2000);
+            armRestore(() => { if (btn) btn.style.transform = ''; }, 2000);
         }
     }
 
     function forceButtonTeleport() {
+        if (chaosQuiet()) return;
         const btn = els.clickButton;
-        const container = btn.parentElement;
+        const container = btn && btn.parentElement;
+        if (!container) return;
         const maxX = container.offsetWidth - btn.offsetWidth;
         const maxY = 60;
         const dx = (Math.random() - 0.5) * maxX;
         const dy = (Math.random() - 0.5) * maxY;
         btn.style.transform = `translate(${dx}px, ${dy}px)`;
-        setTimeout(() => { btn.style.transform = ''; }, 3000);
+        armRestore(() => { btn.style.transform = ''; }, 3000);
     }
 
     // ── Event Bindings ─────────────────────────────────────────
@@ -1575,6 +1659,15 @@ const UI = (() => {
             activeIn: ['active'],
             suspend: () => { stopTypewriter(true); clearGlitch(); },
         });
+        // The chaos/effect record. Suspend drains it and RESTORES every style
+        // it left applied — a dropped restore strands the node, and here that
+        // node is the game's primary click button, invisible and unclickable.
+        // Nothing to re-arm on resume; the next click does that.
+        Lifecycle.register({
+            name: 'ui-chaos',
+            activeIn: ['active'],
+            suspend: suspendChaos,
+        });
     }
 
     // ── Init ───────────────────────────────────────────────────
@@ -1619,6 +1712,17 @@ const UI = (() => {
     Object.defineProperty(api, '_suspendNarrator', {
         value: () => { stopTypewriter(true); clearGlitch(); },
     });
+    Object.defineProperty(api, '_chaosTimersPending', { value: () => chaosTimers.size });
+    Object.defineProperty(api, '_suspendChaos', { value: suspendChaos });
+    Object.defineProperty(api, '_buttonChaosEffect', { value: buttonChaosEffect });
+    Object.defineProperty(api, '_chaosLocked', { value: () => buttonChaosLocked });
+    Object.defineProperty(api, '_forceButtonTeleport', { value: forceButtonTeleport });
+    Object.defineProperty(api, '_armRestore', { value: armRestore });
+    Object.defineProperty(api, '_armChaos', { value: armChaos });
+    // The node the chaos actually paints: js/the-visit.js rebuilds the
+    // scaffold with a NEW #click-button, so getElementById and the node
+    // cached at init() are not always the same element.
+    Object.defineProperty(api, '_clickButton', { value: () => els.clickButton });
 
     return api;
 })();

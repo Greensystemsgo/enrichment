@@ -11,36 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The click button's own sabotage has no owner and no mode guard.** Refill
-      (iter 78 — NOW was down to 3). Iter 72 gave `js/ui.js` ONE `ui-narrator`
-      subsystem covering the 30ms typewriter and the 1000ms glitch; the file's
-      OTHER nineteen timers are still bare, and the live ones are all on the
-      game's primary button. `buttonChaosEffect()` (`js/ui.js:1376`) fires on
-      every click and is gated on `narratorPhase` alone — **it reads no mode at
-      all**, so the sabotage the panel ruled stops in Phase 7 (the iter-44 chaos
-      ruling) keeps firing on the retention screen. The vanish branch (`:1417`)
-      sets `buttonChaosLocked = true`, `opacity: 0` and `pointerEvents: none`,
-      then hands the ONLY restore to a handle-less `setTimeout` of up to 2000ms:
-      nothing else ever clears that lock, so a teardown inside the window
-      (WALK AWAY wipes the body at `js/retention.js:325`) leaves chaos locked for
-      the life of the page with the captured `btn` detached. The color/resize/
-      wander restores (`:1433`/`:1443`/`:1450`), `forceButtonTeleport`'s 3000ms
-      (`:1462`) and the dodge handler's 1000ms (`:1364`) are the same shape, each
-      writing inline styles back onto a button that may not be in the page.
-      `clickEffect`'s 150ms/200ms/`displayDelay` chain and the floating-text
-      reaper (`:268`/`:280`/`:287`/`:316`), the 300ms shake (`:321`),
-      `streakBreakEffect`'s 3000ms (`:1344`), the phase-transition 2000ms
-      (`:1351`) and the particle reaper (`:1337`) are handle-less too. Give the
-      file ONE `ui-chaos` timer record in the house shape under a subsystem
-      (activeIn:`['active']`) whose suspend drains it and **restores every style
-      it left applied** — the traps.js iter-51 lesson: a suspend that drops the
-      timer without undoing its effect strands the node, and here that node is an
-      invisible, unclickable click button — refuse to arm once `Game.isQuiet()`,
-      and re-check `isConnected` at fire time. **Do not touch the `chaos` weight
-      table, the anti-auto-clicker teleport or its narrator line, the existing
-      `ui-narrator` subsystem or the seven public names `Object.keys(UI)` is
-      pinned to** — CLAUDE.md and Phase 8.88 bind all four.
-
 - [ ] **The sabotages never stop, and their restores are owned by nobody.**
       Refill (iter 79 — NOW was down to 3). The panel ruled sabotage stops in
       Phase 7 (the iter-44 chaos ruling, and Retention's own copy says
@@ -113,6 +83,21 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       would stop catching a genuinely leaked auto-dismiss. **Queued rather than
       fixed** because it is another module's sealed-adjacent test block and needs
       its own commit plus a run that actually rolls a bubble to prove the fix.
+
+- [ ] **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
+      cached.** Found iter 81 while writing Phase 8.97: assertions 2 and 3 were
+      red because `document.getElementById('click-button')` and
+      `els.clickButton` are DIFFERENT elements by the time the suite gets
+      there — `js/the-visit.js:186` rebuilds `#the-visit-scaffold` with its own
+      `<button id="click-button">`, and nothing re-caches. So after The Visit
+      every `els.*` handle in js/ui.js points at a detached orphan: the stats
+      repaint, the button label escalation and the chaos styles all land on a
+      node that is not in the page. The test now reads `UI._clickButton()` so
+      it asserts against the node the module actually paints, which is honest
+      but does not fix the staleness. **Queued rather than fixed** because the
+      answer is a design call — re-cache on the Visit's handoff, or have the
+      Visit reuse the original nodes instead of rebuilding them — and it
+      reaches into js/the-visit.js, whose sequence timers CLAUDE.md fences.
 
 - [ ] **The Digest** — submitted text cited the way a paper cites a corpus:
       tokenised on screen, ugly splits, then a narrator sentence that is your
@@ -236,6 +221,15 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **The click button's own sabotage has no owner and no mode guard.** (iter 81)
+      ONE `chaosTimers` record under a `ui-chaos` Lifecycle subsystem covering all
+      nineteen of the file's remaining bare timers. Two shapes: `armRestore` always
+      arms and a suspend CLEARS IT AND RUNS IT (the traps.js iter-51 lesson — the
+      stranded node here is the primary click button, invisible and unclickable);
+      `armChaos` spawns, so it refuses once quiet and a suspend drops it.
+      `buttonChaosEffect`/`forceButtonTeleport`/the dodge handler now read the mode.
+      Verified by Phase 8.97 (8 assertions), gate GREEN 288/288, 0 [FAIL].
 
 - [x] **The plugin popup installs nothing and owns nothing** (iter 80, cut).
       `js/plugin-popup.js`: the six bare timers now have owners. The INSTALL

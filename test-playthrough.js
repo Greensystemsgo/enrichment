@@ -17986,6 +17986,197 @@ async function main() {
     for (const r of pluginTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.97: the click button's sabotage has an owner ──
+    // Iter 72 gave js/ui.js ONE subsystem for the narrator's two timers; the
+    // other nineteen were bare, and the live ones are all on the game's
+    // primary button. buttonChaosEffect() read no mode at all, so the sabotage
+    // the panel ruled stops in Phase 7 kept firing on the retention screen —
+    // and its vanish branch takes buttonChaosLocked, opacity 0 and
+    // pointerEvents none, then hands the ONLY restore to a handle-less
+    // setTimeout of up to 2000ms. A teardown inside that window left the click
+    // button invisible, unclickable and locked for the life of the page.
+    console.log('\n  Phase 8.97: the click button\'s sabotage has an owner...');
+    const uiChaosResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+            phase: Game.getState().narratorPhase,
+        };
+        const realRandom = Math.random;
+        // The node the module paints, not the one the document happens to
+        // hold: js/the-visit.js rebuilds the scaffold with a new
+        // #click-button, so the two are not always the same element.
+        const btn = UI._clickButton();
+        const goActive = () => Game.setState({
+            phase7Choice: null, phase7Triggered: false, narratorPhase: 6,
+        });
+        const goTerminal = () => Game.setState({
+            phase7Triggered: true, phase7Choice: 'walk_away',
+        });
+        const reset = () => { goActive(); UI._suspendChaos(); };
+        // roll = Math.random() * 100; at phase 6 the vanish band is < 8.
+        const forceVanish = () => { Math.random = () => 0.01; };
+
+        try {
+            // 1. The record exists and it is a registered subsystem.
+            try {
+                reset();
+                const mod = Lifecycle._mods.find(m => m.name === 'ui-chaos');
+                const active = mod && mod.activeIn.join(',');
+                if (mod && active === 'active' && typeof UI._chaosTimersPending() === 'number')
+                    pass('the chaos timers are a registered subsystem');
+                else fail('the chaos timers are a registered subsystem',
+                    `mod=${!!mod} activeIn=${active}`);
+            } catch (e) { fail('the chaos timers are a registered subsystem', e.message); }
+
+            // 2. A vanish takes the lock and files exactly one owned restore.
+            try {
+                reset();
+                forceVanish();
+                // Deltas, not absolutes: wu wei and escrow float text through
+                // the same record, and only a synchronous span is quiet.
+                const before = UI._chaosTimersPending();
+                UI._buttonChaosEffect();
+                const armed = UI._chaosTimersPending() - before;
+                Math.random = realRandom;
+                const locked = UI._chaosLocked();
+                const opacity = btn.style.opacity;
+                if (locked === true && armed === 1 && opacity === '0')
+                    pass('a vanish takes the lock and files one owned restore');
+                else fail('a vanish takes the lock and files one owned restore',
+                    `locked=${locked} armed=${armed} opacity=${opacity}`);
+            } catch (e) { fail('a vanish takes the lock and files one owned restore', e.message); }
+
+            // 3. THE BUG: a suspend mid-vanish must RUN the restore, not drop
+            //    it — the traps.js iter-51 lesson. Dropping it leaves the
+            //    primary click button invisible, unclickable and locked.
+            try {
+                reset();
+                forceVanish();
+                UI._buttonChaosEffect();
+                Math.random = realRandom;
+                UI._suspendChaos();
+                const locked = UI._chaosLocked();
+                const armed = UI._chaosTimersPending();
+                if (locked === false && armed === 0
+                    && btn.style.opacity === '1' && btn.style.pointerEvents === '')
+                    pass('a suspend mid-vanish gives the button back');
+                else fail('a suspend mid-vanish gives the button back',
+                    `locked=${locked} armed=${armed} opacity=${btn.style.opacity} pe=${btn.style.pointerEvents}`);
+            } catch (e) { fail('a suspend mid-vanish gives the button back', e.message); }
+
+            // 4. Every restore is undone, not merely cancelled: the shake and
+            //    the phase-transition classes come back off.
+            try {
+                reset();
+                const before = UI._chaosTimersPending();
+                UI.screenShake();
+                const shaking = document.getElementById('game-container').classList.contains('shake');
+                const armed = UI._chaosTimersPending() - before;
+                UI._suspendChaos();
+                const after = document.getElementById('game-container').classList.contains('shake');
+                if (shaking && armed === 1 && after === false && UI._chaosTimersPending() === 0)
+                    pass('a suspend undoes the styles its timers would have undone');
+                else fail('a suspend undoes the styles its timers would have undone',
+                    `shaking=${shaking} armed=${armed} after=${after}`);
+            } catch (e) { fail('a suspend undoes the styles its timers would have undone', e.message); }
+
+            // 5. Restores drop themselves from the record when they fire, so
+            //    a later suspend cannot run the same undo a second time.
+            try {
+                reset();
+                let fired = 0;
+                const before = UI._chaosTimersPending();
+                UI._armRestore(() => { fired++; }, 120);
+                const armed = UI._chaosTimersPending() - before;
+                await sleep(320);
+                const once = fired;
+                UI._suspendChaos();
+                if (armed === 1 && once === 1 && fired === 1)
+                    pass('a restore drops its own record when it fires');
+                else fail('a restore drops its own record when it fires',
+                    `armed=${armed} once=${once} afterSuspend=${fired}`);
+            } catch (e) { fail('a restore drops its own record when it fires', e.message); }
+
+            // 6. THE ENDING: the sabotage stops. buttonChaosEffect read no mode
+            //    at all, so it kept vanishing the button on the tombstone.
+            try {
+                reset();
+                goTerminal();
+                forceVanish();
+                const before = UI._chaosTimersPending();
+                for (let i = 0; i < 20; i++) UI._buttonChaosEffect();
+                const armed = UI._chaosTimersPending() - before;
+                Math.random = realRandom;
+                const locked = UI._chaosLocked();
+                if (armed === 0 && locked === false && btn.style.opacity !== '0')
+                    pass('no chaos is applied once the mode is quiet');
+                else fail('no chaos is applied once the mode is quiet',
+                    `armed=${armed} locked=${locked} opacity=${btn.style.opacity}`);
+            } catch (e) { fail('no chaos is applied once the mode is quiet', e.message); }
+
+            // 7. The anti-auto-clicker relocation stands down too.
+            try {
+                reset();
+                goTerminal();
+                btn.style.transform = '';
+                const before = UI._chaosTimersPending();
+                UI._forceButtonTeleport();
+                const armed = UI._chaosTimersPending() - before;
+                if (armed === 0 && btn.style.transform === '')
+                    pass('the forced relocation stands down on a tombstone');
+                else fail('the forced relocation stands down on a tombstone',
+                    `armed=${armed} transform=${btn.style.transform}`);
+            } catch (e) { fail('the forced relocation stands down on a tombstone', e.message); }
+
+            // 8. A SPAWN refuses once quiet; a RESTORE always arms, because a
+            //    style already applied must always come back off.
+            try {
+                reset();
+                goTerminal();
+                const before = UI._chaosTimersPending();
+                const spawn = UI._armChaos(() => {}, 5000);
+                const afterSpawn = UI._chaosTimersPending() - before;
+                const restore = UI._armRestore(() => {}, 5000);
+                const afterRestore = UI._chaosTimersPending() - before;
+                UI._suspendChaos();
+                if (spawn === null && afterSpawn === 0 && restore && afterRestore === 1
+                    && UI._chaosTimersPending() === 0)
+                    pass('a spawn refuses when quiet and a restore still arms');
+                else fail('a spawn refuses when quiet and a restore still arms',
+                    `spawn=${spawn} afterSpawn=${afterSpawn} afterRestore=${afterRestore}`);
+            } catch (e) { fail('a spawn refuses when quiet and a restore still arms', e.message); }
+        } finally {
+            Math.random = realRandom;
+            try { UI._suspendChaos(); } catch (e) {}
+            if (btn) {
+                btn.style.opacity = '';
+                btn.style.pointerEvents = '';
+                btn.style.transform = '';
+                btn.style.borderColor = '';
+                btn.style.color = '';
+            }
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+                narratorPhase: saved.phase,
+            });
+        }
+
+        for (const r of results) {
+            UI.logAction(`UI CHAOS TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    UI chaos tests: ${uiChaosResults.filter(r => r.ok).length} passed, ${uiChaosResults.filter(r => !r.ok).length} failed out of ${uiChaosResults.length}`);
+    for (const r of uiChaosResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

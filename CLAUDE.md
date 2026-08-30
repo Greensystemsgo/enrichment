@@ -163,7 +163,37 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects). The O
                           deliberately still bare:** the comparison toast is a toast by the
                           house rule, and `#analytics-eye` / `#sunk-cost-bar` are persistent
                           bars. Verified by Phase 8.71 (7 assertions).
-js/ui.js                — DOM manipulation, animations, button chaos. On the Lifecycle
+js/ui.js                — DOM manipulation, animations, button chaos. **Fully on the timer
+                          contract since iter 81** — iter 72's `ui-narrator` owned two handles
+                          out of twenty-one and the other nineteen were bare, with the live ones
+                          all on the game's primary button. `buttonChaosEffect()` fires on every
+                          click and was gated on `narratorPhase` alone — **it read no mode at
+                          all** — so the sabotage the panel ruled stops in Phase 7 (the iter-44
+                          chaos ruling) kept firing on the retention screen; its vanish branch
+                          takes `buttonChaosLocked`, `opacity: 0` and `pointerEvents: none` and
+                          handed the ONLY restore to a handle-less `setTimeout` of up to 2000ms,
+                          so a teardown inside that window (WALK AWAY wipes the body,
+                          `js/retention.js:325`) left the click button invisible, unclickable and
+                          locked for the life of the page. ONE `chaosTimers` record under a
+                          `ui-chaos` subsystem (activeIn:['active']) owns all of it: the vanish/
+                          color/resize/wander restores, `forceButtonTeleport`'s 3000ms, the dodge
+                          handler's 1000ms, `clickEffect`'s 150ms/200ms/`displayDelay` chain, the
+                          floating-text and particle reapers, the 300ms shake, `streakBreakEffect`
+                          's 3000ms and the phase-transition 2000ms. **Two shapes, and the
+                          difference is load-bearing (the traps.js iter-51 lesson):** `armRestore`
+                          puts something back — a class, an inline style, an orphan node — so it
+                          ALWAYS arms and a suspend **clears it and RUNS it**, because a suspend
+                          that drops the timer without undoing its effect strands the node, and
+                          here that node is the click button; `armChaos` SPAWNS something (the tax
+                          float, the dopamine-throttle float), so it refuses once `Game.isQuiet()`,
+                          re-checks at fire time and a suspend simply drops it. `buttonChaosEffect`
+                          and `forceButtonTeleport` refuse once quiet, as does the dodge handler.
+                          **The `chaos` weight table, the anti-auto-clicker teleport and its
+                          narrator line, the `ui-narrator` subsystem and the seven public names
+                          `Object.keys(UI)` is pinned to are untouched.** The hooks
+                          (`_chaosTimersPending`/`_suspendChaos`/`_buttonChaosEffect`/
+                          `_chaosLocked`/`_forceButtonTeleport`/`_armRestore`/`_armChaos`) are
+                          NON-ENUMERABLE. Verified by Phase 8.97 (8 assertions). On the Lifecycle
                           contract since iter 72: the file owns 21 timers and had ZERO
                           subsystems and exactly one mode guard, and that guard is why the gap
                           was invisible — `showNarratorMessage` returns early once

@@ -3016,3 +3016,36 @@ ambient prompt, so `a === b`. Any coexisting-window test must take
 `clearExcept` fires the same `onClose`. (4) Still unswept in this shape: `js/ui.js` chaos
 timers (queued), `js/mechanics.js` sabotages (queued), `js/game.js` escrow (queued this
 iteration), `js/buildings.js`, `js/handover.js`.
+
+## 81 — 2026-08-30 — cut — The click button's own sabotage has no owner and no mode guard
+**Did:** `js/ui.js` had 21 timers and iter 72's `ui-narrator` owned two; the other nineteen were
+bare and the live ones were all on the game's primary button. `buttonChaosEffect()` was gated on
+`narratorPhase` alone — it read no mode at all — so the sabotage the panel ruled stops in Phase 7
+kept firing on the retention screen, and its vanish branch took `buttonChaosLocked`, `opacity: 0`
+and `pointerEvents: none` and handed the only restore to a handle-less ≤2000ms `setTimeout`, so a
+teardown inside that window left the click button invisible, unclickable and locked for the life
+of the page. ONE `chaosTimers` record under a new `ui-chaos` subsystem (activeIn:`['active']`)
+owns all nineteen. **Two shapes, and the difference is the whole point:** `armRestore` puts
+something back (a class, an inline style, an orphan node) so it ALWAYS arms and a suspend
+**clears it and RUNS it** — the traps.js iter-51 lesson, and here the stranded node is the click
+button; `armChaos` SPAWNS (the tax float, the dopamine-throttle float) so it refuses once
+`Game.isQuiet()`, re-checks at fire time and a suspend drops it. `buttonChaosEffect`,
+`forceButtonTeleport` and the dodge handler now read the mode. The `chaos` weight table, the
+anti-auto-clicker teleport and its narrator line, `ui-narrator` and the seven public names
+untouched.
+**Verified:** `.coldframe/verify` GREEN in 298s RC=0. Playthrough OVERALL **288/288 (100.0%)**,
+new Phase 8.97 block **8 passed / 0 failed**, `grep -c '[FAIL]'` = **0 for the entire run**.
+Label `UI CHAOS TEST` + all 8 assertion names checked against all 175 `pattern:` values (**0
+collisions**), so the manifest ceiling is unchanged at 288.
+**Result:** DONE
+**Next:** (1) First run was red on assertions 2 and 3 only, and the cause is a real finding now in
+BACKLOG: `js/the-visit.js:186` rebuilds the scaffold with a NEW `<button id="click-button">`, so
+after The Visit `document.getElementById('click-button')` and `UI`'s init-time `els.clickButton`
+are different elements and every `els.*` handle is a detached orphan. The block reads
+`UI._clickButton()` now — **any ui.js assertion must, or it is testing a different node than the
+module paints.** (2) Counts in the block are DELTAS, not absolutes: wu wei ticks and escrow
+release both float text through the same record, so only a synchronous span is quiet.
+(3) `armRestore` deliberately arms even when quiet — a style already applied must always come
+back off; the refusal belongs on the effect starter, not on the undo. (4) Still unswept in this
+shape: `js/mechanics.js` sabotages (queued, now top of NOW), `js/game.js` escrow (queued),
+`js/buildings.js`, `js/handover.js`.
