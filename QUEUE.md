@@ -85,6 +85,31 @@ The panel's rulings stand on their own authority. A human is not gating these.
       asserts the line content and the sealed-door contract, and REVIEW.md §4
       binds the door.
 
+- [ ] **The narrator's queue keeps emitting after the guard says stop.** Refill
+      (iter 72 — NOW was down to 3). `js/narrator.js` has exactly one mode guard
+      and it is on the wrong end of the pump: `queueMessage` (`js/narrator.js:589`)
+      returns early once `Game.isQuiet()`, so nothing NEW is enqueued — but
+      `processQueue` (`:597`) has no guard at all, and `MAX_QUEUE_SIZE` is 3, so up
+      to three already-queued lines survive the mode flip and keep firing. Each one
+      emits `narratorMessage` and re-arms `currentTimeout = setTimeout(processQueue,
+      delay)` at `:618` with a 4–10s delay, and `currentTimeout` is cleared by
+      **nothing** — no `clearTimeout` exists in the file, so the only thing that
+      ever stops the chain is running the queue dry. On WALK AWAY that is up to
+      ~30s of corporate ambient lines dispatched onto the tombstone after the
+      ending. (`js/ui.js`'s `showNarratorMessage` guard suppresses the paint, but
+      the event still fires and any other `narratorMessage` listener still hears
+      it — the queue must stop at the source.) The two unowned boot `setTimeout`s
+      (`:676` firstVisit +3s, `:742` tabHidden +5s) are the same shape; their
+      bodies reach `queueMessage`, so they are currently silent, but they are
+      un-cancellable. Give `js/narrator.js` ONE `narrator-queue` Lifecycle
+      subsystem in the house shape (activeIn:`['active']`) whose suspend clears
+      `currentTimeout` and the two pending boot timers, empties `messageQueue` and
+      drops `isTyping`; make `processQueue` re-check `Game.isQuiet()` at fire time
+      and stand down rather than re-arm. **Do not touch the dialogue tables,
+      `throttledMessage`'s `MIN_INTERVAL`, the `narratorMessage` payload shape or
+      `queueMessage`'s guard position** — the entry guard is correct, it is just
+      only half the contract.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
