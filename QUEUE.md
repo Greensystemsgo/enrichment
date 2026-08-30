@@ -11,80 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`Surface.prune()` swallows `onClose`.** Promoted from BACKLOG
-      (iter 36 refill — NOW was down to 3). Found iter 6. `prune()` deletes a
-      detached/de-activated node from the registry without firing its `onClose`
-      hook, so every window that keeps external state (a flag, a timer, an
-      interval) leaks it whenever the node leaves the DOM by any path other than
-      `Surface.unmount()`/`close()`. Since iter 6 the mount sites have grown a
-      lot of `onClose` hooks — the media music stop, the slider countdown, the
-      subscription meter, the save-export chain, the traps despawn — and every
-      one of them is exactly the state this drops. Fix: fire `onClose` from
-      `prune()` (and from `clearExcept`/`closeAll` if they bypass it), and make
-      the hooks idempotent, since `onClose` may now fire twice for the same
-      window (unmount-then-prune). Audit every registered `onClose` for
-      double-fire safety before flipping it — that is the bulk of the work and
-      it is why this is its own commit. Add a Phase 8.x assertion that a node
-      removed with a bare `.remove()` followed by `Surface.prune()` runs its
-      `onClose` exactly once, then verify.
-
-- [ ] **Audit `js/gacha.js` — the wheel is off the Surface contract.**
-      Refill (iter 37 — NOW was down to 3), from REVIEW.md §6 housekeeping and
-      the shape the features.js splits kept finding. 341 ln, never audited by
-      this lane, and it has all four marks: (a) `:170` calls `Surface.mount`
-      and **ignores what it returns**, then narrates, wires listeners and logs
-      `GACHA: Loot Acquisition Terminal opened` at `:323` — so a denied mount
-      in terminal still announces the terminal onto the tombstone; (b) `:314`
-      tears the modal out with a bare `modal.remove()` inside a 300ms
-      `setTimeout`, orphaning the Surface registration for `prune()`; (c) the
-      spin chain at `:256` is a `setTimeout` owned by nobody that writes into
-      the modal and then logs `GACHA SPIN:` at `:306` — a modal evicted from
-      the exclusive `popup` layer keeps spinning in a detached node and awards
-      the drop anyway; (d) `:132`/`:133` write `state.gachaPity`/`state.gachaSpins`
-      by direct mutation on the live object instead of `Game.setState`. Fix all
-      four in the established shape: bail before a line/log/listener on a denied
-      mount, one record for the spin timers cancelled through Surface's
-      `onClose` and by a `gacha` Lifecycle subsystem (activeIn:['active']),
-      `isConnected` re-checked at fire time, every exit `Surface.unmount` after
-      the fade, one signature per spin. `GACHA SPIN:` and `GACHA:` are manifest
-      rows — move them verbatim. Add a Phase 8.x block and verify.
-
-- [ ] **Audit `js/battlepass.js` — the Eternal Season is off the Surface contract.**
-      Refill (iter 34 — NOW was down to 3), same four marks as the gacha item and
-      the same fix shape. 305 ln, never audited by this lane. (a) `:174` calls
-      `Surface.mount` and **ignores what it returns**, then wires listeners and
-      logs `BATTLE PASS: Eternal Season Pass opened` at `:254` — a denied mount
-      in terminal still announces the season onto the tombstone; (b) `:220` tears
-      the modal out with a bare `modal.remove()` inside a 300ms `setTimeout`,
-      orphaning the Surface registration for `prune()`; (c) the premium-purchase
-      chain at `:183`/`:188` is nested `setTimeout`s owned by nobody that write
-      into the modal and log `BATTLE PASS: Payment processing error (as designed)`
-      — an evicted modal gets the writes into a detached node; (d) `:108`–`:110`,
-      `:235`, `:246`–`:251` and `:289` write `state.battlePassLevel`/`XP`/`Season`
-      by direct mutation on the live object instead of `Game.setState`, so the XP
-      the season awards never reaches the save until something else saves. Fix all
-      four in the established shape: bail before a line/log/listener on a denied
-      mount, one record for the timers cancelled through Surface's `onClose` and
-      by a `battlepass` Lifecycle subsystem (activeIn:['active']), `isConnected`
-      re-checked at fire time, every exit `Surface.unmount` after the fade, one
-      signature per claim. `BATTLE PASS` log strings are manifest rows — move them
-      verbatim. Add a Phase 8.x block and verify.
-
-- [ ] **Concessions cannot be signed from a keyboard.** `js/ui.js:812-819` —
-      the row is a plain `div` with a click listener, no role, no tabindex, no
-      keydown. The permanent, irreversible headcount decision is mouse-only.
-      Related: `.synergy-status` (`js/ui.js:633`) advertises `role="button"`
-      and `tabindex="0"` with NO key handler and no `aria-expanded` — a control
-      that takes focus and does nothing. Worse, Tab+Enter on it feeds
-      `keyActivations`, one of the assistive signals in `js/attention.js`.
-
-- [ ] **Handover's succession ritual is delivered by a native `confirm()`**
-      (`js/handover.js:1030-1041`) — an OS dialog for the most ceremonious
-      action in the game, in a project with its own modal language everywhere
-      else. Also: it re-renders its whole pane via `innerHTML` every 900ms
-      (`js/handover.js:1141-1150`), destroying keyboard focus and text
-      selection about once a second.
-
 - [ ] **The `cookie_clicker` achievement is permanently unearnable.**
       `js/achievements.js:153` gates on `s._cookieAccepted`; the writer is
       `cookieAccepted` with no underscore (`js/popups.js:88`).
@@ -117,6 +43,16 @@ The panel's rulings stand on their own authority. A human is not gating these.
       readers or writers repo-wide.
 
 ## BACKLOG — new work, after the cutting
+
+- [ ] **The static contrast scan reads comments as declarations.** Found
+      iter 11-cut: a CSS comment quoting the forbidden declaration verbatim
+      failed `no-raw-accent-as-text`. The comment was reworded, which is the
+      right fix for that instance, but the scan is a plain regex over the file
+      body and will keep tripping on prose. Strip comments before matching —
+      queued rather than fixed because it edits an assertion, and weakening a
+      check to make prose pass is exactly the move the loop forbids, so it
+      wants its own commit and its own argument.
+
 
 - [ ] **The contrast sweep did not cover Phase 7 or the pages.** (iter 9-cut.)
       The live walk in Phase 8.107 measures whatever is on screen when it runs
@@ -324,6 +260,33 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 11-cut) **Handover's succession ritual is delivered by a native `confirm()`**
+      — DONE. The ritual is a `popup`-layer window on the full Surface
+      contract (denied mount returns false before a listener; one fade record
+      through `onClose`, which is also the one-dismissal latch; every exit is
+      `Surface.unmount`; PROCEED seals through a `sealed` latch and only after
+      the window is gone; NOT YET takes focus, Escape declines). No Lifecycle
+      subsystem — the leaderboard/mortality/TOS precedent. The 900ms pane
+      rebuild is now idempotent (`paintPane` compares the built markup and
+      writes nothing when it matches), defers on a live selection, and restores
+      focus by stable key when it does write. Phase 8.109, 12/12.
+
+
+- [x] (iter 10-cut) **Concessions cannot be signed from a keyboard.** The row
+      was a bare `div` with a click listener — no role, no tabindex, no keydown
+      — so the one permanent, unrefundable decision in the work was mouse-only.
+      `.synergy-status` was the opposite failure: `role="button"` + `tabindex="0"`
+      with NO handler behind either, a control that takes focus, says it is a
+      button and does nothing, while the dead keypress still fed `keyActivations`
+      in js/attention.js.
+      **Done.** Enter/Space on both; `aria-expanded` + `aria-controls` on the
+      header and a `syn-group-<id>` on the group; `role`/`tabindex` only on
+      AVAILABLE rows, so locked and signed ones stay out of the tab order;
+      `data-sid` on every row; `refocus()` puts focus back after
+      `renderBuildings()` tears the list down, falling back to the card header
+      when the signed row is gone; `:focus-visible` rings at `--accent-blue-text`
+      because the UA default is unfindable on a near-black page. Phase 8.108, 8/8.
 
 - [x] (iter 9-cut) **Body text is failing contrast, including the writing.** Measured on the
       real page: `.building-flavor` and `.synergy-flavor` at **2.16:1** and

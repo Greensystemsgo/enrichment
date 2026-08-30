@@ -3389,3 +3389,73 @@ raw-accent background with a `color: var(--bg-*)`, and why the regression guard 
 BACKLOG: Phase 7 / the eleven pages / the Archive were never in a scan and need a ruling on
 what is decorative first, and `--accent-yellow` is used in js/ads.js and defined nowhere, so
 that declaration is invalid and silently inherits.
+
+## 10 — 2026-08-30 — cut — Concessions cannot be signed from a keyboard
+**Did:** Queue hygiene first: the top three NOW items (`Surface.prune()` swallows `onClose`,
+audit js/gacha.js, audit js/battlepass.js) were stale duplicates of entries already in DONE at
+QUEUE.md:1143/1127/1108 — shipped by the previous loop's iters 35/36/37 and confirmed still in
+the code — so they were removed without re-doing them, leaving NOW at 7 unblocked. Then the
+claimed item: `.synergy-item` was a bare `div` with a click listener, no role, no tabindex, no
+keydown, so signing a concession — the one cost in the work that is never refunded — was
+mouse-only; and `.synergy-status` advertised `role="button"`/`tabindex="0"` with **no handler
+behind either**, a control that takes focus, announces itself as a button, does nothing, and
+still feeds `keyActivations` in js/attention.js. Both take Enter and Space now
+(`isActivationKey`, `preventDefault` so Space does not scroll); the header carries
+`aria-expanded` + `aria-controls` and the group grew the `syn-group-<id>` it points at; only an
+AVAILABLE row takes `role`/`tabindex`, so locked and signed rows stay out of the tab order; every
+row carries `data-sid`. The load-bearing half is focus: `renderBuildings()` rebuilds the whole
+list, so every activation destroyed the focused node and dumped a keyboard player on `<body>` —
+`refocus()` restores the equivalent `.synergy-status`, and signing falls back to the card's own
+header because the row it was on no longer exists. `:focus-visible` rings added in css/style.css
+at `--accent-blue-text`; the UA default ring is unfindable on this page.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 300s. New Phase 8.108: **8/8 PASS**.
+`grep -c FAIL` on the full run = **0**. OVERALL **289/289 (100.0%)**, unchanged — the manifest
+ceiling did not move. Label `CONCESSION KEYBOARD TEST` + all 8 assertion names checked against
+all 176 `pattern:` values, and the emitted log lines checked against every pattern as a substring
+(**0 collisions** both ways). `grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84.
+**Result:** DONE
+**Next:** (1) The stale-duplicate finding is worth a habit: NOW items promoted by a refill are
+not cross-checked against DONE, and three of them survived a full loop restart. A refill should
+grep DONE for the item's title before promoting it. (2) `js/attention.js` needs no change — a
+genuine keyboard activation SHOULD pin `T` to 0 under [A11Y-1]; the bug was that the control did
+nothing, not that it signalled. (3) Adjacent and NOT done: the `.building-item` card itself is
+still a plain div whose click toggles the group, so a mouse user can toggle by clicking anywhere
+on the card while a keyboard user must land on the header — that is fine, but nothing else in the
+buildings panel was audited for tab order, and the `.buy-amt-btn` / `.range-btn` toggles are real
+buttons and were not checked for `aria-pressed`. Filed nowhere; it is a different item.
+
+## 11 — 2026-08-30 — cut — Handover's succession ritual is delivered by a native confirm()
+**Did:** Replaced the OS `confirm()` behind HAND OVER with a `popup`-layer window on the house
+Surface contract — bails on a denied mount before a listener, ONE module-level fade record
+cancelled through `onClose` that doubles as the one-dismissal-per-ritual latch, every exit via
+`Surface.unmount`, PROCEED gated by a `sealed` latch and calling `handover()` only after the
+window is really gone so the repaint it provokes cannot land behind a fading modal, NOT YET
+taking the opening focus and Escape declining. No Lifecycle subsystem (leaderboard/mortality/TOS
+precedent). The native dialog also BLOCKED the main thread, so the master tick, the narrator
+queue and every Lifecycle timer stopped dead behind it — that is gone with it. Second half: the
+pane answered `stateChange` (≥1Hz, the attendance sampler) with an unconditional `innerHTML`
+blow-away on a 900ms throttle, destroying the focused button and any selected text about once a
+second on the one screen made of prose. RULED (recorded in CLAUDE.md): the repaint is IDEMPOTENT
+and never steals focus — `paintPane` builds the markup FIRST and compares (identical markup
+writes nothing: no DOM churn, no listener rebind, no focus loss, which is most ticks), a live
+non-collapsed selection inside the pane DEFERS the write, and a write that does happen restores
+focus by stable key (`#btn-handover` / `[data-standing]`, the iter-10 `refocus()` shape).
+Comparing the rendered string beats a hand-built signature because a signature can drift from the
+content it stands for; `lastPaneEl` is checked too, since the-visit.js rebuilds the page. New
+`.handover-confirm-*` CSS reuses `.feature-modal`/`.feature-content` and takes only text twins.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 299s. New Phase 8.109: **12/12 PASS**.
+`grep -c FAIL` on the full run = **0**. OVERALL **289/289 (100.0%)**, unchanged — the manifest
+ceiling did not move. Label `HANDOVER RITUAL TEST` + all 12 assertion names + their emitted log
+lines checked against all 176 `pattern:` values (**0 collisions**). `grep -c "PAGE ERROR"` = **3**,
+the same three carried since iter 84.
+**Result:** DONE
+**Next:** (1) The first gate run came back with one FAIL and it was mine, in a place worth
+knowing: `no-raw-accent-as-text` (Phase 8.107) is a plain regex over each source's TEXT, so a CSS
+**comment** that quoted the forbidden declaration verbatim failed the check. Reworded the comment
+— that is the right fix for the instance — and filed "strip comments before matching" to BACKLOG,
+because editing an assertion to make prose pass wants its own commit and its own argument.
+(2) The 900ms throttle in the `stateChange` handler was left alone: with an idempotent paint it
+now costs one string build per tick and bounds nothing that matters. (3) `Handover._resetPaint()`
+exists for the suite and for anything that replaces the pane node out of band — if a future
+caller swaps `#handover-pane`'s contents without going through `render()`, the cache is stale and
+that hook is the answer.

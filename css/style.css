@@ -6044,6 +6044,15 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     background: var(--bg-tertiary);
 }
 
+/* Both of these are role="button" and now actually operable from the
+   keyboard, so the focus ring is load-bearing: on a near-black page the UA
+   default is hard to find, and one of the two signs away workers for good. */
+.synergy-status:focus-visible,
+.synergy-item.available:focus-visible {
+    outline: 2px solid var(--accent-blue-text);
+    outline-offset: 1px;
+}
+
 .synergy-status-label {
     font-size: 9px;
     font-weight: 700;
@@ -6562,6 +6571,79 @@ body.phase7-active .news-ticker-content { animation-play-state: paused; }
     font-size: 11px;
     line-height: 1.45;
     color: var(--text-secondary);
+}
+
+/* The succession ritual (js/handover.js).
+
+   Was a native confirm(). It rides `.feature-modal` / `.feature-content`
+   like every other centred modal, so only the interior is new. Every
+   `color:` here takes a text twin, per the iter 9-cut contrast ruling —
+   a raw accent as a text colour is 3.86:1 and is a bug (and the scan
+   that says so reads this stylesheet as text, so do not write the
+   offending declaration out even inside a comment). */
+
+.handover-confirm-content {
+    max-width: 560px;
+}
+
+.handover-confirm-cols {
+    display: flex;
+    gap: 16px;
+    margin: 14px 0 12px;
+}
+
+.handover-confirm-col {
+    flex: 1 1 0;
+    min-width: 0;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent-blue);
+    padding: 10px 12px;
+}
+
+.handover-confirm-col-head {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+
+.handover-confirm-list {
+    margin: 0;
+    padding-left: 16px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+}
+
+.handover-confirm-list strong {
+    color: var(--accent-green-text);
+}
+
+.handover-confirm-note {
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border-color);
+    padding-top: 10px;
+}
+
+.handover-confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.handover-confirm-proceed {
+    border-color: var(--accent-green);
+    color: var(--accent-green-text);
+}
+
+@media (max-width: 560px) {
+    .handover-confirm-cols { flex-direction: column; }
 }
 
 /* ═══════════════════════════════════════════════════════════
