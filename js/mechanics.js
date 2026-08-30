@@ -843,39 +843,125 @@ const Mechanics = (() => {
     }
 
     // -- Open Source Guilt: periodic guilt banners --
+    // The banner is INTERACTIVE — a dismiss button that logs — so it belongs to
+    // the arbiter. Off Surface the terminal suppressor never saw it: a banner
+    // raised in the minute before Phase 7 sat on the tombstone with a live
+    // button, and the 60-120s tick kept raising new ones (the effect flag is
+    // never cleared by the phase change). `ambient` is the right layer:
+    // .guilt-banner is position:fixed with its own z-index and Surface appends
+    // to body either way, so nothing moves — and ambient windows COEXIST by
+    // design, which is why every timer here is a PER-NODE record (the
+    // browser-audit finding shape, iter 43) and never a module-level one.
+    const liveGuilt = new Set();   // { node, reveal, auto, fade }
+
+    function clearGuiltRecord(rec) {
+        if (rec.reveal) { clearTimeout(rec.reveal); rec.reveal = null; }
+        if (rec.auto) { clearTimeout(rec.auto); rec.auto = null; }
+        if (rec.fade) { clearTimeout(rec.fade); rec.fade = null; }
+        liveGuilt.delete(rec);
+    }
+
+    function unmountGuilt(node) {
+        if (typeof Surface !== 'undefined' && Surface.unmount) Surface.unmount(node);
+        else if (node.parentNode) node.remove();
+    }
+
+    // Every banner in flight, gone. Idempotent; used by the Lifecycle suspend
+    // so the guilt does not follow the player into retention.
+    function releaseGuiltBanners() {
+        [...liveGuilt].forEach(rec => {
+            const node = rec.node;
+            clearGuiltRecord(rec);
+            unmountGuilt(node);
+        });
+    }
+
+    const GUILT_MESSAGES = [
+        "This game is free. You haven't donated. Just saying.",
+        "Open source means someone made this for free. You're welcome. Star the repo?",
+        "Free software. Free guilt. Could you at least share it?",
+        "The developer of this game has not eaten today. (Probably false. But maybe not.)",
+        "This took 200+ hours. Your engagement is appreciated. Your contribution is... pending.",
+    ];
+
+    // Raise ONE banner. Returns false — before a node is kept, a listener is
+    // wired, a timer is armed or anything is logged — if the arbiter denies it.
+    function raiseGuiltBanner() {
+        const msg = GUILT_MESSAGES[Math.floor(Math.random() * GUILT_MESSAGES.length)];
+        const banner = document.createElement('div');
+        banner.className = 'guilt-banner';
+        banner.innerHTML = `<span class="guilt-icon">💸</span> ${msg} <button class="guilt-dismiss">I feel nothing</button>`;
+
+        const rec = { node: banner, reveal: null, auto: null, fade: null };
+
+        const mounted = (typeof Surface !== 'undefined')
+            ? Surface.mount(banner, { layer: 'ambient', onClose: () => clearGuiltRecord(rec) })
+            : (document.body.appendChild(banner), banner);
+        if (!mounted) return false;
+
+        liveGuilt.add(rec);
+
+        rec.reveal = setTimeout(() => {
+            rec.reveal = null;
+            if (banner.isConnected) banner.classList.add('visible');
+        }, 10);
+
+        const dismiss = () => {
+            if (rec.fade) return;                  // already leaving
+            if (rec.reveal) { clearTimeout(rec.reveal); rec.reveal = null; }
+            if (rec.auto) { clearTimeout(rec.auto); rec.auto = null; }
+            banner.classList.remove('visible');
+            rec.fade = setTimeout(() => {
+                rec.fade = null;
+                liveGuilt.delete(rec);
+                unmountGuilt(banner);
+            }, 400);
+        };
+
+        banner.querySelector('.guilt-dismiss').addEventListener('click', () => {
+            if (rec.fade) return;                  // one dismissal per banner
+            dismiss();
+            UI.logAction('GUILT: Dismissed. The guilt remains.');
+        });
+
+        // Auto-dismiss after 15s. A teardown that bypassed Surface leaves a
+        // detached node, so the fire-time check is the DOM.
+        rec.auto = setTimeout(() => {
+            rec.auto = null;
+            if (banner.isConnected) dismiss();
+            else clearGuiltRecord(rec);
+        }, 15000);
+
+        return true;
+    }
+
     function startOpenSourceGuilt() {
         clearEffectTimer('guilt');
-        const messages = [
-            "This game is free. You haven't donated. Just saying.",
-            "Open source means someone made this for free. You're welcome. Star the repo?",
-            "Free software. Free guilt. Could you at least share it?",
-            "The developer of this game has not eaten today. (Probably false. But maybe not.)",
-            "This took 200+ hours. Your engagement is appreciated. Your contribution is... pending.",
-        ];
         const tick = () => {
-            const state = Game.getState();
-            if (!state.openSourceGuilt) return;
-            const msg = messages[Math.floor(Math.random() * messages.length)];
-            const banner = document.createElement('div');
-            banner.className = 'guilt-banner';
-            banner.innerHTML = `<span class="guilt-icon">💸</span> ${msg} <button class="guilt-dismiss">I feel nothing</button>`;
-            document.body.appendChild(banner);
-            setTimeout(() => banner.classList.add('visible'), 10);
-            banner.querySelector('.guilt-dismiss').addEventListener('click', () => {
-                banner.classList.remove('visible');
-                setTimeout(() => banner.remove(), 400);
-                UI.logAction('GUILT: Dismissed. The guilt remains.');
-            });
-            // Auto-dismiss after 15s
-            setTimeout(() => {
-                if (banner.parentNode) {
-                    banner.classList.remove('visible');
-                    setTimeout(() => { if (banner.parentNode) banner.remove(); }, 400);
-                }
-            }, 15000);
+            if (!Game.getState().openSourceGuilt) return;
+            // A denied mount does not re-arm — Lifecycle brings the guilt back
+            // if the mode ever returns to active.
+            if (!raiseGuiltBanner()) return;
             effectTimers.guilt = setTimeout(tick, 60000 + Math.random() * 60000);
         };
         effectTimers.guilt = setTimeout(tick, 60000 + Math.random() * 60000);
+    }
+
+    // The guilt stands down on the way into retention — the effect flag lives in
+    // the save and nothing else ever clears it, so without this the tick woke up
+    // forever and only Surface's denial kept the banners off the tombstone.
+    if (typeof Lifecycle !== 'undefined') {
+        Lifecycle.register({
+            name: 'open-source-guilt',
+            activeIn: ['active'],
+            resume: () => {
+                if (typeof Game !== 'undefined' && Game.getState().openSourceGuilt) startOpenSourceGuilt();
+            },
+            suspend: () => {
+                clearEffectTimer('guilt');
+                releaseGuiltBanners();
+            },
+        });
     }
 
     // -- Quiet Analytics: creepy eye + periodic log entries --
@@ -1099,7 +1185,7 @@ const Mechanics = (() => {
         if ((Game.getState().sessionCount || 0) > 0) restoreFromSave();
     }
 
-    return {
+    const api = {
         init,
         UPGRADES,
         SABOTAGES,
@@ -1115,4 +1201,19 @@ const Mechanics = (() => {
         getInvestmentBreakdown,
         getButtonLabel,
     };
+
+    // Test hooks, NON-ENUMERABLE (the house shape): the guilt banner's per-node
+    // timer records are the only way to prove a teardown drained them, and no
+    // caller may reach them through the public API.
+    Object.entries({
+        _guiltLive: () => liveGuilt.size,
+        _guiltPending: () => [...liveGuilt].reduce(
+            (n, r) => n + (r.reveal ? 1 : 0) + (r.auto ? 1 : 0) + (r.fade ? 1 : 0), 0),
+        _raiseGuilt: raiseGuiltBanner,
+        _releaseGuilt: releaseGuiltBanners,
+    }).forEach(([name, value]) => {
+        Object.defineProperty(api, name, { value, enumerable: false });
+    });
+
+    return api;
 })();

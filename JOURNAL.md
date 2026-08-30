@@ -1999,3 +1999,39 @@ before assuming the file is clean.
 promo; if anything in that file ever grows a repeating timer, that ruling has to be revisited.
 (4) The `trade refreshes the renamed id` race did NOT fire in this run (0 FAILs) — still
 intermittent, still open in BACKLOG.
+
+## 51 — 2026-08-30 — cut — Audit the Open Source Guilt banner in js/mechanics.js
+**Did:** Refilled NOW from 3 to 4 (audit `js/terms-of-service.js` — `:189` discards what
+`Surface.mount` returns, so a denied gauntlet still wires both buttons and ACCEPT writes
+`tosAcceptances`, narrates and logs `TOS ACCEPTED:` onto the tombstone; plus the
+`Surface.unmount(modal); modal.remove();` double-exit and two unowned timers), then took the
+claimed item. The guilt banner was off Surface entirely — an INTERACTIVE node appended to
+`document.body`, so a banner raised before Phase 7 sat on the tombstone with a live dismiss
+button and the 60–120s tick kept raising more. It is an `ambient` window now (`.guilt-banner`
+is `position:fixed` with its own z-index, so nothing moved); `raiseGuiltBanner()` was
+extracted from the tick closure and returns false before a node, a listener, a timer or a log,
+and a denied mount does not re-arm. Ambient windows coexist, so the reveal/fade/auto-dismiss
+are ONE PER-NODE record in a `liveGuilt` Set (browser-audit shape, iter 43), drained through
+`onClose` and re-checked against `isConnected`; every exit is `Surface.unmount`, and the fade
+record is the one-dismissal-per-banner latch. New `open-source-guilt` Lifecycle subsystem
+(activeIn:['active']) — mechanics.js had none at all — stands the tick and every live banner
+down into retention. Test hooks non-enumerable; `Mechanics` return object is now `api`.
+**Verified:** `ENRICHMENT_TEST_PORT=8131 .coldframe/verify` — GREEN, RC=0. Invariants
+"All promises intact."; new Phase 8.71 block **7 passed / 0 failed**; playthrough OVERALL
+288/288 (100.0%), exit 0. Manifest ceiling unchanged at 288 — new log label `SOLICITATION
+CONTRACT TEST`, all 7 assertion names plus the label checked programmatically against all 175
+manifest `pattern:` values (**0 collisions**).
+**Result:** DONE
+**Next:** (1) The queue was right to say "grep the manifest" — **`GUILT:` is NOT a row**; the
+only `openSourceGuilt` row is `UPGRADE TEST [PASS]: openSourceGuilt`, a different string.
+(2) **Two FAILs in this run were NOT mine and are pre-existing:** Phase 8.67 assertions 5 and
+6 (`armed=2 drained=1`, `timers=1`) go red whenever `Taxes.showInflation()` rolls the BUBBLE
+variant, because `Taxes._timersPending()` counts `burstTimer` but the burst is deliberately
+not node-scoped and `onClose` never drains it. ~1 run in 3; filed in BACKLOG with the fix
+(read the fade/auto pair apart from the burst — do NOT relax it to `drained <= 1`).
+(3) `js/mechanics.js` still has SIX other `effectTimers` (gaslight, comparison, analytics,
+sunkCost, wuWei, yearsLiquidated) with **no Lifecycle owner** — the guilt one is the only
+subsystem in the file. The three DOM ones are documented Surface exceptions, but the timers
+themselves still tick in retention/terminal; that is a real follow-up, not covered here.
+(4) `clearEffectTimer` calls `clearInterval` on `setTimeout` handles throughout the file. It
+works (shared id space) and was left alone deliberately — do not "fix" it in passing.

@@ -13872,6 +13872,183 @@ async function main() {
     for (const r of promoContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.71: the Open Source Guilt banner is on the Surface contract ──
+    // It was off Surface ENTIRELY — appended straight to document.body — so the
+    // terminal suppressor never saw an INTERACTIVE banner whose dismiss button
+    // logs, and the 60-120s tick kept raising new ones onto the tombstone (the
+    // `openSourceGuilt` flag is in the save and nothing clears it). Its 10ms
+    // reveal, 400ms fade and 15s auto-dismiss were owned by nobody. `ambient`
+    // windows COEXIST, so the records must be PER-NODE, not module-level.
+    console.log('\n  Phase 8.71: open source guilt surface contract...');
+    const guiltContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const banners = () => [...document.querySelectorAll('.guilt-banner')];
+        const before = Game.getState();
+        const saved = {
+            phase7Choice: before.phase7Choice,
+            phase7Triggered: before.phase7Triggered,
+            openSourceGuilt: before.openSourceGuilt,
+        };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = () => { Mechanics._releaseGuilt(); banners().forEach(n => n.remove()); Surface._prune(); };
+        const setMode = (choice, triggered) => {
+            Game.setState({ phase7Choice: choice, phase7Triggered: triggered });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goActive = () => setMode(null, false);
+        const goRetention = () => setMode(null, true);
+        const goTerminal = () => setMode('walk_away', true);
+
+        try {
+            // 1. A live banner mounts through Surface and arms its own records.
+            try {
+                goActive(); sweep(); logged = [];
+                const ret = Mechanics._raiseGuilt();
+                const node = banners()[0];
+                const armed = Mechanics._guiltPending();
+                if (ret === true && node && registered(node) && Mechanics._guiltLive() === 1 && armed === 2) {
+                    pass('a live guilt banner mounts through Surface and owns its reveal and auto-dismiss');
+                } else {
+                    fail('a live guilt banner mounts through Surface and owns its reveal and auto-dismiss',
+                        `ret=${ret} node=${!!node} reg=${node ? registered(node) : 'n/a'} live=${Mechanics._guiltLive()} armed=${armed}`);
+                }
+                sweep();
+            } catch (e) { fail('a live guilt banner mounts through Surface and owns its reveal and auto-dismiss', e.message); }
+
+            // 2. Dismiss logs exactly once, fades, and deregisters through Surface.
+            try {
+                goActive(); sweep(); logged = [];
+                Mechanics._raiseGuilt();
+                const node = banners()[0];
+                const btn = node.querySelector('.guilt-dismiss');
+                btn.click(); btn.click(); btn.click();     // one dismissal per banner
+                const lines = logged.filter(l => l.includes('GUILT: Dismissed.')).length;
+                await sleep(600);
+                const gone = !node.isConnected && !registered(node);
+                if (lines === 1 && gone && Mechanics._guiltLive() === 0 && Mechanics._guiltPending() === 0) {
+                    pass('three dismiss clicks stack one fade, log once, and deregister through Surface');
+                } else {
+                    fail('three dismiss clicks stack one fade, log once, and deregister through Surface',
+                        `lines=${lines} gone=${gone} live=${Mechanics._guiltLive()} pending=${Mechanics._guiltPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('three dismiss clicks stack one fade, log once, and deregister through Surface', e.message); }
+
+            // 3. Terminal: no node, no listener, no log, no timer.
+            try {
+                goActive(); sweep();
+                goTerminal(); logged = [];
+                const ret = Mechanics._raiseGuilt();
+                const node = banners()[0];
+                const spoke = logged.some(l => l.includes('GUILT:'));
+                if (ret === false && !node && !spoke && Mechanics._guiltLive() === 0 && Mechanics._guiltPending() === 0) {
+                    pass('terminal: the guilt banner raises no node, arms no timer and says nothing');
+                } else {
+                    fail('terminal: the guilt banner raises no node, arms no timer and says nothing',
+                        `ret=${ret} node=${!!node} spoke=${spoke} live=${Mechanics._guiltLive()} pending=${Mechanics._guiltPending()}`);
+                }
+                goActive(); sweep();
+            } catch (e) { fail('terminal: the guilt banner raises no node, arms no timer and says nothing', e.message); }
+
+            // 4. A denial does not latch the guilt shut.
+            try {
+                goActive(); sweep();
+                const ret = Mechanics._raiseGuilt();
+                const node = banners()[0];
+                if (ret === true && node && registered(node)) {
+                    pass('a denial does not latch the guilt shut');
+                } else {
+                    fail('a denial does not latch the guilt shut', `ret=${ret} node=${!!node}`);
+                }
+                sweep();
+            } catch (e) { fail('a denial does not latch the guilt shut', e.message); }
+
+            // 5. Ambient coexists: two banners, two INDEPENDENT records.
+            try {
+                goActive(); sweep();
+                Mechanics._raiseGuilt();
+                Mechanics._raiseGuilt();
+                const two = banners().length === 2 && Mechanics._guiltLive() === 2;
+                const armed = Mechanics._guiltPending();
+                const first = banners()[0];
+                first.querySelector('.guilt-dismiss').click();
+                await sleep(600);
+                const survivor = banners().length === 1 && Mechanics._guiltLive() === 1;
+                const stillArmed = Mechanics._guiltPending();
+                if (two && armed === 4 && survivor && stillArmed >= 1) {
+                    pass('two ambient banners coexist and each owns a separate timer record');
+                } else {
+                    fail('two ambient banners coexist and each owns a separate timer record',
+                        `two=${two} armed=${armed} survivor=${survivor} stillArmed=${stillArmed}`);
+                }
+                sweep();
+            } catch (e) { fail('two ambient banners coexist and each owns a separate timer record', e.message); }
+
+            // 6. A teardown BEHIND Surface's back still drains that node's timers.
+            try {
+                goActive(); sweep();
+                Mechanics._raiseGuilt();
+                const node = banners()[0];
+                const armed = Mechanics._guiltPending();
+                node.remove();                 // bare removal — prune must reap it
+                Surface._prune();
+                if (armed === 2 && Mechanics._guiltLive() === 0 && Mechanics._guiltPending() === 0) {
+                    pass('a prune fires onClose and drains the reaped banner timers');
+                } else {
+                    fail('a prune fires onClose and drains the reaped banner timers',
+                        `armed=${armed} live=${Mechanics._guiltLive()} pending=${Mechanics._guiltPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('a prune fires onClose and drains the reaped banner timers', e.message); }
+
+            // 7. The guilt stands down on the way into retention (Lifecycle).
+            //    Retention is NOT terminal, so Surface would still allow the
+            //    mount — only the subsystem takes the banners away.
+            try {
+                goActive(); sweep();
+                Mechanics._raiseGuilt();
+                Mechanics._raiseGuilt();
+                const up = Mechanics._guiltLive() === 2;
+                goRetention();
+                const cleared = Mechanics._guiltLive() === 0
+                    && Mechanics._guiltPending() === 0
+                    && banners().length === 0;
+                goActive();
+                if (up && cleared) {
+                    pass('the retention transition takes every live guilt banner away');
+                } else {
+                    fail('the retention transition takes every live guilt banner away',
+                        `up=${up} live=${Mechanics._guiltLive()} pending=${Mechanics._guiltPending()} nodes=${banners().length}`);
+                }
+                sweep();
+            } catch (e) { fail('the retention transition takes every live guilt banner away', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`SOLICITATION CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Solicitation contract tests: ${guiltContractResults.filter(r => r.ok).length} passed, ${guiltContractResults.filter(r => !r.ok).length} failed out of ${guiltContractResults.length}`);
+    for (const r of guiltContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

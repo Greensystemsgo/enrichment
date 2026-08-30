@@ -24,7 +24,37 @@ js/attention.js         — Pillars 2/3/6 of the economy redesign. Owns NO yield
 js/handover.js          — REPLACES js/prestige.js (deleted). Non-destructive succession: `handover()` subtracts NOTHING — EU, buildings, concessions, upgrades, clicks, lifetimeEU, phase, achievements, collectibles and the Archive all carry forward. What it does is seal the run into a compact Continuity Record (≤6 kept, record #1 never evicted), open a successor cohort designation, and pay a grant in TENURE. Tenure is paid for ATTENDANCE, not production: 1 per 10 attended minutes, +2 per narrator phase reached, +1 per streak day. 8 permanent `STANDING` entitlements are bought with it. Eligibility is a compound `Gates.all()` (phase ≥ 2 AND run attendance AND run interactions), escalating +50% per prior handover up to 5×. Each record carries a one-of-7 behavioural `tell`, rendered two ways: `memoryLine()` (ambient narrator) and `retentionQuote()` (Phase 7 confessions — same string|null contract as `Archive.retentionQuote()`). Keeps the log string `PROTOCOL ASCENSION:` verbatim (manifest-coupled) and writes `ascensionCount`/`lifetimeProtocolPoints` as compatibility mirrors.
 js/buildings.js         — The workforce: 12 tiers of PASSIVE EU generation + personalized pricing. Production is passive on purpose — pillar 1 of the redesign (yield gated on behaviour) was cut by two independent red-teams, and **nothing in this file may gate, modulate or floor yield by player behaviour**. Prices: standard `S(t,n) = B_t · n^1.62 · (1 + 0.09·ln(n+1))`, `B_t = 10 · 2.9^(t-1)`, n = owned+1; your price = `S × (1 + 0.35·T)` with `T` from attention.js (module delegates all of it: `getCost`/`getSingleCost` are YOUR price, `getStandardCost`/`getStandardSingleCost` the struck-through comparison, `quote()` returns both). Per-purchase delta cap 1.35× on the surcharge factor; a Tolerance Freeze bills at S. `purchase()` captures the hesitation sample that feeds `T` (`Attention.notePurchaseClick`/`notePurchase`) and keeps `BUILDING PURCHASED:` verbatim. The 36 ×2 synergies are now **Concessions** (`SYNERGIES`/`SYNERGY_ORDER` keep their names and the `'locked'/'available'/'purchased'` contract): additive own-share +35/50/70% plus a flat non-compounding +1.5% workforce-wide each, gated on a headcount quota that SHRINKS as building tier rises (never 1/25/50), a portfolio requirement, and a countersignature from an adjacent tier — no tier chain. **Signing costs headcount:** a concession retires `fee = max(1, round(quota·0.2))` workers of its own tier permanently (`state.buildingsRetired`), and `quote()` prices the next hire at `owned + retired + 1` so rehiring never gets cheaper — the one cost in the work that is never refunded (REVIEW.md §3). Nothing decrements `buildingsRetired`. Golden cookies/Wrath are deleted; `triggerCalibrationCheck`/`dismissCalibrationCheck` are a thin seam onto attention.js (the `triggerGCA`/`dismissGCA` aliases and the `GOLDEN COMPLIANCE AWARD:` log string survive because the manifest matches on them). Every tier carries an observational `axis` — the habit it metabolizes — which is display + narration ONLY. **Never read `axis` in a yield path.**
 js/currencies.js        — EU only. The 5-tier exchange (EU→ST→CC→DB→TK), the bust mechanic and crown seizure were CUT (ECONOMY_REDESIGN.md §8, panel ruling 4-0). What remains: `spendEU` (the one spend path), `euPriceOf(amount, unit)` for content still quoted in retired units, `TERMINAL_PEG`, and the closure migration (economyVersion 2→3) which redeems every legacy holding into EU at the published peg (7 / 91 / 455 / 4550) and permanently deny-lists the 13 retired keys. Seeded per-player randomness still lives here.
-js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects)
+js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects). The Open Source
+                          Guilt banner is on the Surface contract since iter 51: it was off
+                          Surface ENTIRELY (`document.body.appendChild`), so the terminal
+                          suppressor never saw an INTERACTIVE banner whose `.guilt-dismiss`
+                          button logs `GUILT: Dismissed. The guilt remains.` — a banner raised
+                          in the minute before Phase 7 sat on the tombstone with a live button,
+                          and the 60–120s tick kept raising new ones because `openSourceGuilt`
+                          is a save key nothing clears on the phase change. It is an `ambient`
+                          window now (`.guilt-banner` is `position:fixed` with its own
+                          `z-index: 9000`, and Surface appends to body either way, so nothing
+                          moved). `raiseGuiltBanner()` returns **false** before a node is kept,
+                          the listener is wired, a timer is armed or anything is logged, and a
+                          denied mount does **not** re-arm the tick. **Ambient windows COEXIST,
+                          so every timer is a PER-NODE record** (the browser-audit finding
+                          shape, iter 43) — the 10ms reveal, the 400ms fade and the 15s
+                          auto-dismiss belong to one `{node, reveal, auto, fade}` in a
+                          `liveGuilt` Set, drained by Surface's `onClose` (so a bare
+                          `.remove()` reaped by `prune()` still cleans up) and re-checked
+                          against `isConnected` at fire time. Every exit is `Surface.unmount`
+                          after the fade, and the fade record is the one-dismissal-per-banner
+                          latch (three clicks stacked three fades and three logs). A new
+                          `open-source-guilt` Lifecycle subsystem (activeIn:['active'])
+                          suspends the tick and takes every live banner away on the way into
+                          retention, and resumes it if the mode returns. **`GUILT:` is NOT a
+                          manifest row** (the only `openSourceGuilt` row is the upgrade
+                          activation test) — the string moved verbatim anyway. The test hooks
+                          (`_guiltLive`/`_guiltPending`/`_raiseGuilt`/`_releaseGuilt`) are
+                          NON-ENUMERABLE, the house shape. **The three neighbours are
+                          deliberately still bare:** the comparison toast is a toast by the
+                          house rule, and `#analytics-eye` / `#sunk-cost-bar` are persistent
+                          bars. Verified by Phase 8.71 (7 assertions).
 js/ui.js                — DOM manipulation, animations, button chaos
 js/popups.js            — Cookie consent, ads, 6 categorized fact modals. On the Surface
                           contract since iter 45: `renderCategoryModal` was the

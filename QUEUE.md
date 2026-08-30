@@ -11,29 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] (iter 51) **Audit the Open Source Guilt banner in `js/mechanics.js` — it is off
-      Surface entirely.** Refill (iter 48 — NOW was down to 3), found by
-      sweeping `document.body.appendChild` for nodes that never reach the
-      arbiter. `startOpenSourceGuilt()` at `:845` appends an INTERACTIVE banner
-      (a `.guilt-dismiss` button that logs `GUILT: Dismissed. The guilt
-      remains.`) straight to `document.body`, so the terminal suppressor never
-      sees it: a banner raised in the minute before Phase 7 sits on the tombstone
-      with a live button, and the 60–120s `tick` keeps raising new ones (the
-      effect timer is cleared only by `clearEffectTimer`, and the state flag
-      `openSourceGuilt` is never cleared by the phase change). Its 10ms reveal,
-      the 400ms fade and the 15s auto-dismiss are owned by nobody, so a banner
-      torn out by any other path leaves two pending writes into a detached node.
-      It should be an `ambient` window (the class is `position:fixed` — check
-      css/style.css before moving it), bail on a denied mount before the node,
-      the listener or the log, own every timer per-node (ambient windows coexist,
-      so module-level records are wrong — the browser-audit finding shape,
-      iter 43), exit through `Surface.unmount` after the fade, and stand down on
-      the way into retention. **The three neighbours are NOT part of this:** the
-      comparison toast (`:833`) is a toast by the house rule, and
-      `#analytics-eye` / `#sunk-cost-bar` are persistent bars — both categories
-      are intentionally left bare (CLAUDE.md, js/surface.js header). Grep the
-      manifest for `GUILT:` before believing it is a row. Add a Phase 8.x block.
-
 - [ ] **Audit `js/mortality.js` — the appraisal is off the Surface contract.**
       Refill (iter 49 — NOW was down to 3), from the same
       `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
@@ -96,6 +73,21 @@ The panel's rulings stand on their own authority. A human is not gating these.
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
+
+- [ ] **Phase 8.67 assertions 5 and 6 are variant-dependent and red ~1 run in 3.**
+      Found iter 51 (gate log: `an eviction drains the 8s auto-dismiss ... armed=2
+      drained=1` and `ACKNOWLEDGE deregisters the notice ... timers=1`; both were
+      PASS in gate-49 and gate-50). `Taxes._timersPending()` counts
+      `fadeTimer + autoTimer + burstTimer`, but the **bubble burst is deliberately
+      NOT node-scoped** — it is a pending EVENT cancelled by the `taxes` Lifecycle
+      suspend, never by `onClose` (CLAUDE.md says so explicitly). So whenever
+      `showInflation()` randomly rolls the bubble variant, the assertion's
+      `drained === 0` can never hold and the block goes red. **The product is
+      correct; the accounting is wrong.** The fix is to have the assertion read the
+      fade/auto pair apart from the burst — do NOT relax it to `drained <= 1`, which
+      would stop catching a genuinely leaked auto-dismiss. **Queued rather than
+      fixed** because it is another module's sealed-adjacent test block and needs
+      its own commit plus a run that actually rolls a bubble to prove the fix.
 
 - [ ] **The Digest** — submitted text cited the way a paper cites a corpus:
       tokenised on screen, ugly splits, then a narrator sentence that is your
@@ -169,6 +161,20 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Audit the Open Source Guilt banner in `js/mechanics.js`** (iter 51,
+      cut). It was off Surface entirely, so the terminal suppressor never saw an
+      INTERACTIVE banner (a `.guilt-dismiss` button that logs) and the 60-120s
+      tick kept raising new ones onto the tombstone. Now an `ambient` window:
+      `raiseGuiltBanner()` returns false before a node, a listener, a timer or a
+      log, and a denied mount does not re-arm the tick. Ambient windows coexist,
+      so the 10ms reveal / 400ms fade / 15s auto-dismiss are ONE PER-NODE record
+      in a `liveGuilt` Set (browser-audit shape), drained by `onClose` and
+      re-checked against `isConnected`; every exit is `Surface.unmount`, and the
+      fade record is the one-dismissal-per-banner latch. New `open-source-guilt`
+      Lifecycle subsystem (activeIn:['active']) stands the guilt down into
+      retention. `GUILT:` is **not** a manifest row (the queue was right to say
+      "grep it") — moved verbatim anyway. Phase 8.71, 7/7.
 
 - [x] **Audit `js/transmissions.js` — the brainrot popup is on the Surface
       contract** (iter 49, cut). `showBrainrot()` was the carry-on-regardless
