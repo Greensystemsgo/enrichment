@@ -54,6 +54,25 @@ The panel's rulings stand on their own authority. A human is not gating these.
       splice in place). Keep the one-shot contract exactly: a line latches when it
       is CHOSEN, not when it is rendered, and `includes(msg.text)` stays the guard.
 
+- [ ] **`js/sounds.js` nags the tombstone from the title bar.** Refill (iter 66
+      — NOW was down to 3). The module is not in CLAUDE.md's structure list and
+      has never been swept: it owns four `setInterval` chains and has no
+      Lifecycle subsystem and no `Game.isQuiet()` guard anywhere. `sendNotification`
+      DOES check `Game.isTerminalPhase7()` (~ln 580), which is exactly why the gap
+      next to it is invisible: `startTitleCycle()` (~ln 528) does not. Hide the tab
+      after an ending and a 2s interval writes `we noticed you left` /
+      `was it something we said` / `please` / `...` into `document.title` forever —
+      the retention voice, still asking, after the player has walked away and the
+      page is a tombstone. The ambient drone's drift + cutout intervals
+      (~ln 466/473) are the same shape: `startAmbient` is re-armed on every
+      `phaseChange` and nothing stands it down for retention/terminal. Give the
+      module ONE `sounds` Lifecycle subsystem (the house shape) whose suspend
+      calls `stopAmbient()` + `stopTitleCycle()`, make `startTitleCycle`/
+      `startAmbient` refuse to arm once `Game.isQuiet()`, and leave `updateTitle()`
+      free to restore a base title. **Do not touch `PHASE_TITLES`,
+      `HIDDEN_MESSAGES`, `flashTitle` or any `play*` cue** — the sounds are the
+      joke and are triggered by player action, not by a timer.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
