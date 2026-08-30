@@ -949,3 +949,39 @@ sliced the hex body by counting header characters and was brittle against
 exact and cannot drift. (3) Next queued seam is the ipapi.co unification — a
 different subsystem, and the first item in a while that is not a file split.
 **Result:** DONE
+
+## 28 — 2026-08-29 — cut — Unify the three ipapi.co geo lookups behind one accessor
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 65e6ad4 — extracting the
+nine existential feature actions, whose `fn` bodies build DOM inline and mostly
+bypass Surface entirely). Then built `js/geo.js` (85 ln): one endpoint, ONE
+cache, ONE in-flight promise, `get()/peek()/city()`, renders nothing and knows
+no DOM. All three callers now go through it — `js/ads.js` lost `cachedCity()`
+and its own `fetch`, `js/age-verification.js` lost `cachedGeoData`/`getGeoData`,
+`js/pages.js` lost its uncached third lookup — and each keeps its own fallback
+string and its own painting. `Geo.get()` resolves to **null** rather than
+rejecting, so it is safe to await inside a mount path; that is what lets
+pages.js's failure branch stay where it was. **Also fixed inside the item:**
+`fetchIPAndMap` never checked that the report was still open behind a
+network-late answer (added `isConnected`), and its three-way failure handling
+was two copy-pasted blocks plus a duplicated map-unavailable string — one
+`downgrade(ipText, mapHtml)` now.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 206s.
+Sealed invariants: "All promises intact."; new Phase 8.45 block **10 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+The queue's own test is in there: an ad (ambient) and the age notice (popup)
+opened together against a 150ms-delayed stub = **1 network hit**, both painted;
+three concurrent `get()` calls = 1 hit and one shared promise. Manifest ceiling
+unchanged at 288 — new log string `GEO MODULE TEST`, all 10 assertion names
+checked against all 175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **The cache must be read THROUGH sessionStorage, not memoized.**
+The sealed ads block invalidates the module by `sessionStorage.removeItem(
+'enrichment_geo')` (test-playthrough.js:8354/8370); a module-local resolved-data
+variable would silently outlive that and the ad tests would start reading a
+stale city. `memo` exists only for browsers where sessionStorage throws.
+(2) **A source-text assertion must match the DECLARATION, not the word.** My
+first run failed `one owner of the endpoint` because the age-verification
+header still *names* `cachedGeoData` in prose explaining that it is gone;
+matching `let cachedGeoData` keeps the history readable and the check honest.
+(3) Next queued item is the virtual currency exchange DELETION — not a split,
+and it carries a real state-key collision (`virtualPortfolio`, two shapes).

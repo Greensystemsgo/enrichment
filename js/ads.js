@@ -43,9 +43,9 @@
 // fill wrote `document.getElementById('hot-singles-location')`, a global
 // id, so with two ad popups up the late-arriving city was painted into
 // whichever one the DOM found first. The lookup is scoped to the node it
-// was started for. The three ipapi.co callers in this repo (here,
-// js/age-verification.js, js/pages.js) still cache three different ways;
-// unifying them is its own commit.
+// was started for. The lookup itself is no longer this module's: js/geo.js
+// owns the endpoint, the one cache and the one in-flight request, so two ads
+// opened together cost one call and every caller sees the same city.
 //
 const Ads = (function () {
     'use strict';
@@ -205,19 +205,10 @@ const Ads = (function () {
         'Swipe right if you have a cooling system that can handle me',
     ];
 
-    // The city we already know, if we know one. Reading it is free; the
-    // lookup that fills it in is not, so it only runs when we come up empty.
-    function cachedCity() {
-        try {
-            const cached = sessionStorage.getItem('enrichment_geo');
-            if (!cached) return null;
-            const geo = JSON.parse(cached);
-            return geo.city || geo.region || null;
-        } catch (e) { return null; }
-    }
-
     function showHotSinglesAd() {
-        const locationText = cachedCity() || 'your area';
+        // The city we already know, if we know one. Reading it is free; the
+        // lookup that fills it in is not, so it only runs when we come up empty.
+        const locationText = Geo.city() || 'your area';
 
         const robot = ROBOTS[Math.floor(Math.random() * ROBOTS.length)];
         const name = NAMES[Math.floor(Math.random() * NAMES.length)];
@@ -261,12 +252,13 @@ const Ads = (function () {
     }
 
     function fillLocation(popup) {
-        fetch('https://ipapi.co/json/').then(r => r.json()).then(data => {
-            try { sessionStorage.setItem('enrichment_geo', JSON.stringify(data)); } catch (e) {}
-            if (!popup.isConnected) return;   // the ad it was for is gone
+        // js/geo.js owns the endpoint and the cache; two ads opened together
+        // share one request. It resolves to null rather than throwing.
+        Geo.get().then(data => {
+            if (!data || !popup.isConnected) return;   // the ad it was for is gone
             const el = popup.querySelector('#hot-singles-location');
             if (el) el.textContent = data.city || data.region || 'your area';
-        }).catch(() => {});
+        });
     }
 
     return {

@@ -179,9 +179,26 @@ js/ads.js               — The ad swarm: the six foreign-language pleas for fre
                           global id `#hot-singles-location`, so with two ads up the answer painted
                           whichever one the DOM found first and the other read "your area" forever;
                           the lookup is scoped to its own node and drops the answer if that node is
-                          gone. The three ipapi.co callers (here, js/age-verification.js,
-                          js/pages.js) still cache three different ways — unifying them is its own
-                          commit. Loads after fomo.js, before features.js.
+                          gone. The ipapi.co lookup is no longer this
+                          module's — js/geo.js owns the endpoint, the one cache and the one
+                          in-flight request. Loads after fomo.js, before features.js.
+js/geo.js               — The one ipapi.co lookup. Three callers wanted the player's city and all
+                          three asked separately: js/ads.js cached in `sessionStorage`,
+                          js/age-verification.js kept a private `cachedGeoData`, js/pages.js cached
+                          nothing — so one session could pay a third party three times for the same
+                          answer and the three copies disagreed about staleness. Public API
+                          `Geo.get()` (async, the answer or **null** — it never throws and never
+                          rejects, so it can be awaited inside a mount path) / `peek()` (sync, the
+                          cache or null) / `city()` (sync, `city || region || null`). ONE in-flight
+                          promise: concurrent callers share a single request. **It renders nothing
+                          and knows no DOM** — each caller keeps its OWN fallback string and its own
+                          painting, and every caller re-checks `isConnected` before it writes,
+                          because the answer is network-late and `ambient` windows coexist.
+                          **The cache is read THROUGH sessionStorage on every call, never memoized
+                          in a variable** — removing the key is how the suite invalidates the
+                          module, and a private copy would quietly outlive it; the module-local
+                          `memo` is only the fallback for browsers where sessionStorage throws.
+                          Loads before age-verification.js, i.e. before all three callers.
 js/validation-booth.js  — The validation booth: twenty-six absurd compliments, the 150-particle
                           confetti burst and the fine print explaining the compliment is
                           non-transferable and carries no monetary value. Extracted from

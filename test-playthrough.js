@@ -9023,6 +9023,193 @@ async function main() {
     for (const r of saveExportResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.45: js/geo.js — the one ipapi.co lookup
+    // ════════════════════════════════════════════════════════
+    // Three callers used to hit the same third-party endpoint with three cache
+    // policies (sessionStorage / a private module-local / nothing at all), so a
+    // session could pay for the same city three times and the copies disagreed
+    // about staleness. What this asserts: two DIFFERENT callers opened together
+    // cost ONE request, the answer is shared, a dead network resolves to null
+    // instead of throwing into a mount path, and no caller still knows the URL.
+    console.log('\n  Phase 8.45: Geo lookup module...');
+    const geoResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const sweep = () => {
+            document.querySelectorAll('.foreign-ad, #age-verify-modal, .page-overlay').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.parentNode) n.remove();
+            });
+            try { sessionStorage.removeItem('enrichment_geo'); } catch (e) {}
+        };
+
+        const realFetch = window.fetch;
+        let hits = 0;
+        const stubGeo = (payload, delayMs) => {
+            window.fetch = (url, ...rest) => {
+                if (String(url).includes('ipapi.co')) {
+                    hits++;
+                    if (payload === null) return Promise.reject(new Error('offline'));
+                    return new Promise(r => setTimeout(() => r({ json: () => Promise.resolve(payload) }), delayMs || 0));
+                }
+                return realFetch.call(window, url, ...rest);
+            };
+        };
+        const GEO = { ip: '203.0.113.7', city: 'Testville', region: 'Texas', region_code: 'TX',
+                      country_code: 'US', country_name: 'United States', org: 'Test ISP',
+                      latitude: 30.2, longitude: -97.7 };
+
+        const savedClicks = Game.getState().totalClicks;
+        try {
+            Game.setState({ phase7Choice: null, phase7Triggered: false, totalClicks: 7000 });
+            if (Game.refreshMode) Game.refreshMode();
+            sweep();
+
+            // ── The module exists and renders nothing ──
+            try {
+                const ok = typeof Geo === 'object'
+                    && typeof Geo.get === 'function'
+                    && typeof Geo.peek === 'function'
+                    && typeof Geo.city === 'function';
+                if (ok) pass('Geo.get/peek/city exist');
+                else fail('module surface', `get=${typeof Geo?.get} peek=${typeof Geo?.peek} city=${typeof Geo?.city}`);
+            } catch (e) { fail('module surface', e.message); }
+
+            // ── No caller still knows the endpoint ──
+            try {
+                const bodies = await Promise.all(['js/ads.js', 'js/age-verification.js', 'js/pages.js', 'js/geo.js']
+                    .map(f => realFetch.call(window, f).then(r => r.text())));
+                const needle = "ipapi.co/json/";
+                const callers = bodies.slice(0, 3).filter(b => b.includes(needle)).length;
+                // The DECLARATION, not the word: the module header still names
+                // the cache it used to keep, and that history is worth reading.
+                const privateCache = bodies[1].includes('let cachedGeoData');
+                if (callers === 0 && bodies[3].includes(needle) && !privateCache) {
+                    pass('the URL lives in js/geo.js only — no caller fetches it and the private cachedGeoData is gone');
+                } else fail('one owner of the endpoint', `callers=${callers} inGeo=${bodies[3].includes(needle)} cachedGeoData=${privateCache}`);
+            } catch (e) { fail('one owner of the endpoint', e.message); }
+
+            // ── An empty cache reads as nothing known ──
+            try {
+                sweep();
+                if (Geo.peek() === null && Geo.city() === null) pass('peek()/city() are null on a cold cache rather than guessing');
+                else fail('cold cache', `peek=${JSON.stringify(Geo.peek())} city=${Geo.city()}`);
+            } catch (e) { fail('cold cache', e.message); }
+
+            // ── TWO DIFFERENT CALLERS, ONE NETWORK HIT ──
+            // The ad is ambient and the notice is a popup, so they coexist and
+            // both really run. The stub answers slowly on purpose: the sharing
+            // has to come from one in-flight promise, not from luck.
+            try {
+                sweep();
+                hits = 0;
+                stubGeo(GEO, 150);
+                const adOpened = Ads.showHotSinglesAd();
+                const notice = AgeVerification.show();
+                await notice;
+                await sleep(500);
+                const city = document.querySelector('.foreign-ad #hot-singles-location');
+                const noticeUp = !!document.getElementById('age-verify-modal');
+                if (hits === 1 && adOpened === true && noticeUp && city && city.textContent === 'Testville') {
+                    pass('an ad and the age notice opened together cost ONE request and both get the answer');
+                } else fail('one request for two callers', `hits=${hits} ad=${adOpened} notice=${noticeUp} city=${city && city.textContent}`);
+            } catch (e) { fail('one request for two callers', e.message); }
+
+            // ── A third caller pays nothing: the cache is shared ──
+            try {
+                const before = hits;
+                Pages.showSecurityPage();
+                await sleep(200);
+                const ipEl = document.getElementById('security-ip-value');
+                const shows = !!(ipEl && ipEl.textContent.includes('203.0.113.7'));
+                if (hits === before && Geo.city() === 'Testville' && shows) {
+                    pass('the security report reads the same cache — no second request, same city');
+                } else fail('cache is shared', `hits ${before}->${hits} city=${Geo.city()} ip=${ipEl && ipEl.textContent.slice(0, 40)}`);
+            } catch (e) { fail('cache is shared', e.message); }
+
+            // ── Concurrent calls share ONE promise while it is in flight ──
+            try {
+                sweep();
+                hits = 0;
+                stubGeo(GEO, 120);
+                const a = Geo.get(), b = Geo.get(), c = Geo.get();
+                const [ra, rb] = await Promise.all([a, b, c]);
+                if (a === b && b === c && hits === 1 && ra === rb && ra.city === 'Testville') {
+                    pass('three concurrent get() calls share one in-flight promise and one request');
+                } else fail('one in-flight promise', `same=${a === b && b === c} hits=${hits}`);
+            } catch (e) { fail('one in-flight promise', e.message); }
+
+            // ── A dead network resolves to null; it never rejects ──
+            try {
+                sweep();
+                hits = 0;
+                stubGeo(null);
+                let threw = false;
+                const answer = await Geo.get().catch(() => { threw = true; return 'REJECTED'; });
+                if (answer === null && !threw) pass('a failed lookup resolves to null — it cannot reject into a mount path');
+                else fail('failure resolves null', `answer=${JSON.stringify(answer)} threw=${threw}`);
+            } catch (e) { fail('failure resolves null', e.message); }
+
+            // ── …and the callers degrade the way they always did ──
+            try {
+                sweep();
+                stubGeo(null);
+                const adOpened = Ads.showHotSinglesAd();
+                await AgeVerification.show();
+                await sleep(200);
+                const city = document.querySelector('.foreign-ad #hot-singles-location');
+                const noticeUp = !!document.getElementById('age-verify-modal');
+                if (adOpened === true && city && city.textContent === 'your area' && !noticeUp) {
+                    pass('with no geo the ad keeps its own fallback and the compliance notice does not fire at all');
+                } else fail('callers degrade alone', `ad=${adOpened} city=${city && city.textContent} notice=${noticeUp}`);
+            } catch (e) { fail('callers degrade alone', e.message); }
+
+            // ── A late answer is not painted into an ad that is gone ──
+            try {
+                sweep();
+                stubGeo(GEO, 250);
+                Ads.showHotSinglesAd();
+                const node = document.querySelector('.foreign-ad');
+                Surface.unmount(node);
+                await sleep(500);
+                if (!node.isConnected && node.querySelector('#hot-singles-location').textContent === 'your area') {
+                    pass('a geo answer arriving after the ad is gone is dropped, not written into a detached node');
+                } else fail('no write to a dead node', `connected=${node.isConnected} text=${node.querySelector('#hot-singles-location').textContent}`);
+            } catch (e) { fail('no write to a dead node', e.message); }
+
+            // ── Removing the key really invalidates: no private copy survives ──
+            try {
+                sweep();
+                hits = 0;
+                stubGeo(GEO, 0);
+                await Geo.get();
+                const warm = Geo.city();
+                sessionStorage.removeItem('enrichment_geo');
+                const cold = Geo.city();
+                await Geo.get();
+                if (warm === 'Testville' && cold === null && hits === 2) {
+                    pass('clearing the cache key really invalidates — the module keeps no private copy behind it');
+                } else fail('no private copy', `warm=${warm} cold=${cold} hits=${hits}`);
+            } catch (e) { fail('no private copy', e.message); }
+        } finally {
+            window.fetch = realFetch;
+            sweep();
+            Game.setState({ phase7Choice: null, phase7Triggered: false, totalClicks: savedClicks });
+            if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`GEO MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Geo lookup module tests: ${geoResults.filter(r => r.ok).length} passed, ${geoResults.filter(r => !r.ok).length} failed out of ${geoResults.length}`);
+    for (const r of geoResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // The master clock stays suspended from 8.20 to the end of the run: Phase 9
     // only reads the dossier the browser already collected, and a live tick over
     // a hot-swapped save would add nothing but noise.

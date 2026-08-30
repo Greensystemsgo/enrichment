@@ -11,25 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Unify the three ipapi.co geo lookups behind one accessor.** Promoted
-      from BACKLOG (found iter 24) — a different subsystem from the file splits,
-      its own commit and its own verification. Three callers hit the same
-      third-party endpoint with three cache policies: `js/ads.js` writes
-      `sessionStorage['enrichment_geo']`, `js/age-verification.js` keeps a
-      module-local `cachedGeoData`, `js/pages.js` does not cache at all — so one
-      session can pay for the same city three times and the three copies
-      disagree about staleness. Build one accessor (`js/geo.js`, IIFE in house
-      style, loaded before `ads.js`) that owns the fetch, ONE cache and ONE
-      in-flight promise so concurrent callers share a single request; each
-      caller keeps its OWN fallback string and its own rendering — the module
-      returns data or null and renders nothing. **Constraints:** the answer is
-      network-late, so every caller must re-check that the node it is painting
-      into still exists (iter 24's scoped-lookup rule — `ambient` windows
-      coexist); no caller may block on it; a failed lookup must never throw into
-      a mount path; and nothing user-visible changes. Delete the three private
-      caches and the now-dead `cachedGeoData`. Verify with a stubbed
-      `window.fetch` counting requests: two callers, ONE network hit.
-
 - [ ] **Cut the virtual currency exchange — the last storefront of a closed
       market.** `js/features.js` 560–696 (~137 ln): `exchangeDigits`,
       `showExchangeModal`, `showSocialPrompt`. Not a split — a DELETION. The
@@ -234,6 +215,21 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
 - [x] (iter 27) **Split `js/features.js` — extract the save export / import gauntlet** → `js/save-export.js` (256 ln); features.js 1,915 → 1,764. No alias owed; all four callers (two Settings handlers, two `js/pages.js`) reach the module. Shape six fixed 7-for-7; the three-timer import punchline now has an owner (Surface `onClose` + a `save-export` Lifecycle subsystem + an `isConnected` check) and runs one at a time. Phase 8.44: 9/9. Gate GREEN, OVERALL 288/288.
 
 - [x] (iter 26) **Split `js/features.js` — extract the three media widgets** → `js/media.js` (293 ln); features.js 2,053 → 1,915. Two aliases kept (`showMusicPlayer`/`show90sBanner`), `showRandomVideo` dropped. Shape six fixed 6-for-6; the music and the 10s countdown now die with their windows (Surface `onClose` + a `media` Lifecycle subsystem). Phase 8.43: 10/10. Gate GREEN, OVERALL 288/288.
+
+- [x] **Unify the three ipapi.co geo lookups behind one accessor** (iter 28,
+      cut). `js/geo.js` (85 ln) owns the endpoint, ONE cache and ONE in-flight
+      promise; `js/ads.js` (`cachedCity()` + its own `fetch`),
+      `js/age-verification.js` (`cachedGeoData`/`getGeoData`) and `js/pages.js`
+      (no cache at all) all call it and keep their own fallbacks and their own
+      painting. `Geo.get()` resolves to null instead of rejecting, so it can be
+      awaited inside a mount path; `peek()`/`city()` are the sync reads. **The
+      cache is read THROUGH sessionStorage on every call and never memoized** —
+      removing the key is how the sealed suite invalidates the module
+      (`test-playthrough.js:8354/8370`), and a private copy would outlive it.
+      pages.js gained the `isConnected` re-check it never had and its two
+      duplicated failure branches collapsed into one `downgrade()`. Verified by
+      a new Phase 8.45, 10/10, including the queue's own test: an ad and the age
+      notice opened together = ONE network hit.
 
 - [x] **Split `js/features.js` — extracted Protocol Plus + the CAPTCHA labor
       mines** (iter 25, cut). `js/features.js` 2,244 -> 2,053 ln; the
