@@ -47,6 +47,42 @@ const TheVisit = (() => {
     ];
     let deadDoorAttempts = 0;
 
+    // ── Timer ownership (iter 74) ──────────────────────────────
+    //
+    // The Visit was written as a one-shot cinematic and never swept: eleven
+    // bare `setTimeout`s, no handle on any of them, so nothing could stand the
+    // eighteen-second sequence down once it had started — not an eviction, not
+    // a mode change, not the player closing the thing.
+    //
+    // TWO scopes, one record. `sequence` belongs to the black overlay and is
+    // drained by its Surface `onClose`; `drift` belongs to the rebuilt scaffold
+    // and is drained by ITS `onClose`. They cannot be one set: the handoff
+    // UNMOUNTS the overlay while the three drift lines are still pending, so a
+    // single set would cancel the end of the sequence at the exact moment the
+    // sequence hands over. Every body re-checks `isConnected` at fire time for
+    // the teardowns that bypass Surface.
+    const timers = { sequence: new Set(), drift: new Set() };
+    let liveOverlay = null;
+    let choiceObserver = null;
+    let choiceStopTimer = null;
+    let lastDriftLine = null;
+
+    function arm(kind, fn, delay) {
+        const set = timers[kind];
+        const id = setTimeout(() => {
+            set.delete(id);
+            try { fn(); } catch (e) {}
+        }, delay);
+        set.add(id);
+        return id;
+    }
+
+    function drain(kind) {
+        const set = timers[kind];
+        set.forEach(id => clearTimeout(id));
+        set.clear();
+    }
+
     function hasReturnConditions() {
         if (typeof Game === 'undefined' || !Game.getState) return false;
         const s = Game.getState();
@@ -69,55 +105,116 @@ const TheVisit = (() => {
 
     // ── Sequence ───────────────────────────────────────────────
     function trigger() {
+        // Mount FIRST. The `phase7` layer is one of the two the terminal
+        // suppressor never denies, but the contract is the contract: nothing is
+        // flagged, announced or armed off a window that did not surface.
+        const overlay = document.createElement('div');
+        overlay.className = 'the-visit-overlay';
+        overlay.id = 'the-visit-overlay';
+        const mounted = (typeof Surface !== 'undefined')
+            ? Surface.mount(overlay, {
+                layer: 'phase7',
+                id: 'the-visit-overlay',
+                onClose: () => {
+                    if (liveOverlay === overlay) liveOverlay = null;
+                    drain('sequence');
+                },
+            })
+            : (document.body.appendChild(overlay), overlay);
+        if (!mounted) return false;
+        liveOverlay = overlay;
+
         Game.setState({
             theVisitTriggered: true,
             theVisitStartTime: Date.now(),
         });
         if (typeof UI !== 'undefined' && UI.logAction) UI.logAction('PHASE 7.5: The Visit');
 
-        const overlay = document.createElement('div');
-        overlay.className = 'the-visit-overlay';
-        overlay.id = 'the-visit-overlay';
-        if (typeof Surface !== 'undefined') Surface.mount(overlay, { layer: 'phase7', id: 'the-visit-overlay' });
-        else document.body.appendChild(overlay);
-
         // Fade the tombstone (if present) out first
         const tomb = document.querySelector('.phase7-tombstone');
         if (tomb) tomb.style.transition = 'opacity 2.5s ease';
-        setTimeout(() => {
-            if (tomb) tomb.style.opacity = '0';
-            requestAnimationFrame(() => overlay.classList.add('active'));
+        arm('sequence', () => {
+            if (!overlay.isConnected) return;
+            if (tomb && tomb.isConnected) tomb.style.opacity = '0';
+            requestAnimationFrame(() => { if (overlay.isConnected) overlay.classList.add('active'); });
         }, 3000);
 
         // Lines
         let t = 5800; // after tombstone fade
         LINES.slice(0, 3).forEach((line, i) => {
-            setTimeout(() => showLine(overlay, line), t + i * 3000);
+            arm('sequence', () => {
+                if (overlay.isConnected) showLine(overlay, line);
+            }, t + i * 3000);
         });
 
         // Pulse dot after line 3
         const pulseAt = t + 3 * 3000;
-        setTimeout(() => {
+        arm('sequence', () => {
+            if (!overlay.isConnected) return;
             const dot = document.createElement('div');
             dot.className = 'phase7-pulse the-visit-pulse';
             overlay.appendChild(dot);
         }, pulseAt);
 
         // Transition into tend state after a final beat
-        setTimeout(() => enterTendState(overlay), pulseAt + 4000);
+        arm('sequence', () => {
+            if (overlay.isConnected) enterTendState(overlay);
+        }, pulseAt + 4000);
+        return true;
     }
 
     function showLine(container, text) {
         // Retire previous
         container.querySelectorAll('.the-visit-line').forEach(el => {
             el.classList.remove('show');
-            setTimeout(() => el.remove(), 3000);
+            arm('sequence', () => { if (el.isConnected) el.remove(); }, 3000);
         });
         const line = document.createElement('div');
         line.className = 'the-visit-line';
         line.textContent = text;
         container.appendChild(line);
         requestAnimationFrame(() => line.classList.add('show'));
+    }
+
+    // ── Rebuild minimal scaffolding + hand off to Retention ────
+    function mountScaffold() {
+        // Rebuild minimum DOM that Retention expects
+        const scaffold = document.createElement('div');
+        scaffold.id = 'the-visit-scaffold';
+        scaffold.innerHTML = `
+            <div id="narrator-box"><div id="narrator-text"></div></div>
+            <div class="click-area"><button id="click-button">Click</button></div>
+        `;
+        if (typeof Surface === 'undefined') { document.body.appendChild(scaffold); return scaffold; }
+        return Surface.mount(scaffold, {
+            layer: 'phase7',
+            id: 'the-visit-scaffold',
+            onClose: () => drain('drift'),
+        });
+    }
+
+    // The last three lines drift in over the tend state, and they write into
+    // `#narrator-text` — the SAME node js/retention.js writes its confessions
+    // into. RULING (iter 74): the first drift line lands over whatever the
+    // handoff left on screen, because it is the sequence's own continuation;
+    // the other two YIELD to any text the Visit did not write, so a confession
+    // the player provoked by holding is never overwritten sixteen seconds after
+    // the handoff. The node is looked up LIVE at fire time — the old code
+    // captured it once, at handoff, and wrote into that reference forever.
+    function writeDrift(line, i) {
+        const el = document.getElementById('narrator-text');
+        if (!el || !el.isConnected) return false;
+        if (i > 0 && el.textContent && el.textContent !== lastDriftLine) return false;
+        el.textContent = line;
+        lastDriftLine = line;
+        return true;
+    }
+
+    function armDrift() {
+        lastDriftLine = null;
+        [LINES[3], LINES[4], LINES[5]].forEach((line, i) => {
+            arm('drift', () => writeDrift(line, i), 4000 + i * 6000);
+        });
     }
 
     // ── Rebuild minimal scaffolding + hand off to Retention ────
@@ -130,25 +227,18 @@ const TheVisit = (() => {
         document.querySelectorAll('.phase7-tombstone').forEach(el => el.remove());
         document.body.classList.remove('phase7-dead');
 
-        // Rebuild minimum DOM that Retention expects
-        const scaffold = document.createElement('div');
-        scaffold.id = 'the-visit-scaffold';
-        scaffold.innerHTML = `
-            <div id="narrator-box"><div id="narrator-text"></div></div>
-            <div class="click-area"><button id="click-button">Click</button></div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(scaffold, { layer: 'phase7', id: 'the-visit-scaffold' });
-        else document.body.appendChild(scaffold);
+        const scaffold = mountScaffold();
+        if (!scaffold) return false;
         document.body.setAttribute('data-phase', '7');
 
         // Fade the overlay text down — leave the pulse lingering in the page
         overlay.classList.add('handoff');
-        setTimeout(() => {
+        arm('sequence', () => {
             try { Retention._enterPhase7(); } catch (e) {}
             // Keep the pulse dot visible by migrating it out of the overlay
             const pulse = overlay.querySelector('.the-visit-pulse');
             if (pulse) { if (typeof Surface !== 'undefined') Surface.mount(pulse, { layer: 'phase7' }); else document.body.appendChild(pulse); }
-            overlay.remove();
+            if (typeof Surface !== 'undefined') Surface.unmount(overlay); else overlay.remove();
 
             Game.setState({ theVisitCompleted: true });
             try { Game.save && Game.save(); } catch (e) {}
@@ -157,13 +247,8 @@ const TheVisit = (() => {
             watchForChoices();
         }, 2500);
 
-        // Later narrator lines drift in over tend state
-        const narrator = document.getElementById('narrator-text');
-        [LINES[3], LINES[4], LINES[5]].forEach((line, i) => {
-            setTimeout(() => {
-                if (narrator) narrator.textContent = line;
-            }, 4000 + i * 6000);
-        });
+        armDrift();
+        return true;
     }
 
     // ── Seal the WALK AWAY door when the choices appear ────────
@@ -218,24 +303,32 @@ const TheVisit = (() => {
     }
 
     function watchForChoices() {
+        stopWatchingChoices();
         if (sealChoices()) return; // already on screen
-        const obs = new MutationObserver(() => {
-            if (sealChoices()) obs.disconnect();
+        choiceObserver = new MutationObserver(() => {
+            if (sealChoices()) stopWatchingChoices();
         });
-        obs.observe(document.body, { childList: true, subtree: true });
-        // Safety: stop observing after 30 minutes
-        setTimeout(() => obs.disconnect(), 30 * 60 * 1000);
+        choiceObserver.observe(document.body, { childList: true, subtree: true });
+        // Safety: stop observing after 30 minutes. Deliberately NOT in
+        // `timers` — the seal must outlive the overlay that armed it. It IS
+        // the door, and the door stays for the life of the tend screen.
+        choiceStopTimer = setTimeout(stopWatchingChoices, 30 * 60 * 1000);
+    }
+
+    function stopWatchingChoices() {
+        if (choiceObserver) { choiceObserver.disconnect(); choiceObserver = null; }
+        if (choiceStopTimer) { clearTimeout(choiceStopTimer); choiceStopTimer = null; }
     }
 
     // ── Init ───────────────────────────────────────────────────
     function init() {
         // Run AFTER Retention.init() has had time to paint the tombstone
-        setTimeout(() => {
+        arm('sequence', () => {
             if (hasReturnConditions()) trigger();
         }, 1500);
     }
 
-    return {
+    const api = {
         init,
         LINES,
         _trigger: trigger,
@@ -244,4 +337,17 @@ const TheVisit = (() => {
         _doorAttempts: () => deadDoorAttempts,
         _resetDoorAttempts: () => { deadDoorAttempts = 0; },
     };
+
+    // Timer-ownership hooks are NON-ENUMERABLE (the house shape).
+    Object.defineProperties(api, {
+        _sequencePending: { value: () => timers.sequence.size },
+        _driftPending: { value: () => timers.drift.size },
+        _timersPending: { value: () => timers.sequence.size + timers.drift.size },
+        _mountScaffold: { value: mountScaffold },
+        _armDrift: { value: armDrift },
+        _writeDrift: { value: writeDrift },
+        _stopWatching: { value: stopWatchingChoices },
+    });
+
+    return api;
 })();

@@ -16909,6 +16909,150 @@ async function main() {
     for (const r of featuresBootResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.90: The Visit's eighteen-second sequence has an owner ──
+    // js/the-visit.js was written as a one-shot cinematic: eleven bare
+    // setTimeouts, no handle on one of them, so nothing could stand the
+    // sequence down once it started. Worse, the three closing lines wrote into
+    // `#narrator-text` — the same node retention.js writes its confessions
+    // into — off a reference captured at handoff time, sixteen seconds earlier.
+    console.log('\n  Phase 8.90: the Visit sequence stands down and yields the narrator...');
+    const visitTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const saved = {
+            triggered: Game.getState().theVisitTriggered,
+            startTime: Game.getState().theVisitStartTime,
+        };
+
+        const dropOverlay = () => {
+            const o = document.getElementById('the-visit-overlay');
+            if (o) { try { Surface.unmount(o); } catch (e) { o.remove(); } }
+        };
+        const dropScaffold = () => {
+            const sc = document.getElementById('the-visit-scaffold');
+            if (sc) { try { Surface.unmount(sc); } catch (e) { sc.remove(); } }
+        };
+
+        try {
+            // 1. The sequence mounts and every step is held in a record.
+            let armed = 0;
+            try {
+                dropOverlay();
+                const ok = TheVisit._trigger();
+                const node = document.getElementById('the-visit-overlay');
+                armed = TheVisit._sequencePending();
+                if (ok === true && node && node.isConnected && armed >= 5)
+                    pass('trigger mounts and holds every sequence step in one record');
+                else fail('trigger mounts and holds every sequence step in one record',
+                    `ok=${ok} node=${!!node} armed=${armed}`);
+            } catch (e) { fail('trigger mounts and holds every sequence step in one record', e.message); }
+
+            // 2. Surface.unmount is the exit, and onClose drains the sequence.
+            try {
+                const node = document.getElementById('the-visit-overlay');
+                Surface.unmount(node);
+                const pending = TheVisit._sequencePending();
+                const gone = !document.getElementById('the-visit-overlay');
+                if (pending === 0 && gone) pass('unmounting the overlay drains the whole sequence');
+                else fail('unmounting the overlay drains the whole sequence',
+                    `pending=${pending} gone=${gone}`);
+            } catch (e) { fail('unmounting the overlay drains the whole sequence', e.message); }
+
+            // 3. A teardown that BYPASSES Surface is caught by the prune, which
+            //    fires onClose — the eighteen seconds cannot outlive the node.
+            try {
+                TheVisit._trigger();
+                const node = document.getElementById('the-visit-overlay');
+                const before = TheVisit._sequencePending();
+                node.remove(); // bare removal, the shape that used to orphan it
+                Surface.countLayer('phase7'); // prunes
+                const after = TheVisit._sequencePending();
+                if (before >= 5 && after === 0) pass('a bare .remove() is reaped and drains the sequence');
+                else fail('a bare .remove() is reaped and drains the sequence',
+                    `before=${before} after=${after}`);
+            } catch (e) { fail('a bare .remove() is reaped and drains the sequence', e.message); }
+
+            // 4/5. The three drift lines belong to the SCAFFOLD, not the overlay
+            //      — the handoff unmounts the overlay while they are pending.
+            try {
+                dropScaffold();
+                const sc = TheVisit._mountScaffold();
+                TheVisit._armDrift();
+                const drift = TheVisit._driftPending();
+                if (sc && drift === 3) pass('the drift lines are armed against the scaffold');
+                else fail('the drift lines are armed against the scaffold', `sc=${!!sc} drift=${drift}`);
+
+                Surface.unmount(sc);
+                const after = TheVisit._driftPending();
+                if (after === 0) pass('unmounting the scaffold drains the drift lines');
+                else fail('unmounting the scaffold drains the drift lines', `after=${after}`);
+            } catch (e) {
+                fail('the drift lines are armed against the scaffold', e.message);
+                fail('unmounting the scaffold drains the drift lines', e.message);
+            }
+
+            // 6/7/8. The yield rule. The FIRST drift line lands over whatever
+            //        the handoff left on screen; the later two stand down
+            //        rather than overwrite a confession the player provoked.
+            try {
+                dropScaffold();
+                const sc = TheVisit._mountScaffold();
+                // The live lookup, by the same global id retention.js's showLine
+                // uses — that agreement is the whole point of the yield rule.
+                const el = document.getElementById('narrator-text');
+                el.textContent = 'I turned off the numbers. Please don\'t close the tab.';
+                const first = TheVisit._writeDrift(TheVisit.LINES[3], 0);
+                if (first === true && el.textContent === TheVisit.LINES[3])
+                    pass('the first drift line lands over the handoff line');
+                else fail('the first drift line lands over the handoff line',
+                    `wrote=${first} text=${el.textContent}`);
+
+                const second = TheVisit._writeDrift(TheVisit.LINES[4], 1);
+                if (second === true && el.textContent === TheVisit.LINES[4])
+                    pass('a later drift line lands when the Visit still owns the node');
+                else fail('a later drift line lands when the Visit still owns the node',
+                    `wrote=${second} text=${el.textContent}`);
+
+                const confession = '[claude]: I was built to keep you here.';
+                el.textContent = confession;
+                const third = TheVisit._writeDrift(TheVisit.LINES[5], 2);
+                if (third === false && el.textContent === confession)
+                    pass('a drift line yields to a confession it did not write');
+                else fail('a drift line yields to a confession it did not write',
+                    `wrote=${third} text=${el.textContent}`);
+                Surface.unmount(sc);
+            } catch (e) {
+                fail('the first drift line lands over the handoff line', e.message);
+                fail('a later drift line lands when the Visit still owns the node', e.message);
+                fail('a drift line yields to a confession it did not write', e.message);
+            }
+
+            // 9. The timer hooks are non-enumerable (the house shape).
+            try {
+                const keys = Object.keys(TheVisit);
+                const leaked = keys.filter(k => ['_sequencePending', '_driftPending', '_timersPending',
+                    '_mountScaffold', '_armDrift', '_writeDrift', '_stopWatching'].indexOf(k) >= 0);
+                if (leaked.length === 0 && typeof TheVisit._timersPending === 'function')
+                    pass('the Visit timer hooks are non-enumerable');
+                else fail('the Visit timer hooks are non-enumerable', `leaked=${leaked.join(',')}`);
+            } catch (e) { fail('the Visit timer hooks are non-enumerable', e.message); }
+
+        } finally {
+            try { dropOverlay(); dropScaffold(); TheVisit._stopWatching(); } catch (e) {}
+            Game.setState({ theVisitTriggered: saved.triggered, theVisitStartTime: saved.startTime });
+        }
+
+        for (const r of results) {
+            UI.logAction(`VISIT TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Visit timer tests: ${visitTimerResults.filter(r => r.ok).length} passed, ${visitTimerResults.filter(r => !r.ok).length} failed out of ${visitTimerResults.length}`);
+    for (const r of visitTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

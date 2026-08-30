@@ -2772,3 +2772,39 @@ click-driven — and the click button is replaced by hold-to-tend before quiet m
 alone deliberately.
 (4) Still unswept in this shape: `js/the-visit.js` (queued), `js/narrator.js` (queued),
 `js/retention.js` (queued), `js/buildings.js`, `js/handover.js`.
+
+## 74 — 2026-08-30 — cut — the cinematic that nothing could stand down
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/pages.js`: 14 timers,
+0 subsystems, only the logout page ever got a `_cleanup` — the ADD CARD chain logs
+`CARD ADDITION ATTEMPTED:` and narrates 3s into a page any other centred modal can evict,
+and the privacy page's 1000ms hand-off sits OUTSIDE its own `_cleanup`, so closing during
+the load crawl arms a `privacyInterval` the already-spent cleanup can never clear),
+committed, then took the top item. `js/the-visit.js` now holds every one of its 11 timers
+in ONE `timers` record with TWO scopes: `sequence` (the overlay, drained by its Surface
+`onClose`) and `drift` (the scaffold, drained by ITS `onClose`). They cannot be one set —
+the handoff unmounts the overlay while the three closing lines are still pending.
+`trigger()` mounts FIRST and returns false before the `theVisitTriggered` write and the
+`PHASE 7.5: The Visit` log; the handoff exit is `Surface.unmount` instead of the bare
+`overlay.remove()`; every body re-checks `isConnected` at fire time; `watchForChoices()`
+stops stacking observers. `LINES`, `sealChoices()` and the `theVisitCompleted`/
+`phase7Choice` writes are untouched.
+**Verified:** `.coldframe/verify` GREEN in 294s RC=0. Playthrough OVERALL 288/288 (100.0%),
+new Phase 8.90 block **9 passed / 0 failed**, `grep -c '[FAIL]'` = **0 for the entire run**.
+Label `VISIT TIMER TEST` + all 9 assertion names checked against all 175 `pattern:` values
+(**0 collisions**), so the manifest ceiling is unchanged at 288.
+**Result:** DONE
+**Next:** (1) **RULING recorded in the module and CLAUDE.md:** the three closing lines write
+into `#narrator-text`, the node retention.js writes confessions into. The node is looked up
+LIVE at fire time (it was captured once at handoff), the FIRST drift line lands over
+whatever the handoff left on screen (it is the sequence's own continuation), and the other
+two yield to any text the Visit did not write. `writeDrift(line, i)` is the whole decision,
+so it is assertable without waiting out 4s/10s/16s.
+(2) **The first cut of assertions 6–8 was wrong and green-looking is not the same as right.**
+They read `scaffold.querySelector('#narrator-text')` while the module reads
+`document.getElementById` — and Phase 8.88 re-attaches the ORIGINAL `#narrator-text` to the
+page, so the two disagreed and three assertions failed on the first run. The test now uses
+the same global lookup retention.js uses; that agreement IS the contract.
+(3) The 30-minute observer disconnect is deliberately outside `timers` — the seal must
+outlive the overlay that armed it.
+(4) Still unswept in this shape: `js/narrator.js` (queued), `js/retention.js` (queued),
+`js/pages.js` (queued), `js/buildings.js`, `js/handover.js`.

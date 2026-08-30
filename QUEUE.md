@@ -11,31 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The Visit's eighteen-second sequence has no owner, and its last three
-      lines stomp the confessions.** Refill (iter 71 — NOW was down to 3).
-      `js/the-visit.js` holds 11 timers, **zero** Lifecycle subsystems and
-      **zero** mode guards — it was written as a one-shot cinematic and never
-      swept. `replay()` (`js/the-visit.js:87`) arms a 3s tombstone fade, three
-      line timeouts at 5.8s/8.8s/11.8s, a pulse at 14.8s and
-      `enterTendState` at 18.8s, none of them held in a handle, so nothing can
-      stand the sequence down once it starts. Worse, `enterTendState`
-      (`js/the-visit.js:162`) arms three more at 4s/10s/16s that write
-      `narrator.textContent = line` **into `#narrator-text`** — the same node
-      `js/retention.js:148` writes its confessions into — so the Visit's closing
-      lines overwrite a live confession sixteen seconds after the handoff, and
-      the node they captured (`document.getElementById` at handoff time) may be
-      gone. The Surface seam is the carry-on-regardless shape: `replay()` logs
-      `PHASE 7.5: The Visit` **above** the mount and discards what
-      `Surface.mount` returns, and the handoff exits with a bare
-      `overlay.remove()` that orphans the registration for `prune()`. Give the
-      module ONE record that owns every pending timer, cancelled through
-      Surface's `onClose`, each body re-checking `isConnected` (or the live
-      `#narrator-text`) at fire time, and make the exit `Surface.unmount`.
-      **Do not touch `LINES`, `sealChoices()`, `watchForChoices()` or the
-      `theVisitCompleted`/`phase7Choice` writes** — Phase 8.2 of the suite
-      asserts the line content and the sealed-door contract, and REVIEW.md §4
-      binds the door.
-
 - [ ] **The narrator's queue keeps emitting after the guard says stop.** Refill
       (iter 72 — NOW was down to 3). `js/narrator.js` has exactly one mode guard
       and it is on the wrong end of the pump: `queueMessage` (`js/narrator.js:589`)
@@ -258,6 +233,16 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 74) **The Visit's eighteen-second sequence has an owner.** All 11
+      bare `setTimeout`s go through one `timers` record in two scopes — `sequence`
+      drained by the overlay's Surface `onClose`, `drift` by the scaffold's (they
+      cannot be one set: the handoff unmounts the overlay while the closing lines
+      are still pending). `trigger()` mounts first and returns false before the
+      flag write and the `PHASE 7.5: The Visit` log; the handoff exit is
+      `Surface.unmount`. RULING: the closing lines look `#narrator-text` up LIVE
+      and the last two YIELD to any text the Visit did not write, so a confession
+      is never stomped. `LINES`/`sealChoices()` untouched. Phase 8.90, 9/9.
 
 - [x] (iter 73) **`features.js` init() schedules six unowned timers, and one of them
       speaks.** Refill (iter 70 — NOW was down to 3). `js/features.js` holds 15

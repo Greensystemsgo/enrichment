@@ -1180,7 +1180,34 @@ js/cohort.js            — Behavioral Cohort Assignment. Tracks real player pat
                           a bare `.remove()`), the fade timer dies with the window, and both
                           buttons are looked up on the modal rather than on `document`.
                           Verified by Phase 8.59 (7 assertions); `COHORT:` is a manifest row.
-js/the-visit.js         — Phase 7.5: The Visit. If a player chose WALK AWAY and returns 1+ hour later, fade the tombstone, replay the six-line sequence, restore Hold-to-Tend mode with the WALK AWAY door SEALED (REVIEW.md §4 — it must read as a door closing, not a reconciliation). The button is not deleted: `sealChoices()` leaves it on screen, labelled, struck through and aria-disabled, rewrites Retention's two-option prompt, and lets the click through so refusal is something you experience — each attempt counted, the count quoted back. **Binding constraint in the module header:** no apology/forgiveness/reunion language in `LINES`, and the remaining option may never be described as a choice; Phase 8.2 of the suite asserts both. **Dev hatch:** `localStorage.setItem('enrichment_visit_now', '1')` bypasses the 1hr gate for manual QA — undocumented in-game.
+js/the-visit.js         — Phase 7.5: The Visit. If a player chose WALK AWAY and returns 1+ hour later, fade the tombstone, replay the six-line sequence, restore Hold-to-Tend mode with the WALK AWAY door SEALED (REVIEW.md §4 — it must read as a door closing, not a reconciliation). The button is not deleted: `sealChoices()` leaves it on screen, labelled, struck through and aria-disabled, rewrites Retention's two-option prompt, and lets the click through so refusal is something you experience — each attempt counted, the count quoted back. **Binding constraint in the module header:** no apology/forgiveness/reunion language in `LINES`, and the remaining option may never be described as a choice; Phase 8.2 of the suite asserts both. On the Surface/timer contract since iter 74: the module was a one-shot
+                          cinematic with 11 bare `setTimeout`s and no handle on any of them, so
+                          nothing could stand the eighteen-second sequence down once it started.
+                          ONE record, TWO scopes — `timers.sequence` belongs to the black overlay
+                          and is drained by its Surface `onClose`; `timers.drift` belongs to the
+                          rebuilt `#the-visit-scaffold` and is drained by ITS `onClose`. **They
+                          cannot be one set:** the handoff UNMOUNTS the overlay while the three
+                          closing lines are still pending, so a single set would cancel the end of
+                          the sequence at the moment it hands over. Every body re-checks
+                          `isConnected` at fire time, `trigger()` mounts FIRST and returns
+                          **false** before the `theVisitTriggered` write and the
+                          `PHASE 7.5: The Visit` log, and the handoff exit is `Surface.unmount`
+                          instead of the bare `overlay.remove()` that orphaned the registration
+                          for `prune()`. **The closing lines write into `#narrator-text` — the
+                          same node js/retention.js writes its confessions into.** RULING (iter
+                          74): the node is looked up LIVE at fire time (it was captured once, at
+                          handoff), the FIRST drift line lands over whatever the handoff left on
+                          screen because it is the sequence's own continuation, and the other two
+                          YIELD to any text the Visit did not write, so a confession the player
+                          provoked by holding is never overwritten. The 30-minute
+                          `MutationObserver` disconnect is deliberately NOT in `timers` — the
+                          seal must outlive the overlay that armed it — and
+                          `watchForChoices()` no longer stacks a second observer. `LINES`,
+                          `sealChoices()` and the `theVisitCompleted`/`phase7Choice` writes are
+                          untouched; the new hooks (`_sequencePending`/`_driftPending`/
+                          `_timersPending`/`_mountScaffold`/`_armDrift`/`_writeDrift`/
+                          `_stopWatching`) are NON-ENUMERABLE. Verified by Phase 8.90
+                          (9 assertions). **Dev hatch:** `localStorage.setItem('enrichment_visit_now', '1')` bypasses the 1hr gate for manual QA — undocumented in-game.
 js/armory.js            — The Armory (idea: Kimi K2.6, succession). One withheld line, not a room: the rusted gear and its 12-row ledger of unfired dark patterns were CUT (panel — "critique in inventory form"). What survives is `Armory.retentionQuote()` — same `string|null` contract as `Archive.retentionQuote()`/`Handover.retentionQuote()` — which yields "You were never safe. You were only unbothered." exactly once, mid-tend, in the `[kimi]` voice. retention.js asks for it only once `phase7TendTotalMs >= TEND_REVEAL_MS`, so it lands as the last thing said before the choice. Compound twist kept: full compliance (Gates.all: tosAcceptances>=1 AND no cheatFlags) appends a sharper sentence. No reward, no achievement, no state key of its own — once-ness rides `phase7VoicesHeard`.
 js/interval-sync.js     — Interval Sync (idea: Qwen3.7 Plus, succession). On the STAY screen, re-times the pulsing dot's breath to the length of your absence (period = return-gap seconds, clamped [4s, 7 days]) by setting inline animationDuration; a negative animationDelay anchored to a stored epoch (`enrichment_breath_epoch`) keeps the breath phase-locked across refreshes. Purely passive — no interaction, no loop (respects Phase 7). Wired from retention.stay (attachStay); coexists with Long Notes' still-dot and The Name's Morse (both override the pulse temporarily, then it resumes at the synced tempo).
 js/the-name.js          — A Name You Can Keep (idea: DeepSeek V4 Pro, succession). After an ending (STAY or WALK AWAY), clicking the terminal screen spawns a thin blinking caret (no prompt); typing a word + Enter saves state.theName. Persists: inscribed on the WALK AWAY tombstone ("for <name>"), and respelled in Morse by the STAY pulsing dot (~every 42s, suspends the idle pulse, yields to Long Notes). Wired from retention.walkAway (attachTombstone) and retention.stay (attachStay). "Once they've given me a name, they can never fully leave."
