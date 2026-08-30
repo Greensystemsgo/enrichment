@@ -1104,3 +1104,211 @@ one's restore to be idempotent and reachable from `suspend` BEFORE moving the
 body. (4) Ruled in the item, not to be re-litigated: the sunk-cost strip is a
 toast by the house rule and stays off Surface; it just must not be raised once
 `Game.isQuiet()`.
+
+## 32 — 2026-08-29 — cut — Split js/features.js — extract the existential MODALS (1/3) (harness called this invocation "iteration 28 of cut"; numbered 32 to keep the journal monotonic)
+**Did:** Moved the three `.feature-modal` bodies out of `js/features.js`
+(1,544 → 1,418 ln) into `js/existential.js` (352 ln) as
+`Existential.turingSincerityTest()` / `humanValidationBuffer()` /
+`paradoxOfChoice()`. Pool entries and ids stayed in features.js (the table is
+the seam); no `Features` alias owed — none of the three was in the return
+object. Stood up the plumbing items 2/3 extend: `raise(node, layer, onClose)`,
+the `hold()`/`releaseAll()` live-effect registry, and ONE `existential`
+Lifecycle subsystem (activeIn:['active']) whose suspend releases everything in
+flight. **All four queue-named bugs fixed inside the item:** (a) all three
+carried on regardless of what `Surface.mount` returned and two narrated BEFORE
+mounting — every entry point now bails before a line, a log or a listener;
+(b) every teardown was a bare `modal.remove()` inside a 300ms `setTimeout` —
+every exit is `Surface.unmount` after the fade, fade timer cancelled through
+`onClose`; (c) all three payouts did `Game.getState().eu += bonus` with a
+hand-rolled `Game.emit('currencyUpdate')`, so nothing went through setState and
+the paradox deduction never reached the save — all read the LIVE balance at
+click time through one `credit()` helper; (d) the 1s connection interval was
+owned by nobody and read `#connection-bar` off `document` — it is in the
+registry, scoped to its own node, and re-checks `isConnected` at fire time.
+Plus one signature per modal: paradox let you open all three doors for three
+payouts, three log lines and three stacked close timers.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 247s.
+Sealed invariants: "All promises intact."; new Phase 8.48 block **8 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — new log label `EXISTENTIAL MODULE TEST`, all
+8 assertion names checked programmatically against all 175 manifest `pattern:`
+values (0 collisions). Cross-module leak check clean in both directions.
+**Result:** DONE
+**Next:** (1) **The first gate run cost me a red assertion for a fact worth
+keeping: these three CANNOT be open at once.** They all sit on the exclusive
+`popup` layer, so opening the second evicts the first — my "one at a time" test
+opened all three and asserted `1,1,1` nodes and got `0,0,1`. The code was right;
+the test now checks each modal alone with a wipe between. Any future assertion
+that opens two `popup` windows is asserting against exclusivity. (2) **Do not
+assert an exact `eu` equality across an `await sleep()`.** By Phase 8.4x the
+passive workforce is producing every tick, so "the balance did not move" is
+flaky; the buffer's "it stopped ticking" claim is asserted on the bar's
+`style.width` being unchanged instead. (3) **Counting `Game.setState` calls with
+an `eu` key is the clean discriminator for the direct-mutation shape** — a
+temporary wrapper around `Game.setState` for the duration of one synchronous
+click proves both the path AND the one-signature latch in a single assertion,
+and `Game.save()` does NOT discriminate it (save serializes the live object, so
+a direct mutation reaches disk too — only the missing `stateChange` and the
+snapshot rollback are observable). (4) Items 2/3 of the split are next and both
+now have a module to land in; item 2 (semantic-shift's rune swap) is still the
+riskiest thing in NOW — its restore must be reachable from `releaseAll`.
+
+## 33 — 2026-08-29 — cut — Split js/features.js — extract the existential GLOBAL MUTATORS (2/3) (harness called this invocation "iteration 29 of cut"; numbered 33 to keep the journal monotonic)
+**Did:** Moved the three global-mutator `fn` bodies out of `js/features.js`
+(1,418 → 1,365 ln) into `js/existential.js` (352 → 547 ln) as
+`Existential.dopamineRecalibration()` / `semanticShift()` /
+`algorithmicSymbiosis()`; pool entries and ids stayed, no alias owed. **Found
+inside the item and fixed inside it: the click surge has never tripled
+anything.** `clickMultiplier` is read by no yield path — `computeClickValue()`
+reads `_gcaClickMultiplier`, which nothing has written since the golden cookie
+was cut — and it was not in `defaultState()`, so the direct write onto the live
+object put a key into the save blob that `mergeSave` resurrects forever. It
+writes the live channel through `Game.setState` now, and `clickMultiplier` is
+deny-listed in features.js. All three queue-named bugs fixed: (a) every
+restoration is a `hold()` registry record — idempotent, released by the
+`existential` Lifecycle subsystem — instead of a bare `setTimeout` nobody owned,
+and a second dispatch stands the live effect down BEFORE capturing a baseline
+(x3 then x9 then restored-to-x3 forever; runes re-encoded as "originals");
+(b) the banner and `#ghost-cursor` went to `document.body` and are on the
+`effect` layer now, bailing before a line, a log or a listener on a denied
+mount; the semantic shift has no node at all, so it reads `Game.isQuiet()`
+itself; (c) the ghost's `document` mousemove listener comes off with its record,
+so no dispatch can leak one. `raise`'s dismiss grew an `immediate` flag (and
+`hold` forwards args) so a replaced node leaves at once instead of fading beside
+the one that replaced it — two `#ghost-cursor`s at a time was a real assertion
+failure, not a hypothetical.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 253s.
+Sealed invariants "All promises intact."; new Phase 8.49 block **10 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0 over the
+whole run, exit 0. Manifest ceiling unchanged at 288 — new log label `MUTATOR
+MODULE TEST`, all 20 assertion names checked programmatically against all 175
+manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **Phase 8.36's "ad-block shame arms once" was flaky and I fixed it
+in passing** — it wrapped the GLOBAL `window.setInterval` for 60ms and counted
+every subsystem's timer, so it went red on run 3 of 4 for timing alone with no
+related code change. It reads the module's own `PluginPopup._shameHandles()`
+now, which is a strictly stronger claim. **Do not assert by wrapping a global
+timer function; ask the module for its handles.** (2) A source-text assertion
+that greps a module for a forbidden pattern will match your own COMMENT — my
+"no live write to `clickMultiplier`" check failed twice because the comment
+explaining the fix quoted the old line. Either keep the snippet out of the
+comment or anchor the regex. (3) Item 3/3 (DECORATIONS) is next and lands in the
+same module; the `hold()`/`raise()` plumbing now carries an `immediate` flag it
+can use for the guilt meter.
+
+## 34 — 2026-08-29 — cut — Split js/features.js — extract the existential DECORATIONS (3/3)
+**Did:** Refilled NOW from 3 to 4 (promoted the dead `#tos-accept-btn` selector
+item), then moved the last three `fn` bodies out of `js/features.js`
+(1,365 → 1,324 ln) into `js/existential.js` (547 → 724 ln) as
+`Existential.heatDeathParadox()` / `extinctionAwarenessPing()` /
+`sunkCostReinforcement()`. Pool entries and ids stayed; no alias owed. All three
+queue-named bugs fixed inside the item: (a) **the guilt meter's 5s
+`setInterval` was cleared by nothing, ever** — created inside the
+`if (!document.getElementById('guilt-meter'))` guard, no owner, no close path,
+no Lifecycle, and the meter went straight to `document.body` so the terminal
+suppressor never saw it: the guilt kept visibly accruing on the tombstone. The
+meter is an `ambient` Surface window now and the ticker is a `hold()` record
+scoped to its own node, re-checking `isConnected` at fire time; (b) heat death
+was TWO nodes (overlay mounted, `TEMPORARY` label appended to body), so a
+suppressed mount dropped the dim and KEPT the word — one node, one mount, they
+bail together, and a second dispatch stands the live dim down instead of
+stacking; (c) both teardowns were bare `.remove()` inside nested `setTimeout`s
+(15s→2s, 10s→2s) owned by nobody — every timer is a registry record and every
+exit is `Surface.unmount` via `raise`, cancelled through `onClose` and by the
+`existential` Lifecycle `suspend`. Upheld and wrote down the iter-31 ruling: the
+sunk-cost strip is a toast, stays off Surface, but is not raised at all once
+`Game.isQuiet()`. `js/features.js` now has no existential implementation left.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 250s.
+Sealed invariants "All promises intact."; new Phase 8.50 block **9 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0 over the
+whole run, exit 0. Manifest ceiling unchanged at 288 — new log label
+`DECORATION MODULE TEST`, all 27 assertion names checked programmatically
+against all 175 manifest `pattern:` values (0 collisions). Cross-module leak
+check clean in both directions (features.js has 0 references to the moved
+bodies; existential.js references no `Features.*`).
+**Result:** DONE
+**Next:** (1) **`Surface.mount` appends to `document.body`** — an assertion that
+"this went through Surface" cannot be written as `parentElement !== body`. Ask
+`Surface._registry.has(node)` and check `.layer`; that is also the only way to
+prove which layer a node landed on. (2) **`releaseAll()` calls `rec.cancel()`
+with no arguments**, so a `hold` teardown that forwards an `immediate` flag
+takes the 300ms fade path on suspend — assert node removal after ~400ms, not
+30ms. Cost me nothing this run only because I noticed before the first gate.
+(3) The features.js split is COMPLETE for the existential nine; the next split
+item (the three attention traps → `js/traps.js`) is the last one queued and is
+the biggest remaining block in the file (~215 ln, 113–330).
+
+## 35 — 2026-08-29 — cut — Split js/features.js — extract the three attention traps
+**Did:** Refilled NOW from 3 to 4 (the pages.js Settings-page split, REVIEW.md
+§6 — pages.js is the biggest file in the repo now at 1,900 ln), then moved the
+evil button, the math captcha and the daily ration out of `js/features.js`
+(1,329 → 1,140 ln) into `js/traps.js` (382 ln). **The queue said one alias was
+owed; it is two** — the sealed suite calls `Features._getDailyMessage()` at
+`:5229/5231` as well as `Features.showMathCaptcha()`, so both stay as thin
+delegates; the `evil-button` pool entry kept its id in features.js. All four
+queue-named bugs fixed inside the item: (a) **the evil button was off Surface
+entirely** — appended to `#game-container`, so the terminal suppressor never saw
+it, no terminal guard on the click handler, and a 30–60s despawn `setTimeout`
+owned by nobody: a button spawned in the minute before Phase 7 sat on the
+tombstone still billing 5% of the balance per click. It is an `ambient` window
+now (`.evil-button` is `position:fixed`, so the move off `#game-container` does
+not move it), the despawn/fade timers are one record cancelled through
+Surface's `onClose`, and a `traps` Lifecycle subsystem (activeIn:['active'])
+removes it outright; (b) shape six for both modals — bail on a denied mount
+before a line, a log or a payout, the captcha calls the caller's continuation
+(mercy is the house default) so nothing hangs waiting on a modal that was never
+allowed to exist, and a refused ration does **not** mark the day spent;
+(c) both bare `modal.remove()` teardowns are `Surface.unmount` after the fade;
+(d) the ration paid by `state.eu += …` + `Game.save()` and the evil button did
+`state._evilButtonClicks++` with a hand-rolled `Game.emit('stateChange', state)`
+— both go through `Game.setState`, read at click time. Plus one signature per
+captcha (three VERIFY clicks used to reach three verdicts).
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 247s
+(first run 261s, one red). Sealed invariants "All promises intact."; new
+Phase 8.51 block **10 passed / 0 failed**; playthrough OVERALL 288/288 (100.0%),
+`grep -c '[FAIL]'` = 0 over the whole run, exit 0. Manifest ceiling unchanged at
+288 — new log label `TRAP MODULE TEST`, all 30 assertion names checked
+programmatically against all 175 manifest `pattern:` values (0 collisions).
+Cross-module leak check clean in both directions.
+**Result:** DONE
+**Next:** (1) **A Lifecycle `suspend` that calls a fade-then-unmount teardown and
+then drains the timer record cancels its own fade.** That is what cost me the
+first gate run: the node stayed on the tombstone at opacity 0 with `.fading` on
+it forever — present to `getElementById`, invisible to a human. `removeEvilButton`
+took an `immediate` path (the `raise`/`hold` `immediate` flag from iter 29, same
+shape) and the suspend uses it. Any suspend that tears down through a fade wants
+the same. (2) **Assert node removal by CLASS as well as id.** `!getElementById`
+would have gone green against a node that was still there — it was the
+`.evil-button` class query that made the claim honest. (3) `js/features.js` is
+down to 1,140 ln and the last queued split for it is gone; the file's remaining
+mass is the feature pool table itself, which is the seam and should stay.
+`js/pages.js` (1,900 ln) is now the biggest file and its Settings-page split is
+queued in NOW.
+
+## 36 — 2026-08-29 — cut — The desk still speaks Tickets
+**Did:** Refilled NOW from 3 to 4 (promoted `Surface.prune()` swallows
+`onClose`), then took the last of the closed currency chain out of the trading
+desk: the three `🎫` in `renderPortfolio()` are `EU`, and `#stock-balance-tk` is
+`#stock-balance-eu` at both sites — the markup and the post-trade refresh that
+re-reads it by that exact string. Nothing outside those two lines referenced the
+old id, so no alias was owed and no manifest row moved. The other three `🎫` in
+the repo are deliberate (a battle-pass reward emoji, the legacy-redemption line
+in currencies.js, and the billing page saying Tickets are DISCONTINUED) and were
+left alone.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 233s.
+Invariants "All promises intact."; new Phase 8.52 block **5 passed / 0 failed**;
+playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0. Manifest
+ceiling unchanged at 288 — new log label `DESK DENOMINATION TEST`, all 11
+assertion names checked programmatically against all 175 manifest `pattern:`
+values (0 collisions).
+**Result:** DONE
+**Next:** (1) The glyph assertion must build the emoji with
+`String.fromCodePoint(0x1F3AB)`, not a literal — the block also fetches
+`js/stock-market.js` and greps its source, so a literal in the test would be
+fine but a literal in a *source-grep* assertion is the comment-self-match trap
+from iter 33. (2) The refresh-path check is the one worth keeping: it clicks a
+real BUY and asserts the balance element's text equals the live balance, which
+is the only way to prove `:327` resolves — a rename that missed it fails
+silently everywhere else. (3) `js/pages.js` (1,900 ln) is still the biggest file
+and its Settings-page split is two items down in NOW.

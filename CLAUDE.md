@@ -28,6 +28,7 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (9 effects)
 js/ui.js                — DOM manipulation, animations, button chaos
 js/popups.js            — Cookie consent, ads, 6 categorized fact modals
 js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js,
+                          the three attention traps (evil button, math captcha, daily ration) to js/traps.js,
                           the Enrichment Exchange to js/stock-market.js, the leaderboard to js/leaderboard.js,
                           the customer-service chatbot to js/chatbot.js, the browser security audit to
                           js/browser-audit.js, the Terms of Service
@@ -76,6 +77,138 @@ js/save-export.js       — The data-portability joke: the fake `.enrichment` fi
                           bare `modal.remove()`, orphaning the Surface registration; every exit
                           is `Surface.unmount` after the fade, with the fade timer cancelled
                           through `onClose`. Loads after media.js, before features.js.
+js/existential.js       — The existential features, all 3 passes complete. Pass 3 took the
+                          three DECORATIONS — `heatDeathParadox()`, `extinctionAwarenessPing()`
+                          and `sunkCostReinforcement()` — and with them the file's one real
+                          leak: **the guilt meter's 5s `setInterval` was cleared by NOTHING,
+                          ever**. It was created inside an
+                          `if (!document.getElementById('guilt-meter'))` guard, had no owner, no
+                          close path and no Lifecycle, and because the meter was appended
+                          straight to `document.body` the terminal suppressor never saw it — the
+                          guilt kept visibly accruing in the corner of the tombstone. `#guilt-meter`
+                          is an `ambient` window now (it coexists by design) and the ticker is a
+                          registry record scoped to its own node, re-checking `isConnected` at fire
+                          time. **Heat death was TWO nodes** — the overlay through Surface, the
+                          `TEMPORARY` label straight to `document.body` — so a suppressed mount
+                          dropped the dim and kept the word; one node, one mount, they bail
+                          together, and a second dispatch replaces the dim instead of stacking one.
+                          **RULING (iter 31, upheld): the sunk-cost strip is a TOAST** by the house
+                          rule (`position:fixed`, non-interactive, self-fading) and stays OFF
+                          Surface — but it is not raised at all once `Game.isQuiet()` (the
+                          news-ticker shape), and its 10s→2s timers are registry records. The
+                          unrelated `#sunk-cost-bar` (ui.js's persistent bar) was not touched.
+                          `HEAT DEATH PARADOX:` and `SUNK COST REINFORCEMENT:` are manifest rows and
+                          moved verbatim; **`EXTINCTION AWARENESS PING:` is NOT matched by the
+                          suite** — it moved verbatim anyway. Pass 2 added the three
+                          GLOBAL MUTATORS — `dopamineRecalibration()` (the click surge and the
+                          YOU ARE VALUED banner), `semanticShift()` (every tab button, heading
+                          and label in the document turned to runes for 45s) and
+                          `algorithmicSymbiosis()` (a ghost cursor on a `document` mousemove
+                          listener for 60s). `DOPAMINE RECALIBRATION:`, `SEMANTIC SHIFT:` and
+                          `ALGORITHMIC SYMBIOSIS:` are manifest rows and moved verbatim; the
+                          pool entries and ids stayed in features.js. **The surge was writing a
+                          key nothing reads** — `clickMultiplier` is in no `defaultState()` and
+                          in no yield path (`computeClickValue()` reads `_gcaClickMultiplier`),
+                          so the feature never tripled anything, and the direct write put the
+                          key into the save blob where `mergeSave` resurrects it forever; it
+                          writes the live channel through `Game.setState` now and the dead key
+                          is **deny-listed** in features.js. **Every restoration is a registry
+                          record, not a bare `setTimeout`** — a mode change used to lose all
+                          three, and losing the semantic shift's leaves the interface unreadable
+                          for the rest of the page's life. **A second dispatch never captures the
+                          changed value as its baseline** (×3 then ×9 then restored-to-×3
+                          forever; runes re-encoded as "originals"): the live effect stands down
+                          first, and the outgoing node leaves immediately rather than fading
+                          beside its replacement (`raise`'s dismiss takes an `immediate` flag and
+                          `hold` forwards it). The banner and `#ghost-cursor` went straight to
+                          `document.body` and are on the `effect` layer now, so the terminal
+                          suppressor sees them; the semantic shift has no node at all, so it
+                          reads `Game.isQuiet()` itself. Pass 1 was the three MODALS on the
+                          exclusive `popup` layer. The Turing Sincerity Test (fifty words,
+                          and an analysis that admits it may have been a cache flush), the
+                          Human-Centric Validation Buffer (stay twenty seconds, that's all I
+                          ask) and The Paradox of Choice (three doors, and the house built
+                          all three). Extracted from js/features.js (REVIEW.md §6). Public API
+                          `Existential.turingSincerityTest()` / `humanValidationBuffer()` /
+                          `paradoxOfChoice()`; **no alias is owed** — none of the three was
+                          ever in the `Features` return object. **The POOL ENTRIES stay in
+                          features.js and keep their ids** (test-playthrough.js looks
+                          `paradox-of-choice` up by id and calls its `fn`), so the table is
+                          the seam. `TURING SINCERITY TEST:`, `HUMAN VALIDATION:` and
+                          `PARADOX OF CHOICE:` are manifest rows and moved verbatim, as did
+                          `#turing-input` (**load-bearing outside this file** — js/archive.js
+                          maps that exact id to `turing_sincerity.essay`), `#connection-bar` /
+                          `#connection-pct` / `#connection-disconnect` (the suite's modal
+                          sweeps click it) and `.paradox-btn`. The shared plumbing items 2/3
+                          extend lives here: `raise(node, layer, onClose)`, the `hold()`/
+                          `releaseAll()` live-effect registry, and ONE `existential` Lifecycle
+                          subsystem (activeIn:['active']) whose suspend releases everything in
+                          flight. **Every payout goes through `Game.setState`, read at click
+                          time** — all three used to do `Game.getState().eu += bonus` with a
+                          hand-rolled `Game.emit('currencyUpdate')`, so nothing went through
+                          setState and the paradox deduction never reached the save; a modal
+                          can sit on screen for twenty seconds while the passive workforce
+                          earns, and a snapshot payout rolled all of it away. **One signature
+                          per modal** — paradox let you open all three doors: three payouts,
+                          three log lines, three stacked close timers. **Nothing is asked of a
+                          tombstone:** all three carried on regardless of what `Surface.mount`
+                          returned and two narrated BEFORE mounting, so a denied mount still
+                          narrated, logged and wired listeners; every entry point bails before
+                          a line, a log or a listener. The connection interval was owned by
+                          nobody (cleared only by its own two handlers) and read
+                          `#connection-bar` off `document` rather than off itself — it is in
+                          the registry, scoped to its own node, and re-checks `isConnected` at
+                          fire time. Every exit is `Surface.unmount` after the fade, with the
+                          fade timer cancelled through `onClose`. Loads after
+                          slider-challenge.js, before features.js.
+js/traps.js             — The three attention traps: the evil button (a second, smaller button
+                          that SUBTRACTS 5% of your balance and waits three clicks to see how long
+                          you go without noticing), the math captcha (four-digit addition that
+                          punishes you for getting it right and forgives you for getting it wrong)
+                          and the daily ration. Extracted from features.js (REVIEW.md §6). Public
+                          API `Traps.spawnEvilButton()` / `removeEvilButton()` /
+                          `showMathCaptcha(onSuccess,onFail)` / `checkDailyBonus()`; **two aliases
+                          ARE owed** — the sealed suite calls `Features.showMathCaptcha()` and
+                          `Features._getDailyMessage()` by name, so both stay as thin delegates,
+                          while the `evil-button` POOL ENTRY stays in features.js with its id (the
+                          suite looks it up by id and calls its `fn`). `EVIL BUTTON:` is a manifest
+                          row and moved verbatim, as did `CAPTCHA: Correct answer (flagged as
+                          suspicious)` / `CAPTCHA: Incorrect answer (shown mercy)` and
+                          `DAILY BONUS:` — **js/ui.js colours the log line on the `DAILY BONUS`
+                          prefix**. `#evil-button` / `.evil-button` / `.evil-button.fading`
+                          (tools/smoke-test.js queries the class), `#captcha-answer` /
+                          `#captcha-submit`, `#daily-bonus-claim` and the `.captcha-*` /
+                          `.daily-bonus-*` / `.daily-reward` classes moved verbatim.
+                          **The evil button was off Surface entirely** — appended straight to
+                          `#game-container`, so the terminal suppressor never saw it, its click
+                          handler had no terminal guard, and its 30–60s despawn `setTimeout` was
+                          owned by nobody: a button spawned in the minute before Phase 7 sat on the
+                          tombstone still billing 5% of the balance per click, with no surface left
+                          to take it away. It is an `ambient` window now (`.evil-button` is
+                          `position:fixed`, so moving it off `#game-container` does not move it),
+                          the despawn and fade timers are one record cancelled through Surface's
+                          `onClose`, a `traps` Lifecycle subsystem (activeIn:['active']) removes it
+                          on the way into retention, `removeEvilButton(immediate?)` is idempotent
+                          and "is one already up?" reads the DOM. **The suspend path must pass
+                          `immediate`** — a fade is a pending timer, and a suspend that also drained
+                          the timer record left the node on screen at opacity 0 with `.fading` on it
+                          forever (Phase 8.51 caught it). **Nothing is charged, paid or logged onto a
+                          tombstone:** the captcha and the ration both did
+                          `if (typeof Surface !== 'undefined') Surface.mount(…) else appendChild`
+                          and carried on regardless — a denied mount paid the bonus, logged
+                          `DAILY BONUS:` and left no CLAIM button, and the captcha was worse (no
+                          modal, no input, and `onSuccess` never called, so whatever asked for
+                          verification hung forever). Both bail before a line, a log or a payout,
+                          the captcha calls the caller's continuation on the way out, and the day
+                          is NOT marked spent when the ration was refused. **The ration paid by
+                          direct mutation** — `state.eu += …` on the live object plus `Game.save()`,
+                          never `setState`, so the HUD showed the old balance until the next tick;
+                          same for the evil button's `_evilButtonClicks++` and its hand-rolled
+                          `Game.emit('stateChange', state)`. Both go through `Game.setState` read at
+                          click time. Both teardowns were a bare `modal.remove()` inside a 300ms
+                          `setTimeout`; every exit is `Surface.unmount` after the fade, cancelled
+                          through `onClose`, and there is one signature per captcha. Loads after
+                          existential.js, before features.js.
 js/slider-challenge.js  — The calibration test: Fallout lockpicking turned sideways. A green
                           zone that narrows as the narrator hardens (24 − 3·phase, floored at
                           8%), one second of preview you are not allowed to touch, a six-second

@@ -7623,12 +7623,15 @@ async function main() {
                 frame.innerHTML = '';
                 PluginPopup.detectAdBlocker();
                 await sleep(60);
-                let opened = 0;
-                const origSetInterval = window.setInterval;
-                window.setInterval = function (...a) { opened++; return origSetInterval.apply(window, a); };
+                // Read the module's OWN handles, not a wrapped global
+                // setInterval — that counted every other subsystem's timer
+                // that happened to fire inside the window and went red on
+                // timing alone.
+                const before = PluginPopup._shameHandles();
                 for (let i = 0; i < 5; i++) PluginPopup.detectAdBlocker();
                 await sleep(60);
-                window.setInterval = origSetInterval;
+                const after = PluginPopup._shameHandles();
+                const opened = after.filter((h, i) => h !== before[i]).length;
                 const banners = document.querySelectorAll('.adblock-shame-banner').length;
                 if (PluginPopup._armed() && opened === 0 && banners <= 1)
                     pass('five more detector calls open 0 new timers and leave 1 shame banner (old code: 2 timers per call)');
@@ -9584,6 +9587,977 @@ async function main() {
     });
     console.log(`    Slider module tests: ${sliderModResults.filter(r => r.ok).length} passed, ${sliderModResults.filter(r => !r.ok).length} failed out of ${sliderModResults.length}`);
     for (const r of sliderModResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.48: js/existential.js — the existential MODALS
+    // ════════════════════════════════════════════════════════
+    // Extracted from js/features.js (REVIEW.md §6), pass 1 of 3. What this
+    // asserts: the pool entries kept their ids and now reach the module,
+    // features.js carries none of the implementation, every payout goes
+    // through Game.setState against the LIVE balance and reaches the SAVE
+    // (all three used to mutate `Game.getState().eu` in place), each modal
+    // resolves exactly once (paradox let you open all three doors), the
+    // connection interval dies with its window instead of ticking into a
+    // detached node, a mode change releases everything in flight, and a
+    // suppressed mount says nothing at all.
+    console.log('\n  Phase 8.48: Existential modal module...');
+    const existModResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const IDS = ['turing-modal', 'human-validation-modal', 'paradox-modal'];
+        const wipe = () => IDS.forEach(id => {
+            const m = document.getElementById(id);
+            if (m) { try { Surface.unmount(m); } catch (e) {} m.remove(); }
+        });
+        const logText = () => {
+            const el = document.getElementById('action-log-text');
+            return el ? el.textContent : '';
+        };
+        const countLog = (needle) => logText().split(needle).length - 1;
+        const setActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        const savedEU = Game.getState().eu;
+        setActive();
+        wipe();
+        Existential._releaseAll();
+
+        try {
+            // ── The module exists; the pool entries kept their ids ──
+            try {
+                const mod = typeof Existential !== 'undefined'
+                    && typeof Existential.turingSincerityTest === 'function'
+                    && typeof Existential.humanValidationBuffer === 'function'
+                    && typeof Existential.paradoxOfChoice === 'function';
+                const pool = (Features.getPoolState() || {}).pool || [];
+                const ids = ['turing-sincerity-test', 'human-centric-validation', 'paradox-of-choice'];
+                const entries = ids.every(id => pool.some(f => f.id === id));
+                if (mod && entries) pass('module present and all three pool entries kept their ids');
+                else fail('module present', `module=${mod} entries=${entries} pool=${pool.length}`);
+            } catch (e) { fail('module present', e.message); }
+
+            // ── features.js carries none of it, the module carries all of it ──
+            try {
+                const feat = await (await fetch('js/features.js')).text();
+                const mod = await (await fetch('js/existential.js')).text();
+                // Match the markup and the log strings, never the words: the
+                // banner recording the move names all three features on purpose.
+                const featClean = !feat.includes('connection-disconnect')
+                    && !feat.includes('paradox-btn')
+                    && !feat.includes('SINCERITY AUDIT')
+                    && !feat.includes("UI.logAction('HUMAN VALIDATION");
+                const modHas = mod.includes('TURING SINCERITY TEST: 50-word essay required')
+                    && mod.includes('HUMAN VALIDATION: Connection buffer initiated')
+                    && mod.includes('PARADOX OF CHOICE: Selected')
+                    && mod.includes('paradox-btn')
+                    && mod.includes('turing-input');
+                if (featClean && modHas) pass('one owner of the three existential modals');
+                else fail('one owner', `featuresClean=${featClean} moduleHas=${modHas}`);
+            } catch (e) { fail('one owner', e.message); }
+
+            // ── One of each at a time; the check reads the DOM ──
+            try {
+                // One at a time, and one AT a time: all three sit on the
+                // exclusive popup layer, so they cannot be opened together —
+                // the second would evict the first. Each is checked alone.
+                const opens = [
+                    ['turing-modal', Existential.turingSincerityTest],
+                    ['human-validation-modal', Existential.humanValidationBuffer],
+                    ['paradox-modal', Existential.paradoxOfChoice],
+                ].map(([id, open]) => {
+                    wipe();
+                    Existential._releaseAll();
+                    const first = open();
+                    const second = open();
+                    return `${id}:${first}/${second}/${document.querySelectorAll('#' + id).length}`;
+                }).join(' ');
+                const want = 'turing-modal:true/false/1 human-validation-modal:true/false/1 paradox-modal:true/false/1';
+                if (opens === want) pass('a second dispatch while one is open opens nothing');
+                else fail('one at a time', opens);
+            } catch (e) { fail('one at a time', e.message); }
+            finally { wipe(); Existential._releaseAll(); }
+
+            // ── Paradox: one door, not three ──
+            try {
+                wipe();
+                Game.setState({ eu: 50000 });
+                const before = countLog('PARADOX OF CHOICE: Selected');
+                Existential.paradoxOfChoice();
+                const btns = document.querySelectorAll('#paradox-modal .paradox-btn');
+                btns.forEach(b => b.click());
+                const lines = countLog('PARADOX OF CHOICE: Selected') - before;
+                const resolved = Array.from(btns).filter(b => b.textContent !== 'CLICK ME').length;
+                if (btns.length === 3 && lines === 1 && resolved === 1) pass('opening all three doors resolves exactly one of them');
+                else fail('one door', `buttons=${btns.length} lines=${lines} resolved=${resolved}`);
+            } catch (e) { fail('one door', e.message); }
+            finally { wipe(); Existential._releaseAll(); }
+
+            // ── Turing: paid through Game.setState, off the LIVE balance, once ──
+            try {
+                wipe();
+                Game.setState({ eu: 1000 });
+                Existential.turingSincerityTest();
+                const input = document.querySelector('#turing-modal #turing-input');
+                input.value = new Array(60).fill('word').join(' ');
+                input.dispatchEvent(new Event('input'));
+                const submit = document.querySelector('#turing-modal #turing-submit');
+                // The passive workforce earns while the essay is being written.
+                // A snapshot payout would roll all of it away.
+                Game.setState({ eu: Game.getState().eu + 7777 });
+                // The old code did `Game.getState().eu += bonus` and emitted by
+                // hand, so nothing went through setState at all. Count the
+                // writes: exactly one proves both the path and the latch.
+                const realSet = Game.setState;
+                let euWrites = 0;
+                Game.setState = function (patch) {
+                    if (patch && Object.prototype.hasOwnProperty.call(patch, 'eu')) euWrites++;
+                    return realSet.call(Game, patch);
+                };
+                let after;
+                try {
+                    submit.click();
+                    submit.click();          // a second signature must buy nothing
+                    after = Game.getState().eu;
+                } finally { Game.setState = realSet; }
+                const gained = after - 8777;
+                if (euWrites === 1 && gained >= 100 && gained < 600) pass('the verdict pays through Game.setState, off the live balance, exactly once');
+                else fail('turing payout', `euWrites=${euWrites} gained=${gained}`);
+            } catch (e) { fail('turing payout', e.message); }
+            finally { wipe(); Existential._releaseAll(); }
+
+            // ── The connection clock does not outlive its window ──
+            try {
+                wipe();
+                Existential._releaseAll();
+                Game.setState({ eu: 1000 });
+                Existential.humanValidationBuffer();
+                await sleep(1150);           // one tick has landed
+                const bar = document.querySelector('#human-validation-modal #connection-bar');
+                const filled = bar && bar.style.width !== '0%';
+                const held = Existential._liveCount();
+                const frozen = bar ? bar.style.width : null;
+                document.getElementById('human-validation-modal').remove();  // a bare teardown
+                await sleep(1200);           // a tick that must not happen
+                const released = Existential._liveCount() === 0;
+                const still = bar && bar.style.width === frozen;
+                if (filled && held === 1 && released && still) pass('a torn-out buffer releases its interval instead of ticking into nothing');
+                else fail('connection clock', `filled=${filled} held=${held} released=${released} still=${still}`);
+            } catch (e) { fail('connection clock', e.message); }
+            finally { wipe(); Existential._releaseAll(); }
+
+            // ── A mode change releases everything in flight ──
+            try {
+                wipe();
+                setActive();
+                Existential._releaseAll();
+                Existential.humanValidationBuffer();
+                await sleep(1100);
+                const before = Existential._liveCount();
+                Game.setState({ phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const after = Existential._liveCount();
+                if (before === 1 && after === 0) pass('leaving the active game releases the buffer rather than letting it wake and bail');
+                else fail('lifecycle suspend', `before=${before} after=${after}`);
+            } catch (e) { fail('lifecycle suspend', e.message); }
+            finally { setActive(); wipe(); Existential._releaseAll(); }
+
+            // ── Nothing is asked of a tombstone ──
+            try {
+                wipe();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const needles = ['TURING SINCERITY TEST:', 'HUMAN VALIDATION:', 'PARADOX OF CHOICE:'];
+                const before = needles.map(countLog);
+                const opened = [
+                    Existential.turingSincerityTest(),
+                    Existential.humanValidationBuffer(),
+                    Existential.paradoxOfChoice(),
+                ];
+                await sleep(60);
+                const nodes = IDS.filter(id => !!document.getElementById(id)).length;
+                // The log window holds 50 entries and only ever shrinks under
+                // eviction, so "never grew" is the sound form of "said nothing".
+                const grew = needles.some((n, i) => countLog(n) > before[i]);
+                const refused = opened.every(o => o === false);
+                if (refused && nodes === 0 && !grew) pass('a suppressed surface means no modal, no node and no line on the log');
+                else fail('terminal silence', `opened=${opened.join()} nodes=${nodes} grew=${grew}`);
+            } catch (e) { fail('terminal silence', e.message); }
+            finally { setActive(); wipe(); Existential._releaseAll(); }
+
+        } finally {
+            setActive();
+            wipe();
+            Existential._releaseAll();
+            Game.setState({ eu: savedEU });
+        }
+
+        for (const r of results) {
+            UI.logAction(`EXISTENTIAL MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Existential module tests: ${existModResults.filter(r => r.ok).length} passed, ${existModResults.filter(r => !r.ok).length} failed out of ${existModResults.length}`);
+    for (const r of existModResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.49: js/existential.js — the existential GLOBAL MUTATORS
+    // ════════════════════════════════════════════════════════
+    // Extracted from js/features.js (REVIEW.md §6), pass 2 of 3. These three
+    // build no window worth the name; they change something GLOBAL and put it
+    // back on a timer. What this asserts: the pool entries kept their ids and
+    // reach the module, features.js carries none of the implementation, the
+    // click surge writes the key `computeClickValue()` actually reads
+    // (`_gcaClickMultiplier`, through setState) and the dead `clickMultiplier`
+    // is deny-listed, a second dispatch inside the window never captures the
+    // boosted value or the runes as its baseline, every restoration is
+    // idempotent and reachable from Lifecycle `suspend`, and a suppressed
+    // surface means no node, no line and no global change at all.
+    console.log('\n  Phase 8.49: Existential global-mutator module...');
+    const mutatorModResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const logText = () => {
+            const el = document.getElementById('action-log-text');
+            return el ? el.textContent : '';
+        };
+        const countLog = (needle) => logText().split(needle).length - 1;
+        const setActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const wipe = () => {
+            Existential._releaseAll();
+            ['dopamine-banner', 'ghost-cursor'].forEach(id => {
+                const n = document.getElementById(id);
+                if (n) { try { Surface.unmount(n); } catch (e) {} n.remove(); }
+            });
+        };
+
+        const savedMult = Game.getState()._gcaClickMultiplier;
+        setActive();
+        wipe();
+
+        try {
+            // ── The module exists; the pool entries kept their ids ──
+            try {
+                const mod = typeof Existential !== 'undefined'
+                    && typeof Existential.dopamineRecalibration === 'function'
+                    && typeof Existential.semanticShift === 'function'
+                    && typeof Existential.algorithmicSymbiosis === 'function';
+                const pool = (Features.getPoolState() || {}).pool || [];
+                const ids = ['dopamine-recalibration', 'semantic-shift', 'algorithmic-symbiosis'];
+                const entries = ids.every(id => pool.some(f => f.id === id));
+                if (mod && entries) pass('module present and all three pool entries kept their ids');
+                else fail('module present', `module=${mod} entries=${entries} pool=${pool.length}`);
+            } catch (e) { fail('module present', e.message); }
+
+            // ── features.js carries none of the implementation ──
+            try {
+                const src = await fetch('js/features.js').then(r => r.text());
+                const leaked = ['ghost-cursor', 'YOU ARE VALUED', 'toRune']
+                    .filter(n => src.includes(n));
+                // `clickMultiplier` survives in features.js only as prose and
+                // as the deny-list registration that keeps the dead key from
+                // resurrecting out of every old save blob. What must NOT
+                // survive is a live write to it.
+                const denyOnly = src.includes("registerDroppedKeys(['exchangeDigits', 'clickMultiplier'])")
+                    && !/Game\.getState\(\)\.clickMultiplier\s*=/.test(src);
+                if (leaked.length === 0 && denyOnly) pass('features.js kept the pool entries and none of the bodies');
+                else fail('no implementation left behind', `leaked=${leaked.join()} denyOnly=${denyOnly}`);
+            } catch (e) { fail('no implementation left behind', e.message); }
+
+            // ── The dead key is denied ──
+            try {
+                const denied = (Game.getDroppedKeys() || []).includes('clickMultiplier');
+                if (denied) pass('the dead clickMultiplier key is deny-listed and cannot resurrect');
+                else fail('dead key denied', `dropped=${(Game.getDroppedKeys() || []).length}`);
+            } catch (e) { fail('dead key denied', e.message); }
+
+            // ── The surge writes the key the click pipeline reads ──
+            try {
+                Game.setState({ _gcaClickMultiplier: 1 });
+                const seen = [];
+                const realSet = Game.setState;
+                Game.setState = function (patch) {
+                    if (patch && Object.prototype.hasOwnProperty.call(patch, '_gcaClickMultiplier')) seen.push(patch._gcaClickMultiplier);
+                    return realSet.call(Game, patch);
+                };
+                let opened, mult, node, layer;
+                try {
+                    opened = Existential.dopamineRecalibration();
+                    mult = Game.getState()._gcaClickMultiplier;
+                    node = document.getElementById('dopamine-banner');
+                    layer = node ? node.getAttribute('data-surface-layer') : null;
+                } finally { Game.setState = realSet; }
+                if (opened === true && mult === 3 && seen.length === 1 && seen[0] === 3 && layer === 'effect') {
+                    pass('the surge writes _gcaClickMultiplier through setState and the banner is on the effect layer');
+                } else {
+                    fail('surge writes the live channel', `opened=${opened} mult=${mult} seen=${seen.join()} layer=${layer}`);
+                }
+            } catch (e) { fail('surge writes the live channel', e.message); }
+
+            // ── A second dispatch does not capture the boosted value ──
+            try {
+                const again = Existential.dopamineRecalibration();
+                const mult = Game.getState()._gcaClickMultiplier;
+                const banners = document.querySelectorAll('#dopamine-banner').length;
+                if (again === true && mult === 3 && banners === 1) pass('a second surge inside the window does not stack (x3, not x9)');
+                else fail('surge does not stack', `again=${again} mult=${mult} banners=${banners}`);
+            } catch (e) { fail('surge does not stack', e.message); }
+
+            // ── suspend restores it, once ──
+            try {
+                Existential._releaseAll();
+                const after = Game.getState()._gcaClickMultiplier;
+                Existential._releaseAll();               // idempotent
+                const again = Game.getState()._gcaClickMultiplier;
+                await sleep(400);
+                const node = document.getElementById('dopamine-banner');
+                if (after === 1 && again === 1 && !node) pass('a mode change restores the multiplier and takes the banner down, idempotently');
+                else fail('suspend restores the surge', `after=${after} again=${again} node=${!!node}`);
+            } catch (e) { fail('suspend restores the surge', e.message); }
+
+            // ── The semantic shift restores every label it took ──
+            try {
+                wipe();
+                const sample = Array.from(document.querySelectorAll('.tab-button, .panel-title, h3, h4, label'))
+                    .filter(el => !el.closest('.feature-modal')).slice(0, 12);
+                const before = sample.map(el => el.textContent);
+                const opened = Existential.semanticShift();
+                const changed = sample.filter((el, i) => el.textContent !== before[i]).length;
+                Existential.semanticShift();             // second dispatch inside the window
+                Existential._releaseAll();
+                Existential._releaseAll();               // idempotent
+                const restored = sample.every((el, i) => el.textContent === before[i]);
+                if (opened === true && changed > 0 && restored) pass('the runes come off every label, even after a second shift inside the window');
+                else fail('semantic shift restores', `opened=${opened} changed=${changed}/${sample.length} restored=${restored}`);
+            } catch (e) { fail('semantic shift restores', e.message); }
+
+            // ── One ghost, and it dies with its registry record ──
+            try {
+                wipe();
+                const first = Existential.algorithmicSymbiosis();
+                const second = Existential.algorithmicSymbiosis();
+                const ghosts = document.querySelectorAll('#ghost-cursor').length;
+                const layer = (document.getElementById('ghost-cursor') || {}).getAttribute
+                    ? document.getElementById('ghost-cursor').getAttribute('data-surface-layer') : null;
+                Existential._releaseAll();
+                await sleep(400);
+                const left = document.querySelectorAll('#ghost-cursor').length;
+                if (first === true && second === true && ghosts === 1 && layer === 'effect' && left === 0) {
+                    pass('one ghost cursor at a time, on the effect layer, gone on suspend');
+                } else {
+                    fail('ghost cursor is owned', `first=${first} second=${second} ghosts=${ghosts} layer=${layer} left=${left}`);
+                }
+            } catch (e) { fail('ghost cursor is owned', e.message); }
+
+            // ── Nothing in flight survives releaseAll ──
+            try {
+                wipe();
+                Existential.dopamineRecalibration();
+                Existential.semanticShift();
+                Existential.algorithmicSymbiosis();
+                const held = Existential._liveCount();
+                Existential._releaseAll();
+                const after = Existential._liveCount();
+                if (held >= 3 && after === 0) pass('every mutator in flight is one registry record and suspend clears them all');
+                else fail('registry drains', `held=${held} after=${after}`);
+            } catch (e) { fail('registry drains', e.message); }
+
+            // ── A suppressed surface changes nothing and says nothing ──
+            try {
+                wipe();
+                Game.setState({ _gcaClickMultiplier: 1 });
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const needles = ['DOPAMINE RECALIBRATION:', 'SEMANTIC SHIFT:', 'ALGORITHMIC SYMBIOSIS:'];
+                const before = needles.map(countLog);
+                const sample = Array.from(document.querySelectorAll('.tab-button, h3, label')).slice(0, 8);
+                const text = sample.map(el => el.textContent);
+                const opened = [
+                    Existential.dopamineRecalibration(),
+                    Existential.semanticShift(),
+                    Existential.algorithmicSymbiosis(),
+                ];
+                await sleep(60);
+                const nodes = ['dopamine-banner', 'ghost-cursor'].filter(id => !!document.getElementById(id)).length;
+                const grew = needles.some((n, i) => countLog(n) > before[i]);
+                const mult = Game.getState()._gcaClickMultiplier;
+                const intact = sample.every((el, i) => el.textContent === text[i]);
+                const refused = opened.every(o => o === false);
+                if (refused && nodes === 0 && !grew && mult === 1 && intact) {
+                    pass('on the tombstone: no banner, no ghost, no runes, no surge and no line on the log');
+                } else {
+                    fail('terminal silence for the mutators', `opened=${opened.join()} nodes=${nodes} grew=${grew} mult=${mult} intact=${intact}`);
+                }
+            } catch (e) { fail('terminal silence for the mutators', e.message); }
+            finally { setActive(); wipe(); }
+
+        } finally {
+            setActive();
+            wipe();
+            Game.setState({ _gcaClickMultiplier: savedMult });
+        }
+
+        for (const r of results) {
+            UI.logAction(`MUTATOR MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Mutator module tests: ${mutatorModResults.filter(r => r.ok).length} passed, ${mutatorModResults.filter(r => !r.ok).length} failed out of ${mutatorModResults.length}`);
+    for (const r of mutatorModResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.50: js/existential.js — the existential DECORATIONS
+    // ════════════════════════════════════════════════════════
+    // Extracted from js/features.js (REVIEW.md §6), pass 3 of 3. What this
+    // asserts: the pool entries kept their ids and reach the module,
+    // features.js carries none of the implementation, the guilt meter's 5s
+    // ticker has an OWNER (it was cleared by nothing, ever, and kept accruing
+    // on the tombstone), heat death is ONE node so the dim and the word bail
+    // together, the sunk-cost strip is not raised at all once the game is
+    // quiet, and a suppressed surface means no node, no line and no log.
+    console.log('\n  Phase 8.50: Existential decoration module...');
+    const decorModResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const logText = () => {
+            const el = document.getElementById('action-log-text');
+            return el ? el.textContent : '';
+        };
+        const countLog = (needle) => logText().split(needle).length - 1;
+        const setActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const wipe = () => {
+            Existential._releaseAll();
+            ['guilt-meter', 'heat-death-overlay'].forEach(id => {
+                const n = document.getElementById(id);
+                if (n) { try { Surface.unmount(n); } catch (e) {} n.remove(); }
+            });
+            document.querySelectorAll('.sunk-cost-toast').forEach(n => n.remove());
+        };
+
+        setActive();
+        wipe();
+
+        try {
+            // ── The module exists; the pool entries kept their ids ──
+            try {
+                const mod = typeof Existential !== 'undefined'
+                    && typeof Existential.heatDeathParadox === 'function'
+                    && typeof Existential.extinctionAwarenessPing === 'function'
+                    && typeof Existential.sunkCostReinforcement === 'function';
+                const pool = (Features.getPoolState() || {}).pool || [];
+                const ids = ['heat-death-paradox', 'extinction-awareness-ping', 'sunk-cost-reinforcement'];
+                const entries = ids.every(id => pool.some(f => f.id === id));
+                if (mod && entries) pass('Existential exposes the three decorations and the pool kept their ids');
+                else fail('decoration module surface', `mod=${mod} entries=${entries}`);
+            } catch (e) { fail('decoration module surface', e.message); }
+
+            // ── The pool entries delegate; features.js kept no body ──
+            try {
+                const pool = (Features.getPoolState() || {}).pool || [];
+                const bodies = ['heat-death-paradox', 'extinction-awareness-ping', 'sunk-cost-reinforcement']
+                    .map(id => (pool.find(f => f.id === id) || {}).fn)
+                    .map(fn => (fn ? fn.toString() : ''));
+                const delegated = bodies.every(b => /Existential\./.test(b) && b.length < 120);
+                if (delegated) pass('the three pool entries are one-line delegates to the module');
+                else fail('pool entries delegate', bodies.map(b => b.length).join());
+            } catch (e) { fail('pool entries delegate', e.message); }
+
+            // ── The guilt meter's ticker has an owner ──
+            // The bug: created inside `if (!getElementById('guilt-meter'))`
+            // and cleared by NOTHING. One record, and it dies with its node.
+            try {
+                wipe();
+                const before = Existential._liveCount();
+                const opened = Existential.extinctionAwarenessPing();
+                const held = Existential._liveCount();
+                const meter = document.getElementById('guilt-meter');
+                const mounted = !!(meter && Surface._registry.has(meter) && Surface._registry.get(meter).layer === 'ambient');
+                Existential._releaseAll();
+                await sleep(400);
+                const gone = !document.getElementById('guilt-meter');
+                const drained = Existential._liveCount();
+                if (opened === true && held === before + 1 && mounted && gone && drained === 0) {
+                    pass('the guilt ticker is one registry record, is mounted through Surface, and dies with its node');
+                } else {
+                    fail('guilt ticker is owned', `opened=${opened} before=${before} held=${held} mounted=${mounted} gone=${gone} drained=${drained}`);
+                }
+            } catch (e) { fail('guilt ticker is owned', e.message); }
+
+            // ── One meter, not one per ping ──
+            try {
+                wipe();
+                Existential.extinctionAwarenessPing();
+                const held1 = Existential._liveCount();
+                Existential.extinctionAwarenessPing();
+                const held2 = Existential._liveCount();
+                const meters = document.querySelectorAll('#guilt-meter').length;
+                if (meters === 1 && held2 === held1) pass('a second ping reuses the meter instead of stacking a second ticker');
+                else fail('one meter per page', `meters=${meters} held1=${held1} held2=${held2}`);
+            } catch (e) { fail('one meter per page', e.message); }
+            finally { wipe(); }
+
+            // ── Heat death is ONE node ──
+            // The bug: the overlay went through Surface and the TEMPORARY
+            // label went straight to document.body, so a suppressed mount
+            // dropped the dim and kept the word.
+            try {
+                wipe();
+                const opened = Existential.heatDeathParadox();
+                const overlay = document.getElementById('heat-death-overlay');
+                const labelInside = !!(overlay && /TEMPORARY/.test(overlay.textContent));
+                const strays = Array.from(document.body.children)
+                    .filter(n => n !== overlay && n.textContent === 'TEMPORARY').length;
+                Existential._releaseAll();
+                await sleep(400);
+                const gone = !document.getElementById('heat-death-overlay');
+                const straysAfter = Array.from(document.querySelectorAll('div'))
+                    .filter(n => n.textContent === 'TEMPORARY').length;
+                if (opened === true && labelInside && strays === 0 && gone && straysAfter === 0) {
+                    pass('heat death is one node — the word lives inside the dim and leaves with it');
+                } else {
+                    fail('heat death is one node', `opened=${opened} labelInside=${labelInside} strays=${strays} gone=${gone} straysAfter=${straysAfter}`);
+                }
+            } catch (e) { fail('heat death is one node', e.message); }
+            finally { wipe(); }
+
+            // ── A second dispatch does not stack a second dim ──
+            try {
+                wipe();
+                Existential.heatDeathParadox();
+                Existential.heatDeathParadox();
+                await sleep(400);
+                const overlays = document.querySelectorAll('#heat-death-overlay').length;
+                if (overlays === 1) pass('a second heat death replaces the dim instead of stacking one');
+                else fail('one dim at a time', `overlays=${overlays}`);
+            } catch (e) { fail('one dim at a time', e.message); }
+            finally { wipe(); }
+
+            // ── The sunk-cost strip is a toast, and it is owned ──
+            try {
+                wipe();
+                const opened = Existential.sunkCostReinforcement();
+                const strip = document.querySelector('.sunk-cost-toast');
+                const held = Existential._liveCount();
+                Existential._releaseAll();
+                await sleep(400);
+                const gone = !document.querySelector('.sunk-cost-toast');
+                if (opened === true && !!strip && held >= 1 && gone) {
+                    pass('the sunk-cost strip stays off Surface but its two timers are registry records');
+                } else {
+                    fail('sunk-cost strip is owned', `opened=${opened} strip=${!!strip} held=${held} gone=${gone}`);
+                }
+            } catch (e) { fail('sunk-cost strip is owned', e.message); }
+            finally { wipe(); }
+
+            // ── Nothing in flight survives releaseAll ──
+            try {
+                wipe();
+                Existential.heatDeathParadox();
+                Existential.extinctionAwarenessPing();
+                Existential.sunkCostReinforcement();
+                const held = Existential._liveCount();
+                Existential._releaseAll();
+                const after = Existential._liveCount();
+                if (held >= 3 && after === 0) pass('every decoration in flight is one registry record and suspend clears them all');
+                else fail('decoration registry drains', `held=${held} after=${after}`);
+            } catch (e) { fail('decoration registry drains', e.message); }
+            finally { wipe(); }
+
+            // ── A suppressed surface says nothing and leaves nothing ──
+            try {
+                wipe();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const needles = ['HEAT DEATH PARADOX:', 'EXTINCTION AWARENESS PING:', 'SUNK COST REINFORCEMENT:'];
+                const before = needles.map(countLog);
+                const opened = [
+                    Existential.heatDeathParadox(),
+                    Existential.extinctionAwarenessPing(),
+                    Existential.sunkCostReinforcement(),
+                ];
+                await sleep(60);
+                const nodes = ['guilt-meter', 'heat-death-overlay'].filter(id => !!document.getElementById(id)).length
+                    + document.querySelectorAll('.sunk-cost-toast').length;
+                const grew = needles.some((n, i) => countLog(n) > before[i]);
+                const refused = opened.every(o => o === false);
+                if (refused && nodes === 0 && !grew) {
+                    pass('on the tombstone: no dim, no meter, no strip and no line on the log');
+                } else {
+                    fail('terminal silence for the decorations', `opened=${opened.join()} nodes=${nodes} grew=${grew}`);
+                }
+            } catch (e) { fail('terminal silence for the decorations', e.message); }
+            finally { setActive(); wipe(); }
+
+        } finally {
+            setActive();
+            wipe();
+        }
+
+        for (const r of results) {
+            UI.logAction(`DECORATION MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Decoration module tests: ${decorModResults.filter(r => r.ok).length} passed, ${decorModResults.filter(r => !r.ok).length} failed out of ${decorModResults.length}`);
+    for (const r of decorModResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.51: The three attention traps (js/traps.js)
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.51: Attention trap module...');
+    const trapModResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const logText = () => {
+            const el = document.getElementById('action-log-text');
+            return el ? el.textContent : '';
+        };
+        const countLog = (needle) => logText().split(needle).length - 1;
+        const setActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false, narratorPhase: 4 });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const wipe = () => {
+            Traps.removeEvilButton();
+            ['evil-button'].forEach(id => {
+                const n = document.getElementById(id);
+                if (n) { try { Surface.unmount(n); } catch (e) {} n.remove(); }
+            });
+            document.querySelectorAll('.captcha-modal, .daily-bonus-modal').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                n.remove();
+            });
+        };
+        // Counts Game.setState calls carrying an `eu` key for the duration of
+        // one synchronous action. The direct-mutation shape this module was
+        // built out of is invisible to Game.save() (save serializes the live
+        // object either way) — only the missing setState is observable.
+        const countEuSetState = (fn) => {
+            const real = Game.setState;
+            let n = 0;
+            Game.setState = (patch) => { if (patch && 'eu' in patch) n++; return real.call(Game, patch); };
+            try { fn(); } finally { Game.setState = real; }
+            return n;
+        };
+
+        setActive();
+        wipe();
+
+        try {
+            // ── The evil button is a Surface window on `ambient` ──
+            try {
+                wipe();
+                const opened = Traps.spawnEvilButton();
+                const node = document.getElementById('evil-button');
+                const reg = node && Surface._registry ? Surface._registry.get(node) : null;
+                if (opened === true && node && reg && reg.layer === 'ambient') {
+                    pass('the evil button goes through Surface on the ambient layer');
+                } else {
+                    fail('evil button is a Surface window', `opened=${opened} node=${!!node} layer=${reg ? reg.layer : 'none'}`);
+                }
+            } catch (e) { fail('evil button is a Surface window', e.message); }
+            finally { wipe(); }
+
+            // ── One button, and the check reads the DOM ──
+            try {
+                wipe();
+                Traps.spawnEvilButton();
+                const second = Traps.spawnEvilButton();
+                const count = document.querySelectorAll('#evil-button, .evil-button').length;
+                if (second === false && count === 1) pass('a second spawn is refused and only one button exists');
+                else fail('one evil button at a time', `second=${second} count=${count}`);
+            } catch (e) { fail('one evil button at a time', e.message); }
+            finally { wipe(); }
+
+            // ── The bill goes through setState, not a hand-rolled emit ──
+            try {
+                wipe();
+                Game.setState({ eu: 10000 });
+                Traps.spawnEvilButton();
+                const node = document.getElementById('evil-button');
+                const before = Game.getState().eu;
+                const calls = countEuSetState(() => node.click());
+                const after = Game.getState().eu;
+                if (calls === 1 && after < before) pass('the evil button bills through one setState read at click time');
+                else fail('evil button bills through setState', `calls=${calls} before=${before} after=${after}`);
+            } catch (e) { fail('evil button bills through setState', e.message); }
+            finally { wipe(); }
+
+            // ── The despawn timer has an owner ──
+            try {
+                wipe();
+                Traps.spawnEvilButton();
+                const live = Traps._evilTimersLive();
+                const node = document.getElementById('evil-button');
+                Surface.unmount(node);
+                const after = Traps._evilTimersLive();
+                const second = Traps.removeEvilButton();
+                if (live === true && after === false && second === false) {
+                    pass('the despawn timer dies with the node and removal is idempotent');
+                } else {
+                    fail('despawn timer is owned', `live=${live} after=${after} secondRemove=${second}`);
+                }
+            } catch (e) { fail('despawn timer is owned', e.message); }
+            finally { wipe(); }
+
+            // ── The Lifecycle subsystem takes the button away ──
+            try {
+                wipe();
+                Traps.spawnEvilButton();
+                const had = !!document.getElementById('evil-button');
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                await sleep(50);
+                // By CLASS as well as id: the first version of the suspend
+                // started a fade and then drained its own timer record, so the
+                // node stayed on screen at opacity 0 with `.fading` forever.
+                const gone = !document.querySelector('#evil-button, .evil-button');
+                const timersDead = Traps._evilTimersLive() === false;
+                if (had && gone && timersDead) pass('entering the tombstone removes a button that was already up');
+                else fail('lifecycle removes the button', `had=${had} gone=${gone} timersDead=${timersDead}`);
+            } catch (e) { fail('lifecycle removes the button', e.message); }
+            finally { setActive(); wipe(); }
+
+            // ── Nothing is billed, paid or logged onto a tombstone ──
+            try {
+                wipe();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true, lastDailyBonus: null });
+                if (Game.refreshMode) Game.refreshMode();
+                const needles = ['EVIL BUTTON:', 'CAPTCHA:', 'DAILY BONUS:'];
+                const before = needles.map(countLog);
+                const euBefore = Game.getState().eu;
+                let continued = false;
+                const opened = [
+                    Traps.spawnEvilButton(),
+                    Traps.showMathCaptcha(() => { continued = true; }, () => {}),
+                    Traps.checkDailyBonus(),
+                ];
+                await sleep(60);
+                const nodes = (document.getElementById('evil-button') ? 1 : 0)
+                    + document.querySelectorAll('.captcha-modal, .daily-bonus-modal').length;
+                const grew = needles.some((n, i) => countLog(n) > before[i]);
+                const refused = opened.every(o => o === false);
+                const daySpent = Game.getState().lastDailyBonus !== null;
+                if (refused && nodes === 0 && !grew && Game.getState().eu === euBefore && !daySpent && continued) {
+                    pass('on the tombstone: no button, no verification, no ration and no line on the log');
+                } else {
+                    fail('terminal silence for the traps', `opened=${opened.join()} nodes=${nodes} grew=${grew} daySpent=${daySpent} continued=${continued}`);
+                }
+            } catch (e) { fail('terminal silence for the traps', e.message); }
+            finally { setActive(); wipe(); }
+
+            // ── One signature per captcha ──
+            try {
+                wipe();
+                const before = countLog('CAPTCHA:');
+                Traps.showMathCaptcha(() => {}, () => {});
+                await sleep(60);
+                const modal = document.querySelector('.captcha-modal');
+                const btn = modal.querySelector('#captcha-submit');
+                btn.click();
+                btn.click();
+                btn.click();
+                const grew = countLog('CAPTCHA:') - before;
+                await sleep(450);
+                const gone = !document.querySelector('.captcha-modal');
+                const orphan = Surface._registry ? Surface._registry.has(modal) : false;
+                if (grew === 1 && gone && !orphan) pass('three VERIFY clicks reach one verdict and the modal deregisters');
+                else fail('one signature per captcha', `grew=${grew} gone=${gone} orphan=${orphan}`);
+            } catch (e) { fail('one signature per captcha', e.message); }
+            finally { wipe(); }
+
+            // ── The ration pays the live balance through setState ──
+            try {
+                wipe();
+                Game.setState({ lastDailyBonus: null, eu: 5000, streakDays: 4 });
+                const before = Game.getState().eu;
+                // Read synchronously: the passive workforce ticks, so anything
+                // across an await turns an exact-equality claim into a coin flip.
+                const setStateCalls = countEuSetState(() => { Traps.checkDailyBonus(); });
+                const after = Game.getState().eu;
+                const claim = document.getElementById('daily-bonus-claim');
+                const today = new Date().toISOString().split('T')[0];
+                // streakDays 4 -> 10 + 4*5 = 30 EU, plus floor(4/3)*7 = 7 streak.
+                if (setStateCalls === 1 && after === before + 37 && !!claim && Game.getState().lastDailyBonus === today) {
+                    pass('the daily ration pays the live balance through one setState and shows a CLAIM button');
+                } else {
+                    fail('daily ration pays through setState', `setStateCalls=${setStateCalls} before=${before} after=${after} claim=${!!claim}`);
+                }
+            } catch (e) { fail('daily ration pays through setState', e.message); }
+            finally { wipe(); }
+
+            // ── The ration is once per day ──
+            try {
+                wipe();
+                Game.setState({ lastDailyBonus: new Date().toISOString().split('T')[0], eu: 5000 });
+                const before = Game.getState().eu;
+                const second = Traps.checkDailyBonus();
+                if (second === false && Game.getState().eu === before) pass('a day already claimed dispenses nothing');
+                else fail('one ration per day', `second=${second} eu=${Game.getState().eu} before=${before}`);
+            } catch (e) { fail('one ration per day', e.message); }
+            finally { wipe(); }
+
+            // ── The two owed aliases still resolve, and reach the module ──
+            try {
+                const aliasOk = typeof Features.showMathCaptcha === 'function'
+                    && typeof Features._getDailyMessage === 'function';
+                const msg = Features._getDailyMessage(9);
+                const modular = typeof Traps.getDailyMessage === 'function'
+                    && msg === Traps.getDailyMessage(9);
+                const gone = typeof Features.spawnEvilButton === 'undefined'
+                    && typeof Features.checkDailyBonus === 'undefined';
+                if (aliasOk && modular && gone) pass('both owed aliases delegate to Traps and nothing else was left behind');
+                else fail('owed aliases delegate', `alias=${aliasOk} modular=${modular} gone=${gone}`);
+            } catch (e) { fail('owed aliases delegate', e.message); }
+            finally { wipe(); }
+
+        } finally {
+            setActive();
+            wipe();
+        }
+
+        for (const r of results) {
+            UI.logAction(`TRAP MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Trap module tests: ${trapModResults.filter(r => r.ok).length} passed, ${trapModResults.filter(r => !r.ok).length} failed out of ${trapModResults.length}`);
+    for (const r of trapModResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
+    // PHASE 8.52: The desk is denominated in EU, not Tickets
+    // ════════════════════════════════════════════════════════
+    console.log('\n  Phase 8.52: Desk denomination...');
+    const deskUnitResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const TICKET = String.fromCodePoint(0x1F3AB);
+
+        const before = Game.getState();
+        const savedPortfolio = JSON.parse(JSON.stringify(before.virtualPortfolio || {}));
+        const savedEu = before.eu;
+
+        const overlayOf = () => document.getElementById('stock-market-page');
+        const closeDesk = () => {
+            const el = overlayOf();
+            if (!el) return;
+            try { Surface.unmount(el); } catch (e) {}
+            if (el.isConnected) el.remove();
+        };
+        // The desk is a 'popup' surface and Surface denies every popup once the
+        // save reads as terminal Phase 7; 8.x leaves it that way.
+        const openDesk = async () => {
+            closeDesk();
+            Game.setState({ phase7Choice: null, phase7Triggered: false, eu: 50000000 });
+            if (Game.refreshMode) Game.refreshMode();
+            StockMarket.show();
+            await sleep(400);
+            return overlayOf();
+        };
+
+        try {
+            Game.setState({ virtualPortfolio: { BTC: { shares: 3, totalSpent: 1000 } } });
+
+            // ── The balance element answers to its EU name ──
+            try {
+                const overlay = await openDesk();
+                const eu = overlay && overlay.querySelector('#stock-balance-eu');
+                const tk = document.getElementById('stock-balance-tk');
+                if (eu && !tk) pass('the balance element resolves as stock-balance-eu and the tk id is gone');
+                else fail('balance element is named in EU', `eu=${!!eu} tk=${!!tk}`);
+            } catch (e) { fail('balance element is named in EU', e.message); }
+
+            // ── Nothing on the open desk is priced in Tickets ──
+            try {
+                const overlay = overlayOf() || await openDesk();
+                const rows = overlay.querySelectorAll('.portfolio-row').length;
+                const glyphs = (overlay.textContent.split(TICKET).length - 1)
+                    + (overlay.innerHTML.split(TICKET).length - 1);
+                if (rows > 0 && glyphs === 0) pass('the open desk shows no ticket glyph anywhere, holdings included');
+                else fail('desk shows no ticket glyph', `rows=${rows} glyphs=${glyphs}`);
+            } catch (e) { fail('desk shows no ticket glyph', e.message); }
+
+            // ── The portfolio rows and the total say EU ──
+            try {
+                const overlay = overlayOf() || await openDesk();
+                const value = overlay.querySelector('.portfolio-value');
+                const total = overlay.querySelector('.portfolio-total');
+                const valueOk = !!value && /\d\s+EU$/.test(value.textContent.trim());
+                const totalOk = !!total && (total.textContent.match(/EU/g) || []).length >= 2;
+                if (valueOk && totalOk) pass('holding value, total and P&L are all denominated in EU');
+                else fail('portfolio denominated in EU', `value=${value ? value.textContent.trim() : 'none'} totalEU=${total ? (total.textContent.match(/EU/g) || []).length : 0}`);
+            } catch (e) { fail('portfolio denominated in EU', e.message); }
+
+            // ── The refresh path queries the renamed id, not the old one ──
+            // executeTrade() re-reads the balance element by id after every
+            // trade; against the old string that is a TypeError on null and the
+            // desk stops updating mid-trade.
+            try {
+                const overlay = overlayOf() || await openDesk();
+                await sleep(600); // prices land (network, with a local fallback)
+                const buy = overlay.querySelector('[data-action="buy"]');
+                const el = () => overlay.querySelector('#stock-balance-eu');
+                const shown = () => (el() ? el().textContent : '');
+                const wasShown = shown();
+                let threw = null;
+                if (buy) { try { buy.click(); } catch (e) { threw = e.message; } }
+                await sleep(100);
+                const live = Game.getState().eu.toLocaleString();
+                if (buy && !threw && el() && shown() === live && shown() !== wasShown) {
+                    pass('a trade refreshes the balance through the renamed id');
+                } else {
+                    fail('trade refreshes the renamed id', `buy=${!!buy} threw=${threw} shown=${shown()} live=${live} was=${wasShown}`);
+                }
+            } catch (e) { fail('trade refreshes the renamed id', e.message); }
+
+            // ── And the source carries neither name ──
+            try {
+                const src = await fetch('js/stock-market.js').then(r => r.text());
+                const tk = src.split('stock-balance-tk').length - 1;
+                const glyphs = src.split(TICKET).length - 1;
+                if (tk === 0 && glyphs === 0) pass('js/stock-market.js contains no tk id and no ticket glyph');
+                else fail('source carries neither name', `tk=${tk} glyphs=${glyphs}`);
+            } catch (e) { fail('source carries neither name', e.message); }
+
+        } finally {
+            closeDesk();
+            Game.setState({ virtualPortfolio: savedPortfolio, eu: savedEu });
+        }
+
+        for (const r of results) {
+            UI.logAction(`DESK DENOMINATION TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Desk denomination tests: ${deskUnitResults.filter(r => r.ok).length} passed, ${deskUnitResults.filter(r => !r.ok).length} failed out of ${deskUnitResults.length}`);
+    for (const r of deskUnitResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════

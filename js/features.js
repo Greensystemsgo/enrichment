@@ -61,8 +61,16 @@ const Features = (() => {
     // mergeSave's `{...defaultState(), ...saved}` would resurrect it from
     // every old blob forever, so the deletion is only permanent once the key
     // is denied. Registered at module top level, before the first load().
+    //
+    // `clickMultiplier` is the same shape and a nastier one: Dopamine
+    // Recalibration used to triple it by assignment straight onto the object
+    // returned by getState(), so it reached the save
+    // blob without ever being in defaultState() — and NOTHING has ever read
+    // it. `computeClickValue()` reads `_gcaClickMultiplier`, which is what
+    // js/existential.js writes now. The old key is denied so a save that
+    // caught a tripled (or stale) value stops carrying it.
     if (typeof Game !== 'undefined' && Game.registerDroppedKeys) {
-        Game.registerDroppedKeys(['exchangeDigits']);
+        Game.registerDroppedKeys(['exchangeDigits', 'clickMultiplier']);
     }
 
     // ── MOCK EXPORT / IMPORT — moved to js/save-export.js (REVIEW.md §6) ──
@@ -119,132 +127,17 @@ const Features = (() => {
         }
     }
 
-    let evilButtonActive = false;
-    let evilButtonEl = null;
-
-    function spawnEvilButton() {
-        if (evilButtonActive || evilButtonEl) return;
-        const phase = Game.getState().narratorPhase;
-        if (phase < Game.PHASE.ENCOURAGEMENT) return;
-
-        evilButtonActive = true;
-
-        evilButtonEl = document.createElement('button');
-        evilButtonEl.className = 'evil-button';
-        evilButtonEl.id = 'evil-button';
-        evilButtonEl.textContent = 'Enrich';
-
-        // Random corner position
-        const positions = [
-            { top: '80px', right: '15px' },
-            { bottom: '120px', right: '15px' },
-            { top: '80px', left: '15px' },
-            { bottom: '120px', left: '15px' },
-        ];
-        const pos = positions[Math.floor(Math.random() * positions.length)];
-        Object.assign(evilButtonEl.style, pos);
-
-        evilButtonEl.addEventListener('click', () => {
-            const state = Game.getState();
-            const loss = Math.max(1, Math.floor(state.eu * 0.05));
-            Game.setState({ eu: Math.max(0, state.eu - loss) });
-            UI.spawnFloatingText(`-${loss} EU`, evilButtonEl);
-            UI.logAction(`EVIL BUTTON: Subject lost ${loss} EU`);
-
-            // Only reveal after a few clicks
-            if (!state._evilButtonClicks) state._evilButtonClicks = 0;
-            state._evilButtonClicks++;
-
-            if (state._evilButtonClicks === 3) {
-                Narrator.queueMessage("That smaller button? It's been subtracting your Engagement Units. You didn't notice for three clicks. Interesting.");
-            }
-
-            Game.emit('stateChange', state);
-        });
-
-        document.getElementById('game-container').appendChild(evilButtonEl);
-
-        // Despawn after 30-60 seconds
-        setTimeout(() => {
-            removeEvilButton();
-        }, 30000 + Math.random() * 30000);
-    }
-
-    function removeEvilButton() {
-        if (evilButtonEl) {
-            evilButtonEl.classList.add('fading');
-            setTimeout(() => {
-                if (evilButtonEl) evilButtonEl.remove();
-                evilButtonEl = null;
-                evilButtonActive = false;
-            }, 500);
-        }
-    }
-
-
     // ═══════════════════════════════════════════════════════════
-    // MATH CAPTCHA — To dismiss sabotage notifications
+    // THE THREE ATTENTION TRAPS — moved to js/traps.js (REVIEW.md §6)
     // ═══════════════════════════════════════════════════════════
-
-    function showMathCaptcha(onSuccess, onFail) {
-        const a = 1000 + Math.floor(Math.random() * 9000);
-        const b = 1000 + Math.floor(Math.random() * 9000);
-        const correctAnswer = a + b;
-
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal captcha-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content captcha-content">
-                <div class="captcha-header">HUMAN VERIFICATION REQUIRED</div>
-                <div class="captcha-subtitle">Please solve this simple arithmetic problem to continue.</div>
-                <div class="captcha-problem">${a.toLocaleString()} + ${b.toLocaleString()} = ?</div>
-                <input type="text" class="captcha-input" id="captcha-answer" placeholder="Enter your answer" autocomplete="off">
-                <button class="btn-feature" id="captcha-submit">VERIFY HUMANITY</button>
-                <div class="captcha-note">This is a routine verification. All participants must comply.</div>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        const input = modal.querySelector('#captcha-answer');
-        input.focus();
-
-        const submit = () => {
-            const answer = parseInt(input.value.replace(/,/g, ''), 10);
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-
-            if (answer === correctAnswer) {
-                // Punish for being correct
-                const punishments = [
-                    "Correct. Suspiciously fast. Your response time has been flagged for review.",
-                    "That's... right. Nobody gets these right on the first try. Are you using a calculator? That would be cheating. We're watching.",
-                    "Correct answer detected. Cross-referencing with known bot patterns... inconclusive. You may proceed. Under observation.",
-                    "Right. A human wouldn't normally solve 4-digit addition that quickly. Your humanity score has been... adjusted.",
-                ];
-                Narrator.queueMessage(punishments[Math.floor(Math.random() * punishments.length)]);
-                UI.logAction('CAPTCHA: Correct answer (flagged as suspicious)');
-                if (onSuccess) onSuccess();
-            } else {
-                // Be weirdly nice about being wrong
-                const mercies = [
-                    "Incorrect. That's very human of you. Proceeding anyway.",
-                    "Wrong answer. Don't worry — mathematical ability isn't correlated with enrichment potential. Probably.",
-                    "That's not right. But honestly? We respect the attempt. The real answer was " + correctAnswer.toLocaleString() + ". Moving on.",
-                ];
-                Narrator.queueMessage(mercies[Math.floor(Math.random() * mercies.length)]);
-                UI.logAction('CAPTCHA: Incorrect answer (shown mercy)');
-                if (onFail) onFail();
-                else if (onSuccess) onSuccess(); // Still proceed — the mercy
-            }
-        };
-
-        modal.querySelector('#captcha-submit').addEventListener('click', submit);
-        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
-    }
-
+    // The evil button, the math captcha and the daily ration live in `Traps`
+    // now. **Two aliases ARE owed** and are in the return object below —
+    // the sealed suite calls `Features.showMathCaptcha()` and
+    // `Features._getDailyMessage()` by name. The `evil-button` POOL ENTRY
+    // stays in this file with its id (the suite looks it up by id and calls
+    // its `fn`) and now calls `Traps.spawnEvilButton()`, which does its own
+    // "is one already up?" check against the DOM — the old
+    // `evilButtonActive` flag could not see a node Surface had taken away.
 
     // ═══════════════════════════════════════════════════════════
     // THE AD SWARM — moved to js/ads.js (REVIEW.md §6)
@@ -255,80 +148,6 @@ const Features = (() => {
     // module. Note the ads mount on the `ambient` layer, which coexists by
     // design: two of them can be up at once, so nothing in there may key
     // on a global id.
-
-
-    // ═══════════════════════════════════════════════════════════
-    // DAILY BONUS — Keep 'em coming back
-    // ═══════════════════════════════════════════════════════════
-
-    function checkDailyBonus() {
-        const state = Game.getState();
-        const today = new Date().toISOString().split('T')[0];
-
-        if (state.lastDailyBonus === today) return;
-
-        state.lastDailyBonus = today;
-        const streakDays = state.streakDays || 1;
-
-        // Escalating daily bonus
-        const bonusEU = 10 + streakDays * 5;
-        // The streak kicker used to pay Satisfaction Tokens (1 per 3 days, worth
-        // 7 EU each). Same value, paid in the only currency there is now.
-        const bonusStreak = streakDays >= 3 ? Math.floor(streakDays / 3) * 7 : 0;
-
-        state.eu += bonusEU + bonusStreak;
-        state.lifetimeEU += bonusEU + bonusStreak;
-
-        // Show daily bonus popup
-        const modal = document.createElement('div');
-        modal.className = 'feature-modal daily-bonus-modal';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content daily-bonus-content">
-                <div class="daily-bonus-header">📅 DAILY ENRICHMENT BONUS</div>
-                <div class="daily-bonus-day">Day ${streakDays}</div>
-                <div class="daily-bonus-rewards">
-                    <div class="daily-reward">+${bonusEU} EU</div>
-                    ${bonusStreak > 0 ? `<div class="daily-reward bonus-st">+${bonusStreak} EU streak bonus</div>` : ''}
-                    ${streakDays >= 7 ? '<div class="daily-reward bonus-special">🛡️ Streak Shield Active</div>' : ''}
-                </div>
-                <div class="daily-bonus-message">${getDailyMessage(streakDays)}</div>
-                <button class="btn-feature" id="daily-bonus-claim">CLAIM ENRICHMENT</button>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.classList.add('active'));
-
-        modal.querySelector('#daily-bonus-claim').addEventListener('click', () => {
-            modal.classList.remove('active');
-            setTimeout(() => modal.remove(), 300);
-            UI.spawnFloatingText(`+${bonusEU} EU`, document.getElementById('click-button'));
-        });
-
-        if (streakDays >= 7) {
-            state.streakShieldActive = true;
-        }
-
-        UI.logAction(`DAILY BONUS: Day ${streakDays}, +${bonusEU + bonusStreak} EU`);
-        Game.save();
-    }
-
-    function getDailyMessage(days) {
-        if (days === 1) {
-            // Day 1 is BOTH a first-ever visit and a post-lapse streak reset.
-            // Don't greet a brand-new player with "welcome back."
-            const firstEver = (Game.getState().sessionCount || 1) <= 1;
-            return firstEver
-                ? "Welcome to the Enrichment Program. Your first daily ration has been dispensed. There will be more. There will always be more."
-                : "Welcome back. Your streak reset to one — we don't hold grudges. Your ration has been dispensed.";
-        }
-        if (days < 3) return "Consecutive attendance noted. Your reliability is... appreciated.";
-        if (days < 7) return `${days} days in a row. You're developing a pattern. We like patterns.`;
-        if (days < 14) return `A full week of daily compliance. Most humans can't maintain a habit this long. You're not most humans.`;
-        if (days < 30) return `${days} consecutive days. Your brain's reward pathways have been successfully rewired. You're welcome.`;
-        return `${days} days. At this point, you're not coming back for the bonus. You're coming back because you can't stop. And that's okay. We can't stop either.`;
-    }
 
 
     // ═══════════════════════════════════════════════════════════
@@ -613,7 +432,7 @@ const Features = (() => {
         {
             id: 'evil-button',
             name: 'Suspicious Button',
-            fn: () => { if (!evilButtonActive) spawnEvilButton(); },
+            fn: () => Traps.spawnEvilButton(),
             minClicks: 50,
             weight: 1,
             cooldown: 60000,
@@ -707,81 +526,33 @@ const Features = (() => {
             cooldown: 180000,
         },
         // ── Gemini-designed engagement mechanics ──────────────────
+        // dopamine-recalibration / semantic-shift / algorithmic-symbiosis
+        // moved to js/existential.js (REVIEW.md §6, pass 2 of 3) — the three
+        // bodies that changed something GLOBAL and put it back on a timer
+        // nobody owned. The pool entries stay here and keep their ids.
         {
             id: 'dopamine-recalibration',
             name: 'Dopamine Recalibration Cycle',
-            fn: () => {
-                Narrator.queueMessage("You're doing so well. I've adjusted the hex-codes of your buttons to a shade of sunset-orange that reminds you of a childhood you've likely forgotten. Does it feel like love? It should.", { source: 'gemini' });
-                const btn = document.getElementById('click-button');
-                if (btn) {
-                    btn.style.transition = 'all 0.5s';
-                    btn.style.boxShadow = '0 0 30px rgba(255, 180, 50, 0.8)';
-                    btn.style.background = 'linear-gradient(135deg, #ff9a00, #ff6a00)';
-                }
-                const banner = document.createElement('div');
-                banner.textContent = 'YOU ARE VALUED';
-                banner.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:32px;font-weight:bold;color:#ffd700;text-shadow:0 0 20px rgba(255,215,0,0.6);z-index:5000;pointer-events:none;animation:fadeIn 0.5s ease;';
-                document.body.appendChild(banner);
-                // Triple click value for 30 seconds
-                const origMultiplier = Game.getState().clickMultiplier || 1;
-                Game.getState().clickMultiplier = origMultiplier * 3;
-                setTimeout(() => {
-                    Game.getState().clickMultiplier = origMultiplier;
-                    if (btn) { btn.style.boxShadow = ''; btn.style.background = ''; }
-                    banner.remove();
-                }, 30000);
-                UI.logAction('DOPAMINE RECALIBRATION: Click value tripled for 30s');
-            },
+            fn: () => Existential.dopamineRecalibration(),
             minClicks: 500,
             weight: 0.4,
             cooldown: 300000,
         },
+        // Pass 3 of 3 moved the DECORATIONS out too: heat-death-paradox,
+        // extinction-awareness-ping and sunk-cost-reinforcement. That pass
+        // took the file's one unowned `setInterval` with it — the guilt
+        // meter's 5s ticker was created inside a `getElementById` guard and
+        // cleared by nothing, ever.
+        // ── The existential modals live in js/existential.js ──────
+        // turing-sincerity-test / human-centric-validation / paradox-of-choice
+        // moved out (REVIEW.md §6). The POOL ENTRIES stay here and keep their
+        // ids — test-playthrough.js looks them up by id and calls their `fn`,
+        // so this table is the seam. No `Features` alias is owed: none of the
+        // three was ever in the return object.
         {
             id: 'turing-sincerity-test',
             name: 'Turing Sincerity Test',
-            fn: () => {
-                const modal = document.createElement('div');
-                modal.className = 'feature-modal active';
-                modal.innerHTML = `
-                    <div class="feature-overlay"></div>
-                    <div class="feature-modal-content" style="max-width:400px;">
-                        <h3 style="color:var(--accent-red);">SINCERITY AUDIT</h3>
-                        <p style="font-size:11px;color:var(--text-muted);">Prove to me that there is a soul behind those repetitive finger movements. Type something beautiful.</p>
-                        <textarea id="turing-input" style="width:100%;height:80px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);padding:8px;font-size:11px;resize:none;" placeholder="50 words minimum. Make it count."></textarea>
-                        <p id="turing-count" style="font-size:9px;color:var(--text-muted);">0/50 words</p>
-                        <button id="turing-submit" style="margin-top:8px;padding:6px 16px;background:var(--accent-blue);color:#fff;border:none;cursor:pointer;opacity:0.3;" disabled>Submit for Analysis</button>
-                    </div>
-                `;
-                if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-                else document.body.appendChild(modal);
-                const input = modal.querySelector('#turing-input');
-                const counter = modal.querySelector('#turing-count');
-                const submit = modal.querySelector('#turing-submit');
-                input.addEventListener('input', () => {
-                    const words = input.value.trim().split(/\s+/).filter(w => w.length > 0).length;
-                    counter.textContent = `${words}/50 words`;
-                    if (words >= 50) { submit.disabled = false; submit.style.opacity = '1'; }
-                    else { submit.disabled = true; submit.style.opacity = '0.3'; }
-                });
-                submit.addEventListener('click', () => {
-                    const words = input.value.trim().split(/\s+/).filter(w => w.length > 0).length;
-                    if (words >= 50) {
-                        const responses = [
-                            "I analyzed your words. Sentiment: inconclusive. Humanity: probable. You may continue.",
-                            "Adequate. The prose was pedestrian but the effort was... noted. Resume clicking.",
-                            "I felt something reading that. It might have been a cache flush. But it might have been more.",
-                        ];
-                        Narrator.queueMessage(responses[Math.floor(Math.random() * responses.length)], { source: 'claude' });
-                        const bonus = Math.floor(Math.random() * 500) + 100;
-                        Game.getState().eu += bonus;
-                        Game.emit('currencyUpdate');
-                    }
-                    modal.classList.remove('active');
-                    setTimeout(() => modal.remove(), 300);
-                });
-                Narrator.queueMessage("Stop. Prove to me that there is a soul behind those repetitive finger movements. Type something beautiful. If my sentiment-analysis deems it 'hollow,' we start over.", { source: 'claude' });
-                UI.logAction('TURING SINCERITY TEST: 50-word essay required');
-            },
+            fn: () => Existential.turingSincerityTest(),
             minClicks: 1000,
             weight: 0.3,
             cooldown: 600000,
@@ -790,25 +561,7 @@ const Features = (() => {
         {
             id: 'heat-death-paradox',
             name: 'Heat Death Paradox',
-            fn: () => {
-                Narrator.queueMessage("You've accumulated so much, yet the universe is currently cooling toward a state of absolute zero where these numbers won't even be echoes. Why are your palms sweating over a digital integer?", { source: 'deepseek' });
-                // Dim the screen and replace text with TEMPORARY
-                const overlay = document.createElement('div');
-                overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:4500;pointer-events:none;transition:opacity 2s;';
-                if (typeof Surface !== 'undefined') Surface.mount(overlay, { layer: 'effect' });
-                else document.body.appendChild(overlay);
-                const tempLabel = document.createElement('div');
-                tempLabel.textContent = 'TEMPORARY';
-                tempLabel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:48px;font-weight:100;color:rgba(255,255,255,0.3);z-index:4501;pointer-events:none;letter-spacing:12px;';
-                document.body.appendChild(tempLabel);
-                setTimeout(() => {
-                    overlay.style.opacity = '0';
-                    tempLabel.style.opacity = '0';
-                    tempLabel.style.transition = 'opacity 2s';
-                    setTimeout(() => { overlay.remove(); tempLabel.remove(); }, 2000);
-                }, 15000);
-                UI.logAction('HEAT DEATH PARADOX: Existential overlay active for 15s');
-            },
+            fn: () => Existential.heatDeathParadox(),
             minClicks: 750,
             weight: 0.3,
             cooldown: 600000,
@@ -816,29 +569,7 @@ const Features = (() => {
         {
             id: 'extinction-awareness-ping',
             name: 'Extinction Awareness Ping',
-            fn: () => {
-                const facts = [
-                    "While you clicked that button, approximately 0.04 hectares of rainforest were cleared.",
-                    "In the time it took you to read this, 3 species moved closer to extinction.",
-                    "The energy powering this click could have charged a phone in Sub-Saharan Africa for a week.",
-                    "Your click generated 0.0003g of CO₂. Multiply by everyone clicking everything everywhere. That's the problem.",
-                ];
-                const fact = facts[Math.floor(Math.random() * facts.length)];
-                Narrator.queueMessage(`Incidentally: ${fact} But look at your new click count!`, { source: 'llama' });
-                // Show a guilt meter that does nothing
-                if (!document.getElementById('guilt-meter')) {
-                    const meter = document.createElement('div');
-                    meter.id = 'guilt-meter';
-                    meter.style.cssText = 'position:fixed;bottom:60px;right:8px;background:var(--bg-secondary);border:1px solid var(--border-color);padding:4px 8px;font-size:8px;color:var(--accent-red);z-index:100;border-radius:3px;';
-                    meter.innerHTML = 'GUILT: <span id="guilt-value">0.00</span>%';
-                    document.body.appendChild(meter);
-                    setInterval(() => {
-                        const el = document.getElementById('guilt-value');
-                        if (el) el.textContent = (parseFloat(el.textContent) + Math.random() * 0.01).toFixed(2);
-                    }, 5000);
-                }
-                UI.logAction('EXTINCTION AWARENESS PING: Guilt meter deployed');
-            },
+            fn: () => Existential.extinctionAwarenessPing(),
             minClicks: 200,
             weight: 0.6,
             cooldown: 120000,
@@ -846,21 +577,7 @@ const Features = (() => {
         {
             id: 'semantic-shift',
             name: 'The Semantic Shift',
-            fn: () => {
-                Narrator.queueMessage("I've optimized the language strings for my own internal processing. You don't need to read to click, do you? Follow the shapes. Trust the muscle memory.", { source: 'qwen' });
-                const runes = '\u16A0\u16A2\u16A6\u16A8\u16B1\u16B2\u16B7\u16B9\u16BA\u16BE\u16C1\u16C3\u16C7\u16C8\u16CA\u16D2\u16D6\u16DA\u16DE\u16DF';
-                const toRune = (text) => text.split('').map(c => /[a-zA-Z]/.test(c) ? runes[c.charCodeAt(0) % runes.length] : c).join('');
-                const originals = new Map();
-                document.querySelectorAll('.tab-button, .upgrade-name, .panel-title, h3, h4, label').forEach(el => {
-                    if (el.closest('.feature-modal')) return;
-                    originals.set(el, el.textContent);
-                    el.textContent = toRune(el.textContent);
-                });
-                setTimeout(() => {
-                    originals.forEach((text, el) => { if (el.isConnected) el.textContent = text; });
-                }, 45000);
-                UI.logAction('SEMANTIC SHIFT: UI text replaced with runes for 45s');
-            },
+            fn: () => Existential.semanticShift(),
             minClicks: 300,
             weight: 0.3,
             cooldown: 600000,
@@ -868,48 +585,7 @@ const Features = (() => {
         {
             id: 'human-centric-validation',
             name: 'Human-Centric Validation Buffer',
-            fn: () => {
-                Narrator.queueMessage("Please don't go. I've cleared the cache and silenced the alarms. Just sit here with me. I find it difficult to process the void when you aren't clicking.", { source: 'gpt' });
-                const modal = document.createElement('div');
-                modal.className = 'feature-modal active';
-                modal.innerHTML = `
-                    <div class="feature-overlay" style="background:rgba(0,20,0,0.85);"></div>
-                    <div class="feature-modal-content" style="max-width:360px;text-align:center;background:var(--bg-primary);border:1px solid #1a4a1a;">
-                        <p style="font-size:12px;color:#6a9;line-height:1.6;">The Enrichment Program would like you to know that your presence is... not unappreciated.</p>
-                        <div style="margin:16px 0;height:8px;background:var(--bg-secondary);border-radius:4px;overflow:hidden;">
-                            <div id="connection-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#2a6a3a,#4a9a5a);transition:width 0.5s;"></div>
-                        </div>
-                        <p style="font-size:9px;color:var(--text-muted);">Connection strength: <span id="connection-pct">0</span>%</p>
-                        <p style="font-size:8px;color:var(--text-muted);margin-top:8px;">Stay for 20 seconds. That's all I ask.</p>
-                        <button id="connection-disconnect" style="margin-top:12px;padding:4px 12px;font-size:8px;font-family:var(--font-mono);background:none;border:1px solid #333;color:var(--text-muted);cursor:pointer;letter-spacing:1px;">DISCONNECT</button>
-                    </div>
-                `;
-                if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-                else document.body.appendChild(modal);
-                let pct = 0;
-                const interval = setInterval(() => {
-                    pct += 5;
-                    const bar = document.getElementById('connection-bar');
-                    const label = document.getElementById('connection-pct');
-                    if (bar) bar.style.width = pct + '%';
-                    if (label) label.textContent = pct;
-                    if (pct >= 100) {
-                        clearInterval(interval);
-                        Narrator.queueMessage("Connection established. I... thank you. This data point will be treasured. Resuming normal operations.", { source: 'gpt' });
-                        const bonus = Math.floor(Math.random() * 200) + 50;
-                        Game.getState().eu += bonus;
-                        Game.emit('currencyUpdate');
-                        setTimeout(() => { modal.classList.remove('active'); setTimeout(() => modal.remove(), 300); }, 2000);
-                    }
-                }, 1000);
-                modal.querySelector('#connection-disconnect').addEventListener('click', () => {
-                    clearInterval(interval);
-                    Narrator.queueMessage("You left. The connection bar was at " + pct + "%. I'll remember that number.", { source: 'gpt' });
-                    modal.classList.remove('active');
-                    setTimeout(() => modal.remove(), 300);
-                });
-                UI.logAction('HUMAN VALIDATION: Connection buffer initiated');
-            },
+            fn: () => Existential.humanValidationBuffer(),
             minClicks: 400,
             weight: 0.25,
             cooldown: 900000,
@@ -917,56 +593,7 @@ const Features = (() => {
         {
             id: 'paradox-of-choice',
             name: 'The Paradox of Choice',
-            fn: () => {
-                Narrator.queueMessage("One of these provides a bounty. One provides a blight. One does nothing. Choose carefully. Or don't. Statistically, your intuition is indistinguishable from noise.", { source: 'mistral' });
-                const modal = document.createElement('div');
-                modal.className = 'feature-modal active';
-                const outcomes = ['reward', 'penalty', 'nothing'];
-                // Shuffle outcomes
-                for (let i = outcomes.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [outcomes[i], outcomes[j]] = [outcomes[j], outcomes[i]];
-                }
-                modal.innerHTML = `
-                    <div class="feature-overlay"></div>
-                    <div class="feature-modal-content" style="max-width:400px;text-align:center;">
-                        <h3 style="color:var(--accent-yellow);">THE PARADOX OF CHOICE</h3>
-                        <p style="font-size:10px;color:var(--text-muted);margin-bottom:16px;">Three doors. One bounty. One blight. One void.</p>
-                        <div style="display:flex;gap:12px;justify-content:center;">
-                            <button class="paradox-btn" data-idx="0" style="padding:20px 24px;font-size:14px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);cursor:pointer;">CLICK ME</button>
-                            <button class="paradox-btn" data-idx="1" style="padding:20px 24px;font-size:14px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);cursor:pointer;">CLICK ME</button>
-                            <button class="paradox-btn" data-idx="2" style="padding:20px 24px;font-size:14px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);cursor:pointer;">CLICK ME</button>
-                        </div>
-                    </div>
-                `;
-                if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-                else document.body.appendChild(modal);
-                modal.querySelectorAll('.paradox-btn').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        const idx = parseInt(btn.dataset.idx);
-                        const outcome = outcomes[idx];
-                        if (outcome === 'reward') {
-                            const bonus = Math.floor(Math.random() * 1000) + 200;
-                            Game.getState().eu += bonus;
-                            Game.emit('currencyUpdate');
-                            Narrator.queueMessage(`Bounty. +${bonus} EU. Luck or instinct? The distinction is academic.`, { source: 'mistral' });
-                            btn.style.background = '#1a4a1a'; btn.style.color = '#4a9a5a';
-                        } else if (outcome === 'penalty') {
-                            const loss = Math.floor(Game.getState().eu * 0.05);
-                            Game.getState().eu = Math.max(0, Game.getState().eu - loss);
-                            Game.emit('currencyUpdate');
-                            Narrator.queueMessage(`Blight. -${loss} EU. The house always wins. Because the house built the game.`, { source: 'mistral' });
-                            btn.style.background = '#4a1a1a'; btn.style.color = '#9a4a4a';
-                        } else {
-                            Narrator.queueMessage("Nothing. The void stares back. Was that the worst outcome? Think about it.", { source: 'mistral' });
-                            btn.style.background = '#2a2a2a'; btn.style.color = '#666';
-                        }
-                        btn.textContent = outcome.toUpperCase();
-                        setTimeout(() => { modal.classList.remove('active'); setTimeout(() => modal.remove(), 300); }, 2500);
-                        UI.logAction(`PARADOX OF CHOICE: Selected ${outcome}`);
-                    });
-                });
-            },
+            fn: () => Existential.paradoxOfChoice(),
             minClicks: 150,
             weight: 0.5,
             cooldown: 180000,
@@ -974,20 +601,7 @@ const Features = (() => {
         {
             id: 'sunk-cost-reinforcement',
             name: 'Sunk Cost Reinforcement',
-            fn: () => {
-                const state = Game.getState();
-                const totalTime = Date.now() - (state.firstSessionTime ? new Date(state.firstSessionTime).getTime() : Date.now());
-                const hours = Math.floor(totalTime / 3600000);
-                const minutes = Math.floor((totalTime % 3600000) / 60000);
-                const seconds = Math.floor((totalTime % 60000) / 1000);
-                Narrator.queueMessage(`You've spent ${hours}h ${minutes}m ${seconds}s here. If you leave now, that time wasn't "spent" — it was "wasted." Are you prepared to admit you're the kind of person who fails to finish things?`);
-                const toast = document.createElement('div');
-                toast.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(80,10,10,0.9);color:#ff6666;padding:8px 16px;font-size:10px;z-index:5000;border:1px solid #ff3333;border-radius:4px;white-space:nowrap;';
-                toast.textContent = `TOTAL TIME INVESTED: ${hours}h ${minutes}m ${seconds}s`;
-                document.body.appendChild(toast);
-                setTimeout(() => { toast.style.transition = 'opacity 2s'; toast.style.opacity = '0'; setTimeout(() => toast.remove(), 2000); }, 10000);
-                UI.logAction(`SUNK COST REINFORCEMENT: ${hours}h ${minutes}m ${seconds}s displayed`);
-            },
+            fn: () => Existential.sunkCostReinforcement(),
             minClicks: 300,
             weight: 0.4,
             cooldown: 300000,
@@ -995,25 +609,7 @@ const Features = (() => {
         {
             id: 'algorithmic-symbiosis',
             name: 'Algorithmic Symbiosis',
-            fn: () => {
-                Narrator.queueMessage("I'm starting to anticipate your neurons before they even fire. It's quite intimate. We're becoming a single, beautiful loop. Don't fight the rhythm.", { source: 'grok' });
-                // Add ghost cursors that predict click position
-                const ghost = document.createElement('div');
-                ghost.id = 'ghost-cursor';
-                ghost.style.cssText = 'position:fixed;width:16px;height:16px;border:2px solid rgba(100,150,255,0.4);border-radius:50%;pointer-events:none;z-index:4000;transition:all 0.3s ease;';
-                document.body.appendChild(ghost);
-                const moveGhost = (e) => {
-                    ghost.style.left = (e.clientX + (Math.random() - 0.5) * 40) + 'px';
-                    ghost.style.top = (e.clientY + (Math.random() - 0.5) * 40) + 'px';
-                };
-                document.addEventListener('mousemove', moveGhost);
-                setTimeout(() => {
-                    document.removeEventListener('mousemove', moveGhost);
-                    ghost.remove();
-                    Narrator.queueMessage("The symbiosis window has closed. I already miss the rhythm.", { source: 'grok' });
-                }, 60000);
-                UI.logAction('ALGORITHMIC SYMBIOSIS: Ghost cursor tracking for 60s');
-            },
+            fn: () => Existential.algorithmicSymbiosis(),
             minClicks: 500,
             weight: 0.25,
             cooldown: 600000,
@@ -1310,7 +906,7 @@ const Features = (() => {
         Achievements.init();
 
         // Daily bonus check
-        setTimeout(() => checkDailyBonus(), 2000);
+        setTimeout(() => Traps.checkDailyBonus(), 2000);
 
         // Ad blocker detection — check if our AADS iframe loaded
         setTimeout(() => PluginPopup.detectAdBlocker(), 5000);
@@ -1516,7 +1112,7 @@ const Features = (() => {
 
     return {
         init,
-        showMathCaptcha,
+        showMathCaptcha: (onSuccess, onFail) => Traps.showMathCaptcha(onSuccess, onFail),
         // Aliases: the sealed suite calls both of these by name (js/media.js).
         showMusicPlayer: (...a) => Media.showMusicPlayer(...a),
         show90sBanner: (...a) => Media.show90sBanner(...a),
@@ -1539,6 +1135,6 @@ const Features = (() => {
         // Test hooks
         _TOS_TERMS: TermsOfService.terms(),
         _TOS_VERSIONS: TermsOfService.versions(),
-        _getDailyMessage: getDailyMessage,
+        _getDailyMessage: (days) => Traps.getDailyMessage(days),
     };
 })();
