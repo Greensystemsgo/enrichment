@@ -11,20 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The music player has no way in.** Promoted from BACKLOG (iter 83
-      refill; NOW was down to 3; found iter 26). `Media.showMusicPlayer()` has
-      no feature-pool entry and no in-game caller — the only caller anywhere is
-      `Features.showMusicPlayer()` in `test-playthrough.js`, i.e. the suite is
-      the only thing that has ever opened it. Three real public-domain
-      recordings, labelled in their own fine print as "perhaps the most genuine
-      thing in this entire program", and a player cannot receive them.
-      **Make the call and record it** in CLAUDE.md: either give it a
-      feature-pool entry (and say what gates it — the one honest gift should
-      not be a 1-in-43 coin flip) or CUT the widget outright and retire the
-      `MUSIC PLAYER:` manifest row with it. Whichever way: `Media`'s Surface /
-      `onClose` contract, the `musicAudio` one-track-at-a-time rule and the
-      `media` Lifecycle subsystem are fenced.
-
 - [ ] **Three popup mounts still interrupt whatever the player is reading.**
       Promoted from BACKLOG (iter 84 refill; NOW was down to 3; found iter 59).
       The `popup` layer is EXCLUSIVE, so anything mounting there off a TIMER
@@ -195,6 +181,16 @@ The panel's rulings stand on their own authority. A human is not gating these.
 
 ## BACKLOG — new work, after the cutting
 
+- [ ] **The `currencyConverted` reward listener is wired to a dead event.**
+      Found iter 3 (cut) while wiring the music gift; queued rather than fixed
+      because it is a different subsystem (the closed EU exchange) and wants its
+      own verification. `js/features.js` still binds
+      `Game.on('currencyConverted', …)` for a "FIRST CONVERSION REWARD" —
+      the 5-tier exchange was CUT (currencies.js / ECONOMY_REDESIGN.md §8), so
+      nothing emits that event and the reward is unreachable. Either delete the
+      listener and the log string, or point it at a live signal. Check the rest
+      of the reward section for the same shape while you are in there.
+
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
 
 - [ ] **Three `PAGE ERROR: Cannot read properties of null (reading 'classList')`
@@ -352,6 +348,20 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **The music player has no way in** (iter 3, cut). RULED: it is a GIFT,
+      not a dispatch. `Media.showMusicPlayer()` does NOT become a feature-pool
+      entry — a 1-in-43 weighted coin flip beside the mortality calculator is
+      just another dispatch, and the one honest gift in the work cannot arrive
+      at random. `offerMusicGift()` in js/features.js's reward section gives it
+      ONCE per save (`state.musicGiftGiven`) on a compound `Gates.all` portrait:
+      `phase(DEPENDENCE)` AND `sessions(2)` AND `calmClickStreak >= 100` —
+      present, and not frantic. It DEFERS rather than spends itself on quiet
+      mode, a busy `popup` layer (the synchronicity ruling, iter 59) or a denied
+      mount; the flag is written only after `showMusicPlayer()` returns true.
+      `MUSIC PLAYER:` kept; `Media`'s Surface/`onClose`, `musicAudio` and the
+      `media` subsystem untouched. Recorded in CLAUDE.md under js/media.js.
+      Phase 8.102, 8/8. Gate GREEN, 289/289.
 
 - [x] **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
       cached** (iter 85, cut). RULED: ui.js RE-CACHES; the Visit cannot reuse

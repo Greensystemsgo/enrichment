@@ -137,6 +137,8 @@ const Game = (() => {
             // Reward system
             rewardsReceived: 0,
             calmClickStreak: 0,
+            // The music gift is once per save (js/features.js MUSIC_GIFT_GATE).
+            musicGiftGiven: false,
 
             // User profile
             userProfile: null,

@@ -1004,6 +1004,48 @@ const Features = (() => {
         bootTimers.clear();
     }
 
+
+    // ── THE MUSIC GIFT — once per save, earned, never dispatched ──
+    //
+    // RULING (iter 3, cut): `Media.showMusicPlayer()` is NOT a feature-pool
+    // entry and must not become one. Three real public-domain recordings
+    // that the file's own fine print calls "perhaps the most genuine thing
+    // in this entire program" cannot arrive as a 1-in-43 weighted coin flip
+    // beside the mortality calculator and the ad-block shakedown — a gift
+    // that lands at random is just another dispatch. It arrives ONCE per
+    // save, on a compound gate that reads as a portrait rather than a
+    // threshold: past the warm corporate opening, having come back at least
+    // once, and having clicked a hundred times without a single rapid burst.
+    // Present, and not frantic. That is who it is for.
+    let musicGiftGate = null;
+    function musicGift() {
+        if (!musicGiftGate) {
+            musicGiftGate = Gates.all(
+                Gates.phase(Game.PHASE.DEPENDENCE),
+                Gates.sessions(2),
+                Gates.custom('calmClickStreak>=100', s => (s.calmClickStreak || 0) >= 100)
+            );
+        }
+        return musicGiftGate;
+    }
+
+    // The gift is DEFERRED, never spent, when it cannot land well: quiet mode
+    // (the numbers stop, and so does this), a busy `popup` layer — the layer
+    // is EXCLUSIVE, so mounting here would close whatever the player is
+    // actually reading (the synchronicity ruling, iter 59) — or a denied
+    // mount. `musicGiftGiven` is written only after the player has really
+    // been handed the thing, so a refusal costs the gift nothing.
+    function offerMusicGift() {
+        if (Game.getState().musicGiftGiven) return false;
+        if (typeof Game.isQuiet === 'function' && Game.isQuiet()) return false;
+        if (!Gates.met(musicGift())) return false;
+        if (typeof Surface !== 'undefined' && Surface.countLayer('popup') > 0) return false;
+        if (typeof Media === 'undefined') return false;
+        if (Media.showMusicPlayer() !== true) return false;
+        Game.setState({ musicGiftGiven: true });
+        return true;
+    }
+
     function registerLifecycle() {
         if (typeof Lifecycle === 'undefined' || !Lifecycle.register) return;
         Lifecycle.register({
@@ -1135,6 +1177,8 @@ const Features = (() => {
         Game.on('rapidClicking', () => {
             Game.setState({ calmClickStreak: 0 });
         });
+
+        Game.on('click', offerMusicGift);
 
         // Session loyalty — 15 minutes of continuous play
         armBoot(() => {
@@ -1269,6 +1313,8 @@ const Features = (() => {
     Object.defineProperty(api, '_bootPending', { value: () => bootTimers.size });
     Object.defineProperty(api, '_armBoot', { value: armBoot });
     Object.defineProperty(api, '_suspendBoot', { value: clearBootTimers });
+    Object.defineProperty(api, '_offerMusicGift', { value: offerMusicGift });
+    Object.defineProperty(api, '_musicGiftGate', { value: () => musicGift() });
 
     return api;
 })();

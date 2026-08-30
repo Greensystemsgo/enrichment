@@ -18788,6 +18788,143 @@ async function main() {
     for (const r of recacheResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+
+    // ── Phase 8.102: the music gift is earned, once, and never interrupts ──
+    // `Media.showMusicPlayer()` had no feature-pool entry and no in-game
+    // caller — the suite was the only thing that had ever opened it. RULING
+    // (iter 3, cut): it does NOT become a pool entry. It is a one-per-save
+    // gift on a compound `Gates` portrait, and it DEFERS rather than spends
+    // itself when it cannot land well.
+    console.log('\n  Phase 8.102: the music gift is earned, once, and never interrupts...');
+    const musicGiftResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const liveModal = () => document.querySelector('.music-modal');
+
+        const s0 = Game.getState();
+        const saved = {
+            phase: s0.narratorPhase, sessions: s0.sessionCount,
+            calm: s0.calmClickStreak, given: s0.musicGiftGiven,
+            choice: s0.phase7Choice, triggered: s0.phase7Triggered,
+        };
+        let decoy = null;
+
+        try {
+            // 1 — the ruling: no feature-pool entry ever dispatches it
+            try {
+                const pool = Features.getPoolState().pool;
+                const offenders = pool
+                    .filter(f => /showMusicPlayer/.test(String(f.fn)))
+                    .map(f => f.id);
+                if (pool.length && offenders.length === 0)
+                    pass('the gift is not a feature-pool dispatch');
+                else fail('the gift is not a feature-pool dispatch', `pool=${pool.length} offenders=${offenders}`);
+            } catch (e) { fail('the gift is not a feature-pool dispatch', e.message); }
+
+            // 2 — the hooks are the house shape
+            try {
+                const keys = Object.keys(Features);
+                if (!keys.includes('_offerMusicGift') && !keys.includes('_musicGiftGate')
+                    && typeof Features._offerMusicGift === 'function')
+                    pass('the gift hooks are non-enumerable');
+                else fail('the gift hooks are non-enumerable', `enumerable=${keys.filter(k => /musicGift/i.test(k))}`);
+            } catch (e) { fail('the gift hooks are non-enumerable', e.message); }
+
+            // 3 — below the bar it does not fire and does not spend itself
+            try {
+                Game.setState({ musicGiftGiven: false, narratorPhase: 1, sessionCount: 1, calmClickStreak: 0 });
+                const r = Features._offerMusicGift();
+                if (r === false && !liveModal() && !Game.getState().musicGiftGiven)
+                    pass('below the bar the gift does not arrive');
+                else fail('below the bar the gift does not arrive', `r=${r} modal=${!!liveModal()}`);
+            } catch (e) { fail('below the bar the gift does not arrive', e.message); }
+
+            // 4 — the gate is COMPOUND: no single leaf carries it
+            try {
+                const solo = [
+                    { narratorPhase: 6, sessionCount: 1, calmClickStreak: 0 },
+                    { narratorPhase: 1, sessionCount: 9, calmClickStreak: 0 },
+                    { narratorPhase: 1, sessionCount: 1, calmClickStreak: 400 },
+                ];
+                let anyMet = false;
+                for (const p of solo) { Game.setState(p); if (Gates.met(Features._musicGiftGate())) anyMet = true; }
+                if (!anyMet) pass('no single signal opens the gate');
+                else fail('no single signal opens the gate', 'one leaf carried it');
+            } catch (e) { fail('no single signal opens the gate', e.message); }
+
+            // Gate met from here on.
+            Game.setState({ narratorPhase: 3, sessionCount: 2, calmClickStreak: 100, musicGiftGiven: false });
+
+            // 5 — quiet mode DEFERS, it does not spend the gift
+            try {
+                Game.setState({ phase7Triggered: true, phase7Choice: 'walk_away' });
+                if (Game.refreshMode) Game.refreshMode();
+                const r = Features._offerMusicGift();
+                const spent = Game.getState().musicGiftGiven;
+                Game.setState({ phase7Triggered: !!saved.triggered, phase7Choice: saved.choice || null });
+                if (Game.refreshMode) Game.refreshMode();
+                if (r === false && !liveModal() && !spent) pass('quiet mode defers the gift without spending it');
+                else fail('quiet mode defers the gift without spending it', `r=${r} spent=${spent}`);
+            } catch (e) { fail('quiet mode defers the gift without spending it', e.message); }
+
+            // 6 — a busy popup layer DEFERS: the gift never evicts a modal
+            //     the player opened (the synchronicity ruling, iter 59)
+            try {
+                decoy = document.createElement('div');
+                decoy.id = 'music-gift-decoy';
+                decoy.className = 'active';
+                Surface.mount(decoy, { layer: 'popup', id: 'music-gift-decoy' });
+                const r = Features._offerMusicGift();
+                const spent = Game.getState().musicGiftGiven;
+                if (r === false && !liveModal() && !spent && decoy.isConnected)
+                    pass('a busy popup layer defers the gift and keeps the reader');
+                else fail('a busy popup layer defers the gift and keeps the reader',
+                    `r=${r} spent=${spent} decoyGone=${!decoy.isConnected}`);
+            } catch (e) { fail('a busy popup layer defers the gift and keeps the reader', e.message); }
+            try { if (decoy) { Surface.unmount(decoy); decoy.remove(); decoy = null; } } catch (e) {}
+
+            // 7 — on an empty screen it arrives, and is recorded
+            try {
+                const r = Features._offerMusicGift();
+                if (r === true && liveModal() && Game.getState().musicGiftGiven === true)
+                    pass('an earned, uninterrupted gift arrives');
+                else fail('an earned, uninterrupted gift arrives',
+                    `r=${r} modal=${!!liveModal()} given=${Game.getState().musicGiftGiven}`);
+            } catch (e) { fail('an earned, uninterrupted gift arrives', e.message); }
+
+            // 8 — once per save
+            try {
+                const before = document.querySelectorAll('.music-modal').length;
+                const r = Features._offerMusicGift();
+                if (r === false && document.querySelectorAll('.music-modal').length === before)
+                    pass('the gift is given exactly once');
+                else fail('the gift is given exactly once', `r=${r}`);
+            } catch (e) { fail('the gift is given exactly once', e.message); }
+        } finally {
+            try { if (decoy) { Surface.unmount(decoy); decoy.remove(); } } catch (e) {}
+            try { if (Media._stopMusic) Media._stopMusic(); } catch (e) {}
+            try { const m = liveModal(); if (m) { Surface.unmount(m); m.remove(); } } catch (e) {}
+            // narratorPhase / sessionCount / calmClickStreak go back; the
+            // GIVEN flag deliberately stays true, so the rest of the run
+            // cannot have a modal land on it from a stray click.
+            Game.setState({
+                narratorPhase: saved.phase, sessionCount: saved.sessions,
+                calmClickStreak: saved.calm, musicGiftGiven: true,
+                phase7Triggered: !!saved.triggered, phase7Choice: saved.choice || null,
+            });
+            if (Game.refreshMode) Game.refreshMode();
+        }
+
+        for (const r of results) {
+            UI.logAction(`MUSIC GIFT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Music gift tests: ${musicGiftResults.filter(r => r.ok).length} passed, ${musicGiftResults.filter(r => !r.ok).length} failed out of ${musicGiftResults.length}`);
+    for (const r of musicGiftResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

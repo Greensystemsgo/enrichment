@@ -3173,3 +3173,33 @@ the `pageerror` handler. (2) `updateStats` writes `state.eu` back into `els.tick
 next tick after `Retention.dimChrome()` blanked every `.ticker-val` to an em-dash, so
 "Numbers stop" is already broken in ORDINARY Phase 7 — that handle was never stale. Filed
 to BACKLOG; it is Retention's chrome contract, not the cache, and wants its own ruling.
+
+## 86 — 2026-08-30 — cut — The music player has no way in
+**Did:** RULED it is a GIFT, not a dispatch, and wired it. `Media.showMusicPlayer()` had no
+feature-pool entry and no in-game caller at all — the sealed suite was the only thing that had
+ever opened it, so three real public-domain recordings the file's own fine print calls "perhaps
+the most genuine thing in this entire program" were unreachable by a player. It does NOT become
+a pool entry: a 1-in-43 weighted coin flip beside the mortality calculator and the ad-block
+shakedown is just another dispatch. `offerMusicGift()` (js/features.js, the reward section) gives
+it ONCE per save (`state.musicGiftGiven`, new in `defaultState()`) on a compound `Gates.all`
+portrait — `phase(DEPENDENCE)` AND `sessions(2)` AND `calmClickStreak >= 100`: past the warm
+corporate opening, having come back at least once, and having clicked a hundred times without one
+rapid burst. Present, and not frantic. It **DEFERS rather than spends itself** on `isQuiet()`, a
+busy `popup` layer (the layer is EXCLUSIVE — the gift must never evict what the player opened, the
+synchronicity ruling of iter 59) or a denied mount; the flag is written only after
+`showMusicPlayer()` returns true. `MUSIC PLAYER:`, `Media`'s Surface/`onClose` contract, the
+`musicAudio` one-track rule and the `media` subsystem untouched. Ruling recorded in CLAUDE.md
+under js/media.js.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 314s. OVERALL **289/289 (100.0%)** — unchanged
+from the iter-85 receipt, so the manifest ceiling did not move. New Phase 8.102 block: **8/8
+PASS**. Label `MUSIC GIFT TEST` + all 8 assertion names checked against all 170 `pattern:` values
+(**0 collisions**). `grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84.
+**Result:** DONE
+**Next:** (1) The 8.102 block leaves `musicGiftGiven: true` on purpose in its `finally` — the gate
+inputs go back to their real values, and if the live run happens to satisfy the portrait a stray
+click would otherwise drop a modal into Phase 9. (2) Found and filed to BACKLOG, not fixed
+(different subsystem, wants its own commit): `Game.on('currencyConverted', …)` in the reward
+section is bound to an event nothing emits any more — the 5-tier exchange was cut — so
+`FIRST CONVERSION REWARD` is dead code. (3) `Features.getPoolState().pool` is the honest way to
+assert "no pool entry dispatches X"; `dispatchFeature.toString()` is not, the table is a separate
+const.

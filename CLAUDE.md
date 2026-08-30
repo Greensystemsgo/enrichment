@@ -682,8 +682,31 @@ js/media.js             — The three media widgets: the YouTube StumbleUpon (ei
                           300ms `setTimeout`, orphaning the Surface registration for `prune()`;
                           every exit is `Surface.unmount` after the fade, with the fade timer
                           cancelled through `onClose`. The banner's "is one already up?" reads
-                          the DOM — it is a persistent bar, not a popup. Loads after ads.js,
-                          before features.js.
+                          the DOM — it is a persistent bar, not a popup. **The music player is a
+                          GIFT, not a dispatch (RULING, iter 3-cut).** `showMusicPlayer()` had
+                          no feature-pool entry and no in-game caller at all — the sealed suite
+                          was the only thing that had ever opened it, so three real
+                          public-domain recordings the file's own fine print calls "perhaps the
+                          most genuine thing in this entire program" were unreachable by a
+                          player. It does **not** become a pool entry: a 1-in-43 weighted coin
+                          flip beside the mortality calculator and the ad-block shakedown is
+                          just another dispatch, and the one honest gift in the work cannot
+                          arrive at random. It arrives ONCE per save (`state.musicGiftGiven`),
+                          from `offerMusicGift()` in js/features.js's reward section, on a
+                          compound `Gates.all` portrait — `phase(DEPENDENCE)` AND `sessions(2)`
+                          AND `calmClickStreak >= 100` — i.e. past the warm corporate opening,
+                          having come back at least once, and having clicked a hundred times
+                          without one rapid burst. Present, and not frantic. **It DEFERS rather
+                          than spends itself** whenever it cannot land well: `Game.isQuiet()`,
+                          a busy `popup` layer (the layer is EXCLUSIVE and the gift must never
+                          evict what the player opened — the synchronicity ruling, iter 59), or
+                          a denied mount; `musicGiftGiven` is written only after
+                          `showMusicPlayer()` returns true. `MUSIC PLAYER:` stays a manifest
+                          row, and `Media`'s Surface/`onClose` contract, the `musicAudio`
+                          one-track-at-a-time rule and the `media` Lifecycle subsystem are
+                          untouched. Hooks `_offerMusicGift`/`_musicGiftGate` (on `Features`)
+                          are NON-ENUMERABLE; verified by Phase 8.102 (8 assertions).
+                          Loads after ads.js, before features.js.
 js/subscription.js      — The roach motel: Protocol Plus (auto-enrolled free trial, a 60s
                           countdown, then 50 EU on a loop, with a cancel button that argues
                           four times and then schedules the auto-renewal anyway) and the
