@@ -2609,3 +2609,40 @@ any weighted-pool selector in this repo; restore in a `finally`.
 (4) The BACKLOG entry "`purchaseUpgrade` applies all 18 upgrade effects by direct
 live-object mutation" is STALE — CLAUDE.md records it as swept at iter 64 (the committing
 Proxy view). Whoever touches BACKLOG next should retire it rather than claim it.
+
+## 69 — 2026-08-30 — cut — js/sounds.js stands down at the ending
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/ui.js`'s typewriter:
+21 timers, zero Lifecycle subsystems, and its one mode guard is only on ENTRY to
+`showNarratorMessage` — the 30ms `setInterval` at `js/ui.js:75` is cleared by exactly the
+NEXT call, and those are suppressed once quiet, so a line mid-type when the mode flips keeps
+appending into `#narrator-text`, the same node `js/retention.js:148` writes its confessions
+into), committed, then took the top item. `js/sounds.js` (global **`SoundEngine`**, never in
+CLAUDE.md's structure list, never swept) now has ONE `sounds` Lifecycle subsystem
+(activeIn:['active']) whose suspend runs `stopAmbient()` + `stopTitleCycle()` and then puts
+`getBaseTitle()` back by hand — `stopTitleCycle`'s own `updateTitle()` is a no-op while the
+tab is hidden, which is exactly when the nag is on screen. `startTitleCycle` and
+`startAmbient` both refuse to arm once `Game.isQuiet()`; `startAmbient` still calls
+`stopAmbient()` first, so a `phaseChange` into 7 stands the live drone down on its way past.
+Resume re-arms only what the tab calls for. `PHASE_TITLES`, `HIDDEN_MESSAGES`, `flashTitle`
+and every `play*` cue untouched, as the item required.
+**Verified:** `.coldframe/verify` GREEN in 278s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), new Phase 8.85 block **7 passed / 0 failed**,
+`grep -c '[FAIL]'` = **0 for the entire run**. Manifest ceiling unchanged at 288 — the label
+`SOUNDS LIFECYCLE TEST` and all 7 assertion names checked programmatically against all 175
+`pattern:` values (**0 collisions**).
+**Result:** DONE
+**Next:** (1) **The module's global is `SoundEngine`, not `Sounds`** — the first gate run cost
+280s to learn that (6 `Sounds is not defined` FAILs). Grep the `const X = (() => {` line
+before writing a test block against an unswept module.
+(2) Headless chromium in this suite **does** have a working AudioContext (`state=running`
+with the existing `--no-sandbox --disable-web-security` args), so assertion 5 arms the real
+drone and assertion 6 is not vacuous. Reusable for anything audio-shaped.
+(3) `Lifecycle._mods` is a public test hook — `_mods.filter(m => m.name === 'sounds')` is how
+to assert "exactly one subsystem, in the right modes" without driving a mode change.
+(4) The guard assertions do NOT need `Game.refreshMode()`: `Game.isQuiet()` derives directly
+from state, so `setState({phase7Triggered:true})` alone is enough to test a refusal, and it
+leaves the rest of the run undisturbed.
+(5) Two FAILs in the FIRST run were `Phase 8.46` (`legacy renders`, `mixed portfolio`) and
+they passed on the immediate re-run against the same tree — the known 400ms desk race, now
+filed in BACKLOG.
+(6) The stale BACKLOG entry for `purchaseUpgrade`'s 18 effect bodies is retired (swept iter 64).

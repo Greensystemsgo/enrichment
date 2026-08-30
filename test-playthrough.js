@@ -16263,6 +16263,121 @@ async function main() {
     for (const r of oneShotResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.85: the sounds module stands down at the ending ──
+    // `js/sounds.js` had never been swept: four self-rescheduling chains, no
+    // Lifecycle subsystem and exactly one mode guard, on `sendNotification`.
+    // `startTitleCycle()` had none — so after WALK AWAY, hiding the tab left a
+    // 2s interval writing `we noticed you left` / `please` / `...` into
+    // document.title forever, in the retention voice, at the one player who
+    // had already left. The ambient drone's drift + cutout intervals were the
+    // same shape, re-armed on every phaseChange.
+    console.log('\n  Phase 8.85: the drone and the title nag stand down...');
+    const soundsResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const savedTriggered = Game.getState().phase7Triggered;
+        const savedTitle = document.title;
+        let nagTitle = null;
+
+        try {
+            // 1. One subsystem, in the house shape, for the active mode only.
+            try {
+                const m = (Lifecycle._mods || []).filter(x => x.name === 'sounds');
+                if (m.length === 1 && m[0].activeIn.join(',') === 'active')
+                    pass('one sounds subsystem, active only');
+                else fail('one sounds subsystem, active only',
+                    `n=${m.length} activeIn=${m[0] && m[0].activeIn.join(',')}`);
+            } catch (e) { fail('one sounds subsystem, active only', e.message); }
+
+            // 2. While the game is active, hiding the tab really does arm it.
+            try {
+                Game.setState({ phase7Triggered: false });
+                SoundEngine._setTabHidden(true);
+                SoundEngine._startTitleCycle();
+                nagTitle = document.title;
+                if (SoundEngine._titleLive() === true)
+                    pass('the title nag arms while the game is active');
+                else fail('the title nag arms while the game is active',
+                    `live=${SoundEngine._titleLive()}`);
+            } catch (e) { fail('the title nag arms while the game is active', e.message); }
+
+            // 3. Suspend clears it AND puts the base title back — stopTitleCycle's
+            //    own updateTitle() is a no-op while the tab is hidden, which is
+            //    exactly when the nag is on screen.
+            try {
+                SoundEngine._suspendSounds();
+                if (SoundEngine._titleLive() === false && document.title !== nagTitle &&
+                    /^enrichment/.test(document.title))
+                    pass('suspend clears the nag and restores the base title');
+                else fail('suspend clears the nag and restores the base title',
+                    `live=${SoundEngine._titleLive()} title=${document.title}`);
+            } catch (e) { fail('suspend clears the nag and restores the base title', e.message); }
+
+            // 4. Once the mode is quiet, it refuses to arm at all — a tombstone
+            //    that sprouts a live nag on the next tab-hide is a new artefact.
+            try {
+                Game.setState({ phase7Triggered: true });
+                SoundEngine._setTabHidden(true);
+                SoundEngine._startTitleCycle();
+                if (SoundEngine._titleLive() === false)
+                    pass('a quiet mode refuses to arm the title nag');
+                else fail('a quiet mode refuses to arm the title nag',
+                    `live=${SoundEngine._titleLive()} title=${document.title}`);
+            } catch (e) { fail('a quiet mode refuses to arm the title nag', e.message); }
+
+            // 5. The drone's two chains really do arm while active (so 6 is not
+            //    vacuous — a browser with no audio would fail here first).
+            try {
+                Game.setState({ phase7Triggered: false });
+                SoundEngine.startAmbient(6);
+                if (SoundEngine._ambientPending() === 2)
+                    pass('the drone arms its drift and cutout chains');
+                else fail('the drone arms its drift and cutout chains',
+                    `pending=${SoundEngine._ambientPending()}`);
+            } catch (e) { fail('the drone arms its drift and cutout chains', e.message); }
+
+            // 6. Quiet: startAmbient stands the live drone down and arms nothing.
+            try {
+                Game.setState({ phase7Triggered: true });
+                SoundEngine.startAmbient(6);
+                if (SoundEngine._ambientPending() === 0)
+                    pass('a quiet mode refuses to arm the drone');
+                else fail('a quiet mode refuses to arm the drone',
+                    `pending=${SoundEngine._ambientPending()}`);
+            } catch (e) { fail('a quiet mode refuses to arm the drone', e.message); }
+
+            // 7. The hooks are non-enumerable — the public surface is unchanged.
+            try {
+                const keys = Object.keys(SoundEngine).sort().join(',');
+                const want = ['init','getContext','playClick','playNotification',
+                    'playAchievement','playTax','playEscrow','playEscrowRelease',
+                    'playUpgrade','playBusted','startAmbient','stopAmbient','setVolume',
+                    'getVolume','toggleMute','isMuted','flashTitle','updateTitle',
+                    'sendNotification'].sort().join(',');
+                if (keys === want && typeof SoundEngine._suspendSounds === 'function' &&
+                    typeof SoundEngine._titleLive === 'function')
+                    pass('the sounds test hooks are non-enumerable');
+                else fail('the sounds test hooks are non-enumerable', `keys=${keys}`);
+            } catch (e) { fail('the sounds test hooks are non-enumerable', e.message); }
+
+        } finally {
+            try { SoundEngine.stopAmbient(); } catch (e) {}
+            Game.setState({ phase7Triggered: savedTriggered });
+            try { SoundEngine._setTabHidden(false); SoundEngine._resumeSounds(); } catch (e) {}
+            document.title = savedTitle;
+        }
+
+        for (const r of results) {
+            UI.logAction(`SOUNDS LIFECYCLE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Sounds lifecycle tests: ${soundsResults.filter(r => r.ok).length} passed, ${soundsResults.filter(r => !r.ok).length} failed out of ${soundsResults.length}`);
+    for (const r of soundsResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

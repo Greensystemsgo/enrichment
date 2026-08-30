@@ -11,25 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`js/sounds.js` nags the tombstone from the title bar.** Refill (iter 66
-      — NOW was down to 3). The module is not in CLAUDE.md's structure list and
-      has never been swept: it owns four `setInterval` chains and has no
-      Lifecycle subsystem and no `Game.isQuiet()` guard anywhere. `sendNotification`
-      DOES check `Game.isTerminalPhase7()` (~ln 580), which is exactly why the gap
-      next to it is invisible: `startTitleCycle()` (~ln 528) does not. Hide the tab
-      after an ending and a 2s interval writes `we noticed you left` /
-      `was it something we said` / `please` / `...` into `document.title` forever —
-      the retention voice, still asking, after the player has walked away and the
-      page is a tombstone. The ambient drone's drift + cutout intervals
-      (~ln 466/473) are the same shape: `startAmbient` is re-armed on every
-      `phaseChange` and nothing stands it down for retention/terminal. Give the
-      module ONE `sounds` Lifecycle subsystem (the house shape) whose suspend
-      calls `stopAmbient()` + `stopTitleCycle()`, make `startTitleCycle`/
-      `startAmbient` refuse to arm once `Game.isQuiet()`, and leave `updateTitle()`
-      free to restore a base title. **Do not touch `PHASE_TITLES`,
-      `HIDDEN_MESSAGES`, `flashTitle` or any `play*` cue** — the sounds are the
-      joke and are triggered by player action, not by a timer.
-
 - [ ] **The two STATIC toggle modals discard what `Surface.show` returns.**
       Refill (iter 67 — NOW was down to 3). Every DYNAMIC mount has been swept
       over iterations 36–56, but `Surface.show`/`hide` — the seam for the two
@@ -128,6 +109,23 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       invasive concessions you click through by habit; Phase 7 produces the
       timestamps.
 
+- [ ] **Phase 8.46's two portfolio assertions went red once, and it is the
+      400ms desk race again.** Found iter 69's first gate run:
+      `[FAIL] legacy renders — no portfolio element` and
+      `[FAIL] mixed portfolio — untouched=true html=`, in a run where the
+      assertion immediately above them (`the TRADE button still opens the
+      Enrichment Exchange`) PASSED — so the desk did open, and then the block's
+      own teardown (`Surface.unmount` + `n.remove()` over every `.page-overlay`)
+      plus a re-click plus `sleep(400)` did not get `#stock-portfolio` back in
+      time. **It passed on the immediate re-run** (0 FAILs, same tree), so it is
+      intermittent, not a regression: `js/stock-market.js`'s first render is
+      async behind a real CoinGecko request, and 400ms is a bet on the network.
+      Same family as the Phase 8.27 entry below and the same trap — the tempting
+      fix is widening the wait, which is weakening a check. The honest fix is to
+      poll for the element instead of sleeping a fixed 400ms. **Queued rather
+      than fixed** because it is another module's sealed-adjacent test block,
+      needs its own commit, and reproducing it means several ~280s gate runs.
+
 - [ ] **The other unannounced popup mounts have not been asked to wait.** Found
       iter 59 while naming the synchronicity evictor. The `popup` layer is
       EXCLUSIVE, so anything that mounts there off a TIMER rather than off a
@@ -191,8 +189,11 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       just caught something, which is the one thing the loop forbids. Related:
       the `Surface.prune()` item below.
 
-- [ ] **`purchaseUpgrade` applies all 18 upgrade effects by direct live-object
-      mutation.** Found iter 60 while routing the two paying mechanics ticks
+- [x] **`purchaseUpgrade` applies all 18 upgrade effects by direct live-object
+      mutation.** RETIRED (iter 69) — **STALE**: swept at iter 64 by the
+      committing Proxy view (`purchaseUpgrade` hands the effect bodies a Proxy
+      whose every write goes through `Game.setState`, committing per write).
+      CLAUDE.md's mechanics.js entry records it. Kept only for the diagnosis. Found iter 60 while routing the two paying mechanics ticks
       through `Game.setState`. `purchaseUpgrade` does `state.upgrades[id] = …;
       upgrade.effect(state);` on the object `Game.getState()` hands back and then
       a bare `Game.save()` — so eighteen `effect(state)` bodies (`autoClickRate`,
@@ -214,6 +215,34 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`js/sounds.js` nags the tombstone from the title bar.** Refill (iter 66
+      — NOW was down to 3). The module is not in CLAUDE.md's structure list and
+      has never been swept: it owns four `setInterval` chains and has no
+      Lifecycle subsystem and no `Game.isQuiet()` guard anywhere. `sendNotification`
+      DOES check `Game.isTerminalPhase7()` (~ln 580), which is exactly why the gap
+      next to it is invisible: `startTitleCycle()` (~ln 528) does not. Hide the tab
+      after an ending and a 2s interval writes `we noticed you left` /
+      `was it something we said` / `please` / `...` into `document.title` forever —
+      the retention voice, still asking, after the player has walked away and the
+      page is a tombstone. The ambient drone's drift + cutout intervals
+      (~ln 466/473) are the same shape: `startAmbient` is re-armed on every
+      `phaseChange` and nothing stands it down for retention/terminal. Give the
+      module ONE `sounds` Lifecycle subsystem (the house shape) whose suspend
+      calls `stopAmbient()` + `stopTitleCycle()`, make `startTitleCycle`/
+      `startAmbient` refuse to arm once `Game.isQuiet()`, and leave `updateTitle()`
+      free to restore a base title. **Do not touch `PHASE_TITLES`,
+      `HIDDEN_MESSAGES`, `flashTitle` or any `play*` cue** — the sounds are the
+      joke and are triggered by player action, not by a timer.
+      **DONE (iter 69).** One `sounds` Lifecycle subsystem (activeIn:['active'])
+      whose suspend runs `stopAmbient()` + `stopTitleCycle()` and puts
+      `getBaseTitle()` back by hand (stopTitleCycle's own `updateTitle()` is a
+      no-op while the tab is hidden, which is exactly when the nag is up); both
+      `startTitleCycle` and `startAmbient` refuse to arm once `Game.isQuiet()`,
+      and `startAmbient` still stands the live drone down first. `PHASE_TITLES`,
+      `HIDDEN_MESSAGES`, `flashTitle` and every `play*` cue untouched. Six
+      NON-ENUMERABLE hooks; Phase 8.85, 7/7. **The global is `SoundEngine`.**
+
 
 - [x] **`js/narrator.js` latches one-shot lines by pushing into the live
       state array.** Refill (iter 65 — NOW was down to 3). Found by re-running
