@@ -11,11 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Transmissions bypass the narrator queue and stomp lines mid-type.**
-      `js/transmissions.js:519/534/549` emits `narratorMessage` directly, skipping
-      `queueMessage`'s spacing and 4s throttle, so at a 60s idle boundary the
-      trauma dump overwrites the idle line as it types.
-
 - [ ] **CLAUDE.md drift** — `js/sounds.js` (710 ln) missing from the module map
       entirely; "69 dynamic Surface sites" (now 55); chatbot "three agents"
       (four); democracy-feed "six zones incl. propaganda" (five, no propaganda);
@@ -258,6 +253,16 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Transmissions bypass the narrator queue and stomp lines mid-type.**
+      DONE iter 14-cut. All three emits (click milestone, idle trauma dump,
+      phaseChange dump) go through `Narrator.queueMessage` via a `speak()`
+      helper; the payload ui.js receives is byte-identical because
+      `processQueue` already forwarded `source`/`glitch`/`isTransmission`/
+      `isMilestone`. The phaseChange dump's 5s wait is an owned `armPhaseDump()`
+      (arm-and-refuse, one pending at a time) drained by the existing
+      `transmissions` Lifecycle suspend. Phase 8.112, 9/9.
+
 
 - [x] (iter 13-cut) **Retune narrator cadence for the 30-line pool.** RULED: the
       guard DAMPS the last pick (weight x0.35), it does not EXCLUDE it — exclusion at

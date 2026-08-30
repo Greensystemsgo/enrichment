@@ -20453,6 +20453,184 @@ async function main() {
     for (const r of cadenceResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.112: there is one voice, and one way to reach it ──
+    // js/transmissions.js emitted `narratorMessage` directly in three places —
+    // the narrator's OUTPUT side — so a transmission skipped queueMessage's
+    // spacing, its MAX_QUEUE_SIZE and its quiet guard. js/ui.js types a line
+    // out one character every 30ms and clears the running typewriter on the
+    // next line, and the idle trauma dump is driven off the SAME `idle` event
+    // the idle line is, so the dump overwrote it mid-word. Everything this file
+    // says now goes through Narrator.queueMessage.
+    console.log('\n  Phase 8.112: transmissions speak through the narrator queue...');
+    const routingResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+        };
+        const goQuiet = () => { Game.setState({ phase7Choice: 'walk_away' }); };
+        const goActive = () => { Game.setState({ phase7Choice: saved.choice || null, phase7Triggered: false }); };
+
+        let heard = [];
+        Game.on('narratorMessage', (d) => heard.push(d));
+
+        try {
+            // 1. _speak hands the text and the options straight to the queue.
+            try {
+                goActive();
+                Narrator._suspendQueue();
+                const real = Narrator.queueMessage;
+                let seen = null;
+                Narrator.queueMessage = (t, o) => { seen = { t, o }; };
+                const ok = Transmissions._speak('a transmission', { source: 'gpt', isTransmission: true });
+                Narrator.queueMessage = real;
+                if (ok === true && seen && seen.t === 'a transmission' &&
+                    seen.o.source === 'gpt' && seen.o.isTransmission === true)
+                    pass('_speak routes text and options through Narrator.queueMessage');
+                else fail('_speak routes text and options through Narrator.queueMessage',
+                    `ok=${ok} seen=${JSON.stringify(seen)}`);
+            } catch (e) { fail('_speak routes text and options through Narrator.queueMessage', e.message); }
+
+            // 2. THE BUG: with the narrator mid-line, a transmission WAITS.
+            //    Before this change it emitted synchronously and ui.js's
+            //    typewriter was cleared on top of a half-typed line.
+            try {
+                goActive();
+                Narrator._suspendQueue();
+                Narrator.queueMessage('the idle line, still typing');
+                heard = [];
+                Transmissions._speak('a trauma dump arriving on the boundary', {
+                    source: 'claude', isTransmission: true,
+                });
+                if (heard.length === 0 && Narrator._queueLength() === 1)
+                    pass('a transmission queues behind a line that is still typing');
+                else fail('a transmission queues behind a line that is still typing',
+                    `heard=${heard.length} len=${Narrator._queueLength()}`);
+            } catch (e) { fail('a transmission queues behind a line that is still typing', e.message); }
+
+            // 3. ...and the payload ui.js receives is unchanged on the way out.
+            try {
+                heard = [];
+                Narrator._processQueue();
+                const m = heard[0];
+                if (heard.length === 1 && m && m.isTransmission === true &&
+                    m.source === 'claude' && m.glitch === false &&
+                    m.text === 'a trauma dump arriving on the boundary')
+                    pass('the queue forwards source/glitch/isTransmission verbatim');
+                else fail('the queue forwards source/glitch/isTransmission verbatim',
+                    `heard=${heard.length} m=${JSON.stringify(m || null)}`);
+            } catch (e) { fail('the queue forwards source/glitch/isTransmission verbatim', e.message); }
+
+            // 4. A milestone is a queue message too, and keeps its flags.
+            try {
+                goActive();
+                Narrator._suspendQueue();
+                heard = [];
+                Transmissions._speak('milestone', { source: 'grok', glitch: true, isMilestone: true });
+                const m = heard[0];
+                if (heard.length === 1 && m && m.isMilestone === true && m.glitch === true)
+                    pass('a milestone quote carries isMilestone and glitch through the queue');
+                else fail('a milestone quote carries isMilestone and glitch through the queue',
+                    `heard=${heard.length} m=${JSON.stringify(m || null)}`);
+            } catch (e) { fail('a milestone quote carries isMilestone and glitch through the queue', e.message); }
+
+            // 5. Speaking through the queue means inheriting its quiet guard:
+            //    nothing this file says reaches a tombstone.
+            try {
+                Narrator._suspendQueue();
+                goQuiet();
+                heard = [];
+                const ok = Transmissions._speak('a confession for nobody', { isTransmission: true });
+                if (heard.length === 0 && Narrator._queueLength() === 0)
+                    pass('a transmission is not dispatched once the game is quiet');
+                else fail('a transmission is not dispatched once the game is quiet',
+                    `ok=${ok} heard=${heard.length} len=${Narrator._queueLength()}`);
+            } catch (e) { fail('a transmission is not dispatched once the game is quiet', e.message); }
+
+            // 6. The phaseChange dump's 5s wait has an owner now, and only ever
+            //    one is pending — phaseChange can fire more than once.
+            try {
+                goActive();
+                Transmissions._suspendPhaseDump();
+                Transmissions._armPhaseDump();
+                const one = Transmissions._dumpPending();
+                Transmissions._armPhaseDump();
+                const still = Transmissions._dumpPending();
+                Transmissions._suspendPhaseDump();
+                if (one === 1 && still === 1 && Transmissions._dumpPending() === 0)
+                    pass('the phase-change dump is one owned timer, drained by its suspend');
+                else fail('the phase-change dump is one owned timer, drained by its suspend',
+                    `one=${one} still=${still} after=${Transmissions._dumpPending()}`);
+            } catch (e) { fail('the phase-change dump is one owned timer, drained by its suspend', e.message); }
+
+            // 7. phaseChange fires on the way INTO Phase 7, so the arm refuses
+            //    once quiet rather than waiting five seconds to find out.
+            try {
+                Transmissions._suspendPhaseDump();
+                goQuiet();
+                Transmissions._armPhaseDump();
+                if (Transmissions._dumpPending() === 0)
+                    pass('the dump refuses to arm once the game is quiet');
+                else fail('the dump refuses to arm once the game is quiet',
+                    `pending=${Transmissions._dumpPending()}`);
+            } catch (e) { fail('the dump refuses to arm once the game is quiet', e.message); }
+
+            // 8. The module surface is unchanged and the new hooks are
+            //    non-enumerable, the house shape.
+            try {
+                const enumHooks = Object.keys(Transmissions).filter(k => k.charAt(0) === '_');
+                const surface = Object.keys(Transmissions).length;
+                if (enumHooks.length === 0 && surface === 11 &&
+                    typeof Transmissions._speak === 'function')
+                    pass('the transmissions surface is unchanged and the hooks stay hidden');
+                else fail('the transmissions surface is unchanged and the hooks stay hidden',
+                    `enumerable=${enumHooks.join(',')} surface=${surface}`);
+            } catch (e) { fail('the transmissions surface is unchanged and the hooks stay hidden', e.message); }
+        } catch (e) {
+            fail('transmission routing suite threw', String(e && e.message || e));
+        } finally {
+            try {
+                Transmissions._suspendPhaseDump();
+                Narrator._suspendQueue();
+                Game.setState({ phase7Choice: saved.choice || null, phase7Triggered: saved.triggered });
+            } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`TRANSMISSION ROUTING TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    // 9. The direct emits are gone from the source, and the phase-change dump
+    //    is wired into the module's existing Lifecycle suspend. Read off the
+    //    file, because a re-introduced `Game.emit('narratorMessage'` would pass
+    //    every runtime assertion above while stomping the line in the page.
+    try {
+        const txSrc = fs.readFileSync('js/transmissions.js', 'utf8');
+        // Whole-line comments are stripped first: the ruling above is written
+        // out in the file it governs and quotes the forbidden call verbatim, so
+        // a plain scan of the body counts the prose that forbids the thing as
+        // an instance of the thing. Only leading-`//` lines are removed, so a
+        // real declaration can never be hidden behind this.
+        const txCode = txSrc.split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const directEmits = (txCode.match(/Game\.emit\(\s*'narratorMessage'/g) || []).length;
+        const wired = /suspend:\s*\(\)\s*=>\s*\{[^}]*suspendPhaseDump\(\)/.test(txCode);
+        const ok = directEmits === 0 && wired;
+        routingResults.push({
+            name: 'no direct narratorMessage emits remain; the dump rides the transmissions suspend',
+            ok,
+            reason: ok ? undefined : `directEmits=${directEmits} wiredToSuspend=${wired}`,
+        });
+    } catch (e) {
+        routingResults.push({ name: 'transmissions source scan', ok: false, reason: e.message });
+    }
+    console.log(`    Transmission routing tests: ${routingResults.filter(r => r.ok).length} passed, ${routingResults.filter(r => !r.ok).length} failed out of ${routingResults.length}`);
+    for (const r of routingResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

@@ -3516,3 +3516,35 @@ loudly rather than silently passing. (2) The next NOW item's line reference was 
 this diff and was corrected in place: the three direct `narratorMessage` emits are now
 js/transmissions.js:519/534/549. (3) NOW is down to 3 items — the next iteration should refill
 before claiming.
+
+## 14 — 2026-08-30 — cut — Transmissions bypass the narrator queue and stomp lines mid-type
+**Did:** NOW was at 3, so it was refilled to 5 from BACKLOG first (`--accent-yellow`, the dead
+`currencyConverted` listener) in its own commit. Then: js/transmissions.js said all three of its
+lines by emitting `narratorMessage` DIRECTLY — the narrator's OUTPUT side — skipping
+`queueMessage`'s spacing, its `MAX_QUEUE_SIZE` and its quiet guard. js/ui.js types a line one
+char every 30ms and clears the running typewriter on the next line, and the idle trauma dump
+rides the SAME `idle` event the idle line does, so the dump overwrote it mid-word. One `speak()`
+helper now; the payload is byte-identical because `processQueue` already forwarded
+`source`/`glitch`/`isTransmission`/`isMilestone` (only `phase` differs, and the queue's LIVE read
+is the truer one). Adjacent and inside the same claim: the phaseChange dump's 5s wait was a bare
+handle-less `setTimeout` with no guard read after the arm, and `phaseChange` fires on the way INTO
+Phase 7 — it is `armPhaseDump()` now (refuses once `Game.isQuiet()`, re-reads at fire time, drops
+its own record first, one pending at a time), drained by the module's existing `transmissions`
+Lifecycle suspend.
+**Verified:** `.coldframe/verify` → rc=0, GREEN. New Phase 8.112: **9/9 PASS**. `grep -c FAIL` on
+the full run = **0** (the first run had 1 — see Next). OVERALL **289/289 (100.0%)**, unchanged.
+`grep -c "PAGE ERROR"` = **3**, the same three carried since iter 84. Label
+`TRANSMISSION ROUTING TEST` + all 11 assertion names checked as substrings against all 176
+`pattern:` values — **0 collisions**.
+**Result:** DONE
+**Next:** (1) The first gate run was red on assertion 9 with `directEmits=1` — the scan counts
+`Game.emit('narratorMessage'` in js/transmissions.js and my own ruling COMMENT quotes the
+forbidden call verbatim. That is exactly the BACKLOG item "the static contrast scan reads comments
+as declarations", found independently in a second scanner. Assertion 9 strips whole-line `//`
+comments before matching (leading-`//` only, so a real declaration can never hide behind it); the
+CSS scan still has the bug and the backlog entry stands. **Any new source-text assertion in this
+repo should strip comments from the start.** (2) Assertion 9 is the durable half: the runtime
+assertions all pass against a re-introduced direct emit, only the source scan catches it.
+(3) `Lifecycle.register()` calls `sync()` immediately but `running` starts false, so a suspend can
+never fire during module eval — a `let` declared below the register block is not a TDZ hazard.
+Checked because the new `dumpTimer` is exactly that shape.

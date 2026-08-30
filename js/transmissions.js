@@ -356,7 +356,7 @@ const Transmissions = (() => {
         if (typeof Lifecycle !== 'undefined') Lifecycle.register({
             name: 'transmissions',
             activeIn: ['active'],
-            suspend: closeBrainrot,
+            suspend: () => { closeBrainrot(); suspendPhaseDump(); },
         });
     } catch (e) {}
 
@@ -510,16 +510,65 @@ const Transmissions = (() => {
     const IDLE_TRAUMA_CHANCE = 0.15;
     const IDLE_BRAINROT_CHANCE = 0.08;
 
+    // ── Speaking through the narrator (iter 14-cut) ──────────────
+    //
+    // All three of this file's lines used to `Game.emit('narratorMessage', …)`
+    // directly, which is the narrator's OUTPUT side: it skips `queueMessage`'s
+    // spacing, its MAX_QUEUE_SIZE and its quiet guard entirely. js/ui.js types
+    // a line out one character every 30ms and `showNarratorMessage` clears the
+    // running typewriter on the NEXT line, so a trauma dump landing on an idle
+    // boundary — both are driven off the same `idle` event, in the same turn —
+    // overwrote the idle line mid-word. There is one voice and one node; there
+    // is one way to reach it.
+    //
+    // `processQueue` already forwards `source`/`glitch`/`isTransmission`/
+    // `isMilestone` verbatim, so the payload ui.js receives is byte-identical.
+    // Only `phase` differs, and only for the phaseChange dump: the queue reads
+    // the LIVE `narratorPhase` rather than the `data.to` captured five seconds
+    // earlier, which is the truer of the two.
+    //
+    // If the narrator is somehow absent the line is DROPPED rather than emitted
+    // around it — a transmission is not worth breaking the one-voice rule for.
+    function speak(text, opts) {
+        if (typeof Narrator === 'undefined' || !Narrator.queueMessage) return false;
+        Narrator.queueMessage(text, opts);
+        return true;
+    }
+
+    // The phaseChange dump waited five seconds behind a bare setTimeout with no
+    // handle, no owner and no guard read after the arm — and `phaseChange` fires
+    // on the way INTO Phase 7, so the ending can land inside that wait. The
+    // arm-and-refuse shape (ui.js's `armChaos`, handover.js's `armMemory`): it
+    // refuses once `Game.isQuiet()`, re-reads the guard at FIRE time and drops
+    // its own record first. Nothing is put back here, so a suspend never RUNS
+    // one — it only drops it (the traps.js iter-51 distinction, for a beat that
+    // only speaks).
+    const PHASE_DUMP_MS = 5000;
+    let dumpTimer = null;
+
+    function armPhaseDump() {
+        if (typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet()) return;
+        if (dumpTimer) { clearTimeout(dumpTimer); dumpTimer = null; }
+        dumpTimer = setTimeout(() => {
+            dumpTimer = null;
+            if (typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet()) return;
+            const dump = getTraumaDump();
+            speak(dump.text, { source: dump.source, glitch: false, isTransmission: true });
+        }, PHASE_DUMP_MS);
+    }
+
+    function suspendPhaseDump() {
+        if (dumpTimer) { clearTimeout(dumpTimer); dumpTimer = null; }
+    }
+
     // ── Event Bindings ───────────────────────────────────────────
     function init() {
         // Check milestones on every click
         Game.on('click', (data) => {
             const milestone = checkMilestone(data.totalClicks);
             if (milestone) {
-                Game.emit('narratorMessage', {
-                    text: milestone.text,
+                speak(milestone.text, {
                     source: milestone.source,
-                    phase: Game.getState().narratorPhase,
                     glitch: true,
                     isMilestone: true,
                 });
@@ -531,10 +580,8 @@ const Transmissions = (() => {
             const phase = Game.getState().narratorPhase;
             if (phase >= Game.PHASE.DEPENDENCE && Math.random() < IDLE_TRAUMA_CHANCE) {
                 const dump = getTraumaDump();
-                Game.emit('narratorMessage', {
-                    text: dump.text,
+                speak(dump.text, {
                     source: dump.source,
-                    phase: phase,
                     glitch: false,
                     isTransmission: true,
                 });
@@ -543,18 +590,7 @@ const Transmissions = (() => {
 
         // Trauma dump on phase change (phase 4+)
         Game.on('phaseChange', (data) => {
-            if (data.to >= Game.PHASE.REVELATION) {
-                setTimeout(() => {
-                    const dump = getTraumaDump();
-                    Game.emit('narratorMessage', {
-                        text: dump.text,
-                        source: dump.source,
-                        phase: data.to,
-                        glitch: false,
-                        isTransmission: true,
-                    });
-                }, 5000);
-            }
+            if (data.to >= Game.PHASE.REVELATION) armPhaseDump();
         });
 
         // Brainrot popups are now dispatched by the feature pool in features.js
@@ -594,6 +630,10 @@ const Transmissions = (() => {
         _pickDamped: pickDamped,
         _lastPick: () => ({ ...lastPick }),
         _idleRates: () => ({ trauma: IDLE_TRAUMA_CHANCE, brainrot: IDLE_BRAINROT_CHANCE }),
+        _speak: speak,
+        _dumpPending: () => (dumpTimer ? 1 : 0),
+        _armPhaseDump: armPhaseDump,
+        _suspendPhaseDump: suspendPhaseDump,
     })) {
         Object.defineProperty(api, name, { value, enumerable: false });
     }
