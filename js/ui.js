@@ -276,7 +276,47 @@ const UI = (() => {
     let currentReward = null;
     let currentSilhouette = null;
 
+    // The reward modal is a STATIC node toggled through Surface.show/hide, not
+    // a node we build — so "is it still open?" is the active class, never
+    // isConnected (index.html owns the element and it is always connected).
+    // The `popup` layer is exclusive, so there is one assessment at a time and
+    // one module-level record is enough. Every timer goes in it: the 3s
+    // auto-reveal and the reroll's 2s re-reveal both LOG, and the near-miss
+    // line NARRATES, so an assessment evicted off the layer (another centred
+    // modal, clearExcept, Phase 7's sweep) used to keep talking about a prize
+    // the player could no longer see.
+    let rewardTimers = { reveal: null, nearMiss: null };
+
+    function releaseReward() {
+        clearTimeout(rewardTimers.reveal);
+        clearTimeout(rewardTimers.nearMiss);
+        rewardTimers.reveal = null;
+        rewardTimers.nearMiss = null;
+    }
+
+    // WALK AWAY wipes the body (js/retention.js:325), so the static node UI
+    // captured at init survives the ending as a detached orphan. "Is it open?"
+    // has to ask whether it is still in the document as well as whether it
+    // carries the class — otherwise the reveal writes into a node that has no
+    // page left to be on.
+    function rewardOpen() {
+        return !!els.rewardModal && els.rewardModal.isConnected &&
+            els.rewardModal.classList.contains('active');
+    }
+
     function showRewardModal() {
+        // Surface.show returns null when the suppressor denies it — on the
+        // tombstone the modal never gets its active class, so the burst, the
+        // log and the reveal would all land on a window nobody can see.
+        // An orphaned node cannot be shown to anybody, and registering one puts
+        // a window in the registry that only prune() will ever reap.
+        if (!els.rewardModal || !els.rewardModal.isConnected) return false;
+        if (typeof Surface !== 'undefined') {
+            if (!Surface.show(els.rewardModal, { layer: 'popup', id: 'reward', onClose: releaseReward })) return false;
+        } else {
+            els.rewardModal.classList.add('active');
+        }
+
         currentSilhouette = Mechanics.generateSilhouette();
         currentReward = Mechanics.generateReward();
 
@@ -285,8 +325,6 @@ const UI = (() => {
         els.rewardResult.style.display = 'none';
         els.rewardClaim.style.display = 'none';
         els.rewardReroll.style.display = 'inline-block';
-        if (typeof Surface !== 'undefined') Surface.show(els.rewardModal, { layer: 'popup', id: 'reward' });
-        else els.rewardModal.classList.add('active');
 
         // Particle burst
         spawnParticles(els.rewardSilhouette, 30);
@@ -294,12 +332,16 @@ const UI = (() => {
         logAction(`REWARD ASSESSMENT: Silhouette suggests ${currentSilhouette.rarity}`);
 
         // Auto-reveal after delay
-        setTimeout(() => {
+        releaseReward();
+        rewardTimers.reveal = setTimeout(() => {
+            rewardTimers.reveal = null;
             revealReward();
         }, 3000);
+        return true;
     }
 
     function revealReward() {
+        if (!rewardOpen()) return;
         els.rewardResult.textContent = `${currentReward.silhouette} ${currentReward.name}`;
         els.rewardResult.setAttribute('data-rarity', currentReward.rarity);
         els.rewardResult.style.display = 'block';
@@ -309,7 +351,10 @@ const UI = (() => {
 
         // Near-miss commentary
         if (currentSilhouette.rarity === 'legendary' && currentReward.rarity !== 'legendary') {
-            setTimeout(() => {
+            clearTimeout(rewardTimers.nearMiss);
+            rewardTimers.nearMiss = setTimeout(() => {
+                rewardTimers.nearMiss = null;
+                if (!rewardOpen()) return;
                 Narrator.queueMessage("So close. The probability matrices are... sympathetic.");
             }, 1500);
         }
@@ -336,7 +381,11 @@ const UI = (() => {
 
         logAction(`REROLL: Cost ${cost} EU. New silhouette: ${currentSilhouette.rarity}`);
 
-        setTimeout(revealReward, 2000);
+        releaseReward();
+        rewardTimers.reveal = setTimeout(() => {
+            rewardTimers.reveal = null;
+            revealReward();
+        }, 2000);
     }
 
     function handleClaim() {
@@ -1479,7 +1528,7 @@ const UI = (() => {
         updateStats(Game.getState());
     }
 
-    return {
+    const api = {
         init,
         logAction,
         spawnParticles,
@@ -1488,4 +1537,15 @@ const UI = (() => {
         updateStats,
         renderBuildings,
     };
+
+    // Test hooks — NON-ENUMERABLE, the house shape. The suite asserts the
+    // public surface of UI is exactly the seven names above.
+    Object.defineProperty(api, '_showRewardModal', { value: showRewardModal });
+    Object.defineProperty(api, '_rewardTimersPending', {
+        value: () => (rewardTimers.reveal ? 1 : 0) + (rewardTimers.nearMiss ? 1 : 0),
+    });
+    Object.defineProperty(api, '_rewardOpen', { value: rewardOpen });
+    Object.defineProperty(api, '_rewardNode', { value: () => els.rewardModal });
+
+    return api;
 })();

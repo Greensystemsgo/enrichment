@@ -2646,3 +2646,37 @@ leaves the rest of the run undisturbed.
 they passed on the immediate re-run against the same tree — the known 400ms desk race, now
 filed in BACKLOG.
 (6) The stale BACKLOG entry for `purchaseUpgrade`'s 18 effect bodies is retired (swept iter 64).
+
+## 70 — 2026-08-30 — cut — the two static toggle modals read the answer
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/features.js` init():
+15 timers, zero Lifecycle subsystems, zero mode guards — the bare 15-minute SESSION LOYALTY
+`setTimeout` logs and narrates onto the tombstone, and the six-timer boot cluster arms
+unconditionally), committed, then took the top item. `showRewardModal` (`js/ui.js`) and the
+shop button (`js/collectibles.js`) now READ what `Surface.show` returns and bail before the
+30-particle burst, `REWARD ASSESSMENT:`, the 3s reveal and the grid repaint; the reveal, the
+reroll's 2s re-reveal and the near-miss line are ONE module-level record cancelled through
+`onClose` and re-checked at fire time. **Two more found inside the item and fixed here:**
+(1) `Surface.hide()` fell through to `close()`'s `removeChild` for an UNREGISTERED node, so
+the first DISMISS after an eviction tore `#reward-modal` out of index.html for the life of
+the page — proven, not theorised: `document.getElementById('reward-modal')` was **null** by
+Phase 8.86 of a normal run. hide() un-toggles now, never detaches. (2) WALK AWAY wipes the
+body, so both entry points refuse an orphaned node.
+**Verified:** `.coldframe/verify` GREEN in 264s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), new Phase 8.86 block **8 passed / 0 failed**,
+`grep -c '[FAIL]'` = **0 for the entire run**. Manifest ceiling unchanged at 288 — label
+`STATIC TOGGLE TEST` and all 8 assertion names checked against all 175 `pattern:` values
+(**0 collisions**).
+**Result:** DONE
+**Next:** (1) **A 15-second probe beats a 265-second gate.** `probe.js` at the repo root
+(static http server + `chromium.launch({headless:true,args:['--no-sandbox',
+'--disable-web-security']})` + one `page.evaluate`) reproduces any Surface/DOM question in
+~15s. It must be `require`d from the repo root — `playwright` does not resolve from /tmp.
+Deleted before the commit; rebuild it, do not skip it.
+(2) **The suite's late Phase 8.x blocks run on a page that is NOT index.html any more.**
+Static ids you assume exist may have been detached hours of test-time ago; check
+`isConnected`, and re-attach the node in the block rather than asserting against an orphan.
+(3) `prune()` drops a dead toggle entry and fires its `onClose` but does NOT remove the
+active class — a detached static node therefore reports "open" forever. That asymmetry is
+why the first two runs failed with `timers=0 open=true`, and it is the signature to look for.
+(4) `Surface.hide` has exactly three callers (ui.js ×2, collectibles.js ×1), all on the
+default `active` class, which is what makes the unregistered-node fallback safe.

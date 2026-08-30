@@ -183,7 +183,20 @@ const Surface = (() => {
         return node;
     }
 
-    function hide(node) { close(node); }
+    // hide() is show()'s counterpart: it UN-TOGGLES a static node and must
+    // never detach one. close() falls through to removeChild when a node is
+    // not in the registry (the mount-mode fallback for a window that never
+    // registered) — and a static modal reaches that state routinely, because
+    // an eviction off an exclusive layer drops its entry while the node stays
+    // in the page. So the first DISMISS after an eviction used to tear
+    // #reward-modal out of index.html for the life of the page, and no reward
+    // assessment could ever be shown again. An unregistered node keeps the
+    // documented default active class as its only handle.
+    function hide(node) {
+        if (!node) return;
+        if (!registry.has(node)) { node.classList.remove('active'); return; }
+        close(node);
+    }
     function unmount(node) { close(node); }
 
     // Tear down every surface NOT in the kept layer(s).

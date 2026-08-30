@@ -11,23 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [~] **The two STATIC toggle modals discard what `Surface.show` returns.** (iter 70)
-      Refill (iter 67 — NOW was down to 3). Every DYNAMIC mount has been swept
-      over iterations 36–56, but `Surface.show`/`hide` — the seam for the two
-      modals that live in `index.html` and are toggled rather than built — never
-      was, and both call sites are the carry-on-regardless shape:
-      `js/ui.js:288` (`showRewardModal`) and `js/collectibles.js:394` (the shop
-      button). `Surface.show()` returns **null** when the suppressor denies it,
-      so in terminal Phase 7 neither modal gets its `active` class — and both
-      functions carry straight on. The reward one is the live one:
-      it spawns a 30-particle burst into a node nobody can see, logs
-      `REWARD ASSESSMENT:` onto the tombstone, and arms a 3s `revealReward()`
-      against an invisible modal. The shop just repaints a hidden grid.
-      Make both read the answer and bail before the particles, the log and the
-      timer; keep `REWARD ASSESSMENT:` and the `shop`/`reward` surface ids
-      verbatim. **Note the `else` fallbacks** (`classList.add('active')` when
-      `Surface` is undefined) are the house shape and must survive.
-
 - [ ] **The auto-clicker and the idle timer outlive the ending.** Refill
       (iter 68 — NOW was down to 3). `js/game.js` is core, so it has never been
       swept the way the feature modules were, and two of its own chains have no
@@ -241,6 +224,22 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **The two STATIC toggle modals read the answer** (iter 70, cut).
+      `showRewardModal` (`js/ui.js`) and the shop button (`js/collectibles.js`)
+      both bail on a denied `Surface.show` before the 30-particle burst, the
+      `REWARD ASSESSMENT:` log, the 3s reveal and the grid repaint. The reveal,
+      the reroll's 2s re-reveal and the near-miss line are ONE module-level
+      record cancelled through Surface's `onClose` (the `popup` layer is
+      exclusive) and re-checked at fire time — an eviction used to keep talking
+      about a prize nobody could see. **Two more found inside the item and
+      fixed here:** (1) `Surface.hide()` fell through to `close()`'s
+      `removeChild` for a node not in the registry, so the first DISMISS after
+      an eviction tore `#reward-modal` out of index.html **for the life of the
+      page** — hide() is show()'s counterpart and now un-toggles, never
+      detaches; (2) WALK AWAY wipes the body, so `showRewardModal`/`rewardOpen`
+      refuse an orphaned node. Verified by Phase 8.86 (8 assertions).
+
 
 - [x] **`js/sounds.js` nags the tombstone from the title bar.** Refill (iter 66
       — NOW was down to 3). The module is not in CLAUDE.md's structure list and

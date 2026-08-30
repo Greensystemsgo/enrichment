@@ -16378,6 +16378,150 @@ async function main() {
     for (const r of soundsResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.86: the two STATIC toggle modals read the answer ──
+    // Every DYNAMIC mount was swept over iterations 36-56, but Surface.show /
+    // hide — the seam for the two modals that live in index.html and are
+    // toggled rather than built — never was. Both call sites were the
+    // carry-on-regardless shape: Surface.show() returns null when the
+    // suppressor denies it, so on the tombstone neither modal got its active
+    // class and both functions carried straight on — a 30-particle burst into
+    // a node nobody can see, `REWARD ASSESSMENT:` logged onto the tombstone,
+    // and a 3s reveal armed against an invisible modal.
+    console.log('\n  Phase 8.86: the reward modal and the shop read the answer...');
+    const toggleResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const savedChoice = Game.getState().phase7Choice;
+        const savedTriggered = Game.getState().phase7Triggered;
+        // WALK AWAY wiped the body earlier in this run (js/retention.js:325),
+        // so the static node UI captured at init is a detached orphan by now.
+        // Put it back on the page for the duration of the block — an orphan is
+        // its own (correct) refusal and would make every assertion vacuous.
+        const rewardNode = UI._rewardNode();
+        const rewardWasDetached = !rewardNode.isConnected;
+        if (rewardWasDetached) document.body.appendChild(rewardNode);
+        const shopModal = document.getElementById('shop-modal');
+        const savedShopHTML = shopModal ? shopModal.innerHTML : '';
+        const logCount = (needle) =>
+            (document.getElementById('action-log-text') || { textContent: '' })
+                .textContent.split(needle).length - 1;
+
+        try {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+
+            // 1. Active play: the assessment really opens and arms its reveal.
+            try {
+                const ok = UI._showRewardModal();
+                if (ok === true && UI._rewardOpen() === true && UI._rewardTimersPending() === 1)
+                    pass('an assessment opens and arms one reveal');
+                else fail('an assessment opens and arms one reveal',
+                    `ok=${ok} open=${UI._rewardOpen()} timers=${UI._rewardTimersPending()}`);
+            } catch (e) { fail('an assessment opens and arms one reveal', e.message); }
+
+            // 2. The popup layer is exclusive: another centred modal evicts it,
+            //    and the eviction must drain the reveal — it LOGS.
+            try {
+                const other = document.createElement('div');
+                other.id = 'toggle-probe-modal';
+                Surface.mount(other, { layer: 'popup', id: 'toggle-probe' });
+                const drained = UI._rewardTimersPending();
+                const open = UI._rewardOpen();
+                Surface.unmount(other);
+                if (drained === 0 && open === false)
+                    pass('an eviction drains the reveal and closes the modal');
+                else fail('an eviction drains the reveal and closes the modal',
+                    `timers=${drained} open=${open} cls=${rewardNode.className} conn=${rewardNode.isConnected}`);
+            } catch (e) { fail('an eviction drains the reveal and closes the modal', e.message); }
+
+            // 3. Terminal: the modal never opens and nothing is armed.
+            try {
+                Game.setState({ phase7Triggered: true, phase7Choice: 'walk_away' });
+                const ok = UI._showRewardModal();
+                if (ok === false && UI._rewardOpen() === false && UI._rewardTimersPending() === 0)
+                    pass('a denied assessment opens nothing and arms nothing');
+                else fail('a denied assessment opens nothing and arms nothing',
+                    `ok=${ok} open=${UI._rewardOpen()} timers=${UI._rewardTimersPending()}`);
+            } catch (e) { fail('a denied assessment opens nothing and arms nothing', e.message); }
+
+            // 4. And it says nothing at all — the log line was the tell.
+            try {
+                const before = logCount('REWARD ASSESSMENT');
+                UI._showRewardModal();
+                const after = logCount('REWARD ASSESSMENT');
+                if (after === before)
+                    pass('a denied assessment is not announced');
+                else fail('a denied assessment is not announced', `before=${before} after=${after}`);
+            } catch (e) { fail('a denied assessment is not announced', e.message); }
+
+            // 5. The shop repaints nothing behind a shopfront nobody can see.
+            try {
+                if (!shopModal) throw new Error('no shop modal on the page');
+                shopModal.innerHTML = '';
+                document.getElementById('shop-button').click();
+                if (shopModal.innerHTML === '' && !shopModal.classList.contains('active'))
+                    pass('a denied shop repaints no grid');
+                else fail('a denied shop repaints no grid',
+                    `len=${shopModal.innerHTML.length} active=${shopModal.classList.contains('active')}`);
+            } catch (e) { fail('a denied shop repaints no grid', e.message); }
+
+            // 6. Back in active play the same click really does open it.
+            try {
+                Game.setState({ phase7Triggered: false, phase7Choice: null });
+                shopModal.innerHTML = '';
+                document.getElementById('shop-button').click();
+                const opened = shopModal.classList.contains('active') &&
+                    !!shopModal.querySelector('#shop-grid');
+                if (opened) pass('an allowed shop opens and paints its grid');
+                else fail('an allowed shop opens and paints its grid',
+                    `active=${shopModal.classList.contains('active')} len=${shopModal.innerHTML.length}`);
+                Surface.hide(shopModal);
+            } catch (e) { fail('an allowed shop opens and paints its grid', e.message); }
+
+            // 7. hide() must UN-TOGGLE a static node, never detach it. close()
+            //    falls through to removeChild for a node that is not in the
+            //    registry, and a static modal reaches that state routinely (an
+            //    eviction drops the entry, the node stays in the page) — so the
+            //    first DISMISS after an eviction used to tear #reward-modal out
+            //    of index.html for the life of the page.
+            try {
+                rewardNode.classList.add('active');
+                Surface.hide(rewardNode);   // unregistered on purpose
+                if (rewardNode.isConnected && !rewardNode.classList.contains('active'))
+                    pass('hiding an unregistered static modal leaves it in the page');
+                else fail('hiding an unregistered static modal leaves it in the page',
+                    `conn=${rewardNode.isConnected} cls=${rewardNode.className}`);
+            } catch (e) { fail('hiding an unregistered static modal leaves it in the page', e.message); }
+
+            // 8. The hooks are non-enumerable — UI's public surface is unchanged.
+            try {
+                const keys = Object.keys(UI).sort().join(',');
+                const want = ['init','logAction','spawnParticles','spawnFloatingText',
+                    'screenShake','updateStats','renderBuildings'].sort().join(',');
+                if (keys === want && typeof UI._rewardTimersPending === 'function' &&
+                    typeof UI._rewardOpen === 'function')
+                    pass('the reward test hooks are non-enumerable');
+                else fail('the reward test hooks are non-enumerable', `keys=${keys}`);
+            } catch (e) { fail('the reward test hooks are non-enumerable', e.message); }
+
+        } finally {
+            try { Surface.hide(rewardNode); } catch (e) {}
+            try { Surface.hide(shopModal); } catch (e) {}
+            if (rewardWasDetached) rewardNode.remove();
+            if (shopModal) shopModal.innerHTML = savedShopHTML;
+            Game.setState({ phase7Choice: savedChoice, phase7Triggered: savedTriggered });
+        }
+
+        for (const r of results) {
+            UI.logAction(`STATIC TOGGLE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Static toggle tests: ${toggleResults.filter(r => r.ok).length} passed, ${toggleResults.filter(r => !r.ok).length} failed out of ${toggleResults.length}`);
+    for (const r of toggleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

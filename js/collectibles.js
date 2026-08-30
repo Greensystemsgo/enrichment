@@ -390,11 +390,16 @@ const Collectibles = (() => {
         if (shopBtn) {
             shopBtn.addEventListener('click', () => {
                 const shopModal = document.getElementById('shop-modal');
-                if (shopModal) {
-                    if (typeof Surface !== 'undefined') Surface.show(shopModal, { layer: 'popup', id: 'shop' });
-                    else shopModal.classList.add('active');
-                    renderShop();
+                if (!shopModal) return;
+                // Surface.show returns null when the suppressor denies it, and
+                // the modal never gets its active class — repainting the grid
+                // behind a shopfront nobody can see is the carry-on shape.
+                if (typeof Surface !== 'undefined') {
+                    if (!Surface.show(shopModal, { layer: 'popup', id: 'shop' })) return;
+                } else {
+                    shopModal.classList.add('active');
                 }
+                renderShop();
             });
         }
 
