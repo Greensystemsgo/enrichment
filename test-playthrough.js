@@ -9389,6 +9389,204 @@ async function main() {
     await page.waitForTimeout(200);
 
     // ════════════════════════════════════════════════════════
+    // PHASE 8.47: js/slider-challenge.js — the calibration test
+    // ════════════════════════════════════════════════════════
+    // Extracted from js/features.js (REVIEW.md §6). What this asserts: the
+    // alias the sealed suite depends on still resolves, features.js carries
+    // none of the implementation, the shrinking zone still shrinks, the
+    // countdown cannot outlive its modal (it used to keep ticking into a
+    // detached node and PAY OUT for a challenge nobody could see), the reward
+    // is read off the LIVE balance rather than the snapshot taken when the
+    // modal opened, and a suppressed mount says nothing at all.
+    console.log('\n  Phase 8.47: Calibration challenge module...');
+    const sliderModResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const modalEl = () => document.getElementById('slider-challenge-modal');
+        const wipe = () => { const m = modalEl(); if (m) { try { Surface.unmount(m); } catch (e) {} m.remove(); } };
+        const logText = () => {
+            const el = document.getElementById('action-log-text');
+            return el ? el.textContent : '';
+        };
+        const countLog = (needle) => logText().split(needle).length - 1;
+        const setActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        const savedEU = Game.getState().eu;
+        const savedPhase = Game.getState().narratorPhase;
+        setActive();
+        wipe();
+
+        try {
+            // ── The module exists and the alias is owed ──
+            try {
+                const mod = typeof SliderChallenge !== 'undefined' && typeof SliderChallenge.show === 'function';
+                const alias = typeof Features.showSliderChallenge === 'function';
+                if (mod && alias) pass('module present and the Features delegate the suite names survives');
+                else fail('module present', `module=${mod} alias=${alias}`);
+            } catch (e) { fail('module present', e.message); }
+
+            // ── features.js carries none of it, the module carries all of it ──
+            try {
+                const feat = await (await fetch('js/features.js')).text();
+                const mod = await (await fetch('js/slider-challenge.js')).text();
+                // Match the DECLARATION and the markup, never the words: the
+                // comment banner recording the move names the function on purpose.
+                const featClean = !feat.includes('function showSliderChallenge')
+                    && !feat.includes('slider-target-zone')
+                    && !feat.includes('slider-range-input');
+                const modHas = mod.includes('function showSliderChallenge')
+                    && mod.includes('SLIDER CHALLENGE: Calibration test initiated')
+                    && mod.includes('slider-target-zone');
+                if (featClean && modHas) pass('one owner of the calibration test');
+                else fail('one owner', `featuresClean=${featClean} moduleHas=${modHas}`);
+            } catch (e) { fail('one owner', e.message); }
+
+            // ── The green zone still narrows as the narrator hardens ──
+            try {
+                const widthAt = (phase) => {
+                    Game.setState({ narratorPhase: phase });
+                    wipe();
+                    SliderChallenge.show();
+                    const z = modalEl() && modalEl().querySelector('.slider-target-zone');
+                    const w = z ? parseFloat(z.style.width) : null;
+                    wipe();
+                    return w;
+                };
+                const w3 = widthAt(3), w6 = widthAt(6), w9 = widthAt(9);
+                if (w3 === 15 && w6 === 8 && w9 === 8) pass('zone narrows 15% at phase 3 to the 8% floor at phase 6 and stays there');
+                else fail('zone narrows', `p3=${w3} p6=${w6} p9=${w9}`);
+            } catch (e) { fail('zone narrows', e.message); }
+
+            // ── One test at a time; the check reads the DOM ──
+            try {
+                Game.setState({ narratorPhase: 3 });
+                wipe();
+                const first = SliderChallenge.show();
+                const second = SliderChallenge.show();
+                const count = document.querySelectorAll('#slider-challenge-modal').length;
+                if (first === true && second === false && count === 1) pass('a second dispatch while one is open opens nothing');
+                else fail('one at a time', `first=${first} second=${second} count=${count}`);
+                wipe();
+            } catch (e) { fail('one at a time', e.message); }
+
+            // ── The preview clock does not start against a detached node ──
+            try {
+                wipe();
+                const verdicts = SliderChallenge._resolveCount();
+                SliderChallenge.show();
+                modalEl().remove();          // a bare teardown, exactly what the suite does
+                await sleep(1400);           // past the 1s preview and 4 ticks
+                const live = SliderChallenge._timersLive();
+                // No verdict may be reached against a node nobody can see.
+                const reached = SliderChallenge._resolveCount() - verdicts;
+                if (!live && reached === 0) pass('a torn-out modal stops the clock instead of ticking into nothing');
+                else fail('preview clock', `timersLive=${live} verdicts=${reached}`);
+                wipe();
+            } catch (e) { fail('preview clock', e.message); }
+
+            // ── The countdown dies with the window mid-flight ──
+            try {
+                wipe();
+                Game.setState({ narratorPhase: 3 });
+                SliderChallenge.show();
+                await sleep(1150);           // the interval is running
+                const running = SliderChallenge._timersLive();
+                modalEl().remove();
+                await sleep(300);            // three ticks that must not happen
+                const stopped = !SliderChallenge._timersLive();
+                if (running && stopped) pass('the 100ms tick stops the frame its modal detaches');
+                else fail('countdown dies', `running=${running} stopped=${stopped}`);
+                wipe();
+            } catch (e) { fail('countdown dies', e.message); }
+
+            // ── The reward is read off the LIVE balance, not the open-time snapshot ──
+            try {
+                wipe();
+                Game.setState({ narratorPhase: 3, eu: 1000 });
+                SliderChallenge.show();
+                await sleep(1150);           // preview over, input enabled
+                const modal = modalEl();
+                const zone = modal.querySelector('.slider-target-zone');
+                const left = parseFloat(zone.style.left);
+                const width = parseFloat(zone.style.width);
+                const range = modal.querySelector('#slider-range');
+                range.value = String(Math.round(left + width / 2));
+                range.dispatchEvent(new Event('input'));
+                // The passive workforce earns while the player aims. A snapshot
+                // payout would roll this away.
+                Game.setState({ eu: Game.getState().eu + 7777 });
+                modal.querySelector('#slider-lock').click();
+                const after = Game.getState().eu;
+                const gained = after - 8777;
+                if (gained >= 10 && gained < 1000) pass('winning adds to the balance at award time, it does not restore the balance at open time');
+                else fail('live payout', `after=${after} gained=${gained}`);
+            } catch (e) { fail('live payout', e.message); }
+
+            // ── The verdict auto-closes through Surface ──
+            try {
+                await sleep(3000);           // 2500ms verdict + 300ms fade
+                const gone = !modalEl();
+                const orphan = document.querySelectorAll('#slider-challenge-modal').length;
+                if (gone && orphan === 0) pass('the verdict tears itself down and leaves no node behind');
+                else fail('auto close', `gone=${gone} orphans=${orphan}`);
+                wipe();
+            } catch (e) { fail('auto close', e.message); }
+
+            // ── A mode change cancels the clock ──
+            try {
+                wipe();
+                setActive();
+                Game.setState({ narratorPhase: 3 });
+                SliderChallenge.show();
+                await sleep(1150);
+                const before = SliderChallenge._timersLive();
+                Game.setState({ phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const after = SliderChallenge._timersLive();
+                if (before && !after) pass('leaving the active game cancels the clock rather than letting it wake and bail');
+                else fail('lifecycle suspend', `before=${before} after=${after}`);
+            } catch (e) { fail('lifecycle suspend', e.message); }
+            finally { setActive(); wipe(); }
+
+            // ── Nothing is calibrated on a tombstone ──
+            try {
+                wipe();
+                Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+                if (Game.refreshMode) Game.refreshMode();
+                const before = countLog('SLIDER CHALLENGE:');
+                const opened = Features.showSliderChallenge();
+                await sleep(60);
+                const node = !!modalEl();
+                // The log window holds 50 entries and only ever shrinks under
+                // eviction, so "never grew" is the sound form of "said nothing".
+                const grew = countLog('SLIDER CHALLENGE:') > before;
+                if (opened === false && !node && !grew) pass('a suppressed surface means no test, no node and no line on the log');
+                else fail('terminal silence', `opened=${opened} node=${node} grew=${grew}`);
+            } catch (e) { fail('terminal silence', e.message); }
+            finally { setActive(); wipe(); }
+
+        } finally {
+            setActive();
+            wipe();
+            Game.setState({ eu: savedEU, narratorPhase: savedPhase });
+        }
+
+        for (const r of results) {
+            UI.logAction(`CALIBRATION MODULE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Slider module tests: ${sliderModResults.filter(r => r.ok).length} passed, ${sliderModResults.filter(r => !r.ok).length} failed out of ${sliderModResults.length}`);
+    for (const r of sliderModResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' — ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
+    // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════
     console.log('\n  Phase 9: Reading Dossier...');

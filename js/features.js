@@ -559,127 +559,13 @@ const Features = (() => {
     // the peer-comparison pool entry call the module directly.
 
     // ═══════════════════════════════════════════════════════════
-    // SLIDER CALIBRATION CHALLENGE
-    // Like Fallout lockpicking but horizontal. Position the
-    // indicator in the target zone within a time limit.
+    // SLIDER CALIBRATION CHALLENGE — moved to js/slider-challenge.js
     // ═══════════════════════════════════════════════════════════
-
-    function showSliderChallenge() {
-        UI.logAction('SLIDER CHALLENGE: Calibration test initiated');
-
-        let modal = document.getElementById('slider-challenge-modal');
-        if (modal) modal.remove();
-
-        const state = Game.getState();
-        const phase = state.narratorPhase || 1;
-
-        // Target zone shrinks with phase: 20% at phase 3, down to 8% at phase 6
-        const zoneWidth = Math.max(8, 24 - phase * 3);
-        const zoneStart = 10 + Math.floor(Math.random() * (80 - zoneWidth));
-        const timeLimit = 6;
-
-        modal = document.createElement('div');
-        modal.id = 'slider-challenge-modal';
-        modal.className = 'feature-modal active';
-        modal.innerHTML = `
-            <div class="feature-overlay"></div>
-            <div class="feature-content" style="max-width:400px;">
-                <div class="feature-header">🎚️ CALIBRATION TEST</div>
-                <p style="font-size:10px;color:var(--text-muted);margin-bottom:8px;">
-                    Position the indicator within the green zone. You have ${timeLimit} seconds.
-                </p>
-                <div class="slider-timer" id="slider-timer">READY</div>
-                <div class="slider-track">
-                    <div class="slider-target-zone" style="left:${zoneStart}%;width:${zoneWidth}%;"></div>
-                    <div class="slider-indicator" id="slider-indicator" style="left:0%;"></div>
-                </div>
-                <input type="range" class="slider-range-input" id="slider-range" min="0" max="100" value="0" disabled>
-                <button class="btn-topup" id="slider-lock" style="width:100%;" disabled>LOCK IN</button>
-                <div id="slider-result-area"></div>
-            </div>
-        `;
-        if (typeof Surface !== 'undefined') Surface.mount(modal, { layer: 'popup' });
-        else document.body.appendChild(modal);
-
-        const indicator = modal.querySelector('#slider-indicator');
-        const rangeInput = modal.querySelector('#slider-range');
-        const timerEl = modal.querySelector('#slider-timer');
-        const lockBtn = modal.querySelector('#slider-lock');
-        const resultArea = modal.querySelector('#slider-result-area');
-        let remaining = timeLimit;
-        let resolved = false;
-
-        // Update indicator position as slider moves
-        rangeInput.addEventListener('input', () => {
-            indicator.style.left = rangeInput.value + '%';
-        });
-
-        // 1-second preview phase, then enable and start countdown
-        function startCountdown() {
-            rangeInput.disabled = false;
-            lockBtn.disabled = false;
-            timerEl.textContent = timeLimit.toFixed(1);
-            const timerInterval = setInterval(() => {
-                remaining -= 0.1;
-                if (remaining <= 0) remaining = 0;
-                timerEl.textContent = remaining.toFixed(1);
-                if (remaining <= 1) timerEl.style.color = '#ff3333';
-                if (remaining <= 0 && !resolved) {
-                    resolved = true;
-                    clearInterval(timerInterval);
-                    resolveChallenge(false, 'TIMEOUT');
-                }
-            }, 100);
-            // Store interval for lock-in cleanup
-            modal._timerInterval = timerInterval;
-        }
-        setTimeout(startCountdown, 1000);
-
-        function resolveChallenge(manual, reason) {
-            const pos = parseInt(rangeInput.value);
-            const inZone = pos >= zoneStart && pos <= (zoneStart + zoneWidth);
-            rangeInput.disabled = true;
-            lockBtn.disabled = true;
-            lockBtn.style.opacity = '0.3';
-
-            if (inZone) {
-                // Accuracy bonus: center of zone = max reward
-                const zoneCenter = zoneStart + zoneWidth / 2;
-                const accuracy = 1 - Math.abs(pos - zoneCenter) / (zoneWidth / 2);
-                const reward = Math.floor(10 + accuracy * 40);
-                Game.setState({ eu: state.eu + reward, lifetimeEU: (state.lifetimeEU || 0) + reward });
-                Game.emit('currencyUpdate');
-                resultArea.innerHTML = `<div class="slider-result success">CALIBRATED — +${reward} EU</div>`;
-                Narrator.queueMessage("Adequate hand-eye coordination detected. Your dexterity has been noted in your permanent file.");
-                UI.logAction(`SLIDER CHALLENGE: Success — +${reward} EU (accuracy ${(accuracy * 100).toFixed(0)}%)`);
-                if (typeof UI !== 'undefined' && UI.spawnFloatingText) UI.spawnFloatingText(`+${reward} EU`, lockBtn);
-            } else {
-                resultArea.innerHTML = `<div class="slider-result failure">${reason === 'TIMEOUT' ? 'TIME EXPIRED' : 'MISCALIBRATED'} — 0 EU</div>`;
-                const mockLines = [
-                    "Your motor skills have been flagged for remedial training.",
-                    "The green zone was right there. You were not.",
-                    "Calibration failed. The Enrichment Program expected nothing and was still disappointed.",
-                ];
-                Narrator.queueMessage(mockLines[Math.floor(Math.random() * mockLines.length)]);
-                UI.logAction(`SLIDER CHALLENGE: Failed — ${reason === 'TIMEOUT' ? 'timeout' : 'missed zone'}`);
-            }
-
-            // Auto-close after 2.5s
-            setTimeout(() => {
-                modal.classList.remove('active');
-                setTimeout(() => modal.remove(), 300);
-            }, 2500);
-        }
-
-        lockBtn.addEventListener('click', () => {
-            if (resolved) return;
-            resolved = true;
-            if (modal._timerInterval) clearInterval(modal._timerInterval);
-            resolveChallenge(true, 'LOCKED');
-        });
-
-        Narrator.queueMessage("A calibration test. Position the marker within the green zone. Your future here depends on it. (It doesn't. Nothing depends on anything.)");
-    }
+    // The shrinking green zone, the one-second preview, the ten-times-a-second
+    // countdown and the accuracy-scaled payout live in `SliderChallenge`
+    // (REVIEW.md §6). The feature-pool entry below calls the module; the thin
+    // `showSliderChallenge` delegate in the return object is owed to the sealed
+    // suite, which calls it by that name.
 
     const FEATURE_POOL = [
         {
@@ -1261,7 +1147,7 @@ const Features = (() => {
         {
             id: 'slider-challenge',
             name: 'Calibration Test',
-            fn: () => showSliderChallenge(),
+            fn: () => SliderChallenge.show(),
             minClicks: 200,
             weight: 0.6,
             cooldown: 120000,
@@ -1647,7 +1533,7 @@ const Features = (() => {
         checkAchievements: () => Achievements.check(),
         showTermsOfService,
         showTaxSeason,
-        showSliderChallenge,
+        showSliderChallenge: () => SliderChallenge.show(),   // alias: the sealed suite calls it by name
         getPlayerLeaderboardPosition,
         getPlayerTitle,          // exported so the suite's `Features.getPlayerTitle ?` guard is actually true
         // Test hooks

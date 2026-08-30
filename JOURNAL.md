@@ -1029,3 +1029,44 @@ the gate red — exit code derives from manifest coverage only, so
 `.exchange-row` was already dead before this item, and `#stock-balance-tk` /
 the `🎫` glyphs in `renderPortfolio` still name Tickets, a currency retired with
 the same market.
+
+## 30 — 2026-08-29 — cut — Split js/features.js — extract the slider calibration challenge
+**Did:** Refilled NOW 3 -> 4 first (separate commit, 86e8b34 — promoted "the desk
+still speaks Tickets" from BACKLOG). Then moved the calibration test out of
+`js/features.js` (1,658 -> 1,544 ln) into `js/slider-challenge.js` (233 ln) as
+`SliderChallenge.show()`; `Features.showSliderChallenge` stays as a thin
+delegate because the sealed suite calls it by name at :2648 and then reads
+`#slider-challenge-modal` / `#slider-timer` / `#slider-range` off it, and the
+pool entry calls the module. **All four queue-named bugs fixed inside the
+item:** (a) shape six — `UI.logAction('SLIDER CHALLENGE: …')` was the FIRST line
+of the function, so a denied mount announced the test onto the tombstone; it now
+bails before a node, a line, a log or a listener; (b) the 1000ms preview timeout
+and the 100ms tick were owned by nobody (`modal._timerInterval` was read only by
+the LOCK IN handler), so an evicted modal kept writing ten times a second into a
+detached node and then reached a VERDICT on it, paying out EU for a challenge
+nobody could see — one module-level timer record, Surface `onClose`, a
+`slider-challenge` Lifecycle subsystem (activeIn:['active']) and an
+`isConnected` check at fire time; (c) the payout added to the `state` snapshot
+taken when the modal opened, eating six seconds of passive production on a win —
+re-read at award time (the taxes.js / Protocol Plus shape, third time); (d) the
+open path bare-`remove()`d any existing node and the auto-close bare-`remove()`d
+its own — every exit is `Surface.unmount` after the fade, fade timer cancelled
+through `onClose`, and "is one already up?" reads the DOM and opens nothing.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 220s.
+Sealed invariants: "All promises intact."; new Phase 8.47 block **10 passed / 0
+failed**; playthrough OVERALL 288/288 (100.0%), `grep -c '[FAIL]'` = 0, exit 0.
+Manifest ceiling unchanged at 288 — new log string `CALIBRATION MODULE TEST`,
+all 10 assertion names checked programmatically against all 175 manifest
+`pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) **`CALIBRATION` was already taken as a console label** — `const
+calibrationResults` exists at :5736 for the attention.js Calibration Check, and
+the collision was a hard SyntaxError, not a test failure. Grep the suite for
+your result-variable name before inserting a Phase 8.x block. (2) **Do not
+assert on a log-count DELTA.** `actionLogEntries` caps at 50 and the narrator
+queue writes into it asynchronously, so "grew by exactly 1" is flaky under
+eviction; the module got a `_resolveCount()` test hook for the positive claim,
+and the negative claim ("said nothing") is asserted as `count <= before`, which
+eviction can only help. (3) Two attention-trap items and the nine existential
+actions are still in NOW; the existential block is the last big inline one and
+its nine `fn` bodies bypass Surface entirely.
