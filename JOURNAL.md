@@ -2911,3 +2911,36 @@ block output, not the exit code. (3) `Object.keys(Pages)` is not pinned by anyth
 six new hooks are non-enumerable anyway (house shape). (4) Still unswept in this shape:
 `js/popups.js` (queued), `js/achievements.js` (queued), `js/plugin-popup.js` (queued this
 iteration), `js/buildings.js`, `js/handover.js`.
+
+## 78 — 2026-08-30 — cut — js/popups.js: the ad chain that outlived the page
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/ui.js`: the button-chaos
+restores are handle-less and `buttonChaosEffect` reads no mode at all, so the vanish branch can
+leave the primary click button invisible, unclickable and `buttonChaosLocked` forever), committed,
+then took the top item. `js/popups.js` now has ONE `popup-ads` Lifecycle subsystem
+(activeIn:['active']). `showPopupAd` was the head of a self-rescheduling chain armed in three
+places with no handle on any of them, so after WALK AWAY it kept waking every 2-5 minutes for the
+life of the page; `armNextAd` is the one arming path, refuses once `Game.isQuiet()` and re-checks
+at FIRE time. The CTA's 500ms/2000ms pair (the second narrates and dismisses) and the 300ms fade
+are one `adTimers` record drained by Surface's `onClose`, `isConnected` re-checked at fire time;
+the fade record is the one-dismissal-per-ad latch (three clicks used to stack three fades, three
+`AD DISMISSED` tallies and three reschedules). Every exit is `Surface.unmount` — `dismissAd` tore
+the node out with a bare `.remove()` inside a 300ms `setTimeout`, orphaning the registration for
+the 90s prune. Adjacent fixes in the same file: a denied mount and the 120s cooldown now RE-ARM
+instead of letting the chain die on whatever timer was pending, and the cookie gate's two bare
+timers got owners (the suspend takes the `panicking` class off as well as the handle — the
+traps.js iter-51 lesson).
+**Verified:** `.coldframe/verify` GREEN in 305s RC=0. Playthrough OVERALL 288/288 (100.0%), new
+Phase 8.94 block **8 passed / 0 failed**, `grep -c '[FAIL]'` = **0 for the entire run**. Label
+`SPONSOR TIMER TEST` + all 8 assertion names checked against all 169 `pattern:` values (0
+collisions), so the manifest ceiling is unchanged at 288.
+**Result:** DONE
+**Next:** (1) `Object.keys(Popups)` is now PINNED by assertion 8 to the eight public names — the
+six new hooks are non-enumerable. (2) Assertion 4 reads `Surface._registry.has(node)` DIRECTLY
+rather than `countLayer`, because `countLayer` prunes first and would reap the very orphan the
+assertion exists to catch. Reuse that shape for any other ambient sweep. (3) `showPopupAd`'s
+ENTRY is deliberately still ungated on mode — the item scoped the refusal to arming, the feature
+pool's dispatcher is `activeIn:['active']`, and Surface denies in terminal; if a retention-mode
+ad is ever observed from the pool, that is the seam. (4) Still unswept in this shape:
+`js/achievements.js` (queued), `js/plugin-popup.js` (queued), `js/ui.js` (queued this iteration),
+`js/buildings.js` and `js/handover.js` (2 bare narrator timers each, both already behind
+`queueMessage`'s own quiet guard — low value).

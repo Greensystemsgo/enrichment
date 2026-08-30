@@ -11,36 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The ad swarm reschedules itself forever, and every ad orphans its own
-      registration.** Refill (iter 75 — NOW was down to 3). `js/popups.js` has 10
-      timers, ZERO Lifecycle subsystems and ZERO mode guards outside the mount
-      return. Iter 45 swept the FACT modal and ruled it needed no subsystem
-      (it is on the exclusive `popup` layer, so `clearExcept` sweeps it) — that
-      ruling does not reach the AD, which is `ambient`, and `ambient` windows
-      coexist by design so nothing ever sweeps one. `showPopupAd` is the head of a
-      self-rescheduling chain armed in THREE places with no handle on any of them:
-      `init()` +60–120s (`js/popups.js:1092`), cookie-accept +30–60s (`:101`) and
-      `dismissAd()` +120–300s (`:364`). The denied-mount path is correct as far as
-      it goes — it resets `adShown` and bails — but it does **not** re-arm, so the
-      chain survives on whatever timer was already pending: after WALK AWAY the
-      loop keeps waking every 2–5 minutes for the life of the page, and it is one
-      `Surface` denial away from logging `POPUP AD:` onto the tombstone if the mode
-      ever returns. `dismissAd()` (`:355`) then tears the node out with a bare
-      `adEl.remove()` inside a 300ms `setTimeout` owned by nobody, orphaning the
-      Surface registration for `prune()` — and js/synchronicity.js's
-      `popupLayerBusy()` prunes the whole registry every 90s. The CTA's
-      500ms/2000ms pair (`:338`/`:342`) is the same shape and the 2000ms body
-      **queues a narrator line and dismisses**, against a node any teardown may
-      already have taken; the cookie gate's 600ms `panicking` removal (`:136`) and
-      the boot `setTimeout` (`:66`) are handle-less too. Give the module ONE
-      `popup-ads` Lifecycle subsystem (activeIn:`['active']`) that owns the
-      reschedule handle plus the per-ad timers, cancel them through Surface's
-      `onClose`, make every exit `Surface.unmount`, re-check `isConnected` at fire
-      time, and refuse to arm the next ad once `Game.isQuiet()`. **Do not touch
-      `AD_VARIANTS`, the `POPUP AD:`/`AD DISMISSED`/`AD CTA CLICKED:` log strings,
-      the cookie-consent exception (it is documented boot-time one-shot) or the
-      iter-45 fact-modal ruling** — the manifest and CLAUDE.md bind all four.
-
 - [ ] **The achievement toast queue has no owner, and clicking one forks the
       drain.** Refill (iter 76 — NOW was down to 3). `js/achievements.js` holds
       the only queue in the work that is drained by a timer chain rather than by
@@ -271,6 +241,14 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 78) **The ad swarm reschedules itself forever, and every ad orphans its own
+      registration.** DONE — `popup-ads` Lifecycle subsystem (activeIn:['active']) owns
+      `armNextAd` (refuses once `Game.isQuiet()`, re-checks at FIRE time) plus the cookie
+      gate's boot and `panicking` timers; the CTA pair and the fade are one `adTimers`
+      record cancelled through Surface's `onClose` and re-checked against `isConnected`;
+      the fade record is the one-dismissal latch; every exit is `Surface.unmount`; a
+      denied mount and the 120s cooldown both re-arm. Phase 8.94, 8/8, gate 288/288.
 
 - [x] **`js/pages.js` owns the timers it arms** (iter 77, cut). ONE per-overlay
       record — `armPage(overlay, fn, delay)` files the id against its page,

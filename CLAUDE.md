@@ -235,6 +235,39 @@ js/popups.js            — Cookie consent, ads, 6 categorized fact modals. On t
                           module owns no other timer. The popup AD path was already on the contract.
                           The six `… FACT:` labels are manifest rows; **`FACT ACKNOWLEDGED` is NOT**
                           — it moved verbatim anyway. Verified by Phase 8.65 (7 assertions).
+                          **On the Lifecycle contract since iter 78** — the AD was the half
+                          iter 45 did not reach. The fact modal is on the exclusive `popup`
+                          layer so `clearExcept` sweeps it; the ad is `ambient` and ambient
+                          windows COEXIST by design, so routine exclusivity never takes one.
+                          `showPopupAd` was the head of a self-rescheduling chain armed in
+                          THREE places with no handle on any of them (`init()` +60-120s,
+                          cookie-accept +30-60s, `dismissAd()` +120-300s), so after WALK AWAY
+                          the loop kept waking every 2-5 minutes for the life of the page —
+                          one `Surface` denial away from logging `POPUP AD:` onto the
+                          tombstone if the mode ever returned. ONE `popup-ads` Lifecycle
+                          subsystem (activeIn:['active']) owns `armNextAd`, which **refuses
+                          to arm once `Game.isQuiet()` and re-checks at FIRE time** — five
+                          minutes is long enough for the ending to land inside the wait —
+                          plus the cookie gate's two handle-less timers (the boot one-shot and
+                          the 600ms `panicking` removal, whose suspend also **takes the class
+                          off**, the traps.js iter-51 lesson). The live ad's CTA pair
+                          (500ms/2000ms, the second of which narrates and dismisses) and the
+                          300ms fade are ONE `adTimers` record cancelled through Surface's
+                          `onClose`, re-checked against `isConnected` at fire time; the fade
+                          record is the one-dismissal-per-ad latch (three clicks stacked three
+                          fades, three `AD DISMISSED` tallies and three reschedules). Every
+                          exit is `Surface.unmount` — `dismissAd` tore the node out with a
+                          bare `adEl.remove()` inside a 300ms `setTimeout`, orphaning the
+                          registration for `prune()`, and js/synchronicity.js prunes the whole
+                          registry every 90s. **A denied mount and the 120s cooldown both
+                          RE-ARM** rather than letting the chain die on whatever timer happened
+                          to be pending. `AD_VARIANTS`, the `POPUP AD:`/`AD DISMISSED`/
+                          `AD CTA CLICKED:` log strings, the cookie-consent boot-time Surface
+                          exception and the iter-45 fact-modal ruling are all untouched. The
+                          hooks (`_adTimersPending`/`_adNextPending`/`_adLive`/`_dismissAd`/
+                          `_suspendAds`/`_armNextAd`) are NON-ENUMERABLE; the suite pins
+                          `Object.keys(Popups)` to the eight public names. Verified by
+                          Phase 8.94 (8 assertions).
 js/features.js          — Feature pool (43 entries), rewards. Achievements were extracted to js/achievements.js,
                           the three attention traps (evil button, math captcha, daily ration) to js/traps.js,
                           the Enrichment Exchange to js/stock-market.js, the leaderboard to js/leaderboard.js,

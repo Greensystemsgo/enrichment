@@ -17507,6 +17507,162 @@ async function main() {
     for (const r of pageTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.94: the ad chain has an owner ──
+    // js/popups.js had 10 timers, no Lifecycle subsystem and no mode guard
+    // outside the mount return. `showPopupAd` was the head of a self-
+    // rescheduling chain armed in three places with no handle on any of them,
+    // so after WALK AWAY the loop kept waking every 2-5 minutes for the life of
+    // the page; `dismissAd` tore the node out with a bare `.remove()` inside a
+    // 300ms setTimeout, orphaning the Surface registration for `prune()`.
+    console.log('\n  Phase 8.94: the ad chain stands down and its ads leave through Surface...');
+    const adTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+            dismissed: Game.getState().adDismissed,
+        };
+        const realLog = UI.logAction;
+        let spoken = [];
+        UI.logAction = function (t) { spoken.push(t); return realLog.apply(UI, arguments); };
+        const goActive = () => Game.setState({
+            phase7Choice: null, phase7Triggered: false, adDismissed: false, adDismissedTime: 0,
+        });
+        const reset = () => { goActive(); Popups._suspendAds(); };
+
+        try {
+            // 1. A live ad's timers are a record, and the teardown drains it.
+            try {
+                reset();
+                Popups.showPopupAd();
+                const live = Popups._adLive();
+                document.querySelector('#ad-cta').click();
+                const armed = Popups._adTimersPending();
+                Surface.unmount(document.querySelector('#popup-ad'));
+                const after = Popups._adTimersPending();
+                if (live && armed === 2 && after === 0 && !Popups._adLive())
+                    pass('the CTA beats are a record and an eviction drains them');
+                else fail('the CTA beats are a record and an eviction drains them',
+                    `live=${live} armed=${armed} after=${after} stillLive=${Popups._adLive()}`);
+            } catch (e) { fail('the CTA beats are a record and an eviction drains them', e.message); }
+
+            // 2. THE BUG: evicted mid-CTA, the aftermath is never narrated and
+            //    the ad is never billed a second time.
+            try {
+                reset();
+                Popups.showPopupAd();
+                document.querySelector('#ad-cta').click();
+                Surface.unmount(document.querySelector('#popup-ad'));
+                spoken = [];
+                await sleep(2300);
+                const late = spoken.filter(t => t.indexOf('AD DISMISSED') === 0).length;
+                if (late === 0) pass('an evicted sponsor never reports its own outcome');
+                else fail('an evicted sponsor never reports its own outcome', `late=${late}`);
+            } catch (e) { fail('an evicted sponsor never reports its own outcome', e.message); }
+
+            // 3. The fade record is the one-dismissal-per-ad latch.
+            try {
+                reset();
+                Popups.showPopupAd();
+                spoken = [];
+                Popups._dismissAd(); Popups._dismissAd(); Popups._dismissAd();
+                const billed = spoken.filter(t => t.indexOf('AD DISMISSED') === 0).length;
+                const armed = Popups._adTimersPending();
+                await sleep(420);
+                const gone = !document.querySelector('#popup-ad');
+                if (billed === 1 && armed === 1 && gone)
+                    pass('three dismissals stack one fade and one tally');
+                else fail('three dismissals stack one fade and one tally',
+                    `billed=${billed} armed=${armed} gone=${gone}`);
+            } catch (e) { fail('three dismissals stack one fade and one tally', e.message); }
+
+            // 4. The exit goes through Surface — a bare .remove() left the
+            //    registration for synchronicity.js's 90s prune to reap.
+            try {
+                reset();
+                Popups.showPopupAd();
+                const node = document.querySelector('#popup-ad');
+                // Read the registry DIRECTLY: countLayer() prunes first, which
+                // would reap the orphan this assertion exists to catch.
+                const registered = Surface._registry.has(node);
+                Popups._dismissAd();
+                await sleep(420);
+                const orphaned = Surface._registry.has(node);
+                if (registered && !orphaned && !node.isConnected)
+                    pass('a dismissed sponsor deregisters instead of orphaning');
+                else fail('a dismissed sponsor deregisters instead of orphaning',
+                    `registered=${registered} orphaned=${orphaned} connected=${node.isConnected}`);
+            } catch (e) { fail('a dismissed sponsor deregisters instead of orphaning', e.message); }
+
+            // 5. The chain refuses to arm once the mode is quiet.
+            try {
+                reset();
+                Game.setState({ phase7Triggered: true });
+                Popups._armNextAd(60000);
+                const armed = Popups._adNextPending();
+                if (armed === 0) pass('the chain refuses to re-arm once the game is quiet');
+                else fail('the chain refuses to re-arm once the game is quiet', `armed=${armed}`);
+            } catch (e) { fail('the chain refuses to re-arm once the game is quiet', e.message); }
+
+            // 6. THE BUG: the mode can flip INSIDE a five-minute wait, so the
+            //    check is re-read at fire time, not only at arm time.
+            try {
+                reset();
+                Popups._armNextAd(80);
+                const armed = Popups._adNextPending();
+                Game.setState({ phase7Triggered: true });
+                await sleep(220);
+                const appeared = !!document.querySelector('#popup-ad');
+                if (armed === 1 && !appeared)
+                    pass('a wait that outlives the ending produces no sponsor');
+                else fail('a wait that outlives the ending produces no sponsor',
+                    `armed=${armed} appeared=${appeared}`);
+            } catch (e) { fail('a wait that outlives the ending produces no sponsor', e.message); }
+
+            // 7. Suspend stops the schedule and takes the live ad away.
+            try {
+                reset();
+                Popups.showPopupAd();
+                Popups._armNextAd(60000);
+                const live = Popups._adLive(), pending = Popups._adNextPending();
+                Popups._suspendAds();
+                if (live && pending === 1 && !Popups._adLive() && Popups._adNextPending() === 0 &&
+                    !document.querySelector('#popup-ad'))
+                    pass('the stand-down takes the schedule and the live sponsor');
+                else fail('the stand-down takes the schedule and the live sponsor',
+                    `live=${live} pending=${pending} after=${Popups._adLive()}/${Popups._adNextPending()}`);
+            } catch (e) { fail('the stand-down takes the schedule and the live sponsor', e.message); }
+
+            // 8. The hooks are non-enumerable; the public surface is the 8 names.
+            try {
+                const keys = Object.keys(Popups).sort().join(',');
+                const want = 'init,showDepressingFact,showEntertainment,showPopupAd,showSacredText,showSurveillanceIntel,showWholesomeDispatch,showWisdom';
+                if (keys === want) pass('the public surface is unchanged by the sweep');
+                else fail('the public surface is unchanged by the sweep', keys);
+            } catch (e) { fail('the public surface is unchanged by the sweep', e.message); }
+        } finally {
+            UI.logAction = realLog;
+            try { Popups._suspendAds(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+                adDismissed: !!saved.dismissed,
+            });
+        }
+
+        for (const r of results) {
+            UI.logAction(`SPONSOR TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Sponsor timer tests: ${adTimerResults.filter(r => r.ok).length} passed, ${adTimerResults.filter(r => !r.ok).length} failed out of ${adTimerResults.length}`);
+    for (const r of adTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

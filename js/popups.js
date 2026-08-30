@@ -63,7 +63,11 @@ const Popups = (() => {
 
         // Show after a delay — let them settle in first
         const delay = state.sessionCount <= 1 ? 15000 : 8000;
-        setTimeout(() => {
+        if (cookieBootTimer) clearTimeout(cookieBootTimer);
+        if (isQuiet()) return;
+        cookieBootTimer = setTimeout(() => {
+            cookieBootTimer = null;
+            if (isQuiet() || !cookieEl || !cookieEl.isConnected) return;
             if (!cookieAccepted) {
                 cookieEl.classList.add('active');
                 UI.logAction('COOKIE CONSENT: Displayed to subject');
@@ -98,7 +102,7 @@ const Popups = (() => {
             Game.save();
 
             // Trigger the popup ad a bit after cookie dismissal
-            setTimeout(showPopupAd, 30000 + Math.random() * 30000);
+            armNextAd(30000 + Math.random() * 30000);
         });
     }
 
@@ -133,7 +137,11 @@ const Popups = (() => {
         // Escalating panic animation
         if (cookieDodgeCount > 5) {
             cookieEl.classList.add('panicking');
-            setTimeout(() => cookieEl.classList.remove('panicking'), 600);
+            if (cookiePanicTimer) clearTimeout(cookiePanicTimer);
+            cookiePanicTimer = setTimeout(() => {
+                cookiePanicTimer = null;
+                if (cookieEl) cookieEl.classList.remove('panicking');
+            }, 600);
         }
 
         // Update chase counter
@@ -201,6 +209,63 @@ const Popups = (() => {
     let adCloseAttempts = 0;
     let adShown = false;
 
+    // ── Ad timers ──────────────────────────────────────────────
+    // The ad is `ambient`, and ambient windows COEXIST by design, so routine
+    // exclusivity never sweeps one — the iter-45 fact-modal ruling (it is on
+    // the exclusive `popup` layer, so `clearExcept` takes it) does not reach
+    // here. `showPopupAd` is one-at-a-time by construction (`adShown`), so the
+    // live ad's timers are one module-level record; the reschedule handle is
+    // separate because it outlives every node.
+    const AD_FADE_MS = 300;
+    let adNextTimer = null;          // head of the self-rescheduling chain
+    let adTimers = null;             // { cta, ctaResult, fade } for the live ad
+    // The cookie gate is a documented boot-time Surface exception, but its two
+    // timers still need owners.
+    let cookieBootTimer = null;
+    let cookiePanicTimer = null;
+
+    function isQuiet() {
+        return typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet();
+    }
+
+    function clearAdTimers() {
+        if (!adTimers) return;
+        for (const k of Object.keys(adTimers)) {
+            if (adTimers[k]) clearTimeout(adTimers[k]);
+        }
+        adTimers = null;
+    }
+
+    function stopAdSchedule() {
+        if (adNextTimer) { clearTimeout(adNextTimer); adNextTimer = null; }
+    }
+
+    // Arming the next ad is the whole chain. It was armed in three places with
+    // no handle on any of them, so after WALK AWAY the loop kept waking every
+    // 2-5 minutes for the life of the page. Refuses once the mode is quiet, and
+    // re-checks at FIRE time — five minutes is long enough for the ending to
+    // land inside the wait.
+    function armNextAd(delay) {
+        stopAdSchedule();
+        if (isQuiet()) return;
+        adNextTimer = setTimeout(() => {
+            adNextTimer = null;
+            if (isQuiet()) return;
+            showPopupAd();
+        }, delay);
+    }
+
+    // Idempotent. Clears the record and drops `adEl` BEFORE the unmount, so the
+    // `onClose` it is about to fire cannot re-enter.
+    function releaseAd(node) {
+        const live = node || adEl;
+        if (!live) { clearAdTimers(); return; }
+        if (adEl === live) { adEl = null; adShown = false; }
+        clearAdTimers();
+        if (typeof Surface !== 'undefined') Surface.unmount(live);
+        else if (live.parentNode) live.remove();
+    }
+
     const AD_VARIANTS = [
         {
             headline: "TIRED OF FREE WILL?",
@@ -243,7 +308,12 @@ const Popups = (() => {
         if (adShown) return;
 
         const state = Game.getState();
-        if (state.adDismissed && Date.now() - state.adDismissedTime < 120000) return;
+        if (state.adDismissed && Date.now() - state.adDismissedTime < 120000) {
+            // Still inside the cooldown. Retry rather than letting the chain
+            // die here — the only re-arm used to live in `dismissAd`.
+            armNextAd(60000);
+            return;
+        }
 
         adShown = true;
         adCloseAttempts = 0;
@@ -272,13 +342,22 @@ const Popups = (() => {
             </div>
         `;
 
+        const node = adEl;
         const mounted = (typeof Surface !== 'undefined')
-            ? Surface.mount(adEl, { layer: 'ambient' })
+            ? Surface.mount(adEl, { layer: 'ambient', onClose: () => releaseAd(node) })
             : (document.body.appendChild(adEl), adEl);
         // If the mount was suppressed (e.g. terminal screen), don't leave
         // adShown stuck true with an orphaned node — that permanently kills the
         // ad loop. Reset and bail so it can resume later.
-        if (!mounted) { adShown = false; adEl = null; return; }
+        if (!mounted) {
+            adShown = false; adEl = null; clearAdTimers();
+            // A denial does not end the chain — it just does not get an ad.
+            // `armNextAd` refuses while the mode is quiet, so a tombstone stays
+            // quiet and a live game gets its next one on schedule.
+            armNextAd(120000 + Math.random() * 180000);
+            return;
+        }
+        adTimers = {};
 
         // Animate in
         requestAnimationFrame(() => {
@@ -335,11 +414,18 @@ const Popups = (() => {
             ctaBtn.disabled = true;
             UI.logAction(`AD CTA CLICKED: "${variant.cta}"`);
 
-            setTimeout(() => {
+            if (!adTimers) adTimers = {};
+            if (adTimers.cta) clearTimeout(adTimers.cta);
+            adTimers.cta = setTimeout(() => {
+                if (adTimers) adTimers.cta = null;
+                if (!node.isConnected) return;
                 ctaBtn.textContent = 'PROCESSING';
             }, 500);
 
-            setTimeout(() => {
+            if (adTimers.ctaResult) clearTimeout(adTimers.ctaResult);
+            adTimers.ctaResult = setTimeout(() => {
+                if (adTimers) adTimers.ctaResult = null;
+                if (!node.isConnected) return;
                 Narrator.queueMessage(variant.ctaResult);
                 dismissAd();
             }, 2000);
@@ -350,19 +436,24 @@ const Popups = (() => {
     }
 
     function dismissAd() {
-        if (adEl) {
-            adEl.classList.remove('active');
-            setTimeout(() => {
-                adEl.remove();
-                adEl = null;
-            }, 300);
-            adShown = false;
-            Game.setState({ adDismissed: true, adDismissedTime: Date.now() });
-            UI.logAction('AD DISMISSED');
+        if (!adEl) return;
+        // The fade record IS the one-dismissal-per-ad latch: the close button,
+        // the CTA's 2000ms body and a hand teardown could all land on the same
+        // node and each used to stack a fade, a tally and a log line.
+        if (adTimers && adTimers.fade) return;
+        const live = adEl;
+        live.classList.remove('active');
+        if (!adTimers) adTimers = {};
+        adTimers.fade = setTimeout(() => {
+            if (adTimers) adTimers.fade = null;
+            releaseAd(live);
+        }, AD_FADE_MS);
+        adShown = false;
+        Game.setState({ adDismissed: true, adDismissedTime: Date.now() });
+        UI.logAction('AD DISMISSED');
 
-            // Schedule next ad
-            setTimeout(showPopupAd, 120000 + Math.random() * 180000);
-        }
+        // Schedule next ad
+        armNextAd(120000 + Math.random() * 180000);
     }
 
     function makeDraggable(el) {
@@ -1081,15 +1172,55 @@ const Popups = (() => {
         return fetchFromCategory(surveillanceFetchers).then(fact => renderCategoryModal(fact, 'surveillance'));
     }
 
+    // ── Lifecycle ──────────────────────────────────────────────
+    // ONE subsystem for the ad chain and the cookie gate's two timers. The
+    // FACT modal is deliberately not in here (iter 45): it is on the exclusive
+    // `popup` layer, so retention's `clearExcept` sweeps it and fires its
+    // `onClose`. The ad is `ambient` and coexists by design, so it needs a
+    // stand-down of its own — and the reschedule handle survives every node,
+    // so nothing but this could ever stop it.
+    let lifecycleRegistered = false;
+
+    function suspendAds() {
+        stopAdSchedule();
+        if (cookieBootTimer) { clearTimeout(cookieBootTimer); cookieBootTimer = null; }
+        // Drop the timer AND undo what it was going to undo — a suspend that
+        // only drains the handle leaves the gate stuck mid-panic forever.
+        if (cookiePanicTimer) { clearTimeout(cookiePanicTimer); cookiePanicTimer = null; }
+        if (cookieEl) cookieEl.classList.remove('panicking');
+        releaseAd();
+    }
+
+    function resumeAds() {
+        if (isQuiet()) return;
+        if (adEl || adNextTimer) return;
+        if (Game.getState().cookieAccepted) armNextAd(120000 + Math.random() * 180000);
+    }
+
+    function registerLifecycle() {
+        if (lifecycleRegistered) return;
+        if (typeof Lifecycle === 'undefined' || !Lifecycle.register) return;
+        lifecycleRegistered = true;
+        Lifecycle.register({
+            name: 'popup-ads',
+            activeIn: ['active'],
+            suspend: suspendAds,
+            resume: resumeAds,
+        });
+    }
+
     // ── Scheduling ─────────────────────────────────────────────
     function init() {
+        // Registered BEFORE anything is armed, so a reload straight onto a
+        // tombstone registers already-suspended.
+        registerLifecycle();
         initCookiePopup();
 
         // Depressing facts and popup ads are now dispatched by the feature pool in features.js
         // Keep cookie-triggered popup ad as the initial one only
         const state = Game.getState();
         if (state.cookieAccepted) {
-            setTimeout(showPopupAd, 60000 + Math.random() * 60000);
+            armNextAd(60000 + Math.random() * 60000);
         }
     }
 
@@ -1116,6 +1247,15 @@ const Popups = (() => {
     Object.defineProperty(api, '_closeFactModal', { value: closeFactModal, enumerable: false });
     // Renders a fact WITHOUT the network fetch, so the contract can be exercised
     // deterministically. Same code path the six show* functions reach.
+    Object.defineProperty(api, '_adTimersPending', {
+        value: () => (adTimers ? Object.keys(adTimers).filter(k => adTimers[k]).length : 0),
+        enumerable: false,
+    });
+    Object.defineProperty(api, '_adNextPending', { value: () => (adNextTimer ? 1 : 0), enumerable: false });
+    Object.defineProperty(api, '_adLive', { value: () => !!adEl, enumerable: false });
+    Object.defineProperty(api, '_dismissAd', { value: dismissAd, enumerable: false });
+    Object.defineProperty(api, '_suspendAds', { value: suspendAds, enumerable: false });
+    Object.defineProperty(api, '_armNextAd', { value: armNextAd, enumerable: false });
     Object.defineProperty(api, '_renderFact', {
         value: (fact, categoryKey) => renderCategoryModal(fact, categoryKey),
         enumerable: false,
