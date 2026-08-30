@@ -17663,6 +17663,167 @@ async function main() {
     for (const r of adTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.95: the achievement wall's toast queue has an owner ──
+    // js/achievements.js held the only queue in the work drained by a timer
+    // chain rather than by a surface. The 7000ms hide and its nested 500ms body
+    // were handle-less, and the 500ms body re-drained — so the toast's own click
+    // handler (a bare `.remove()` that dropped `achievementShowing` WITHOUT
+    // draining) left that chain pending, and any unlock inside the window forked
+    // a SECOND concurrent drain. And entries already queued when WALK AWAY
+    // landed each painted a fresh toast onto the wiped tombstone.
+    console.log('\n  Phase 8.95: the toast queue owns its chain and the tombstone stays bare...');
+    const wallTimerResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const saved = {
+            choice: Game.getState().phase7Choice,
+            triggered: Game.getState().phase7Triggered,
+        };
+        const fake = (n) => ({ id: '_t' + n, name: 'Test Toast ' + n, desc: 'not a real award', icon: '#' });
+        const painted = () => document.querySelectorAll('.achievement-toast').length;
+        const goActive = () => Game.setState({ phase7Choice: null, phase7Triggered: false });
+        const reset = () => { goActive(); Achievements._suspendWall(); };
+
+        try {
+            // 1. A live toast is ONE record: the hide is armed and owned.
+            try {
+                reset();
+                Achievements._showToast(fake(1));
+                const live = Achievements._toastLive();
+                const armed = Achievements._toastPending();
+                const onScreen = painted();
+                if (live && armed === 1 && onScreen === 1)
+                    pass('a live toast is one owned record');
+                else fail('a live toast is one owned record',
+                    `live=${live} armed=${armed} painted=${onScreen}`);
+            } catch (e) { fail('a live toast is one owned record', e.message); }
+
+            // 2. THE FORK: the click path dismisses AND drains, in one step.
+            //    It used to drop the flag and leave the chain pending, so the
+            //    next unlock ran a second concurrent drain against it.
+            try {
+                reset();
+                Achievements._showToast(fake(2));
+                Achievements._showToast(fake(3));
+                Achievements._showToast(fake(4));
+                const queuedBefore = Achievements._queueLength();
+                document.querySelector('.achievement-toast').click();
+                const onScreen = painted();
+                const queuedAfter = Achievements._queueLength();
+                const armed = Achievements._toastPending();
+                if (queuedBefore === 2 && onScreen === 1 && queuedAfter === 1 && armed === 1)
+                    pass('a click on a toast advances the queue exactly once');
+                else fail('a click on a toast advances the queue exactly once',
+                    `before=${queuedBefore} painted=${onScreen} after=${queuedAfter} armed=${armed}`);
+            } catch (e) { fail('a click on a toast advances the queue exactly once', e.message); }
+
+            // 3. The dismissal is idempotent — three clicks are one teardown.
+            try {
+                reset();
+                Achievements._showToast(fake(5));
+                const first = Achievements._dismissToast();
+                const second = Achievements._dismissToast();
+                const third = Achievements._dismissToast();
+                if (first === true && second === false && third === false && painted() === 0)
+                    pass('three dismissals stack one teardown');
+                else fail('three dismissals stack one teardown',
+                    `first=${first} second=${second} third=${third} painted=${painted()}`);
+            } catch (e) { fail('three dismissals stack one teardown', e.message); }
+
+            // 4. A dismissal drains the record — the fork's precondition gone.
+            try {
+                reset();
+                Achievements._showToast(fake(6));
+                const armed = Achievements._toastPending();
+                Achievements._dismissToast();
+                const after = Achievements._toastPending();
+                if (armed === 1 && after === 0 && !Achievements._toastLive() && !Achievements._showing())
+                    pass('a dismissed toast leaves nothing pending');
+                else fail('a dismissed toast leaves nothing pending',
+                    `armed=${armed} after=${after} live=${Achievements._toastLive()} showing=${Achievements._showing()}`);
+            } catch (e) { fail('a dismissed toast leaves nothing pending', e.message); }
+
+            // 5. Retention still surfaces; terminal does not. The wall must keep
+            //    unlocking in retention — only the SURFACING stops.
+            try {
+                reset();
+                Game.setState({ phase7Triggered: true });
+                Achievements._showToast(fake(7));
+                const inRetention = painted();
+                Achievements._suspendWall();
+                Game.setState({ phase7Choice: 'stay' });
+                Achievements._showToast(fake(8));
+                const inTerminal = painted();
+                const queued = Achievements._queueLength();
+                if (inRetention === 1 && inTerminal === 0 && queued === 0)
+                    pass('retention still surfaces and terminal never does');
+                else fail('retention still surfaces and terminal never does',
+                    `retention=${inRetention} terminal=${inTerminal} queued=${queued}`);
+            } catch (e) { fail('retention still surfaces and terminal never does', e.message); }
+
+            // 6. THE BUG: entries ALREADY queued when the choice lands never
+            //    paint. walkAway() wipes the body, so every survivor used to
+            //    append a fresh toast onto the wiped page.
+            try {
+                reset();
+                Achievements._showToast(fake(9));
+                Achievements._showToast(fake(10));
+                Achievements._showToast(fake(11));
+                const queuedBefore = Achievements._queueLength();
+                Game.setState({ phase7Choice: 'walk_away' });
+                Achievements._suspendWall();
+                const queuedAfter = Achievements._queueLength();
+                const onScreen = painted();
+                const pending = Achievements._toastPending();
+                if (queuedBefore === 2 && queuedAfter === 0 && onScreen === 0 && pending === 0)
+                    pass('the queue does not survive onto the tombstone');
+                else fail('the queue does not survive onto the tombstone',
+                    `before=${queuedBefore} after=${queuedAfter} painted=${onScreen} pending=${pending}`);
+            } catch (e) { fail('the queue does not survive onto the tombstone', e.message); }
+
+            // 7. The wall keeps RECORDING on the tombstone even while bare —
+            //    retention.js calls the scanner by hand at both endings.
+            try {
+                reset();
+                const unlocked = Game.getState().achievementsUnlocked || {};
+                const cleaned = {};
+                for (const k of Object.keys(unlocked)) if (k !== 'phase7_walked') cleaned[k] = unlocked[k];
+                Game.setState({ achievementsUnlocked: cleaned });
+                Game.setState({ phase7Choice: 'walk_away' });
+                Achievements.check();
+                const recorded = !!(Game.getState().achievementsUnlocked || {}).phase7_walked;
+                if (recorded && painted() === 0 && Achievements._queueLength() === 0)
+                    pass('the wall still records what the tombstone will not show');
+                else fail('the wall still records what the tombstone will not show',
+                    `recorded=${recorded} painted=${painted()} queued=${Achievements._queueLength()}`);
+            } catch (e) { fail('the wall still records what the tombstone will not show', e.message); }
+
+            // 8. The hooks are non-enumerable; the public surface is 3 names.
+            try {
+                const keys = Object.keys(Achievements).sort().join(',');
+                if (keys === 'check,getAll,init') pass('the wall exports only its three public names');
+                else fail('the wall exports only its three public names', keys);
+            } catch (e) { fail('the wall exports only its three public names', e.message); }
+        } finally {
+            try { Achievements._suspendWall(); } catch (e) {}
+            Game.setState({
+                phase7Choice: saved.choice || null,
+                phase7Triggered: !!saved.triggered,
+            });
+        }
+
+        for (const r of results) {
+            UI.logAction(`WALL TIMER TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Wall timer tests: ${wallTimerResults.filter(r => r.ok).length} passed, ${wallTimerResults.filter(r => !r.ok).length} failed out of ${wallTimerResults.length}`);
+    for (const r of wallTimerResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

@@ -2944,3 +2944,39 @@ ad is ever observed from the pool, that is the seam. (4) Still unswept in this s
 `js/achievements.js` (queued), `js/plugin-popup.js` (queued), `js/ui.js` (queued this iteration),
 `js/buildings.js` and `js/handover.js` (2 bare narrator timers each, both already behind
 `queueMessage`'s own quiet guard — low value).
+
+## 79 — 2026-08-30 — cut — The achievement toast queue has no owner
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/mechanics.js`: the
+nine sabotages have no mode guard anywhere — five self-arming chains cleared only by
+`fixSabotage`, i.e. only by the player paying, so a sabotage live when WALK AWAY lands keeps
+drifting and corrupting forever on the screen whose point is that it stopped, and
+`startSabotageEffects()` re-arms all of them onto a reloaded tombstone), committed, then took
+the top item. `js/achievements.js` — the only queue in the work drained by a timer chain
+rather than by a surface — now has ONE per-toast `{node, hide, fade}` record and ONE
+idempotent `dismissToast()` that clears the record BEFORE the teardown. The click handler used
+to do a bare `toast.remove()` and drop `achievementShowing` without draining, leaving the
+7000ms chain pending; any unlock inside that window made the chain's 500ms body fork a SECOND
+concurrent drain against `achievementShowing === true`. New `achievements` Lifecycle subsystem
+(activeIn:`['active','retention']` — the wall must keep UNLOCKING in retention, only the
+surfacing stops) drains the queue, dismisses the live toast and clears `init()`'s 2000ms first
+scan, so the entries already queued when the choice lands no longer paint onto the body
+`walkAway()` just wiped. `canSurface()` derives directly from `Game.isTerminalPhase7()` rather
+than caching a flag, so registration order cannot matter. The table, the ids,
+`ACHIEVEMENT UNLOCKED:`, the `achievementUnlocked` payload and iter 3's single post-scan
+`setState` untouched.
+**Verified:** `.coldframe/verify` GREEN in 283s RC=0. Playthrough OVERALL 288/288 (100.0%),
+new Phase 8.95 block **8 passed / 0 failed**, `grep -c '[FAIL]'` = **0 for the entire run**.
+Label `WALL TIMER TEST` + all 8 assertion names checked against all 175 `pattern:` values
+(**0 collisions**), so the manifest ceiling is unchanged at 288.
+**Result:** DONE
+**Next:** (1) **RULING recorded in CLAUDE.md: STAY is terminal too.** `deriveMode()` returns
+`terminal` for both `walk_away` and `stay`, so the surfacing refusal covers the bare-dot screen
+as well — it used to log `ACHIEVEMENT UNLOCKED:` AND paint a toast there, because
+`checkAchievements`'s `onTombstone` only tests `walk_away`. I left the unlock-time log alone
+(the item fenced it, and it is the documented contract); the SURFACE is what stopped.
+(2) The click path now drains IMMEDIATELY instead of waiting out the orphaned 7000ms chain —
+that ~7s gap between toasts was an artifact of the bug, not a design.
+(3) `_toastPending()` deliberately counts `bootTimer` in the same total as the hide/fade pair;
+there is only ever one toast, so no assertion needs them apart (contrast taxes.js iter 57).
+(4) Still unswept in this shape: `js/plugin-popup.js` (queued), `js/ui.js` (queued),
+`js/mechanics.js` sabotages (queued this iteration), `js/buildings.js`, `js/handover.js`.

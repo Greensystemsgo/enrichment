@@ -11,36 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The achievement toast queue has no owner, and clicking one forks the
-      drain.** Refill (iter 76 — NOW was down to 3). `js/achievements.js` holds
-      the only queue in the work that is drained by a timer chain rather than by
-      a surface: `drainAchievementQueue()` (`:342`) appends a `.achievement-toast`
-      straight to `document.body` (a toast, so it stays off Surface by the house
-      rule — that part is correct), then arms a handle-less 7000ms hide whose
-      nested 500ms body removes the node and **calls `drainAchievementQueue()`
-      again**. Neither timer has an owner and neither re-checks anything. Two
-      live consequences. (a) **The toast's own click handler does
-      `toast.remove(); achievementShowing = false;` and does NOT drain** (`:369`),
-      so the 7000ms chain it left pending still fires, and if any unlock in that
-      window started a fresh drain the 500ms body forks a SECOND concurrent drain
-      against `achievementShowing === true` — two toasts on screen at once, the
-      queue shifted twice per beat, and the flag permanently disagreeing with
-      what is painted. (b) **The tombstone does not stay bare.** `checkAchievements`
-      (`:316`) suppresses at UNLOCK time via `state.phase7Choice === 'walk_away'`,
-      which is the right rule and is the documented contract — but it says nothing
-      about entries ALREADY in the queue when the choice lands, and `walkAway()`
-      wipes the body, so each survivor appends a fresh toast onto the wiped page,
-      plays `SoundEngine.playAchievement()` and flashes the tab title, for up to
-      7.5s apiece. `init()`'s 2000ms first scan (`:402`) is handle-less too. Give
-      the module ONE per-toast timer record in the house shape plus an
-      `achievements` Lifecycle subsystem (activeIn:`['active','retention']` — the
-      wall must keep unlocking in retention, only the SURFACING stops), have the
-      click path go through one idempotent dismissal that owns the drain, and
-      re-check `isConnected` at fire time. **Do not touch the `ACHIEVEMENTS`
-      table, any achievement `id`, the `ACHIEVEMENT UNLOCKED:` log string, the
-      `achievementUnlocked` event payload or the single post-scan `setState`** —
-      the manifest, every existing save and iter 3's re-entrancy fix bind them.
-
 - [ ] **The plugin popup installs nothing and owns nothing.** Refill (iter 77 —
       NOW was down to 3). Iter 33 gave `js/plugin-popup.js` a `plugin-popup`
       Lifecycle subsystem, but it owns exactly three handles — `revenueTimer`,
@@ -1519,6 +1489,20 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       visit array; `AVATAR CHANGED:` / `AVATAR UPLOADED:` and the `all_pages`
       contract verbatim; a repeat visit still writes nothing. Phase 8.82,
       7 assertions, 0 collisions against all 175 manifest patterns.
+
+- [x] **The achievement toast queue has no owner** (iter 79, cut).
+      `js/achievements.js`: ONE per-toast `{node, hide, fade}` record and one
+      idempotent `dismissToast()` that clears the record first and owns the
+      drain, so the click path can no longer leave a 7000ms chain pending for a
+      later unlock to fork a second concurrent drain. An `achievements`
+      Lifecycle subsystem (activeIn:`['active','retention']`) drains the queue,
+      dismisses the live toast and clears `init()`'s 2000ms first scan, so
+      entries queued when WALK AWAY (or STAY) lands never paint onto the wiped
+      page; `canSurface()` derives directly from `Game.isTerminalPhase7()` so
+      registration order cannot matter, and both timer bodies re-check
+      `liveToast === rec` and `isConnected` at fire time. The table, the ids,
+      `ACHIEVEMENT UNLOCKED:`, the `achievementUnlocked` payload and iter 3's
+      single post-scan `setState` untouched. Phase 8.95, 8/8; gate 288/288.
 
 - [x] **Delete Dead Internet Chat** (cut lane). `js/chat.js` (576 ln, 16
       personas) deleted whole, plus its script tag, its `DeadInternetChat.init()`

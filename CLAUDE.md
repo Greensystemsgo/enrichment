@@ -988,7 +988,48 @@ js/stock-market.js      — The Enrichment Exchange: three live crypto prices (C
                           click; both reads are in the same synchronous turn now, and a second assertion pins the
                           snapshot contract so nobody re-arms the race by making the label live. Verified by Phase 8.68 (7 assertions); `STOCK MARKET OPENED` is a
                           manifest row. Loads before features.js.
-js/achievements.js      — The 114-entry achievement wall: the ACHIEVEMENTS table, the economy accessors it reads through, the scanner and the toast queue. Public API `Achievements.init()/check()/getAll()`; `Features.getAchievements`/`checkAchievements` remain as thin delegating aliases because the sealed test suite calls them by those names. Loads immediately before features.js.
+js/achievements.js      — The 114-entry achievement wall: the ACHIEVEMENTS table, the
+                          economy accessors it reads through, the scanner and the toast queue.
+                          Public API `Achievements.init()/check()/getAll()`;
+                          `Features.getAchievements`/`checkAchievements` remain as thin
+                          delegating aliases because the sealed test suite calls them by those
+                          names. On the Lifecycle/timer contract since iter 79: this is the only
+                          queue in the work drained by a TIMER CHAIN rather than by a surface
+                          (the toast is a toast, so it stays OFF Surface by the house rule —
+                          that part is correct and was not changed). `drainAchievementQueue()`
+                          armed a handle-less 7000ms hide whose nested 500ms body removed the
+                          node and **called the drain again**, and the toast's own click handler
+                          did `toast.remove(); achievementShowing = false;` WITHOUT draining — so
+                          the chain it left pending still fired, and any unlock inside that
+                          window made the 500ms body fork a SECOND concurrent drain against
+                          `achievementShowing === true`: two toasts on screen, the queue shifted
+                          twice per beat, the flag permanently disagreeing with the page. ONE
+                          per-toast record (`liveToast = {node, hide, fade}`) and ONE idempotent
+                          `dismissToast()` that clears the record FIRST so a body it cancels
+                          cannot re-enter; the click path goes through it and then owns the drain.
+                          **The tombstone stays bare.** `checkAchievements`'s unlock-time
+                          `phase7Choice === 'walk_away'` suppression is the documented contract
+                          and is untouched, but it said nothing about entries ALREADY in the queue
+                          when the choice landed — and `walkAway()` wipes the body, so each
+                          survivor appended a fresh toast onto the wiped page with
+                          `SoundEngine.playAchievement()` and a title flash, for up to 7.5s
+                          apiece. An `achievements` Lifecycle subsystem
+                          (activeIn:['active','retention'] — **the wall must keep unlocking in
+                          retention; only the SURFACING stops**) drains the queue, dismisses the
+                          live toast and clears `init()`'s 2000ms first scan; `canSurface()`
+                          derives DIRECTLY from `Game.isTerminalPhase7()` (the game.js iter-71
+                          shape) so both `showAchievementToast` and the drain refuse in terminal
+                          regardless of registration order, and the hide/fade bodies re-check
+                          `liveToast === rec` and `isConnected` at fire time. STAY is terminal
+                          too, so the bare-dot screen no longer sprouts toasts either.
+                          **The `ACHIEVEMENTS` table, every achievement `id`, the
+                          `ACHIEVEMENT UNLOCKED:` log string, the `achievementUnlocked` payload
+                          and iter 3's single post-scan `setState` are untouched.** The hooks
+                          (`_toastLive`/`_toastPending`/`_queueLength`/`_showing`/`_showToast`/
+                          `_dismissToast`/`_canSurface`/`_suspendWall`) are NON-ENUMERABLE; the
+                          suite pins `Object.keys(Achievements)` to the three public names.
+                          Verified by Phase 8.95 (8 assertions). Loads immediately before
+                          features.js.
 js/settings-page.js     — The System Configuration page: every setting denied. Account fields
                           behind a 72-hour review, a password change that always says the current
                           one is incorrect, a Dark Mode toggle that answers a request for light
