@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the existential DECORATIONS (3/3).**
+- [~] (iter 34) **Split `js/features.js` — extract the existential DECORATIONS (3/3).**
       REVIEW.md §6; part 3 of the split, and the one real leak. Move into
       `js/existential.js`: `heat-death-paradox` (`js/features.js` ~790–816) →
       `Existential.heatDeathParadox()`, `extinction-awareness-ping` (~817–845) →
@@ -105,6 +105,21 @@ The panel's rulings stand on their own authority. A human is not gating these.
       Phase 8.x assertion that the open desk shows no `🎫` anywhere in
       `#stock-market-page` and that the balance element resolves, then verify.
 
+- [ ] **Dead `#tos-accept-btn` selector in the suite's modal sweeps.**
+      Promoted from BACKLOG (iter 34 refill — NOW was down to 3). Found iter 10.
+      `test-playthrough.js` lists `'#tos-accept-btn'` in three `clearModals()`
+      selector arrays (`:523`, `:906`, `:1022`); the real id is `#tos-accept`
+      and always has been (line 1183 says so in a comment), so those three
+      entries have never matched anything. The sweep still removes the whole
+      `.feature-modal` by other means, so this is a lie in the file rather than
+      a broken check — but the three arrays are also the only place a reader
+      learns which ids the sweep is meant to hit. Fix: replace the dead string
+      with `#tos-accept` in all three arrays (do not simply delete it — the
+      sweep SHOULD be clicking the accept button, that is what the other
+      entries in those arrays do), grep to confirm `#tos-accept-btn` then
+      appears nowhere in the repo, and verify. The gate cost that made this a
+      BACKLOG item is no longer a reason: every iteration runs the gate anyway.
+
 ## BACKLOG — new work, after the cutting
 
 Ordered by how much each says that nothing else already says (REVIEW.md §5).
@@ -136,17 +151,6 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       this lane subtracts; the honest options are a pool entry (a reward gated
       on something earned, not a random dispatch) or deleting it outright, and
       that is a design call, not a cleanup.
-
-- [ ] **Dead `#tos-accept-btn` selector in the suite's modal sweeps.**
-      Found in iter 10 while grepping ToS references. `test-playthrough.js`
-      lists `'#tos-accept-btn'` in three `clearModals()` selector arrays
-      (`:523`, `:906`, `:1022`); the real id is `#tos-accept` and always has
-      been (line 1183 says so in a comment), so those three entries have never
-      matched anything. Harmless — the sweep removes the whole `.feature-modal`
-      by other means — but it is a lie in the test file. **Queued rather than
-      fixed** because it is a change to the sealed-adjacent suite with no
-      behavioural effect, and re-running the gate to land three dead-string
-      deletions costs 162s that the ToS extraction had already spent.
 
 - [ ] **Phase 8.27 `Features.showStockMarket() still opens the desk` went red once.**
       Seen in iter 13's gate run: `alias=function overlay=false` — the alias
