@@ -312,11 +312,18 @@ const UI = (() => {
         return typeof Game !== 'undefined' && Game.isQuiet && Game.isQuiet();
     }
 
+    // The undo is handed `fromSuspend`: true when a Lifecycle suspend is
+    // running it early rather than the clock reaching it. A restore's JOB is
+    // to put something back, and a suspend must not let it also start
+    // something new — the vanish restore teleports the button on reappear,
+    // which on the suspend path both MOVES the button as the mode leaves and
+    // arms a fresh 3000ms restore into the set the suspend has already
+    // drained. See suspendChaos.
     function armRestore(fn, delay) {
         const rec = { id: null, undo: fn };
         rec.id = setTimeout(() => {
             chaosTimers.delete(rec);
-            fn();
+            fn(false);
         }, delay);
         chaosTimers.add(rec);
         return rec;
@@ -334,13 +341,20 @@ const UI = (() => {
         return rec;
     }
 
+    // Drains repeatedly rather than once: an undo runs arbitrary module code
+    // and may arm again, and a record filed AFTER the clear would otherwise
+    // survive the suspend as a pending timer nobody owns. Bounded, because a
+    // restore that re-arms on every pass is a bug that must not hang the
+    // mode change.
     function suspendChaos() {
-        const recs = Array.from(chaosTimers);
-        chaosTimers.clear();
-        recs.forEach((rec) => {
-            clearTimeout(rec.id);
-            if (rec.undo) rec.undo();
-        });
+        for (let pass = 0; pass < 5 && chaosTimers.size; pass++) {
+            const recs = Array.from(chaosTimers);
+            chaosTimers.clear();
+            recs.forEach((rec) => {
+                clearTimeout(rec.id);
+                if (rec.undo) rec.undo(true);
+            });
+        }
     }
 
     // ── Click Effects ──────────────────────────────────────────
@@ -1584,15 +1598,16 @@ const UI = (() => {
             // The lock is released by this body and by NOTHING else, so it has
             // to be a restore: a suspend runs it, and it puts the button back
             // even if the node it captured has since left the page.
-            armRestore(() => {
+            armRestore((fromSuspend) => {
                 buttonChaosLocked = false;
                 if (!btn) return;
                 btn.style.opacity = '1';
                 btn.style.pointerEvents = '';
-                // Teleport on reappear (phase 5+). Stands down of its own
-                // accord once quiet, so a suspend running this restore does
-                // not move the button as it leaves.
-                if (phase >= 5 && btn.isConnected) forceButtonTeleport();
+                // Teleport on reappear (phase 5+) — but only when the clock
+                // got here. A suspend is the mode leaving, and it must give
+                // the button back without relocating it and without arming a
+                // fresh restore behind the drain.
+                if (!fromSuspend && phase >= 5 && btn.isConnected) forceButtonTeleport();
             }, duration);
         } else if (roll < c.vanish + c.color) {
             // Color shift

@@ -3324,3 +3324,33 @@ tolerance state; that is cheaper than driving the real ladder and it is the hone
 since the collapse is a property of two numbers. (3) The same collapse exists anywhere else
 two near numbers are printed side by side — the Concessions quota/fee lines and the
 handover Tenure grant are the candidates, unaudited. Filed to BACKLOG.
+
+## 91 — 2026-08-30 — cut — De-flake the gate: the suspend that armed a timer behind its own drain
+**Did:** Evidence first — 7 recorded gate logs hold exactly ONE distinct failure, in 6 of them:
+Phase 8.97 assertion 3, `a suspend mid-vanish gives the button back`, reporting
+`locked=false armed=1 opacity=1 pe=`. Not flake, a persistent red the gate could not see (the
+suite exits on manifest coverage, not on assertions). Cause: `suspendChaos()` in js/ui.js cleared
+`chaosTimers` and THEN ran the undos, and the vanish restore calls `forceButtonTeleport()` at
+narratorPhase >= 5, which arms a fresh 3000ms restore into the set the suspend had just drained —
+so a suspend both RELOCATED the primary click button on its way out of active mode and leaked one
+owned timer. Fix, recorded in CLAUDE.md under js/ui.js: `armRestore` bodies are handed
+`fromSuspend` (true only when the suspend runs them early, false when the clock does); the vanish
+restore gives the button back but does not teleport it on that path; and `suspendChaos` re-drains
+up to 5 passes so anything an undo files still dies with the mode. The comment at the vanish site
+had claimed `forceButtonTeleport` "stands down of its own accord once quiet" — it does, but a
+suspend is not always quiet at the moment the undo runs, and a restore must not start something
+new regardless.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 299s. `grep -c FAIL` on the full run = **0**
+(was 6 occurrences of that one assertion). OVERALL **289/289 (100.0%)** — unchanged, the manifest
+ceiling did not move. Phase 8.97 assertion 3 now `[PASS]`. `grep -c "PAGE ERROR"` = **3**, the
+same three carried since iter 84.
+**Result:** DONE
+**Next:** (1) The reason this survived six accepted iterations is filed to BACKLOG and is the
+real finding: `test-playthrough.js:19589` sets `exitCode = totalPct >= 85 ? 0 : 1`, so a `fail()`
+in any Phase 8.x block prints red and exits 0. Making assertions gate-fatal is the obvious
+follow-up and is deliberately NOT done here — the loop's doctrine is that a flaky gate is worse
+than a slow one, so prove the assertion set stable over N runs FIRST, then flip it. (2) One green
+run is not proof of no residual flake; it is proof that the only failure the logs actually
+recorded is gone. The other three named in the item (stock-market overlay, synergy-pill, desk
+balance) did not recur in any of the 7 logs. (3) `suspendChaos`'s 5-pass bound is a guard, not a
+budget: if a restore ever needs more than one pass to settle, that restore is wrong.

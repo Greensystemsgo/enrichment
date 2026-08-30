@@ -11,16 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **De-flake the gate — it is failing a different test almost every run.**
-      Four consecutive full runs produced: stock-market overlay (terminal-mode
-      contamination), synergy-pill + ready-cue (state left zeroed by a
-      neighbour), the desk balance (live-tick drift), minigame `launch — overlay
-      not active`. Two are now fixed; find the rest. A flaky gate is worse than
-      a slow one here — a false red costs the loop an iteration and can block a
-      merge. The known causes are (a) tests asserting exact values against a
-      tick that never stops, and (b) blocks that leave `narratorPhase` or
-      `phase7*` set for whoever runs next.
-
 - [ ] **Body text is failing contrast, including the writing.** Measured on the
       real page: `.building-flavor` and `.synergy-flavor` at **2.16:1** and
       **2.29:1** (11px), `.chart-empty` 2.29:1, `.tab-button` 3.86:1,
@@ -137,6 +127,18 @@ The panel's rulings stand on their own authority. A human is not gating these.
       readers or writers repo-wide.
 
 ## BACKLOG — new work, after the cutting
+
+- [ ] **The gate's exit code cannot see a failed assertion.** Found iter 8-cut
+      while de-flaking. `test-playthrough.js:19589` — `exitCode = report.totalPct
+      >= 85 ? 0 : 1`, i.e. FEATURE_MANIFEST coverage only, so a `fail()` in any
+      Phase 8.x block prints red and exits 0. That is how `a suspend mid-vanish
+      gives the button back` stayed broken across six consecutive accepted
+      iterations. Queued rather than fixed because flipping it is a real design
+      call with a real risk: the loop's own doctrine says a flaky gate is worse
+      than a slow one, and making assertions gate-fatal while any residual flake
+      is unproven would start throwing away good iterations. The honest sequence
+      is (1) run the suite N times and prove the assertion set is stable, then
+      (2) make `fails > 0` exit 1. Do not do (2) before (1).
 
 - [ ] **Audit the other side-by-side number pairs for the iter-90 collapse.**
       Found while fixing the price pair; queued rather than fixed because it is a
@@ -313,6 +315,28 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] (iter 8) **De-flake the gate — it is failing a different test almost every run.**
+      Four consecutive full runs produced: stock-market overlay (terminal-mode
+      contamination), synergy-pill + ready-cue (state left zeroed by a
+      neighbour), the desk balance (live-tick drift), minigame `launch — overlay
+      not active`. Two are now fixed; find the rest. A flaky gate is worse than
+      a slow one here — a false red costs the loop an iteration and can block a
+      merge. The known causes are (a) tests asserting exact values against a
+      tick that never stops, and (b) blocks that leave `narratorPhase` or
+      `phase7*` set for whoever runs next.
+      **Fixed:** the one reproducible failure left, red on 6 of the 7 recorded
+      gate runs and invisible because the suite's exit code keys on manifest
+      coverage, not on assertion results: Phase 8.97 assertion 3, `a suspend
+      mid-vanish gives the button back` (`locked=false armed=1 opacity=1 pe=`).
+      `suspendChaos()` cleared `chaosTimers` and THEN ran the undos, and the
+      vanish restore calls `forceButtonTeleport()` at phase >= 5, which arms a
+      fresh 3000ms restore into the set the suspend had already drained — so a
+      suspend both relocated the button on its way out and leaked one owned
+      timer. `armRestore` bodies now take `fromSuspend`, the vanish restore
+      skips the teleport on that path, and `suspendChaos` re-drains (bounded,
+      5 passes) so nothing filed by an undo survives. Full run after: **0 FAIL**
+      lines, 289/289, 3 PAGE ERRORs (the carried baseline).
 
 - [x] (iter 90) **`formatNumber` collapses the comparison the mechanic exists to show.**
       `js/game.js:976-994` + `js/ui.js:526-556`. Above 1000 it renders one

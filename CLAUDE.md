@@ -299,7 +299,16 @@ js/ui.js                — DOM manipulation, animations, button chaos. **The tw
                           handed the ONLY restore to a handle-less `setTimeout` of up to 2000ms,
                           so a teardown inside that window (WALK AWAY wipes the body,
                           `js/retention.js:325`) left the click button invisible, unclickable and
-                          locked for the life of the page. ONE `chaosTimers` record under a
+                          locked for the life of the page. **A suspend leaves NOTHING armed
+                          (iter 8-cut):** an `undo` runs arbitrary module code and the vanish
+                          restore called `forceButtonTeleport()`, which arms a fresh 3000ms
+                          restore — filed AFTER `suspendChaos` had cleared the set, so the
+                          suspend both MOVED the button as the mode left and leaked one pending
+                          timer (Phase 8.97 assertion 3 was red on 6 consecutive gate runs; the
+                          suite's exit code keys on manifest coverage, so it never turned the
+                          gate red). `suspendChaos` re-drains up to 5 passes, and every `undo`
+                          is handed **`fromSuspend`** — the vanish restore gives the button back
+                          but does not relocate it when the mode is what got there. ONE `chaosTimers` record under a
                           `ui-chaos` subsystem (activeIn:['active']) owns all of it: the vanish/
                           color/resize/wander restores, `forceButtonTeleport`'s 3000ms, the dodge
                           handler's 1000ms, `clickEffect`'s 150ms/200ms/`displayDelay` chain, the
