@@ -246,7 +246,13 @@ const Pages = (() => {
             btn.className = 'avatar-option';
             btn.textContent = emoji;
             btn.addEventListener('click', () => {
-                const profile = Game.getState().userProfile;
+                // COPY before writing. `getState()` hands back the LIVE
+                // object, so mutating it changes the pre-merge state and
+                // `setState` then merges an object into itself — anything
+                // reading state in between (a re-entering `stateChange`
+                // listener, the save serializer) sees a value the merge
+                // never sanctioned. The settings-page shape (iter 34).
+                const profile = { ...Game.getState().userProfile };
                 profile.avatar = emoji;
                 profile.customAvatar = null;
                 Game.setState({ userProfile: profile });
@@ -268,7 +274,11 @@ const Pages = (() => {
             }
             const reader = new FileReader();
             reader.onload = (ev) => {
-                const profile = Game.getState().userProfile;
+                // Copy before writing — see the emoji handler above. This
+                // one is worse: the read happens inside `reader.onload`,
+                // an async callback, so the live object it mutates may be
+                // several state changes newer than the click that armed it.
+                const profile = { ...Game.getState().userProfile };
                 profile.customAvatar = ev.target.result;
                 profile.avatar = null;
                 Game.setState({ userProfile: profile });
@@ -287,8 +297,11 @@ const Pages = (() => {
         const state = Game.getState();
         const visited = state.pagesVisited || [];
         if (!visited.includes(pageName)) {
-            visited.push(pageName);
-            Game.setState({ pagesVisited: visited });
+            // Copy, don't push into the live array — the `all_pages`
+            // achievement reads `pagesVisited.length`, and pushing first
+            // means the scanner can see 11 pages before the merge that
+            // records them.
+            Game.setState({ pagesVisited: visited.concat([pageName]) });
         }
     }
 

@@ -891,7 +891,21 @@ js/pages.js             — 10 menu pages (profile, billing, security, FAQ, etc.
                           `isConnected` re-checked at fire time. `securityPageViews` went
                           through a direct mutation on the object `getState()` hands back plus a
                           hand-rolled `Game.emit('stateChange')`; it goes through `Game.setState`.
-                          Verified by Phase 8.58 (7 assertions).
+                          Verified by Phase 8.58 (7 assertions). **Three more sites COPY before
+                          they write** (iter 66, the settings-page shape of iter 34): both avatar
+                          handlers did `const profile = Game.getState().userProfile;
+                          profile.avatar = emoji; Game.setState({ userProfile: profile })`, so the
+                          write landed on the LIVE object before the merge and `setState` merged an
+                          object into itself — anything reading state in between (a re-entering
+                          `stateChange` listener, the save serializer) saw a value the merge never
+                          sanctioned, and the upload path is worse because the read happens inside
+                          `reader.onload`, several state changes after the click that armed it.
+                          `trackPageVisit` pushed into the live `pagesVisited` array the same way,
+                          and the `all_pages` achievement reads that array's LENGTH, so the scanner
+                          could count a page the merge had not recorded; it writes
+                          `visited.concat([pageName])` and a repeat visit still writes **nothing**.
+                          `AVATAR CHANGED:` / `AVATAR UPLOADED:` and the `pagesVisited` achievement
+                          contract are verbatim. Verified by Phase 8.82 (7 assertions).
 js/democracy-feed.js    — The Democracy Feed's six approved content zones (surveillance, productivity,
                           pacification, re-education, banned, propaganda), their YouTube embed plumbing and
                           the zone/channel switching. Extracted from pages.js (REVIEW.md §6). Public API

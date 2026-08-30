@@ -11,23 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`js/pages.js` mutates the live `userProfile` object before handing it
-      to `setState`.** Refill (iter 63 — NOW was down to 3). The settings-page
-      shape, verbatim (CLAUDE.md records it fixed there at iter 34, and the same
-      three sites in `js/pages.js` were never swept): the avatar picker's emoji
-      handler (~ln 249) and its file-upload `reader.onload` (~ln 270) both do
-      `const profile = Game.getState().userProfile; profile.avatar = emoji;
-      profile.customAvatar = null; Game.setState({ userProfile: profile })` — the
-      writes land on the object `getState()` hands back BEFORE the merge, so the
-      pre-merge state is already changed, `setState` merges an object into itself,
-      and anything that reads state between the mutation and the merge (a
-      `stateChange` listener re-entering, the save serializer) sees a value the
-      merge never sanctioned. `trackPageVisit` (~ln 286) does the same to the
-      `pagesVisited` array. Copy before writing at all three sites (spread the
-      profile object, slice the array), keep `AVATAR CHANGED:` /
-      `AVATAR UPLOADED:` and the `pagesVisited` achievement contract verbatim,
-      and do not touch `renderMenu()` or the page chrome.
-
 - [ ] **`js/transmissions.js` and `js/mechanics.js` write three small keys by
       live-object mutation.** Found by the iter-63 scan, queued rather than
       fixed because they are two different modules and neither is on the path
@@ -1212,6 +1195,14 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       verbatim. New Phase 8.81 block, 7 assertions, all green; the seventh pins
       the `+50 EU` printed on the tile to the amount billed. Gate GREEN, 288/288,
       0 `[FAIL]` across the whole run.
+
+- [x] (iter 66) **`js/pages.js` copies before it writes.** Both avatar
+      handlers and `trackPageVisit` mutated the object/array `getState()` hands
+      back and then passed it to `setState`, so the merge sanctioned a value the
+      pre-merge state already had. Spread the profile at both sites, `concat` the
+      visit array; `AVATAR CHANGED:` / `AVATAR UPLOADED:` and the `all_pages`
+      contract verbatim; a repeat visit still writes nothing. Phase 8.82,
+      7 assertions, 0 collisions against all 175 manifest patterns.
 
 - [x] **Delete Dead Internet Chat** (cut lane). `js/chat.js` (576 ln, 16
       personas) deleted whole, plus its script tag, its `DeadInternetChat.init()`

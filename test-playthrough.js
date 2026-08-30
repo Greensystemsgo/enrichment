@@ -15821,6 +15821,173 @@ async function main() {
     for (const r of cyoaFinaleResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.82: the profile is copied before it is written ──
+    // Both avatar handlers did `const profile = Game.getState().userProfile;
+    // profile.avatar = emoji; Game.setState({ userProfile: profile })` — the
+    // write landed on the LIVE object before the merge, so `setState` merged an
+    // object into itself and anything reading state in between saw a value the
+    // merge never sanctioned. `trackPageVisit` pushed into the live
+    // `pagesVisited` array the same way, and the `all_pages` achievement reads
+    // that array's length.
+    console.log('\n  Phase 8.82: the profile is copied before it is written...');
+    const profileCopyResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const before = Game.getState();
+        const saved = {
+            userProfile: before.userProfile ? { ...before.userProfile } : before.userProfile,
+            pagesVisited: (before.pagesVisited || []).slice(),
+        };
+
+        const closeAny = () => {
+            const el = document.getElementById('avatar-page');
+            if (el) { if (typeof Surface !== 'undefined') Surface.unmount(el); el.remove(); }
+        };
+
+        // The picker has no public entry point — the dropdown row is the only
+        // way in, exactly as the Pages sweep reaches it.
+        const openPicker = async () => {
+            closeAny();
+            Pages.renderMenu();
+            const item = document.querySelector('.dropdown-item[data-action="avatar"]');
+            if (!item) return null;
+            item.click();
+            await sleep(30);
+            return document.getElementById('avatar-page');
+        };
+
+        try {
+            // 1. The emoji click still writes the avatar.
+            try {
+                Game.setState({ userProfile: { ...saved.userProfile, avatar: '🥚', customAvatar: null } });
+                const overlay = await openPicker();
+                const btn = overlay && overlay.querySelector('#avatar-grid .avatar-option');
+                const chosen = btn ? btn.textContent : null;
+                if (btn) btn.click();
+                await sleep(20);
+                const now = Game.getState().userProfile;
+                if (btn && chosen && now && now.avatar === chosen)
+                    pass('an emoji click writes the avatar through setState');
+                else fail('an emoji click writes the avatar through setState',
+                    `btn=${!!btn} chosen=${chosen} avatar=${now && now.avatar}`);
+            } catch (e) { fail('an emoji click writes the avatar through setState', e.message); }
+
+            // 2. THE CONTRACT: the object getState() handed back before the
+            //    click is not the object that was written.
+            try {
+                Game.setState({ userProfile: { ...saved.userProfile, avatar: '🥚', customAvatar: null } });
+                const held = Game.getState().userProfile;
+                const overlay = await openPicker();
+                const btn = overlay && overlay.querySelector('#avatar-grid .avatar-option');
+                const chosen = btn ? btn.textContent : null;
+                if (btn) btn.click();
+                await sleep(20);
+                const now = Game.getState().userProfile;
+                if (btn && held.avatar === '🥚' && now !== held && now.avatar === chosen)
+                    pass('an emoji click leaves the pre-merge profile object alone');
+                else fail('an emoji click leaves the pre-merge profile object alone',
+                    `heldAvatar=${held.avatar} same=${now === held} nowAvatar=${now && now.avatar}`);
+            } catch (e) { fail('an emoji click leaves the pre-merge profile object alone', e.message); }
+
+            // 3. Both fields land in ONE merge — an emoji retires any upload.
+            try {
+                Game.setState({ userProfile: { ...saved.userProfile, avatar: null, customAvatar: 'data:image/png;base64,AAAA' } });
+                const overlay = await openPicker();
+                const btn = overlay && overlay.querySelector('#avatar-grid .avatar-option');
+                if (btn) btn.click();
+                await sleep(20);
+                const now = Game.getState().userProfile;
+                if (btn && now && now.customAvatar === null && now.avatar)
+                    pass('an emoji click clears customAvatar in the same merge');
+                else fail('an emoji click clears customAvatar in the same merge',
+                    `custom=${now && String(now.customAvatar).slice(0, 12)} avatar=${now && now.avatar}`);
+            } catch (e) { fail('an emoji click clears customAvatar in the same merge', e.message); }
+
+            // 4/5. The upload path is the same write from inside an async
+            //      FileReader callback, so the live object it would have
+            //      mutated may be several state changes newer than the click.
+            const runUpload = async () => {
+                const overlay = await openPicker();
+                const input = overlay && overlay.querySelector('#avatar-upload');
+                if (!input) return { overlay, ok: false };
+                const dt = new DataTransfer();
+                dt.items.add(new File(['cf'], 'face.png', { type: 'image/png' }));
+                input.files = dt.files;
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+                for (let i = 0; i < 60; i++) {
+                    if (Game.getState().userProfile && Game.getState().userProfile.customAvatar) break;
+                    await sleep(20);
+                }
+                return { overlay, ok: true };
+            };
+
+            try {
+                Game.setState({ userProfile: { ...saved.userProfile, avatar: '🥚', customAvatar: null } });
+                const r = await runUpload();
+                const now = Game.getState().userProfile;
+                if (r.ok && now && typeof now.customAvatar === 'string' && now.customAvatar.startsWith('data:') && now.avatar === null)
+                    pass('the upload path writes customAvatar through setState');
+                else fail('the upload path writes customAvatar through setState',
+                    `wired=${r.ok} custom=${now && String(now.customAvatar).slice(0, 12)} avatar=${now && now.avatar}`);
+            } catch (e) { fail('the upload path writes customAvatar through setState', e.message); }
+
+            try {
+                Game.setState({ userProfile: { ...saved.userProfile, avatar: '🥚', customAvatar: null } });
+                const held = Game.getState().userProfile;
+                const r = await runUpload();
+                const now = Game.getState().userProfile;
+                if (r.ok && held.customAvatar === null && held.avatar === '🥚' && now !== held)
+                    pass('the upload path leaves the pre-merge profile object alone');
+                else fail('the upload path leaves the pre-merge profile object alone',
+                    `heldCustom=${String(held.customAvatar).slice(0, 12)} heldAvatar=${held.avatar} same=${now === held}`);
+            } catch (e) { fail('the upload path leaves the pre-merge profile object alone', e.message); }
+
+            // 6. trackPageVisit copies too — `all_pages` reads this array's
+            //    length, so a push before the merge lets the scanner count a
+            //    page the merge has not recorded.
+            try {
+                Game.setState({ pagesVisited: saved.pagesVisited.slice() });
+                const held = Game.getState().pagesVisited;
+                Pages.trackPageVisit('__cf_probe_page');
+                const now = Game.getState().pagesVisited;
+                const clean = held.indexOf('__cf_probe_page') === -1;
+                if (clean && now !== held && now.includes('__cf_probe_page'))
+                    pass('a page visit does not push into the live pagesVisited array');
+                else fail('a page visit does not push into the live pagesVisited array',
+                    `heldClean=${clean} same=${now === held} recorded=${now.includes('__cf_probe_page')}`);
+            } catch (e) { fail('a page visit does not push into the live pagesVisited array', e.message); }
+
+            // 7. A repeat visit writes NOTHING — no redundant merge, no
+            //    duplicate row, which is what keeps the tally honest.
+            try {
+                Game.setState({ pagesVisited: saved.pagesVisited.concat(['__cf_probe_page']) });
+                const held = Game.getState().pagesVisited;
+                const lenBefore = held.length;
+                Pages.trackPageVisit('__cf_probe_page');
+                const now = Game.getState().pagesVisited;
+                if (now === held && now.length === lenBefore)
+                    pass('a repeat page visit writes nothing');
+                else fail('a repeat page visit writes nothing',
+                    `same=${now === held} before=${lenBefore} after=${now.length}`);
+            } catch (e) { fail('a repeat page visit writes nothing', e.message); }
+
+        } finally {
+            closeAny();
+            Game.setState({ userProfile: saved.userProfile, pagesVisited: saved.pagesVisited });
+        }
+
+        for (const r of results) {
+            UI.logAction(`PROFILE COPY TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Profile copy tests: ${profileCopyResults.filter(r => r.ok).length} passed, ${profileCopyResults.filter(r => !r.ok).length} failed out of ${profileCopyResults.length}`);
+    for (const r of profileCopyResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

@@ -2513,3 +2513,36 @@ each other.
 (3) Remaining direct-mutation hits, unchanged: `js/pages.js` avatar + `trackPageVisit` (NOW),
 `js/transmissions.js:452/462` + `js/mechanics.js:610` (NOW), `js/narrator.js:542` (NOW).
 That is the last of the class as far as two scan shapes can see it.
+
+## 66 — 2026-08-30 — cut — pages.js copies before it writes
+**Did:** NOW held 3 unblocked items, so refilled to 4 first (filed `js/sounds.js` — an
+undocumented module with four `setInterval` chains, no Lifecycle subsystem and no
+`Game.isQuiet()` guard: `sendNotification` checks `isTerminalPhase7()` but
+`startTitleCycle()` does not, so hiding the tab after an ending writes `we noticed you
+left` / `please` / `...` into `document.title` on a 2s loop forever), committed, then took
+the top item. Three sites in `js/pages.js` wrote through the object `getState()` hands
+back: the avatar picker's emoji handler and its `reader.onload` both did
+`profile.avatar = …; Game.setState({ userProfile: profile })`, so `setState` merged an
+object into itself and the pre-merge state was already changed; `trackPageVisit` pushed
+into the live `pagesVisited` array, which the `all_pages` achievement reads the LENGTH of.
+All three copy now (spread, spread, `concat`). The upload path is the worse of the two —
+the read is inside an async `FileReader` callback, so the live object it mutated could be
+several state changes newer than the click that armed it. `AVATAR CHANGED:` /
+`AVATAR UPLOADED:` verbatim; a repeat visit still writes nothing.
+**Verified:** `.coldframe/verify` GREEN in 268s RC=0. Invariants "All promises intact.",
+playthrough OVERALL 288/288 (100.0%), new Phase 8.82 block **7 passed / 0 failed**,
+`grep -c '[FAIL]'` = **0 for the entire run**. Manifest ceiling unchanged at 288 — the
+label `PROFILE COPY TEST` and all 7 assertion names checked programmatically against all
+175 `pattern:` values (**0 collisions**).
+**Result:** DONE
+**Next:** (1) `showAvatarPicker` is NOT in the `Pages` return object — the
+`.dropdown-item[data-action="avatar"]` row is the only way in, so the test opens it the
+same way the Pages sweep does (`Pages.renderMenu()` then click the row). Anything that
+needs the picker has to go through the dropdown.
+(2) The upload path is drivable headlessly: `new DataTransfer()` + `new File([...])`,
+assign `input.files`, dispatch `change`, then poll `userProfile.customAvatar`. Reusable for
+anything else gated on a real file input.
+(3) `js/settings-page.js:162` still does `const profile = Game.getState().userProfile`,
+but it only READS (the write at :349 already spreads) — not a hit, do not re-file it.
+(4) The iter-63 direct-mutation class now has two NOW items left
+(`js/transmissions.js` + `js/mechanics.js:610`, and `js/narrator.js:542`).
