@@ -1070,3 +1070,37 @@ and the negative claim ("said nothing") is asserted as `count <= before`, which
 eviction can only help. (3) Two attention-trap items and the nine existential
 actions are still in NOW; the existential block is the last big inline one and
 its nine `fn` bodies bypass Surface entirely.
+
+## 31 — 2026-08-29 — cut — Split the nine-existential-actions item into 3 (harness called this invocation "iteration 27 of cut"; numbered 31 to keep the journal monotonic)
+**Did:** Claimed the top NOW item (extract the nine existential feature actions,
+`js/features.js` 709–1040) and SPLIT it — it is 3 prior-iterations' worth of
+work in one entry: nine `fn` bodies, **eight of the nine are manifest rows** so
+all eight fire live during the playthrough, and each carries its own Surface
+bypass + unowned timer + direct-state-mutation bug. Three concrete NOW items at
+the top, grouped so each is independently landable and independently gateable:
+(1) **MODALS** — turing / human-validation / paradox, plus the module skeleton,
+the shared timer record, the one `existential` Lifecycle subsystem and the
+script tag; (2) **GLOBAL MUTATORS** — dopamine's `clickMultiplier` ×3,
+semantic-shift's 45s rune swap over every `h3/h4/label` in the document, and
+symbiosis's `document`-level mousemove listener; (3) **DECORATIONS** —
+heat-death, sunk-cost, and the guilt meter's `setInterval` that **nothing has
+ever cleared**. Each item carries the bug list, the load-bearing selectors and
+the manifest facts I grepped, so none of it is re-derived. No code changed.
+**Verified:** `ENRICHMENT_TEST_PORT=8113 .coldframe/verify` — GREEN in 235s
+against the tree being committed. Sealed invariants "All promises intact.";
+playthrough OVERALL 288/288 (100.0%), Features 169/169, `grep -c '[FAIL]'` = 0,
+exit 0. (Baseline for the three items that follow: any of them going red is
+theirs, not inherited.)
+**Result:** SPLIT (3 items)
+**Next:** (1) The split leaves NOW at **5** unblocked, so the ≥4 depth rule is
+satisfied by the split itself — no separate refill commit this time. (2) Two
+facts worth not re-grepping: **`EXTINCTION AWARENESS PING:` is the only one of
+the nine that is NOT a manifest row** (0 matches in test-playthrough.js), and
+`#turing-input` is built by the suite itself at `:3551`, so it is a name, not
+just a selector. (3) The riskiest of the three is item 2: if semantic-shift's
+restore is ever lost the UI is runes permanently and the sealed suite, which
+reads button and label text everywhere, goes red across the board — write that
+one's restore to be idempotent and reachable from `suspend` BEFORE moving the
+body. (4) Ruled in the item, not to be re-litigated: the sunk-cost strip is a
+toast by the house rule and stays off Surface; it just must not be raised once
+`Game.isQuiet()`.

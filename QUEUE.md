@@ -11,45 +11,104 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Split `js/features.js` — extract the nine existential feature actions.**
-      REVIEW.md §6. The last big inline block in the file: `js/features.js`
-      927–1240 (~313 ln) is nine FEATURE_POOL entries whose `fn` bodies build
-      DOM inline instead of calling a module — `dopamine-recalibration`,
-      `turing-sincerity-test`, `heat-death-paradox`, `extinction-awareness-ping`,
-      `semantic-shift`, `human-centric-validation`, `paradox-of-choice`,
-      `sunk-cost-reinforcement`, `algorithmic-symbiosis` (the two comment
-      banners `── Gemini-designed engagement mechanics ──` and the entries above
-      `── Dark Pattern Mechanics Batch ──`). Move the bodies to
-      `js/existential.js` as named methods; **the pool entries STAY in
-      features.js and keep their ids** — `test-playthrough.js:1215` looks up
-      `pool.find(f => f.id === 'paradox-of-choice')` and calls its `fn`, so the
-      table is the seam, not the ids. Nine `UI.logAction` strings move verbatim
-      (`DOPAMINE RECALIBRATION:`, `TURING SINCERITY TEST:`, `HEAT DEATH
-      PARADOX:`, `EXTINCTION AWARENESS PING:`, `SEMANTIC SHIFT:`, `HUMAN
-      VALIDATION:`, `PARADOX OF CHOICE:`, `SUNK COST REINFORCEMENT:`,
-      `ALGORITHMIC SYMBIOSIS:`) — several ARE manifest rows (grep the
-      `category: 'Existential'` block). CSS keys to keep: `.feature-modal`,
-      `.feature-overlay`, `.feature-modal-content`, `.paradox-btn`, and the ids
-      `#guilt-meter` / `#guilt-value` / `#connection-bar` / `#connection-pct`.
-      **The known bug shapes are visible from the outside and are part of this
-      item, not follow-ups:** (a) **the Surface suppressor is bypassed by
-      construction** — three of them do `if (typeof Surface !== 'undefined')
-      Surface.mount(...) else document.body.appendChild(...)`, and the other six
-      append to `document.body` with no Surface at all, so the terminal
-      suppressor never sees them and existential furniture sprouts on the
-      tombstone; every node goes through Surface (toasts excepted, per house
-      rule) and a denied mount bails before a line, a log or a listener;
-      (b) **every teardown is a bare `.remove()` inside a `setTimeout`**
-      (rel. lines 20/72/96/100/151/194/201/257/280/302), orphaning the Surface
-      registration for `prune()` — `Surface.unmount` after the fade, fade timer
-      cancelled through `onClose`; (c) **the long timers are owned by nobody** —
-      30s click-value boost, a 15s overlay, a 45s rune swap, a 60s ghost cursor
-      and a 10s toast, all of which write into the live UI and several of which
-      MUTATE global state they must later restore, so a mode change mid-effect
-      leaves the UI permanently corrupted; owner + `onClose` + an `existential`
-      Lifecycle subsystem (activeIn:['active']), and each restore must be
-      idempotent and reachable from suspend. Add the script tag before
-      features.js, run the cross-module leak check, verify.
+- [ ] **Split `js/features.js` — extract the existential MODALS (1/3).**
+      REVIEW.md §6; split out of the nine-feature item by iter 31 (see the
+      ruling below). Create `js/existential.js` and move the three `fn` bodies
+      that build a `.feature-modal` on the exclusive `popup` layer:
+      `turing-sincerity-test` (`js/features.js` ~739–789), `human-centric-validation`
+      (~869–917) and `paradox-of-choice` (~918–974). They become
+      `Existential.turingSincerityTest()` / `humanValidationBuffer()` /
+      `paradoxOfChoice()`. **The pool entries STAY in features.js and keep their
+      ids** — `test-playthrough.js:1215` looks up `pool.find(f => f.id ===
+      'paradox-of-choice')` and calls its `fn`, so the table is the seam.
+      This item also stands up the module's shared plumbing, which items 2/3
+      extend: the IIFE, the module-level timer/restore record, ONE
+      `existential` Lifecycle subsystem (activeIn:['active']) whose `suspend`
+      runs every pending restore, and the `<script>` tag before features.js.
+      `TURING SINCERITY TEST:`, `HUMAN VALIDATION:` and `PARADOX OF CHOICE:` are
+      all three manifest rows (test-playthrough.js `category: 'Existential'`) and
+      move VERBATIM. Load-bearing selectors: `#turing-input` (the suite builds a
+      node with that id at `:3551` — do not rename), `#connection-bar` /
+      `#connection-pct`, `.paradox-btn`, `.feature-modal` / `.feature-overlay` /
+      `.feature-modal-content`.
+      **Bugs inside this item, not follow-ups:** (a) all three do `if (typeof
+      Surface !== 'undefined') Surface.mount(…) else document.body.appendChild(…)`
+      and then carry on regardless of what mount returned — a denied mount in
+      terminal still logs, still narrates, still wires listeners; bail before a
+      line, a log or a listener; (b) every teardown is a bare `modal.remove()`
+      inside a 300ms `setTimeout`, orphaning the Surface registration for
+      `prune()` — `Surface.unmount` after the fade, fade timer cancelled through
+      `onClose`; (c) **three payouts mutate the live state object directly** —
+      `Game.getState().eu += bonus` + a hand-rolled `Game.emit('currencyUpdate')`
+      in turing and human-validation, and both branches of paradox (`eu +=` on
+      reward, `eu = Math.max(0, eu - loss)` on penalty), so nothing goes through
+      `Game.setState` and the deduction never reaches the save; pay and charge
+      through `Game.setState`, re-reading the balance AT CLICK TIME (the taxes.js
+      shape); (d) human-validation's 1s connection interval is owned by nobody —
+      it is cleared only by its own two handlers, so an evicted modal keeps
+      ticking and pays out against a detached node; owner + `onClose` + the
+      Lifecycle subsystem, and it reads `#connection-bar` off `document` rather
+      than its own modal. One signature per modal (paradox lets you click all
+      three doors today). Run the cross-module leak check, verify.
+
+- [ ] **Split `js/features.js` — extract the existential GLOBAL MUTATORS (2/3).**
+      REVIEW.md §6; part 2 of the split. Move the three `fn` bodies that mutate
+      global state or the live DOM and restore it on an unowned timer, into the
+      `js/existential.js` created by item 1: `dopamine-recalibration`
+      (`js/features.js` ~710–738) → `Existential.dopamineRecalibration()`,
+      `semantic-shift` (~846–868) → `semanticShift()`, `algorithmic-symbiosis`
+      (~995–1030) → `algorithmicSymbiosis()`. Pool entries and ids stay.
+      `DOPAMINE RECALIBRATION:`, `SEMANTIC SHIFT:` and `ALGORITHMIC SYMBIOSIS:`
+      are manifest rows and move verbatim.
+      **These are the dangerous three and the fixes ARE the item:** (a) dopamine
+      writes `Game.getState().clickMultiplier = orig * 3` straight onto the live
+      object and restores it 30s later from a timer nobody owns — a mode change,
+      a reload or a second dispatch inside the window leaves the multiplier
+      permanently tripled or permanently reset to a stale `orig`; the restore
+      must be idempotent, reachable from Lifecycle `suspend`, and must not
+      stack (a second dispatch inside the window must not capture the boosted
+      value as its baseline); (b) semantic-shift rewrites `textContent` on every
+      `.tab-button, .upgrade-name, .panel-title, h3, h4, label` in the document
+      and restores from a 45s timer nobody owns — if that timer is lost the UI
+      is runes FOREVER, which is also the worst gate failure available, since
+      the sealed suite reads button and label text; (c) symbiosis adds a
+      `document`-level `mousemove` listener and removes it 60s later from an
+      unowned timer, leaking a listener + a `#ghost-cursor` node per dispatch.
+      All three also append their node (`YOU ARE VALUED` banner, `#ghost-cursor`)
+      straight to `document.body`, never through Surface, so the terminal
+      suppressor never sees them; mount on `effect`/`ambient` and bail on a
+      denied mount before a line, a log or a listener. Verify.
+
+- [ ] **Split `js/features.js` — extract the existential DECORATIONS (3/3).**
+      REVIEW.md §6; part 3 of the split, and the one real leak. Move into
+      `js/existential.js`: `heat-death-paradox` (`js/features.js` ~790–816) →
+      `Existential.heatDeathParadox()`, `extinction-awareness-ping` (~817–845) →
+      `extinctionAwarenessPing()`, `sunk-cost-reinforcement` (~975–994) →
+      `sunkCostReinforcement()`. Pool entries and ids stay. `HEAT DEATH
+      PARADOX:` and `SUNK COST REINFORCEMENT:` are manifest rows and move
+      verbatim; **`EXTINCTION AWARENESS PING:` is NOT** (grep confirms zero
+      matches in test-playthrough.js), so it is the only one of the nine free to
+      be reworded — do not, but do not expect the manifest to catch it either.
+      CSS/ids to keep: `#guilt-meter` / `#guilt-value`.
+      **Bugs inside this item:** (a) **the guilt meter leaks a `setInterval`
+      that is never cleared by anything, ever** — it is created inside the
+      `if (!document.getElementById('guilt-meter'))` guard and runs every 5s for
+      the rest of the page's life, writing into a node that Phase 7 has no way
+      to take down (the meter goes on `document.body`, off Surface, so the
+      terminal suppressor never sees it and the guilt keeps accruing on the
+      tombstone); the interval gets an owner, dies with its node, and stops on
+      Lifecycle `suspend`; (b) heat-death mounts its overlay through Surface but
+      appends its `TEMPORARY` label straight to `document.body`, so half the
+      effect survives a suppressed mount — one node, one mount, bail together;
+      (c) both teardowns are bare `.remove()` inside nested `setTimeout`s
+      (15s→2s, 10s→2s) with no owner — `Surface.unmount`, cancelled through
+      `onClose` and from `suspend`. **RULING (iter 31):** the sunk-cost strip is
+      a TOAST by the house rule (`position:fixed`, non-interactive, self-fading,
+      like every toast in the work) and stays OFF Surface — but it must not be
+      raised at all once `Game.isQuiet()`, the news-ticker shape. Note the
+      unrelated `#sunk-cost-bar` in css/style.css:5436 and read at
+      test-playthrough.js:1631 is a DIFFERENT element (ui.js's persistent bar) —
+      do not touch it. Verify.
 
 - [ ] **Split `js/features.js` — extract the three attention traps (evil button,
       math captcha, daily bonus).** REVIEW.md §6. `js/features.js` 113–330
