@@ -11,7 +11,7 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
+- [~] (iter 85) **`UI.cacheDom()` runs once and js/the-visit.js replaces the nodes it
       cached.** Promoted from BACKLOG (iter 82 refill; found iter 81).
       `js/the-visit.js:186` rebuilds `#the-visit-scaffold` with its own
       `<button id="click-button">` and nothing re-caches, so after The Visit

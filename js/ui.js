@@ -12,7 +12,25 @@ const UI = (() => {
     // ── DOM References ─────────────────────────────────────────
     let els = {};
 
-    function cacheDom() {
+    // RULING (iter 85): ui.js RE-CACHES on The Visit's handoff; the Visit does
+    // NOT reuse the original nodes, because there are none left to reuse —
+    // `walkAway()` does `document.body.innerHTML = ''` (js/retention.js:368)
+    // and destroys every element cacheDom() captured at init(). So the handles
+    // are stale by construction the moment Phase 7.5 rebuilds a page, and the
+    // stats repaint, the button label and the chaos styles all land on a
+    // detached orphan. js/the-visit.js emits `domRebuilt` after it mounts the
+    // scaffold AND again after `Retention._enterPhase7()` (which CLONES
+    // #click-button to bind hold-to-tend, so one emit is not enough), and the
+    // listener below refreshes the cache.
+    //
+    // A refresh NEVER demotes a live handle to null. The scaffold is a
+    // minimum — narrator box, narrator text, click button — so most ids are
+    // legitimately gone, and writing null into `els` would turn today's
+    // harmless write-into-an-orphan into a throw at the unguarded sites
+    // (`clickEffect`'s `els.clickButton.classList.add`). A handle is replaced
+    // only when its id resolves to a node.
+    function cacheDom(refresh) {
+        const prev = els;
         els = {
             narratorBox: document.getElementById('narrator-box'),
             narratorText: document.getElementById('narrator-text'),
@@ -49,6 +67,9 @@ const UI = (() => {
             buildingsList: document.getElementById('buildings-list'),
             buildingsPane: document.querySelector('.tab-pane[data-tab="buildings"]'),
         };
+        if (refresh) {
+            for (const k in els) if (!els[k] && prev[k]) els[k] = prev[k];
+        }
     }
 
     // ── Narrator Display ───────────────────────────────────────
@@ -256,8 +277,13 @@ const UI = (() => {
             els.streakCount.textContent = state.streakDays;
         }
 
-        // Button label escalation
-        if (els.clickButton) {
+        // Button label escalation. NOT once the mode is quiet: from Phase 7 on
+        // the button belongs to Retention's hold-to-tend, which labels it
+        // 'Hold' / 'Holding…'. Before iter 85 this was safe only by accident —
+        // `transformClickButton()` clones the button, so the cached handle was
+        // stale and the write went nowhere. The Visit's re-cache makes the
+        // handle live again, so the guard has to be real.
+        if (els.clickButton && !chaosQuiet()) {
             els.clickButton.textContent = Mechanics.getButtonLabel();
         }
     }
@@ -1594,6 +1620,9 @@ const UI = (() => {
 
         // Game events
         Game.on('narratorMessage', showNarratorMessage);
+        // js/the-visit.js rebuilds the page after WALK AWAY wiped it — see the
+        // ruling above cacheDom().
+        Game.on('domRebuilt', () => cacheDom(true));
         // updateStats is driven by 4 events that can all fire within one click
         // (stateChange fires multiple times per click). Coalesce into a single
         // DOM update per animation frame instead of ~4 redundant re-renders.
