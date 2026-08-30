@@ -1935,3 +1935,37 @@ still open; nothing here changes when the desk paints.
 (3) `js/mechanics.js` has three more body-appended nodes the refill entry
 explicitly rules OUT of that item (the comparison toast, `#analytics-eye`,
 `#sunk-cost-bar`) — toast + persistent bars, intentionally bare. Don't widen it.
+
+## 49 — 2026-08-30 — cut — Audit js/transmissions.js: the brainrot popup is off the Surface contract
+**Did:** Refilled NOW from 3 to 4 (audit `js/mortality.js` — the same carry-on mount, and
+`UI.logAction('MORTALITY CALCULATOR: …')` is the FIRST statement of the function, above the
+mount, so a denial announces the appraisal onto the tombstone; `closeModal` also does
+`Surface.unmount(modal)` **and then** `modal.remove()`), then took the claimed item.
+`showBrainrot()` returns true/false and bails on a denied mount before the `#brainrot-close`
+listener, the 15s auto-dismiss and the `BRAINROT:` log. `ambient` windows coexist by design,
+so the 300ms fade and the auto-dismiss are PER-NODE records in a `Set` (the browser-audit
+finding shape), cancelled through Surface's `onClose`, drained by a `transmissions` Lifecycle
+subsystem (activeIn:['active']) on the way into retention, and re-checked against
+`isConnected` at fire time. Both exits were a bare `popup.remove()` inside a 300ms
+`setTimeout` owned by nobody — both are `Surface.unmount` after an owned fade, and the fade
+record is the one-fade-per-click latch (three close clicks used to stack three). Three hooks
+added NON-ENUMERABLE.
+**Verified:** `ENRICHMENT_TEST_PORT=8129 .coldframe/verify` — GREEN in 263s.
+Invariants "All promises intact."; new Phase 8.69 block **7 passed / 0 failed**; playthrough
+OVERALL 288/288 (100.0%), exit 0. `grep -c '[FAIL]'` over gate-48.log = **1**, and it is the
+known intermittent BACKLOG item (`trade refreshes the renamed id`, shown 9 EU behind live —
+the identical signature), not anything this iteration touched. Manifest ceiling unchanged at
+288 — new log label `INTERCEPT CONTRACT TEST`, all 7 assertion names plus the label checked
+programmatically against all 175 manifest `pattern:` values (0 collisions).
+**Result:** DONE
+**Next:** (1) The queue's manifest claim was RIGHT this time — `BRAINROT:` is row 88 — and it
+survived verbatim; `js/ui.js:141` also colours the log line on the `BRAINROT` prefix, so the
+string is load-bearing twice.
+(2) **`Transmissions` has no `Object.keys` assertion in the suite**, unlike browser-audit /
+chatbot / stock-market; the hooks were made non-enumerable anyway. Don't assume the trap is
+there, but the house shape costs nothing.
+(3) The per-node vs module-level call is decided by the LAYER, not by the module: `ambient`
+coexists ⇒ per-node `Set`; `popup` is exclusive ⇒ one module-level record. Both of the
+remaining NOW audits are `popup`-layer except the mechanics guilt banner, which is `ambient`.
+(4) The `trade refreshes the renamed id` race has now been red in gate-35/36/37 and gate-48;
+it is still intermittent and still not blocking.

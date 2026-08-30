@@ -13519,6 +13519,195 @@ async function main() {
     for (const r of deskContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
 
+    // ── Phase 8.69: the brainrot popup is on the Surface contract ──
+    // `showBrainrot()` was the `if (typeof Surface !== 'undefined')
+    // Surface.mount(...) else appendChild` shape that carried on regardless, so
+    // a denied mount in terminal still wired `#brainrot-close`, armed a 15s
+    // auto-dismiss and logged `BRAINROT:` onto the tombstone. Both exits were a
+    // bare `popup.remove()` inside a 300ms setTimeout owned by nobody, and
+    // `ambient` popups coexist, so the records must be PER-NODE.
+    console.log('\n  Phase 8.69: brainrot surface contract...');
+    const brainrotContractResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const registered = (node) => Surface._registry.has(node);
+        const nodes = () => Array.from(document.querySelectorAll('.brainrot-popup'));
+        const before = Game.getState();
+        const saved = { phase7Choice: before.phase7Choice, phase7Triggered: before.phase7Triggered };
+        const origLog = UI.logAction;
+        let logged = [];
+        UI.logAction = function (msg) { logged.push(String(msg)); return origLog.apply(this, arguments); };
+
+        const sweep = () => Transmissions._closeLive();
+        const goActive = () => {
+            Game.setState({ phase7Choice: null, phase7Triggered: false });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+        const goTerminal = () => {
+            Game.setState({ phase7Choice: 'walk_away', phase7Triggered: true });
+            if (Game.refreshMode) Game.refreshMode();
+        };
+
+        try {
+            // 1. A live open returns true, registers on Surface and speaks.
+            try {
+                goActive();
+                sweep();
+                logged = [];
+                const ret = Transmissions.showBrainrot();
+                const node = nodes()[0];
+                const spoke = logged.some(l => /BRAINROT:/.test(l));
+                if (ret === true && node && registered(node) && spoke && Transmissions._brainrotLive() === 1) {
+                    pass('a live brainrot popup returns true, registers and logs');
+                } else {
+                    fail('a live brainrot popup returns true, registers and logs',
+                        `ret=${ret} node=${!!node} registered=${node ? registered(node) : 'n/a'} spoke=${spoke} live=${Transmissions._brainrotLive()}`);
+                }
+                sweep();
+            } catch (e) { fail('a live brainrot popup returns true, registers and logs', e.message); }
+
+            // 2. A denied mount raises nothing, arms nothing and says nothing.
+            try {
+                sweep();
+                goTerminal();
+                logged = [];
+                const ret = Transmissions.showBrainrot();
+                const spoke = logged.some(l => /BRAINROT:/.test(l));
+                if (ret === false && nodes().length === 0 && !spoke &&
+                    Transmissions._brainrotLive() === 0 && Transmissions._brainrotPending() === 0) {
+                    pass('a denied brainrot popup returns false and says nothing at all');
+                } else {
+                    fail('a denied brainrot popup returns false and says nothing at all',
+                        `ret=${ret} nodes=${nodes().length} spoke=${spoke} live=${Transmissions._brainrotLive()} timers=${Transmissions._brainrotPending()}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('a denied brainrot popup returns false and says nothing at all', e.message); }
+
+            // 3. Two ambient popups coexist and each owns its OWN timers: the
+            //    close button is scoped to its node, and dismissing the first
+            //    leaves the second alive with its auto-dismiss still armed.
+            try {
+                goActive();
+                sweep();
+                Transmissions.showBrainrot();
+                Transmissions.showBrainrot();
+                const two = nodes();
+                const armed = Transmissions._brainrotPending();
+                two[0].querySelector('#brainrot-close').click();
+                await sleep(400);
+                const left = nodes();
+                if (two.length === 2 && armed === 2 && left.length === 1 && left[0] === two[1] &&
+                    Transmissions._brainrotLive() === 1 && Transmissions._brainrotPending() === 1) {
+                    pass('two brainrot popups coexist with per-node timer records');
+                } else {
+                    fail('two brainrot popups coexist with per-node timer records',
+                        `two=${two.length} armed=${armed} left=${left.length} live=${Transmissions._brainrotLive()} timers=${Transmissions._brainrotPending()}`);
+                }
+                sweep();
+            } catch (e) { fail('two brainrot popups coexist with per-node timer records', e.message); }
+
+            // 4. The 15s auto-dismiss is armed live and an eviction drains it
+            //    instead of leaving it to fire against a detached node.
+            try {
+                goActive();
+                sweep();
+                Transmissions.showBrainrot();
+                const node = nodes()[0];
+                const armed = Transmissions._brainrotPending();
+                Surface.unmount(node);
+                if (armed === 1 && Transmissions._brainrotPending() === 0 &&
+                    Transmissions._brainrotLive() === 0 && !node.isConnected) {
+                    pass('an eviction drains the 15s auto-dismiss');
+                } else {
+                    fail('an eviction drains the 15s auto-dismiss',
+                        `armed=${armed} drained=${Transmissions._brainrotPending()} live=${Transmissions._brainrotLive()} inDom=${node.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('an eviction drains the 15s auto-dismiss', e.message); }
+
+            // 5. Three close clicks stack ONE fade, and an eviction mid-fade
+            //    drains it.
+            try {
+                goActive();
+                sweep();
+                Transmissions.showBrainrot();
+                const node = nodes()[0];
+                const close = node.querySelector('#brainrot-close');
+                close.click(); close.click(); close.click();
+                const armed = Transmissions._brainrotPending();
+                Surface.unmount(node);
+                if (armed === 1 && Transmissions._brainrotPending() === 0 && !node.isConnected) {
+                    pass('three close clicks stack one fade and an eviction drains it');
+                } else {
+                    fail('three close clicks stack one fade and an eviction drains it',
+                        `armed=${armed} drained=${Transmissions._brainrotPending()} inDom=${node.isConnected}`);
+                }
+                sweep();
+            } catch (e) { fail('three close clicks stack one fade and an eviction drains it', e.message); }
+
+            // 6. Close deregisters through Surface instead of orphaning the
+            //    registration with a bare .remove().
+            try {
+                goActive();
+                sweep();
+                Transmissions.showBrainrot();
+                const node = nodes()[0];
+                const was = registered(node);
+                node.querySelector('#brainrot-close').click();
+                await sleep(400);
+                if (was && !registered(node) && !node.isConnected &&
+                    Transmissions._brainrotLive() === 0 && Transmissions._brainrotPending() === 0) {
+                    pass('closing deregisters the popup through Surface, leaving no orphan');
+                } else {
+                    fail('closing deregisters the popup through Surface, leaving no orphan',
+                        `was=${was} still=${registered(node)} inDom=${node.isConnected} live=${Transmissions._brainrotLive()}`);
+                }
+                sweep();
+            } catch (e) { fail('closing deregisters the popup through Surface, leaving no orphan', e.message); }
+
+            // 7. The `transmissions` Lifecycle subsystem takes live popups away
+            //    on the way into retention — no live close button on a tombstone.
+            try {
+                goActive();
+                sweep();
+                Transmissions.showBrainrot();
+                Transmissions.showBrainrot();
+                const two = nodes();
+                goTerminal();
+                const gone = nodes().length === 0 && two.every(n => !n.isConnected && !registered(n));
+                if (two.length === 2 && gone && Transmissions._brainrotLive() === 0 &&
+                    Transmissions._brainrotPending() === 0) {
+                    pass('retention stands the brainrot popups down through Lifecycle');
+                } else {
+                    fail('retention stands the brainrot popups down through Lifecycle',
+                        `two=${two.length} gone=${gone} live=${Transmissions._brainrotLive()} timers=${Transmissions._brainrotPending()}`);
+                }
+                goActive();
+                sweep();
+            } catch (e) { fail('retention stands the brainrot popups down through Lifecycle', e.message); }
+
+        } finally {
+            UI.logAction = origLog;
+            goActive();
+            sweep();
+            Game.setState(saved);
+            if (Game.refreshMode) Game.refreshMode();
+            Surface._prune();
+        }
+
+        for (const r of results) {
+            UI.logAction(`INTERCEPT CONTRACT TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    console.log(`    Intercept contract tests: ${brainrotContractResults.filter(r => r.ok).length} passed, ${brainrotContractResults.filter(r => !r.ok).length} failed out of ${brainrotContractResults.length}`);
+    for (const r of brainrotContractResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

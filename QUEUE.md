@@ -11,22 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit `js/transmissions.js` — the brainrot popup is off the Surface
-      contract.** Refill (iter 46 — NOW was down to 3), from REVIEW.md §6
-      housekeeping and the house shape. `showBrainrotPopup()` at `:350` is the
-      `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
-      shape that carries on regardless, so a denied mount in terminal still
-      wires `#brainrot-close`, arms a 15s auto-dismiss and logs `BRAINROT:`
-      onto the tombstone. `ambient` popups coexist by design, so the fade and
-      the auto-dismiss must be **per-node** records (the browser-audit finding
-      shape, iter 43), not module-level; `#brainrot-close` is read off the node
-      already — keep that. Both exits are a bare `popup.remove()` inside a
-      300ms `setTimeout`, orphaning the registration for `prune()`; both should
-      be `Surface.unmount` after the fade, cancelled through `onClose`, plus a
-      `transmissions` Lifecycle subsystem (activeIn:['active']) to drop live
-      popups on the way into retention. `BRAINROT:` **is** a manifest row
-      (line 88, category Chaos — grepped iter 46) and must move verbatim. Add a Phase 8.x block.
-
 - [ ] **Audit the `democracy-promo` modal in `js/features.js` — the last
       carry-on mount left in the file.** Refill (iter 47 — NOW was down to 3),
       from the iter 46 follow-up. `js/features.js:699` is the
@@ -64,6 +48,28 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `#analytics-eye` / `#sunk-cost-bar` are persistent bars — both categories
       are intentionally left bare (CLAUDE.md, js/surface.js header). Grep the
       manifest for `GUILT:` before believing it is a row. Add a Phase 8.x block.
+
+- [ ] **Audit `js/mortality.js` — the appraisal is off the Surface contract.**
+      Refill (iter 49 — NOW was down to 3), from the same
+      `if (typeof Surface !== 'undefined') Surface.mount(...) else appendChild`
+      sweep that found the brainrot popup. `js/mortality.js:113` carries on
+      regardless of a denied mount, and the damage is worse than the shape
+      suggests because **`UI.logAction('MORTALITY CALCULATOR: …')` is the FIRST
+      statement of `showMortalityCalculator()` (`:75`), above the mount** — a
+      terminal Phase 7 suppression still announces the appraisal onto the
+      tombstone, wires `#mortality-submit`/`#mortality-close`/the Enter
+      keydown, and leaves a 100ms focus timer running against a node that never
+      surfaced; APPRAISE then writes `mortalityAge`/`mortalityAgeDate` through
+      `Game.setState` and LIQUIDATE narrates and logs
+      `LIQUIDATION: 1 year → 100 EU` off it. `closeModal()` (`:68`) calls
+      `Surface.unmount(modal)` **and then** `modal.remove()` — one unmount is
+      the house shape (the chatbot goodbye, iter 46). Bail before the log, the
+      line, the state write or a listener; own the focus timer (and any fade)
+      per the one-popup-at-a-time rule — the `popup` layer is exclusive, so a
+      module-level record is right here, not the per-node shape; cancel through
+      Surface's `onClose`. `MORTALITY CALCULATOR:` is claimed as a manifest row
+      in CLAUDE.md — **grep the manifest before believing it** (the entry has
+      been wrong 3 times, iters 42/44/45). Add a Phase 8.x block.
 
 ## BACKLOG — new work, after the cutting
 
@@ -141,6 +147,16 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Audit `js/transmissions.js` — the brainrot popup is on the Surface
+      contract** (iter 49, cut). `showBrainrot()` was the carry-on-regardless
+      mount: a denial in terminal still wired `#brainrot-close`, armed a 15s
+      auto-dismiss and logged `BRAINROT:` onto the tombstone. It returns
+      true/false and bails before a listener, a timer or a line; the fade and
+      the auto-dismiss are PER-NODE records (`ambient` popups coexist),
+      cancelled through `onClose` and by a `transmissions` Lifecycle subsystem;
+      both bare `popup.remove()` exits are `Surface.unmount` after the fade, and
+      three close clicks stack one fade. Phase 8.69, 7/7; suite 288/288.
 
 - [x] **Audit `js/taxes.js` — the fiscal desk is on the Surface contract**
       (iter 47, cut). `present()` returned nothing, so both entry points carried
