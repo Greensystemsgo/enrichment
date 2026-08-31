@@ -7338,7 +7338,11 @@ body.phase7-dead {
 
 .phase7-tombstone {
     text-align: center;
-    color: #5a5a6a;
+    /* The tombstone is bare, not unreadable (iter 23-cut): #5a5a6a was
+       3.01:1 on #050508 and this holds the work's last sentence — plus
+       "for <name>" if they gave one. Lifted to the AA floor and no
+       further, so it stays the dimmest prose in the work. */
+    color: #75758a;
     font-family: var(--font-mono);
     max-width: 600px;
     padding: 40px;
@@ -7354,7 +7358,8 @@ body.phase7-dead {
 .phase7-tomb-sub {
     font-size: 11px;
     letter-spacing: 4px;
-    color: #3a3a4a;
+    /* was #3a3a4a — 1.83:1, the least readable text in the work. */
+    color: #747494;
 }
 
 /* STAY ending — pulsing dot screensaver */
@@ -7473,7 +7478,9 @@ body.phase7-dead {
     margin-top: 80px;
     font-family: var(--font-mono);
     font-size: 12px;
-    color: #5a6a5a;
+    /* was #5a6a5a — 3.53:1. The whispers are the STAY ending's only
+       words; faint is the tone, unreadable is a bug. */
+    color: #697c69;
     letter-spacing: 1px;
     opacity: 0;
     transition: opacity 2s ease;
@@ -7861,6 +7868,13 @@ body.phase7-dead {
     margin: 24px 0;
 }
 .archive-stat-card {
+    /* The tinted cards are the second surface in the work that needs its
+       own answer (the first is .foreign-ad-content's cream). --text-muted
+       #848498 is 4.40:1 on the yield card's #2a1f12 warm panel, so the
+       card re-points it locally rather than lifting the global token —
+       #8c8ca0 is 4.89 worst-case here and still below --text-secondary in
+       luminance, so the emphasis ladder survives inside the card. */
+    --text-muted: #8c8ca0;
     background: linear-gradient(180deg, #161a24 0%, #10131c 100%);
     border: 1px solid #222a38;
     border-radius: 12px;
@@ -7979,7 +7993,9 @@ body.phase7-dead {
     border-radius: 3px;
     text-transform: uppercase;
 }
-.archive-entry-badge-deleted { background: #2a1418; color: #c46060; border: 1px solid #3a1f26; }
+/* The badge is 9px on its own tinted chip: #c46060 was 4.28:1 there (iter
+   23-cut). The palette already holds the answer for red-as-text. */
+.archive-entry-badge-deleted { background: #2a1418; color: var(--accent-red-text); border: 1px solid #3a1f26; }
 .archive-entry-badge-hesitation { background: #1f1a0e; color: var(--accent-gold); border: 1px solid #3a2f18; }
 
 /* Gut punch */

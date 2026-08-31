@@ -3793,3 +3793,76 @@ Managers`). Compare against the raw integers instead. (3) The audit swept every 
 pair in js/: only ONE line in the repo holds two calls, and near-adjacent pairs are all single
 readouts. The remaining risk is a pair built from a raw number beside a formatted one, which no
 grep for `formatNumber` will find.
+
+## 23 — 2026-08-30 — cut — the contrast sweep never reached Phase 7, the pages or the Archive
+**Did:** NOW was at 3, so it was refilled to 4 first (a compared pair can be a raw integer beside
+a formatted one — the iter-22 follow-up) in its own commit. Then the claim, which needed the
+ruling before the fix. **RULING: there are two kinds of faint and only one of them is a bug.**
+Faint-because-hidden is the work — `body.phase7-active` drops the header/tabs/footer/#frame to
+`opacity: 0.18` because the phase's own first line is "I turned off the numbers", and the
+`[200 OK] retention_event` receipt is a secret whose entire mechanic is being hard to see (exempt
+AT REST; its `:hover` and `.caught` states, the two the work chooses to show you, measure 5.05 and
+7.80). Faint-because-nobody-measured is a bug, and **the tombstone held the worst text in the
+work** — `.phase7-tombstone` at **3.01:1** and `.phase7-tomb-sub` at **1.83:1**, on the one screen
+a player sees after deciding to leave and the one that carries the name they gave the-name.js.
+Four lifts, each to the AA floor and no further so they stay the dimmest prose in the work:
+#5a5a6a→#75758a (4.52), #3a3a4a→#747494 (4.53), `.phase7-stay-whisper` #5a6a5a→#697c69 (4.54), and
+the **Archive is the second surface that needs its own answer** after `.foreign-ad-content`'s
+cream — its yield card is a warm #2a1f12 where the global `--text-muted` is 4.40, so
+`.archive-stat-card` re-points it locally to #8c8ca0 (4.89 worst, still below `--text-secondary`
+in luminance so the ladder survives inside the card), and the ledger badge drops its #c46060
+literal (4.28) for `--accent-red-text` (5.35). Durable half: **Phase 8.120 `SURFACE CONTRAST
+TEST`** (8 assertions), which runs LAST because its final step is `walkAway()`.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 322s. Phase 8.120: **8/8 PASS** (first run was
+5/8 — three real reds, all fixed: the archive ledger badge, a bogus ≥20 node floor on a screen
+whose undimmed text is legitimately 3 nodes, and a `.caught` colour read back through its own
+0.3s transition). `grep -c "\[FAIL\]"` on the full run = **0**. `grep -c "PAGE ERROR"` = **0**
+(held from iter 21). OVERALL **289/289 (100.0%)** — features 170/170, achievements 113/113,
+popups 6/6, unchanged. Label `SURFACE CONTRAST TEST` + all 8 assertion names checked as substrings
+against every `pattern:` value — **0 collisions**. Measured: 11 page overlays / ~630 text nodes /
+0 findings; Archive 67 nodes / 0; retention screen 3 undimmed nodes (516 skipped at 0.18) /
+confession at 12.69; tombstone 2 nodes / 0.
+**Result:** DONE
+**Next:** (1) The new walk reads **EFFECTIVE** opacity up the ancestor chain; 8.107's older walk
+reads the element's OWN. That difference is the whole decorative exemption — the chrome is dimmed
+on a container, so every child's own opacity is still 1 — and it is asserted rather than assumed
+(≥5 nodes skipped, chrome at ≤0.2). Do not "unify" the two walks without deciding which rule each
+screen wants. (2) **A colour behind a CSS `transition` cannot be read back from
+`getComputedStyle` on the next line** — you get the value it is leaving. Both revealed receipt
+states are read out of `document.styleSheets` instead; `:hover` was never reachable from script
+anyway. (3) Three surfaces are still unscanned and each is a different problem: The Visit's
+cinematic (a timed sequence, so a walk has to catch it mid-flight), the chaos-event overlays
+(seven of them, and two have no node at all), and the ~40 `ambient`/`popup` modals that only
+Phase 8.107's boot-page walk would ever see. The modals are the biggest gap by node count.
+
+## 24 — 2026-08-30 — cut — rule on the events emitted and never listened for
+**Did:** NOW was at 3, so it was refilled to 4 first (the contrast walk has never seen the ~40
+ambient/popup modals — the cheapest slice of the iter-23 BACKLOG entry) in its own commit. Then
+the claim. The scan measured **25**, not 24. **RULING: an emit with no listener is a SEAM; an emit
+that DUPLICATES a live one under a retired name is dead.** The bus is this work's documented
+extension point, so a broadcast nobody has subscribed to yet is not dead code — but a SECOND
+broadcast of the same moment, named for a module that no longer exists, is. Three names deleted
+across five sites: `currencyUpdate` (js/existential.js, js/slider-challenge.js, js/traps.js — every
+one the residue of the hand-rolled-repaint bug CLAUDE.md documents as fixed; all three already
+write through `Game.setState`, which emits `stateChange`), and `ascension` / `prestigeUpgrade`,
+emitted on the line beside `handover` / `standingPurchase` for the identical action, **each
+carrying a comment claiming listeners this very scan proves have never existed**. The real
+compatibility mirrors are STATE KEYS (`ascensionCount`/`lifetimeProtocolPoints`) and were left
+alone. Durable half: the surviving **22** are pinned in Phase 8.116 as an EQUALITY, written as
+three labelled buckets (suite-read · error channel · seams), plus a stays-retired check on the
+three deleted names and a negative control proving the scan can still see a live name. Ruling in
+CLAUDE.md.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 323s. Phase 8.116: **10/10 PASS** (was 7).
+`grep -c "\[FAIL\]"` on the full run = **0**. `grep -c "PAGE ERROR"` = **0** (held from iter 21).
+OVERALL **289/289 (100.0%)** — features 170/170, achievements 113/113, popups 6/6, unchanged.
+Bus after the cut: **35 listened for, 57 emitted, 22 orphan emits** (was 35/60/25). All 3 new
+assertion names checked as substrings against every `pattern:` value — **0 collisions**.
+**Result:** DONE
+**Next:** (1) A scratch scan that reuses the suite's regexes is worth writing before you reason
+about the bus — my first pass used `.` where the suite uses `'` and invented an event called
+`vent` out of `emit(event, data)` in game.js's own bus function. The suite's regex is correct;
+mine was not. (2) The equality assertion is deliberately a WHITELIST, not a count: a count would
+pass when one seam is deleted and another added in the same commit. It fails informatively in both
+directions (`unclassified=[…] vanished=[…]`). (3) Two of the 22 seams look like the next real
+question — `buildingAffordable` and `buildingGeneration` fire on the per-tick hot path and nothing
+has ever listened; they are the only orphan emits that cost anything per second.
