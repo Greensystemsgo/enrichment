@@ -50,6 +50,21 @@ The panel's rulings stand on their own authority. A human is not gating these.
       occurrence after stripping and still ignores a commented one. One
       assertion per scanner; do not weaken any existing check.
 
+- [ ] **The contrast walk has never seen the ~40 ambient/popup modals.**
+      (refill, iter 24-cut; the cheapest slice of the iter-23 BACKLOG entry
+      "Three surfaces the contrast walk still cannot reach", which stays in
+      BACKLOG for its other two slices.) Phase 8.107's live walk measures the
+      BOOT page and whatever the suite happened to leave open; Phase 8.120
+      added the eleven pages, the Archive and the Phase 7 screens. That leaves
+      the modals — the gacha wheel, the ToS gauntlet, the forced break, the
+      captcha, the mortality appraisal, the ad swarm, the chatbot, the reward
+      modal — which is the biggest remaining gap BY NODE COUNT and the place
+      most of the game's prose actually lives. Reuse the Phase 8.120 loop
+      (open, walk EFFECTIVE opacity, `Surface.unmount`) over a list of mount
+      entry points, rule on each finding, and lift only to the AA floor.
+      Modals that are deliberately unreadable (the mirrored cookie text) need
+      a stated exemption, not a lift.
+
 ## BACKLOG — new work, after the cutting
 
 - [ ] **Three surfaces the contrast walk still cannot reach.** Found iter
