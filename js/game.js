@@ -1125,6 +1125,28 @@ const Game = (() => {
         return Math.floor(n).toString();
     }
 
+    // Two numbers a player is meant to COMPARE — a listed price beside the
+    // price charged, a progress count beside the requirement it has to reach —
+    // only say something if they RENDER differently, and the default shape
+    // above resolves the mantissa to one place. Anything within ~8% therefore
+    // printed as one string twice (`1.2K` beside `1.2K`), which reads as a
+    // formatting glitch rather than as the gap it is. Widen BOTH together —
+    // two numbers are only comparable at a glance in the same shape — until
+    // they separate, or until `maxDecimals` says they honestly do not.
+    // A pair the default already separates is left at the default.
+    const PAIR_MAX_DECIMALS = 3;
+    function formatPair(a, b, maxDecimals) {
+        const cap = typeof maxDecimals === 'number' && isFinite(maxDecimals)
+            ? Math.max(0, Math.min(6, maxDecimals)) : PAIR_MAX_DECIMALS;
+        let x = formatNumber(a);
+        let y = formatNumber(b);
+        for (let d = 1; x === y && d <= cap; d++) {
+            x = formatNumber(a, d);
+            y = formatNumber(b, d);
+        }
+        return [x, y];
+    }
+
     // ── Public API ─────────────────────────────────────────────
     const api = {
         on,
@@ -1163,6 +1185,7 @@ const Game = (() => {
         setupVisibilityChange,
         defaultState,
         formatNumber,
+        formatPair,
     };
 
     // Test hooks. NON-ENUMERABLE (the house shape) — they are not part of the

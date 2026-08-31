@@ -861,16 +861,36 @@ const Handover = (() => {
     // FORMATTING
     // ═══════════════════════════════════════════════════════════
 
-    function fmtDuration(ms) {
+    // `fine` is OPTIONAL and changes nothing when omitted. It exists for the
+    // same reason `Game.formatNumber`'s `decimals` does: the default rounds to
+    // whole minutes, and the attendance requirement is always a half-minute
+    // (15m x an escalation of 1, 1.5, 2 …), so for the last 30 seconds before
+    // eligibility `have` and `need` printed the SAME STRING on a row still
+    // marked unmet. See fmtDurationPair.
+    function fmtDuration(ms, fine) {
         const total = Math.max(0, Math.round((Number(ms) || 0) / 1000));
         if (total < 60) return `${total}s`;
         const m = Math.floor(total / 60);
-        if (m < 60) return `${m}m`;
+        const secs = total % 60;
+        if (m < 60) return fine ? `${m}m ${secs}s` : `${m}m`;
         const h = Math.floor(m / 60);
         const rem = m % 60;
-        if (h < 24) return rem ? `${h}h ${rem}m` : `${h}h`;
+        if (h < 24) {
+            if (fine) return `${h}h ${rem}m ${secs}s`;
+            return rem ? `${h}h ${rem}m` : `${h}h`;
+        }
         const d = Math.floor(h / 24);
-        return `${d}d ${h % 24}h`;
+        return fine ? `${d}d ${h % 24}h ${rem}m` : `${d}d ${h % 24}h`;
+    }
+
+    // The duration half of the compared pair. It cannot widen a mantissa the
+    // way `Game.formatPair` does, so it drops to a finer unit instead — and
+    // only when the coarse shape has actually collapsed.
+    function fmtDurationPair(have, need) {
+        let a = fmtDuration(have);
+        let b = fmtDuration(need);
+        if (a === b) { a = fmtDuration(have, true); b = fmtDuration(need, true); }
+        return [a, b];
     }
 
     function esc(str) {
@@ -1114,9 +1134,15 @@ const Handover = (() => {
 
         const reqRows = [
             { label: 'Attendance this record', ok: haveMs >= needMs,
-              val: `${fmtDuration(haveMs)} / ${fmtDuration(needMs)}` },
+              val: (function () { const [h, n] = fmtDurationPair(haveMs, needMs); return `${h} / ${n}`; })() },
+            // `have / need` is a compared pair, so it widens like the price
+            // pair does (`Game.formatPair`). At the escalation cap the
+            // requirement is 1250 interactions, and every count from ~1160 up
+            // printed `1.2K / 1.2K` on a row still marked unmet — the last
+            // ninety clicks before the most ceremonious action in the game,
+            // rendered as a requirement already satisfied.
             { label: 'Interactions this record', ok: haveClicks >= needClicks,
-              val: `${Game.formatNumber(haveClicks)} / ${Game.formatNumber(needClicks)}` },
+              val: (function () { const [h, n] = Game.formatPair(haveClicks, needClicks); return `${h} / ${n}`; })() },
             { label: 'Assessment depth', ok: phase >= ELIGIBLE_PHASE,
               val: `Phase ${phase} / ${ELIGIBLE_PHASE}` },
         ];
@@ -1455,6 +1481,7 @@ const Handover = (() => {
     Object.defineProperty(API, '_confirmPending', { value: () => (confirmFade ? 1 : 0) });
     Object.defineProperty(API, '_render', { value: render });
     Object.defineProperty(API, '_paintPane', { value: paintPane });
+    Object.defineProperty(API, '_fmtDurationPair', { value: fmtDurationPair });
     Object.defineProperty(API, '_resetPaint', { value: () => { lastPaneHTML = null; lastPaneEl = null; } });
 
     return API;

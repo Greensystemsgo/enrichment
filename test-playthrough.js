@@ -21174,6 +21174,159 @@ async function main() {
         }, uncaughtResults);
     } catch (e) {}
 
+    // ── Phase 8.119: the OTHER compared pairs ──
+    // Iter 90 repaired the price pair and stopped there. `Game.formatNumber`
+    // resolves the mantissa to one place, so ANY two numbers within ~8% print
+    // as one string twice — and the handover pane runs two such pairs, both
+    // `have / need`, both on a row that also states whether the requirement is
+    // met. After seven handovers the interaction requirement is 1125 and every
+    // count from 1050 up printed `1.1K / 1.1K` beside a `·`; the attendance
+    // requirement is always a half-minute, so the last 30 seconds printed
+    // `22m / 22m` beside a `·`. RULING (iter 22-cut): a pair the player is
+    // asked to COMPARE widens until it separates — `Game.formatPair` for
+    // counts, a drop to a finer unit for durations. The two other sites the
+    // queue named are NOT widened, because neither goes through the formatter:
+    // the concession quota/fee line and the stock desk's P&L print exact
+    // integers, and routing them through `formatNumber` would INTRODUCE this
+    // bug rather than fix it.
+    console.log('\n  Phase 8.119: have/need pairs render apart...');
+    const pairResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+
+        const s0 = Game.getState();
+        const saved = { ledger: s0.runLedger, count: s0.handoverCount, phase: s0.narratorPhase };
+        const rowOf = (label) => {
+            const pane = document.getElementById('handover-pane');
+            if (!pane) return null;
+            const rows = Array.from(pane.querySelectorAll('.prestige-requirement'));
+            return rows.find(r => r.textContent.indexOf(label) !== -1) || null;
+        };
+        const repaint = (ledger, count) => {
+            Game.setState({ runLedger: ledger, handoverCount: count, narratorPhase: 5 });
+            Handover._resetPaint();
+            Handover._render();
+        };
+
+        try {
+            // 1. The shared helper is public and it separates.
+            try {
+                const [a, b] = Game.formatPair(1080, 1125);
+                const legacySame = Game.formatNumber(1080) === Game.formatNumber(1125);
+                if (legacySame && a !== b) pass('format-pair-separates: 1080 vs 1125 no longer collapses');
+                else fail('format-pair-separates', `legacySame=${legacySame} a=${a} b=${b}`);
+            } catch (e) { fail('format-pair-separates', e.message); }
+
+            // 2. And it leaves a pair the default already separates alone —
+            //    the widening is a repair, not a house style.
+            try {
+                const [a, b] = Game.formatPair(1200, 1500);
+                if (a === '1.2K' && b === '1.5K') pass('format-pair-leaves-wide-gaps: 1.2K / 1.5K unchanged');
+                else fail('format-pair-leaves-wide-gaps', `a=${a} b=${b}`);
+            } catch (e) { fail('format-pair-leaves-wide-gaps', e.message); }
+
+            // 3. THE BUG, on the real pane: 1180 interactions against a 1250
+            //    requirement, on a row that says the requirement is unmet.
+            try {
+                // 7 prior handovers ⇒ 250 × 4.5 = 1125 required. The default
+                // shape prints that as `1.1K`, and so does every count from
+                // 1050 up — a 75-interaction window of `1.1K / 1.1K` on a row
+                // marked unmet. (Pick the requirement deliberately: not every
+                // escalation step collapses, and one that doesn't would make
+                // this assertion vacuous.)
+                repaint({ attendedMs: 0, clicks: 1080 }, 7);
+                const row = rowOf('Interactions this record');
+                const val = row ? row.textContent.split(':')[1].trim() : '';
+                const [have, need] = val.split('/').map(x => x.trim());
+                const unmet = !!row && row.className.indexOf('met') === -1;
+                const collapsed = Game.formatNumber(1080) === Game.formatNumber(1125);
+                if (row && unmet && collapsed && have && need && have !== need)
+                    pass('interactions-row-separates: 1080 of 1125 is not printed as 1.1K / 1.1K');
+                else fail('interactions-row-separates', `val=${val} collapsed=${collapsed} cls=${row && row.className}`);
+            } catch (e) { fail('interactions-row-separates', e.message); }
+
+            // 4. The duration half. The requirement is 15m x escalation, i.e.
+            //    always a half-minute, so whole-minute rounding hid the last
+            //    30 seconds of it.
+            try {
+                repaint({ attendedMs: 1340000, clicks: 0 }, 1);   // 22m20s of a 22m30s need
+                const row = rowOf('Attendance this record');
+                const val = row ? row.textContent.split(':')[1].trim() : '';
+                const [have, need] = val.split('/').map(x => x.trim());
+                const unmet = !!row && row.className.indexOf('met') === -1;
+                if (row && unmet && have && need && have !== need)
+                    pass('attendance-row-separates: the last 30s is not printed as 22m / 22m');
+                else fail('attendance-row-separates', `val=${val} cls=${row && row.className}`);
+            } catch (e) { fail('attendance-row-separates', e.message); }
+
+            // 5. A duration pair the coarse shape already separates keeps the
+            //    coarse shape — no seconds on a row that is minutes away.
+            try {
+                const [a, b] = Handover._fmtDurationPair(300000, 1350000);
+                if (a === '5m' && b === '22m') pass('duration-pair-stays-coarse: 5m / 22m keeps whole minutes');
+                else fail('duration-pair-stays-coarse', `a=${a} b=${b}`);
+            } catch (e) { fail('duration-pair-stays-coarse', e.message); }
+
+            // 6. RULED NOT WIDENED (i): the concession lock line. Quotas run
+            //    42 down to 12 and fees are single digits — exact integers that
+            //    never touch the formatter, so there is nothing to collapse.
+            try {
+                const owned = Game.getState().buildings || {};
+                let checked = 0, bad = [];
+                for (const id of Object.keys(Buildings.SYNERGIES)) {
+                    const syn = Buildings.SYNERGIES[id];
+                    const text = Buildings.getSynergyLockReason(id) || '';
+                    if (text.indexOf('/') === -1 || text.indexOf('concessions') !== -1) continue;
+                    checked++;
+                    const want = `${owned[syn.building] || 0}/${syn.quota}`;
+                    if (text.indexOf(want) !== 0) bad.push(`${text} want=${want}`);
+                }
+                if (checked > 0 && bad.length === 0)
+                    pass('concession-quota-is-exact: quota lines print integers, not a formatted pair');
+                else fail('concession-quota-is-exact', `checked=${checked} bad=${bad.slice(0, 3).join(',')}`);
+            } catch (e) { fail('concession-quota-is-exact', e.message); }
+        } finally {
+            Game.setState({ runLedger: saved.ledger, handoverCount: saved.count, narratorPhase: saved.phase });
+            try { Handover._resetPaint(); Handover._render(); } catch (e) {}
+        }
+
+        for (const r of results) {
+            UI.logAction(`COMPARED PAIR TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }
+        return results;
+    });
+    // 7. RULED NOT WIDENED (ii): the stock desk. It never calls the formatter
+    //    at all — every figure on it is an exact integer or a `toFixed(2)`
+    //    percentage — so the pinned fact is the ABSENCE, and a later iteration
+    //    that "tidies" the desk onto `formatNumber` fails here rather than
+    //    quietly reintroducing the collapse. Comments stripped on both sides.
+    try {
+        const stripJs2 = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const deskSrc = stripJs2(fs.readFileSync('js/stock-market.js', 'utf8'));
+        const reach = deskSrc.length > 10000;
+        const deskClean = reach && !/formatNumber\s*\(/.test(deskSrc);
+        pairResults.push({ name: 'stock-desk-stays-exact: the P&L never routes through formatNumber',
+            ok: deskClean,
+            reason: deskClean ? undefined
+                : (reach ? 'js/stock-market.js now formats through formatNumber — see the iter 22-cut ruling'
+                         : `scan read only ${deskSrc.length} bytes`) });
+        // Positive control: the scan can still see the shape it forbids.
+        const ctrl = /formatNumber\s*\(/.test('const x = Game.formatNumber(pnl);');
+        pairResults.push({ name: 'stock-desk scan still catches a real call', ok: ctrl,
+            reason: ctrl ? undefined : 'the regex no longer matches what it was written for' });
+    } catch (e) {
+        pairResults.push({ name: 'stock-desk-stays-exact', ok: false, reason: String(e && e.message || e) });
+    }
+    console.log(`    Compared pair tests: ${pairResults.filter(r => r.ok).length} passed, ${pairResults.filter(r => !r.ok).length} failed out of ${pairResults.length}`);
+    for (const r of pairResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    try {
+        await page.evaluate((rows) => {
+            for (const r of rows) UI.logAction(`COMPARED PAIR TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }, pairResults.slice(-2));
+    } catch (e) {}
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

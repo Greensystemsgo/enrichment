@@ -11,16 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Audit the other side-by-side number pairs for the iter-90 collapse.**
-      (promoted from BACKLOG, iter 20-cut refill; found iter 90.)
-      `Game.formatNumber` gives one decimal above 1000, so any two numbers
-      within ~8% of each other print as the SAME STRING. The building card was
-      fixed with `UI._fmtPricePair`; the other sites that print two numbers side
-      by side were not — the Concessions quota-vs-fee line, the handover Tenure
-      grant beside its cost, and the stock desk's P&L. Reuse the pair shape
-      where the two numbers are meant to be COMPARED; where they are not, say so
-      in the ruling rather than widening them. One assertion per site fixed.
-
 - [ ] **The contrast sweep never covered Phase 7 or the eleven pages.**
       (promoted from BACKLOG, iter 20-cut refill; found iter 9-cut.)
       Phase 8.107's live walk measures whatever is on screen when it runs — the
@@ -30,6 +20,34 @@ The panel's rulings stand on their own authority. A human is not gating these.
       `opacity: 0.18`; the tombstone is meant to be bare), so this needs a
       RULING on which surfaces are decorative BEFORE it is a fix. Record it in
       CLAUDE.md, then extend the walk to the surfaces the ruling covers.
+
+- [ ] **Rule on the 24 events that are emitted and never listened for.**
+      (refill, iter 22-cut; from the iter-18 journal follow-up.)
+      Phase 8.116 measured the bus at **35 listened for, 59 emitted**. Iter 18
+      deliberately fixed only the orphan-listener side and said the other side
+      is NOT dead by the same argument — an `emit` is a public seam, and several
+      of the 24 are read by the suite rather than by js/. That leaves 24 names
+      nobody has classified, which is exactly the state the `--accent-yellow`
+      phantom and the `currencyConverted` listener were in. Name each one:
+      seam, suite-read, or dead. Delete the dead ones (with their dropped-key /
+      deny-list treatment if any state rides on them), record the ruling in
+      CLAUDE.md, and grow Phase 8.116 with an assertion that pins the classified
+      set so a new orphan emit cannot arrive unnoticed.
+
+- [ ] **A compared pair can be a raw integer beside a formatted one, and no
+      grep for `formatNumber` will find it.** (refill, iter 23-cut; from the
+      iter-22 journal follow-up.) Iter 22 swept every site where two
+      `Game.formatNumber` calls sit side by side and found exactly one line in
+      the repo holding two of them. But the collapse bug does not need two
+      calls: a row that prints `formatNumber(have)` beside a bare integer, or
+      two figures the player is asked to compare where only one went through the
+      formatter, reads as the same contradiction — and the iter-22 audit was
+      blind to it by construction. Sweep the render paths for compared pairs
+      built from mixed sources (the shop's affordability rows, the concession
+      countersignature line, the battle-pass level/XP cards, the collectibles
+      condition figures), rule on each, and extend Phase 8.119 with whatever
+      survives. Deleting a misleading second figure is a legitimate outcome —
+      this lane subtracts.
 
 - [ ] **Six of the seven comment-stripping scanners have no proof they still
       MATCH.** (refill, iter 21-cut; from the iter-19 journal follow-up.)
@@ -251,6 +269,22 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Audit the other side-by-side number pairs for the iter-90 collapse.**
+      (iter 22-cut.) One more site collapsed, and it was worse than the price
+      one because the row also states whether the requirement is met: the
+      handover pane's two `have / need` rows. After seven handovers the
+      interaction requirement is 1125 and every count from 1050 up printed
+      `1.1K / 1.1K` beside a `·`; the attendance requirement is always a
+      half-minute, so whole-minute rounding hid the last 30 seconds as
+      `22m / 22m`. The widening moved to `Game.formatPair` (ui.js's
+      `fmtPricePair` is now a delegate) and `fmtDuration(ms, fine)` +
+      `fmtDurationPair` do the duration half. RULED NOT WIDENED: the concession
+      quota/fee line and the stock desk's P&L never touch `formatNumber` —
+      exact integers, so formatting them would introduce the bug. Phase 8.119,
+      8/8.
+
+
 
 - [x] **`updateStats` repaints the tickers Phase 7 deliberately blanked**
       (iter 20, cut). `Retention.dimChrome()` blanks every `.ticker-val` to an

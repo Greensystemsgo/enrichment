@@ -747,15 +747,13 @@ const UI = (() => {
     // being overcharged. Widen the precision for BOTH numbers together (they
     // are only comparable at the same shape) until they differ, or until three
     // decimals says they honestly don't. fmtRate does the same for sub-10 CPS.
+    // The widening itself is `Game.formatPair` — it is not a pricing rule, it
+    // is what every compared pair in the work needs (js/handover.js's
+    // eligibility counts run the same way), so it lives beside the formatter
+    // it repairs rather than behind ui.js's pinned public surface.
     const PRICE_MAX_DECIMALS = 3;
     function fmtPricePair(standard, your) {
-        let a = Game.formatNumber(standard);
-        let b = Game.formatNumber(your);
-        for (let d = 1; a === b && d <= PRICE_MAX_DECIMALS; d++) {
-            a = Game.formatNumber(standard, d);
-            b = Game.formatNumber(your, d);
-        }
-        return [a, b];
+        return Game.formatPair(standard, your, PRICE_MAX_DECIMALS);
     }
 
     // The buy button's price block. Three shapes:
