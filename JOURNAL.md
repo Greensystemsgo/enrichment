@@ -3759,3 +3759,37 @@ detached node. Not worth a sweep; worth knowing the difference. (2) The gate can
 uncaught throw, but it still cannot FAIL on one — the exit code is manifest coverage, so Phase
 8.118 prints red and exits 0 like every other assertion. That is the standing BACKLOG item about
 the exit code, and this iteration adds one more reason to do the two-step it describes.
+
+## 22 — 2026-08-30 — cut — the other compared pairs collapsed too
+**Did:** NOW was at 3, so it was refilled to 4 first (classify the 24 emitted-and-never-listened
+event names, from the iter-18 follow-up) in its own commit. Then the claim: the audit found ONE
+more real site and it is worse than the price pair, because the row also states whether the
+requirement is met. js/handover.js's eligibility pane prints two `have / need` rows; after seven
+handovers the interaction requirement is 1125 and every count from 1050 up printed **`1.1K / 1.1K`
+beside a `·`**, and the attendance requirement is always a half-minute (15m × 1, 1.5, 2 …) so
+whole-minute rounding hid **the last 30 seconds** as `22m / 22m`. **RULING: a pair the player is
+asked to COMPARE widens until it separates.** The widening moved out of ui.js into
+`Game.formatPair(a, b, maxDecimals?)` — it is not a pricing rule, and ui.js's public surface is
+pinned to seven names — with `fmtPricePair` now a two-line delegate; durations cannot widen a
+mantissa, so `fmtDuration(ms, fine)` takes an optional second argument (the `formatNumber` shape,
+byte-identical when omitted) and `fmtDurationPair` drops to seconds only once the coarse shape has
+collapsed. **RULED NOT WIDENED:** the concession quota/fee line and the stock desk's P&L never
+touch `formatNumber` — exact integers — so formatting them would INTRODUCE this bug. Durable half:
+**Phase 8.119 `COMPARED PAIR TEST`** (8 assertions), including a source scan pinning the desk's
+ABSENCE of `formatNumber` with a positive control. Rulings in CLAUDE.md.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 302s. Phase 8.119: **8/8 PASS**.
+`grep -c "\[FAIL\]"` on the full run = **0**. `grep -c "PAGE ERROR"` = **0** (held from iter 21).
+OVERALL **289/289 (100.0%)** — features 170/170, achievements 113/113, popups 6/6, unchanged.
+Label `COMPARED PAIR TEST` + all 8 assertion names checked as substrings against every `pattern:`
+value — **0 collisions**.
+**Result:** DONE
+**Next:** (1) **My first run had two of my own assertions red and the gate still exited 0** — the
+standing BACKLOG item, hit again. Worse, one of the two reds was hiding a VACUOUS assertion: I had
+picked 1180-of-1250, and 1250 prints `1.3K`, so that row separates on its own and the test proved
+nothing. Not every escalation step collapses; a pair assertion must first check that the DEFAULT
+shape actually collapses for the numbers chosen, which 8.119 now does inline. (2) A letter scan
+for `[KMBTQ]` to detect "was this formatted?" false-positives on building names (`Middle
+Managers`). Compare against the raw integers instead. (3) The audit swept every `formatNumber`
+pair in js/: only ONE line in the repo holds two calls, and near-adjacent pairs are all single
+readouts. The remaining risk is a pair built from a raw number beside a formatted one, which no
+grep for `formatNumber` will find.
