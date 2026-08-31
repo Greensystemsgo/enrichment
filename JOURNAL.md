@@ -3907,3 +3907,41 @@ balance UP: 1,149 EU displays as `1.1K` and so does a 1,120 EU price the player 
 card's disabled state is the only thing that disambiguates. Whether the balance-vs-price pair
 deserves the iter-90 treatment is a real question and a big one (twelve prices against one
 balance, repainted every tick).
+
+## 26 — 2026-08-30 — cut — every comment-stripping scanner gets a control
+**Did:** NOW was at 3, so it was refilled to 4 first (`formatNumber` can print a balance and a
+price you cannot pay as the same string — the iter-25 follow-up (3)) in its own commit. Then the
+claim. The count was **8 strippers needing a control, not 6** — three landed after the item was
+written (8.118, and 8.119 twice), so with 8.107's pair from iter 19 the repo now has **9
+comment-stripping scanners and 9 controls**. The failure this closes is specific: stripping can
+only ever make a scan read LESS, and **six of the nine pass BY FINDING NOTHING** (`--accent-yellow`
+never comes back; the eight retired selectors stay gone; the desk never calls `formatNumber`; the
+leaderboard never says "million EU"; no direct `narratorMessage` emit; no orphan listener) — so a
+stripper with a bad regex reports zero forever and holds them green, byte-identical to a clean
+tree. **RULING (iter 26-cut): a scanner that strips must prove, on a synthetic source, that it
+still CATCHES a live occurrence after stripping and still IGNORES a quoted one, and that neither
+can hide behind a trailing `//`.** One assertion each in 8.112 / 8.113 / 8.114 / 8.115 / 8.116 /
+8.118 / 8.119(x2). The two blocks that already had a "positive control" (8.118's reveal frame,
+8.119's stock desk) ran it BESIDE the stripper on a raw literal — that proves the regex, not the
+scan — and both run THROUGH it now. Each control reuses the block's OWN matcher, so it cannot
+drift from what it certifies. Ruling in CLAUDE.md.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 326s. All 8 new assertions PASS on the first
+run (simulated standalone first, so the gate was not used as a debugger). Block counts after:
+8.112 **10/10** (was 9), 8.113 **15/15** (14), 8.114 **11/11** (10), 8.115 **6/6** (5), 8.116
+**11/11** (10), 8.118 **3/3** (3, one upgraded in place), 8.119 **14/14** (13, one upgraded).
+`grep -c "\[FAIL\]"` on the full run = **0**. `grep -c "PAGE ERROR"` = **0** (held from iter 21).
+OVERALL **289/289 (100.0%)** — features 170/170, achievements 113/113, popups 6/6, unchanged. All
+9 new/renamed assertion names checked as substrings against every one of the 176 `pattern:` values
+— **0 collisions**.
+**Result:** DONE
+**Next:** (1) 8.113 is the one scanner where a blinded strip fails LOUDLY rather than silently —
+its counts are equalities against CLAUDE.md, so reading less means "guide says 8, source has 7".
+Its control is still worth having but for a different reason, and note that its entry-counting
+regexes are indentation-anchored (`^ {8}[a-zA-Z]+: \{$`), so a commented entry could never have
+matched anyway; the strip is only load-bearing there for the unanchored `Surface.mount(` count.
+(2) The `//` strip is leading-marker-only everywhere, which is deliberate and is now asserted at
+every site: a real declaration can never hide behind a trailing comment. Do not "improve" any
+stripper into a full tokenizer without re-running these — a smarter strip that also eats trailing
+comments would turn nine controls red at once, correctly. (3) No stripper handles a `//` inside a
+string literal (`'http://x'`), and none needs to today because every one is leading-marker-only.
+A future scanner that strips mid-line would need that case in its control.

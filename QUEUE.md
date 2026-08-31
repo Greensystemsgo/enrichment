@@ -11,17 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Six of the seven comment-stripping scanners have no proof they still
-      MATCH.** (refill, iter 21-cut; from the iter-19 journal follow-up.)
-      Stripping comments can only ever make a scan read LESS, so a stripper with
-      a bad regex goes quietly blind and reports zero findings forever — which
-      reads exactly like a clean tree. Iter 19 paired Phase 8.107's strip with a
-      reach floor AND a positive/negative control; 8.115 and 8.116 have the floor
-      only, and the four older scanners (iters 11/14/15/16) have neither. Give
-      each stripping scanner a control that proves the regex still catches a real
-      occurrence after stripping and still ignores a commented one. One
-      assertion per scanner; do not weaken any existing check.
-
 - [ ] **Two orphan emits fire on the per-tick hot path.** (refill, iter
       25-cut; from the iter-24 journal follow-up.) Iter 24 classified the bus's
       22 surviving listener-less emits as SEAMS and left them, which is the
@@ -299,6 +288,18 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Every comment-stripping scanner now carries a control** (iter 26-cut).
+      The count was 8, not 6 — three more strippers landed after the item was
+      written (8.118, and 8.119 twice). One assertion each in Phase 8.112 /
+      8.113 / 8.114 / 8.115 / 8.116 / 8.118 / 8.119(x2), the pair 8.107 has
+      carried since iter 19: a live occurrence must still be CAUGHT after
+      stripping, a quoted one must not leak, and neither may hide behind a
+      trailing `//`. **Six of the nine scanners pass by finding NOTHING**, so a
+      blinded strip held them green — that is the failure this closes. The two
+      that already had a positive control ran it BESIDE the stripper on a raw
+      literal, which proves the regex and not the scan; both run THROUGH it now.
+      Ruling in CLAUDE.md.
 
 - [x] **A compared pair can be a raw integer beside a formatted one.** (iter 25-cut.)
       Swept every compared pair in the work. RULING: the side that is COMPARED takes

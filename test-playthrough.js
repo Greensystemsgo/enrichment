@@ -20668,6 +20668,28 @@ async function main() {
     } catch (e) {
         routingResults.push({ name: 'transmissions source scan', ok: false, reason: e.message });
     }
+    // The strip is the load-bearing half of the scan above, and it can only
+    // ever make it read LESS — so a stripper with a bad regex goes quietly
+    // blind, reports zero forever, and that is indistinguishable from a clean
+    // file. Proved both ways on a synthetic source: a real call must still be
+    // CAUGHT after stripping, a quoted one must not leak, and a trailing `//`
+    // must not hide a real one (leading-marker-only).
+    try {
+        const strip = (t) => t.split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const re = () => /Game\.emit\(\s*'narratorMessage'/g;
+        const live = "        Game.emit('narratorMessage', { text: line });\n";
+        const quoted = "        // Game.emit('narratorMessage') is what this forbids\n";
+        const caught = (strip(quoted + live).match(re()) || []).length;
+        const leaked = (strip(quoted).match(re()) || []).length;
+        const hidden = (strip('        speak(line); // the one way out\n' + live).match(re()) || []).length;
+        const ok = caught === 1 && leaked === 0 && hidden === 1;
+        routingResults.push({
+            name: 'the direct-emit scan still catches after stripping, and still ignores prose',
+            ok, reason: ok ? undefined : `caught=${caught} leaked=${leaked} behindTrailing=${hidden}`,
+        });
+    } catch (e) {
+        routingResults.push({ name: 'direct-emit strip control', ok: false, reason: String(e && e.message || e) });
+    }
     console.log(`    Transmission routing tests: ${routingResults.filter(r => r.ok).length} passed, ${routingResults.filter(r => !r.ok).length} failed out of ${routingResults.length}`);
     for (const r of routingResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     await page.waitForTimeout(200);
@@ -20689,7 +20711,8 @@ async function main() {
         // Whole-line `//` comments are stripped before any source is counted —
         // the iter-14 lesson: a ruling written out in the file it governs
         // quotes the thing it forbids, and a plain scan counts the prose.
-        const code = (f) => src(f).split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const stripLines = (t) => t.split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const code = (f) => stripLines(src(f));
         const slice = (t, a, b) => {
             const i = t.indexOf(a);
             if (i < 0) return '';
@@ -20764,6 +20787,20 @@ async function main() {
         check('manifest pattern values', /verified against all (\d+) `pattern:` values/,
             (slice(src('test-playthrough.js'), 'const FEATURE_MANIFEST = [', '\n];').match(/pattern:/g) || []).length +
             (slice(src('test-playthrough.js'), 'const POPUP_CATEGORIES = [', '\n];').match(/pattern:/g) || []).length);
+
+        // The strip control. Every count above is read through `code()`, so a
+        // stripper that stops stripping — or starts eating live lines — moves
+        // the answer silently. Both counting shapes this block uses are proved
+        // on a synthetic source, in the exact indentation they match on.
+        {
+            const table = '    const T = {\n        alpha: {\n        // beta: {\n    };\n';
+            const entries = (stripLines(table).match(/^ {8}[a-zA-Z]+: \{$/gm) || []).length;
+            const mounts = (stripLines('        Surface.mount(n);\n        // Surface.mount(n);\n').match(/Surface\.mount\(/g) || []).length;
+            const trailing = (stripLines('        Surface.mount(n); // still a mount\n').match(/Surface\.mount\(/g) || []).length;
+            const ok = entries === 1 && mounts === 1 && trailing === 1;
+            docResults.push({ name: 'the guide-drift counters still count after stripping',
+                ok, reason: ok ? undefined : `entries=${entries} mounts=${mounts} behindTrailing=${trailing}` });
+        }
     } catch (e) {
         docResults.push({ name: 'CLAUDE.md drift scan', ok: false, reason: String(e && e.message || e) });
     }
@@ -20829,6 +20866,23 @@ async function main() {
         cutOk('lastTransmissionClick is deny-listed, not merely deleted',
             seeded.includes("'lastTransmissionClick'"),
             'removing a key without registerDroppedKeys lets every save resurrect it');
+
+        // The strip control. Stripping can only ever make this scan read LESS,
+        // and reading less is how every selector above passes: a blinded
+        // stripper reports the whole retired list as gone and looks exactly
+        // like a clean tree. Proved on a synthetic source, both sides.
+        {
+            const selRe = () => new RegExp('\\.conversion-panel(?![-\\w])');
+            const useRe = () => new RegExp('(?<![-\\w])conversion-panel(?![-\\w])');
+            const cssCaught = selRe().test(stripCss('.conversion-panel { color: red; }'));
+            const cssLeak = selRe().test(stripCss('/* .conversion-panel was cut */\n.y { color: red; }'));
+            const jsCaught = useRe().test(stripJs("        el.className = 'conversion-panel';\n"));
+            const jsLeak = useRe().test(stripJs('        // conversion-panel was cut at iter 16\n'));
+            const trailing = useRe().test(stripJs("        el.className = 'conversion-panel'; // note\n"));
+            const ok = cssCaught && !cssLeak && jsCaught && !jsLeak && trailing;
+            cutOk('the retired-selector scan still catches after stripping', ok,
+                `cssCaught=${cssCaught} cssLeak=${cssLeak} jsCaught=${jsCaught} jsLeak=${jsLeak} behindTrailing=${trailing}`);
+        }
     } catch (e) {
         cutResults.push({ name: 'retired-selector scan', ok: false, reason: String(e && e.message || e) });
     }
@@ -20891,6 +20945,24 @@ async function main() {
             orphans.map(t => `${t} (${used.get(t)})`).slice(0, 5).join(', '));
         tokOk('--accent-yellow never comes back', !used.has('--accent-yellow') && !defined.has('--accent-yellow'),
             'the palette calls that colour --accent-gold');
+
+        // The strip control. A blinded stripper empties `used` as well as
+        // `defined`, and an empty `used` has no orphans in it — the scan would
+        // pass on nothing. The reach floor above catches a total collapse;
+        // this catches the half where only one side goes dark.
+        {
+            const useRe = () => /var\(\s*(--[\w-]+)/g;
+            const defRe = () => /(--[a-zA-Z][\w-]*)\s*:/g;
+            const liveCss = '.x { --probe-token: #fff; color: var(--probe-token); }';
+            const usedCaught = (stripCss(liveCss).match(useRe()) || []).length;
+            const defCaught = (stripCss(liveCss).match(defRe()) || []).length;
+            const cssLeak = (stripCss('/* color: var(--accent-yellow) */\n.y { color: red; }').match(useRe()) || []).length;
+            const jsLeak = (stripJs('        // color: var(--accent-yellow) was a phantom\n').match(useRe()) || []).length;
+            const trailing = (stripJs("        s.color = 'var(--probe-token)'; // note\n").match(useRe()) || []).length;
+            const ok = usedCaught === 1 && defCaught >= 1 && cssLeak === 0 && jsLeak === 0 && trailing === 1;
+            tokOk('the token scan still catches after stripping', ok,
+                `used=${usedCaught} defined=${defCaught} cssLeak=${cssLeak} jsLeak=${jsLeak} behindTrailing=${trailing}`);
+        }
     } catch (e) {
         tokResults.push({ name: 'token-definition scan', ok: false, reason: String(e && e.message || e) });
     }
@@ -21044,6 +21116,23 @@ async function main() {
         wireOk('the emit scan still finds the live names',
             emitted.has('stateChange') && emitted.has('handover') && !emitted.has('nosuchevent'),
             `stateChange=${emitted.has('stateChange')} handover=${emitted.has('handover')}`);
+        // The strip control. The live-name check above proves the scan still
+        // reads the tree; this proves the STRIPPER in front of it still hands
+        // a real call through and still swallows a quoted one — the two ways
+        // this block can go wrong without a single assertion turning red.
+        {
+            const onRe = () => /Game\.on\(\s*'([\w]+)'/g;
+            const emRe = () => /\bemit\(\s*'([\w]+)'/g;
+            const live = "        Game.on('probeEvent', fn);\n        Game.emit('probeEvent', d);\n";
+            const quoted = "        // Game.on('currencyConverted') is what iter 18 cut\n";
+            const onCaught = (stripJs(quoted + live).match(onRe()) || []).length;
+            const emCaught = (stripJs(quoted + live).match(emRe()) || []).length;
+            const leaked = (stripJs(quoted).match(onRe()) || []).length;
+            const trailing = (stripJs("        Game.on('probeEvent', fn); // note\n").match(onRe()) || []).length;
+            const ok = onCaught === 1 && emCaught === 1 && leaked === 0 && trailing === 1;
+            wireOk('the bus scan still catches after stripping', ok,
+                `on=${onCaught} emit=${emCaught} leaked=${leaked} behindTrailing=${trailing}`);
+        }
     } catch (e) {
         wireResults.push({ name: 'event-wiring scan', ok: false, reason: String(e && e.message || e) });
     }
@@ -21205,10 +21294,20 @@ async function main() {
             !/requestAnimationFrame\(\(\) => \{\s*adEl\./.test(popSrc)
             && /const raising = adEl;[\s\S]{0,160}raising\.isConnected/.test(popSrc),
             'js/popups.js still raises the ad off `adEl` inside the frame');
-        // Positive control: the scan can still SEE the forbidden shape.
-        uncOk('the reveal-frame scan still catches the shape it forbids',
-            /requestAnimationFrame\(\(\) => \{\s*adEl\./.test('requestAnimationFrame(() => {\n adEl.classList.add("active");\n});'),
-            'the regex no longer matches the bug it was written for');
+        // Positive control, run THROUGH the stripper rather than beside it:
+        // the regex being right proves nothing if the strip in front of it has
+        // eaten the line. Forbidden shape still caught after stripping, the
+        // same shape quoted in prose still ignored, and neither able to hide
+        // behind a trailing `//`.
+        const bug = 'requestAnimationFrame(() => {\n            adEl.classList.add("active");\n        });';
+        const bugRe = () => /requestAnimationFrame\(\(\) => \{\s*adEl\./;
+        const ctlCaught = bugRe().test(stripJs(bug));
+        const ctlLeak = bugRe().test(stripJs('        // requestAnimationFrame(() => { adEl.classList.add() }\n'))
+            || bugRe().test(stripJs('/* requestAnimationFrame(() => {\n adEl.x; */\n'));
+        const ctlTrailing = bugRe().test(stripJs('        x(); // note\n' + bug));
+        uncOk('the reveal-frame scan still catches the shape it forbids, after stripping',
+            ctlCaught && !ctlLeak && ctlTrailing,
+            `caught=${ctlCaught} leaked=${ctlLeak} behindTrailing=${ctlTrailing}`);
     } catch (e) {
         uncaughtResults.push({ name: 'uncaught error scan', ok: false, reason: String(e && e.message || e) });
     }
@@ -21429,10 +21528,15 @@ async function main() {
             reason: deskClean ? undefined
                 : (reach ? 'js/stock-market.js now formats through formatNumber — see the iter 22-cut ruling'
                          : `scan read only ${deskSrc.length} bytes`) });
-        // Positive control: the scan can still see the shape it forbids.
-        const ctrl = /formatNumber\s*\(/.test('const x = Game.formatNumber(pnl);');
-        pairResults.push({ name: 'stock-desk scan still catches a real call', ok: ctrl,
-            reason: ctrl ? undefined : 'the regex no longer matches what it was written for' });
+        // Positive control, run THROUGH the stripper: this assertion passes by
+        // finding NOTHING, so a blinded strip would hold it green forever.
+        const ctlCaught = /formatNumber\s*\(/.test(stripJs2('        const x = Game.formatNumber(pnl);\n'));
+        const ctlLeak = /formatNumber\s*\(/.test(stripJs2('        // never route the desk through formatNumber()\n'))
+            || /formatNumber\s*\(/.test(stripJs2('/* Game.formatNumber( */\n'));
+        const ctlTrailing = /formatNumber\s*\(/.test(stripJs2('        const x = Game.formatNumber(p); // note\n'));
+        const ctrl = ctlCaught && !ctlLeak && ctlTrailing;
+        pairResults.push({ name: 'stock-desk scan still catches a real call after stripping', ok: ctrl,
+            reason: ctrl ? undefined : `caught=${ctlCaught} leaked=${ctlLeak} behindTrailing=${ctlTrailing}` });
     } catch (e) {
         pairResults.push({ name: 'stock-desk-stays-exact', ok: false, reason: String(e && e.message || e) });
     }
@@ -21467,6 +21571,18 @@ async function main() {
             ok: lbSrc.length > 10000 && !hasMillions && bothLocale,
             reason: (!hasMillions && bothLocale) ? undefined
                 : `millions=${hasMillions} bothLocale=${bothLocale} bytes=${lbSrc.length}` });
+
+        // The strip control. Half of the pair above passes by NOT finding
+        // `million EU`, and a blinded stripper never finds anything — so the
+        // stripper is proved to still hand a live line through and still eat a
+        // quoted one, on both shapes this block matches.
+        const poolCaught = (stripJs3('            netWorth: 241,\n            // netWorth: 999,\n').match(/netWorth:\s*(\d+)/g) || []).length;
+        const milCaught = /million EU/.test(stripJs3('        return `${n} million EU`;\n'));
+        const milLeak = /million EU/.test(stripJs3('        // stated as N million EU before iter 25\n'))
+            || /million EU/.test(stripJs3('/* million EU */\n'));
+        const ctlOk = poolCaught === 1 && milCaught && !milLeak;
+        pairResults.push({ name: 'leaderboard scan still catches after stripping', ok: ctlOk,
+            reason: ctlOk ? undefined : `netWorth=${poolCaught} millions=${milCaught} leaked=${milLeak}` });
     } catch (e) {
         pairResults.push({ name: 'leaderboard-jitter-can-reorder', ok: false, reason: String(e && e.message || e) });
     }

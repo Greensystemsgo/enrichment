@@ -1987,6 +1987,25 @@ test-playthrough.js     — Playwright test suite. **289/289 = 100.0%** (feature
                           too** — silently dropping the sentence is how a count stops being
                           checked. If you change one of those tables, change the sentence in
                           the same commit. Only NUMBERS are pinned; the prose is free.
+                          **Every comment-stripping scanner carries a CONTROL as of iter
+                          26-cut.** Nine blocks now strip comments before they match, and
+                          stripping can only ever make a scan read LESS — so a stripper with a
+                          bad regex goes quietly blind, reports zero findings forever, and that
+                          is byte-identical to a clean tree. Worse, six of the nine PASS BY
+                          FINDING NOTHING (`--accent-yellow` never comes back, the retired
+                          selectors stay gone, the desk never formats), so a blinded strip holds
+                          them green. **RULING (iter 26-cut): a scanner that strips must prove,
+                          on a synthetic source, that it still CATCHES a live occurrence after
+                          stripping and still IGNORES a quoted one — and that neither can hide
+                          behind a trailing `//`.** One assertion each in Phase 8.112 / 8.113 /
+                          8.114 / 8.115 / 8.116 / 8.118 / 8.119 (x2), matching the pair Phase
+                          8.107 has carried since iter 19; the two blocks that already had a
+                          positive control (8.118, 8.119's stock desk) had it run BESIDE the
+                          stripper on a raw literal, which proves the regex and not the scan —
+                          both now run THROUGH it. A reach floor (`bytes >= N`, `read >= N`)
+                          catches a total collapse; this catches the half where only one side
+                          goes dark. If you add a stripping scanner, add its control in the same
+                          commit.
 gameidea.txt            — Original satirical design doc
 Makefile                — Dev server, git helpers
 ```
