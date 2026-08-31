@@ -11,16 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Three `PAGE ERROR: Cannot read properties of null (reading 'classList')`
-      in every gate run.** (promoted from BACKLOG, iter 18-cut refill; found
-      iter 85, pre-existing since at least iter 84.) Two fire inside Phase 8.94
-      (the popups ad block) and one just after it. The suite passes anyway
-      because the exit code derives from manifest coverage, not from page
-      errors, so an uncaught null deref has been riding along unnoticed since
-      before anyone counted. Find the thrower (add a stack capture to the
-      `pageerror` handler), fix it, and assert 0 page errors so it cannot come
-      back silently.
-
 - [ ] **Audit the other side-by-side number pairs for the iter-90 collapse.**
       (promoted from BACKLOG, iter 20-cut refill; found iter 90.)
       `Game.formatNumber` gives one decimal above 1000, so any two numbers
@@ -1867,6 +1857,14 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       `liveToast === rec` and `isConnected` at fire time. The table, the ids,
       `ACHIEVEMENT UNLOCKED:`, the `achievementUnlocked` payload and iter 3's
       single post-scan `setState` untouched. Phase 8.95, 8/8; gate 288/288.
+
+- [x] **Three `PAGE ERROR: … (reading 'classList')` in every gate run**
+      (iter 21-cut). All three were one bug: js/popups.js armed the ad's reveal
+      frame against the module-level `adEl`, which every teardown nulls, and
+      Phase 8.94 tears an ad down synchronously three times. Fixed by capturing
+      the node and re-checking `isConnected` at fire time. The `pageerror`
+      handler now captures the first `js/` stack frame, and Phase 8.118 asserts
+      the run-wide count is 0 (3/3 PASS; the run went 3 → 0).
 
 - [x] **Delete Dead Internet Chat** (cut lane). `js/chat.js` (576 ln, 16
       personas) deleted whole, plus its script tag, its `DeadInternetChat.init()`

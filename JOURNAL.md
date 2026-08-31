@@ -3730,3 +3730,32 @@ last thing that was true"), but if a later iteration wants the panel fully dark 
 one-line addition to `dimChrome`, not a change to the painter. (3) The three PAGE ERRORs are next
 and they are inside Phase 8.94; nothing in this iteration touched them.
 **Result:** DONE
+
+## 21 — 2026-08-30 — cut — three PAGE ERRORs in every gate run
+**Did:** NOW was at 3, so it was refilled to 4 first (a stripped scan needs a control that still
+matches — from the iter-19 follow-up) in its own commit. Then the claim: all three uncaught
+`Cannot read properties of null (reading 'classList')` lines were **one bug**. js/popups.js's
+`showPopupAd` armed `requestAnimationFrame(() => adEl.classList.add('active'))` against the
+MODULE-LEVEL `adEl`, and every teardown nulls it (`releaseAd` off Surface's `onClose`,
+`suspendAds`, an eviction) — Phase 8.94's assertions 1, 2 and 7 each tear the ad down
+SYNCHRONOUSLY between the arm and the frame, which is why it was exactly three and exactly there.
+It captures the node in a local and re-checks `isConnected` at fire time, the house shape. Durable
+half: the `pageerror` handler now records the first `js/` stack frame (the message alone names no
+file, which is why nobody found this in six iterations of looking at the line), and **Phase 8.118
+`UNCAUGHT ERROR TEST`** asserts the run-wide count is 0 — plus a source scan pinning the captured-
+node shape and a positive control proving that scan's regex still matches the bug it was written
+for. Ruling in CLAUDE.md.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 298s. `grep -c "PAGE ERROR"` on the full run =
+**0** (was 3, unchanged since at least iter 84). Phase 8.118: **3/3 PASS**. `grep -c "\[FAIL\]"`
+= **0**. OVERALL **289/289 (100.0%)** — features 170/170, achievements 113/113, popups 6/6,
+unchanged. Label `UNCAUGHT ERROR TEST` + all 5 assertion names checked as substrings against every
+`pattern:` value — **0 collisions**. Re-run green after the CLAUDE.md edit, since Phase 8.113
+reads the guide.
+**Result:** DONE
+**Next:** (1) The reveal-frame shape is everywhere — 30 `requestAnimationFrame` sites across js/ —
+but only two read a module-level handle inside the callback and the other (js/popups.js:1088) is
+already a local `modal`. Every remaining one captures a local, so at worst it writes into a
+detached node. Not worth a sweep; worth knowing the difference. (2) The gate can now SEE an
+uncaught throw, but it still cannot FAIL on one — the exit code is manifest coverage, so Phase
+8.118 prints red and exits 0 like every other assertion. That is the standing BACKLOG item about
+the exit code, and this iteration adds one more reason to do the two-step it describes.

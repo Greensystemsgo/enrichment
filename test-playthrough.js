@@ -821,8 +821,18 @@ async function main() {
 
     // Suppress console noise
     page.on('console', () => {});
+    // An uncaught throw in page context prints and is otherwise invisible: the
+    // exit code derives from manifest coverage, so three of these rode along
+    // from at least iter 84 to iter 21-cut without failing anything. The stack
+    // is captured (the message alone names no file) and Phase 8.118 asserts the
+    // count is 0, so the next one cannot arrive quietly.
+    const pageErrors = [];
     page.on('pageerror', (err) => {
-        console.log(`  PAGE ERROR: ${err.message.slice(0, 120)}`);
+        const frame = String(err.stack || '').split('\n')
+            .map(l => l.trim())
+            .find(l => l.startsWith('at ') && l.indexOf('/js/') !== -1) || '(no js/ frame)';
+        pageErrors.push({ message: err.message, frame });
+        console.log(`  PAGE ERROR: ${err.message.slice(0, 120)} — ${frame.slice(0, 120)}`);
     });
 
     // Clear localStorage for fresh start
@@ -21126,6 +21136,42 @@ async function main() {
         await page.evaluate((rows) => {
             for (const r of rows) UI.logAction(`TICKER FREEZE TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
         }, frzResults);
+    } catch (e) {}
+
+    // ── Phase 8.118: nothing throws into nobody's hands ──
+    // Three `Cannot read properties of null (reading 'classList')` rode along in
+    // every gate run from at least iter 84: js/popups.js armed its ad's reveal
+    // frame against the MODULE-LEVEL `adEl`, and every teardown nulls it, so any
+    // synchronous eviction between the arm and the frame threw. The suite passes
+    // regardless — the exit code is manifest coverage — which is exactly why the
+    // count has to be an assertion rather than a line of console output.
+    console.log('\n  Phase 8.118: no uncaught errors reached the page...');
+    const uncaughtResults = [];
+    const uncOk = (name, ok, reason) => uncaughtResults.push({ name, ok: !!ok, reason: ok ? undefined : reason });
+    uncOk('the whole run raised no uncaught error', pageErrors.length === 0,
+        `count=${pageErrors.length} [${pageErrors.map(e => `${e.message.slice(0, 60)} @ ${e.frame.slice(0, 60)}`).join(' | ')}]`);
+    try {
+        // The specific shape, pinned at the source: the reveal frame must not
+        // read the module handle, because a teardown nulls it before the frame.
+        const stripJs = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const popSrc = stripJs(fs.readFileSync('js/popups.js', 'utf8'));
+        uncOk('the ad reveal frame reads a captured node, not the module handle',
+            !/requestAnimationFrame\(\(\) => \{\s*adEl\./.test(popSrc)
+            && /const raising = adEl;[\s\S]{0,160}raising\.isConnected/.test(popSrc),
+            'js/popups.js still raises the ad off `adEl` inside the frame');
+        // Positive control: the scan can still SEE the forbidden shape.
+        uncOk('the reveal-frame scan still catches the shape it forbids',
+            /requestAnimationFrame\(\(\) => \{\s*adEl\./.test('requestAnimationFrame(() => {\n adEl.classList.add("active");\n});'),
+            'the regex no longer matches the bug it was written for');
+    } catch (e) {
+        uncaughtResults.push({ name: 'uncaught error scan', ok: false, reason: String(e && e.message || e) });
+    }
+    console.log(`    Uncaught error tests: ${uncaughtResults.filter(r => r.ok).length} passed, ${uncaughtResults.filter(r => !r.ok).length} failed out of ${uncaughtResults.length}`);
+    for (const r of uncaughtResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    try {
+        await page.evaluate((rows) => {
+            for (const r of rows) UI.logAction(`UNCAUGHT ERROR TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+        }, uncaughtResults);
     } catch (e) {}
 
     // ════════════════════════════════════════════════════════
