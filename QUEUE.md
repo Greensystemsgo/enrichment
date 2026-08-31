@@ -11,26 +11,36 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **`updateStats` repaints the tickers Phase 7 deliberately blanked.**
-      (promoted from BACKLOG, iter 17-cut refill; found iter 85.)
-      `Retention.dimChrome()` sets every `.ticker-val` to an em-dash —
-      "Numbers stop" is the phase's thesis — and then `updateStats` writes
-      `state.eu` straight back into `els.tickerEU` on the very next `tick`
-      (core-tick is activeIn:['active','retention']), so the stomp is live in
-      ordinary Phase 7 today. The ruling is yours: either `updateStats` stands
-      down wholesale once `Game.isQuiet()`, or Retention owns the blanking on
-      every repaint. Record it in CLAUDE.md; the suite reads ticker text in
-      places, so check those before choosing.
+- [ ] **Audit the other side-by-side number pairs for the iter-90 collapse.**
+      (promoted from BACKLOG, iter 20-cut refill; found iter 90.)
+      `Game.formatNumber` gives one decimal above 1000, so any two numbers
+      within ~8% of each other print as the SAME STRING. The building card was
+      fixed with `UI._fmtPricePair`; the other sites that print two numbers side
+      by side were not — the Concessions quota-vs-fee line, the handover Tenure
+      grant beside its cost, and the stock desk's P&L. Reuse the pair shape
+      where the two numbers are meant to be COMPARED; where they are not, say so
+      in the ruling rather than widening them. One assertion per site fixed.
 
-- [ ] **Three `PAGE ERROR: Cannot read properties of null (reading 'classList')`
-      in every gate run.** (promoted from BACKLOG, iter 18-cut refill; found
-      iter 85, pre-existing since at least iter 84.) Two fire inside Phase 8.94
-      (the popups ad block) and one just after it. The suite passes anyway
-      because the exit code derives from manifest coverage, not from page
-      errors, so an uncaught null deref has been riding along unnoticed since
-      before anyone counted. Find the thrower (add a stack capture to the
-      `pageerror` handler), fix it, and assert 0 page errors so it cannot come
-      back silently.
+- [ ] **The contrast sweep never covered Phase 7 or the eleven pages.**
+      (promoted from BACKLOG, iter 20-cut refill; found iter 9-cut.)
+      Phase 8.107's live walk measures whatever is on screen when it runs — the
+      boot page — so the retention / tombstone / STAY screens, the `js/pages.js`
+      overlays and the Archive ceremony have never been in a scan. Some of it is
+      deliberately faint (`body.phase7-active` drops the chrome to
+      `opacity: 0.18`; the tombstone is meant to be bare), so this needs a
+      RULING on which surfaces are decorative BEFORE it is a fix. Record it in
+      CLAUDE.md, then extend the walk to the surfaces the ruling covers.
+
+- [ ] **Six of the seven comment-stripping scanners have no proof they still
+      MATCH.** (refill, iter 21-cut; from the iter-19 journal follow-up.)
+      Stripping comments can only ever make a scan read LESS, so a stripper with
+      a bad regex goes quietly blind and reports zero findings forever — which
+      reads exactly like a clean tree. Iter 19 paired Phase 8.107's strip with a
+      reach floor AND a positive/negative control; 8.115 and 8.116 have the floor
+      only, and the four older scanners (iters 11/14/15/16) have neither. Give
+      each stripping scanner a control that proves the regex still catches a real
+      occurrence after stripping and still ignores a commented one. One
+      assertion per scanner; do not weaken any existing check.
 
 ## BACKLOG — new work, after the cutting
 
@@ -56,7 +66,8 @@ The panel's rulings stand on their own authority. A human is not gating these.
       wire up — it would blow an iteration, and Phase 8.110 assertion 5 already
       fences the specific `_`-prefixed variant of the bug.
 
-- [ ] **The contrast sweep did not cover Phase 7 or the pages.** (iter 9-cut.)
+- [x] **The contrast sweep did not cover Phase 7 or the pages.** (iter 9-cut.)
+      PROMOTED TO NOW (iter 20-cut); this entry is kept only for the diagnosis.
       The live walk in Phase 8.107 measures whatever is on screen when it runs
       — 524 nodes, the boot page plus whatever the suite left open — and a
       separate manual sweep opened 15 modals at Phase 6. The **Phase 7 /
@@ -79,7 +90,8 @@ The panel's rulings stand on their own authority. A human is not gating these.
       is (1) run the suite N times and prove the assertion set is stable, then
       (2) make `fails > 0` exit 1. Do not do (2) before (1).
 
-- [ ] **Audit the other side-by-side number pairs for the iter-90 collapse.**
+- [x] **Audit the other side-by-side number pairs for the iter-90 collapse.**
+      PROMOTED TO NOW (iter 20-cut); this entry is kept only for the diagnosis.
       Found while fixing the price pair; queued rather than fixed because it is a
       different render path per site and each wants its own assertion. `formatNumber`
       still flattens any two numbers within ~8% of each other above 1000, and the
@@ -239,6 +251,19 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **`updateStats` repaints the tickers Phase 7 deliberately blanked**
+      (iter 20, cut). `Retention.dimChrome()` blanks every `.ticker-val` to an
+      em-dash and Phase 7's own first line is "I turned off the numbers"; then
+      `js/ui.js`'s `updateStats` wrote `state.eu` back into the ticker on the
+      next `tick`, because `core-tick` is activeIn:['active','retention'].
+      **RULING: the PAINTER stands down, Retention keeps the blanking** —
+      `updateStats` returns early on `chaosQuiet()`, in the FUNCTION rather than
+      at its ten call sites, because every node it touches is one of the six
+      blanked cells plus the dimmed `#eu-display` and a button label that was
+      already Retention's. Blanking on every repaint would be a repaint fighting
+      a repaint once a second, forever. Phase 8.117 pins BOTH halves, 8/8; gate
+      289/289.
 
 - [x] **The static contrast scan read comments as declarations** (iter 19, cut).
       Phase 8.107's two source-text assertions strip comments before they
@@ -1832,6 +1857,14 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       `liveToast === rec` and `isConnected` at fire time. The table, the ids,
       `ACHIEVEMENT UNLOCKED:`, the `achievementUnlocked` payload and iter 3's
       single post-scan `setState` untouched. Phase 8.95, 8/8; gate 288/288.
+
+- [x] **Three `PAGE ERROR: … (reading 'classList')` in every gate run**
+      (iter 21-cut). All three were one bug: js/popups.js armed the ad's reveal
+      frame against the module-level `adEl`, which every teardown nulls, and
+      Phase 8.94 tears an ad down synchronously three times. Fixed by capturing
+      the node and re-checking `isConnected` at fire time. The `pageerror`
+      handler now captures the first `js/` stack frame, and Phase 8.118 asserts
+      the run-wide count is 0 (3/3 PASS; the run went 3 → 0).
 
 - [x] **Delete Dead Internet Chat** (cut lane). `js/chat.js` (576 ln, 16
       personas) deleted whole, plus its script tag, its `DeadInternetChat.init()`

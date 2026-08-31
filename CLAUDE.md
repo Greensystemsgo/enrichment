@@ -322,7 +322,27 @@ js/mechanics.js         — Upgrades, reroll, sabotage system (8 effects). The O
                           deliberately still bare:** the comparison toast is a toast by the
                           house rule, and `#analytics-eye` / `#sunk-cost-bar` are persistent
                           bars. Verified by Phase 8.71 (7 assertions).
-js/ui.js                — DOM manipulation, animations, button chaos. **The concessions are
+js/ui.js                — DOM manipulation, animations, button chaos. **The numbers STOP in
+                          Phase 7 since iter 20-cut.** `Retention.dimChrome()` writes an em-dash
+                          into every `.ticker-val` and the phase's own first line is "I turned
+                          off the numbers" — and then `updateStats` wrote `state.eu` straight
+                          back into `els.tickerEU` on the very next `tick`, because `core-tick`
+                          is activeIn:['active','retention']. Unlike the button label this handle
+                          was never stale, so the stomp was live in ordinary Phase 7. **RULING
+                          (iter 20-cut): the PAINTER stands down; Retention keeps owning the
+                          blanking.** `updateStats` returns early once `Game.isQuiet()`
+                          (`chaosQuiet()`, read DIRECTLY from the mode, never a cached flag, and
+                          in the FUNCTION rather than at its ten call sites) — every node it
+                          touches is one of the six blanked cells (all six ticker values carry
+                          `.ticker-val`), plus the dimmed `#eu-display` and the button label that
+                          already belonged to Retention, so there is nothing left worth painting
+                          after the numbers stop. Blanking from Retention on every repaint was
+                          the other option and is a repaint fighting a repaint once a second,
+                          forever. What is left on the 0.18-opacity panel simply stops moving:
+                          the tickers are em-dashes, the rest is the last thing that was true.
+                          Verified by Phase 8.117 (8 assertions, both halves pinned — a guard
+                          without the blanking leaves stale numbers, blanking without the guard
+                          is the stomp). **The concessions are
                           signable from a keyboard since iter 10-cut.** A concession retires
                           workers permanently — the one cost in the work that is never refunded —
                           and `.synergy-item` was a bare `div` with a click listener: no role, no
@@ -551,6 +571,18 @@ js/popups.js            — Cookie consent, ads, 6 categorized fact modals. On t
                           `_suspendAds`/`_armNextAd`) are NON-ENUMERABLE; the suite pins
                           `Object.keys(Popups)` to the eight public names. Verified by
                           Phase 8.94 (8 assertions).
+                          **The reveal frame reads a CAPTURED node since iter
+                          21-cut.** `showPopupAd` armed
+                          `requestAnimationFrame(() => adEl.classList.add('active'))` against the
+                          MODULE-LEVEL `adEl`, and every teardown nulls it — `releaseAd` off
+                          Surface's `onClose`, `suspendAds`, an eviction — so any synchronous
+                          teardown landing between the arm and the frame threw
+                          `null.classList` into nobody's hands. That was **all three of the
+                          `PAGE ERROR` lines** the gate had carried since at least iter 84 (two
+                          inside Phase 8.94, one from the assertion after it), invisible because
+                          the suite's exit code derives from manifest coverage. It captures the
+                          node and re-checks `isConnected` at fire time, the house shape; a
+                          detached ad simply never gets its class.
 js/features.js          — Feature pool (43 entries), rewards. **The FIRST CONVERSION reward
                           is gone (iter 18-cut)** — it listened for `currencyConverted`, which
                           only the cut 5-tier exchange ever emitted, so the listener, its
@@ -1816,7 +1848,7 @@ js/archive.js           — The Archive. On the Surface contract since iter 42: 
                           gated and needs no Lifecycle subsystem** — the Archive keeps recording
                           in retention and terminal, and the ceremony owns no other timer. Verified
                           by Phase 8.62 (7 assertions). Captures every keystroke in every text field (final value, deletions, hesitation_ms). Surfaced via Privacy Policy → "Request Data Export" (GDPR trap, per Gemini's design pass). Ceremony is framed as Spotify Wrapped: stat cards ("Top 1% Hesitation Yield"), bureaucratic ledger, closing gut-punch line. Password fields are explicitly skipped (one restraint the archive makes a point of). Phase 7 Retention cites Archive entries back at the player during confessions — recursive empathy trap.
-test-playthrough.js     — Playwright test suite. **289/289 = 100.0%** (features 170/170 · achievements 113/113 · popup categories 6/6), 0 MISS, exit 0 — and **3 `PAGE ERROR` lines every run** (a known open item: two inside Phase 8.94, one just after it; the exit code cannot see them). Runs ~10 min. Note it is not a real test runner: exit code derives from FEATURE_MANIFEST coverage ≥85%, and the manifest matches on **exact action-log substrings** — reword a `UI.logAction()` and the suite reports a MISSING FEATURE, not a failure. Strings that must survive verbatim: `BUILDING PURCHASED:`, `SYNERGY PURCHASED:`, `GOLDEN COMPLIANCE AWARD:`, `PROTOCOL ASCENSION:`, `TAXES PAID:`.
+test-playthrough.js     — Playwright test suite. **289/289 = 100.0%** (features 170/170 · achievements 113/113 · popup categories 6/6), 0 MISS, exit 0, and **0 `PAGE ERROR` lines since iter 21-cut** — there were three in every run from at least iter 84, all one bug (js/popups.js's ad reveal frame), and the exit code could not see them because it derives from manifest coverage. The `pageerror` handler now captures the first `js/` stack frame — the message alone names no file — and **Phase 8.118 asserts the run-wide count is 0**, so the next uncaught throw fails an assertion instead of scrolling past. Runs ~10 min. Note it is not a real test runner: exit code derives from FEATURE_MANIFEST coverage ≥85%, and the manifest matches on **exact action-log substrings** — reword a `UI.logAction()` and the suite reports a MISSING FEATURE, not a failure. Strings that must survive verbatim: `BUILDING PURCHASED:`, `SYNERGY PURCHASED:`, `GOLDEN COMPLIANCE AWARD:`, `PROTOCOL ASCENSION:`, `TAXES PAID:`.
                           **This file is now checked against the source** (Phase 8.113, added
                           iter 15-cut): CLAUDE.md is the first thing every iteration reads and
                           nothing had ever verified it, so it had drifted on eight counts at

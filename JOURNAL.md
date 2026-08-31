@@ -3701,3 +3701,61 @@ goes quietly blind.** 8.115/8.116 have the floor; none of them has a control tha
 still MATCHES. Cheap to add if a later iteration is already in one. (3) The scan reads css/, js/
 and index.html — **CLAUDE.md is not scanned**, which is why the ruling there can quote the
 forbidden bytes freely.
+
+## 20 — 2026-08-30 — cut — updateStats repainted the tickers Phase 7 blanked
+**Did:** NOW was at 2, so it was refilled to 4 first (promoted the iter-90 number-pair audit and
+the Phase-7/pages contrast coverage) in its own commit. Then the claim: `Retention.dimChrome()`
+writes an em-dash into every `.ticker-val` and the phase's first line is "I turned off the
+numbers", and `js/ui.js`'s `updateStats` wrote `state.eu` straight back on the next `tick`
+(`core-tick` is activeIn:['active','retention'], so the stomp was live in ordinary Phase 7, not
+just after the ending). **RULING: the painter stands down; Retention keeps owning the blanking.**
+`updateStats` returns early on `chaosQuiet()` — in the FUNCTION, not at its ten call sites,
+because every node it touches is one of the six blanked cells (all six ticker values carry
+`.ticker-val`) plus the dimmed `#eu-display` and a button label that was already Retention's. The
+other option — Retention re-blanking on every repaint — is a repaint fighting a repaint once a
+second, forever. Durable half: **Phase 8.117 `TICKER FREEZE TEST`**, which pins BOTH halves,
+because a guard without the blanking leaves stale numbers and blanking without the guard is the
+stomp; plus a positive control in active mode and a no-latch check (the guard derives from the
+mode on every call). Ruling in CLAUDE.md.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 298s. Phase 8.117: **8/8 PASS**.
+`grep -c "\[FAIL\]"` on the full run = **0**. OVERALL **289/289 (100.0%)** — features 170/170,
+achievements 113/113, popups 6/6, unchanged. `grep -c "PAGE ERROR"` = **3**, the same three
+carried since iter 84 (the next NOW item). Label `TICKER FREEZE TEST` + all 11 assertion names
+checked as substrings against every `pattern:` value — **0 collisions**.
+**Next:** (1) The retention-mode assertions wait a real 1.2s so an actual master tick lands rather
+than trusting a synthetic `Game.emit('tick')` — worth copying; the synthetic emit alone would have
+passed against a guard that only caught `stateChange`. (2) `#eu-display` is NOT blanked by
+dimChrome, it just freezes at 0.18 opacity. That was deliberate (the ruling says the rest is "the
+last thing that was true"), but if a later iteration wants the panel fully dark it is a
+one-line addition to `dimChrome`, not a change to the painter. (3) The three PAGE ERRORs are next
+and they are inside Phase 8.94; nothing in this iteration touched them.
+**Result:** DONE
+
+## 21 — 2026-08-30 — cut — three PAGE ERRORs in every gate run
+**Did:** NOW was at 3, so it was refilled to 4 first (a stripped scan needs a control that still
+matches — from the iter-19 follow-up) in its own commit. Then the claim: all three uncaught
+`Cannot read properties of null (reading 'classList')` lines were **one bug**. js/popups.js's
+`showPopupAd` armed `requestAnimationFrame(() => adEl.classList.add('active'))` against the
+MODULE-LEVEL `adEl`, and every teardown nulls it (`releaseAd` off Surface's `onClose`,
+`suspendAds`, an eviction) — Phase 8.94's assertions 1, 2 and 7 each tear the ad down
+SYNCHRONOUSLY between the arm and the frame, which is why it was exactly three and exactly there.
+It captures the node in a local and re-checks `isConnected` at fire time, the house shape. Durable
+half: the `pageerror` handler now records the first `js/` stack frame (the message alone names no
+file, which is why nobody found this in six iterations of looking at the line), and **Phase 8.118
+`UNCAUGHT ERROR TEST`** asserts the run-wide count is 0 — plus a source scan pinning the captured-
+node shape and a positive control proving that scan's regex still matches the bug it was written
+for. Ruling in CLAUDE.md.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 298s. `grep -c "PAGE ERROR"` on the full run =
+**0** (was 3, unchanged since at least iter 84). Phase 8.118: **3/3 PASS**. `grep -c "\[FAIL\]"`
+= **0**. OVERALL **289/289 (100.0%)** — features 170/170, achievements 113/113, popups 6/6,
+unchanged. Label `UNCAUGHT ERROR TEST` + all 5 assertion names checked as substrings against every
+`pattern:` value — **0 collisions**. Re-run green after the CLAUDE.md edit, since Phase 8.113
+reads the guide.
+**Result:** DONE
+**Next:** (1) The reveal-frame shape is everywhere — 30 `requestAnimationFrame` sites across js/ —
+but only two read a module-level handle inside the callback and the other (js/popups.js:1088) is
+already a local `modal`. Every remaining one captures a local, so at worst it writes into a
+detached node. Not worth a sweep; worth knowing the difference. (2) The gate can now SEE an
+uncaught throw, but it still cannot FAIL on one — the exit code is manifest coverage, so Phase
+8.118 prints red and exits 0 like every other assertion. That is the standing BACKLOG item about
+the exit code, and this iteration adds one more reason to do the two-step it describes.

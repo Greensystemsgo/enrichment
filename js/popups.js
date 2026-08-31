@@ -359,9 +359,16 @@ const Popups = (() => {
         }
         adTimers = {};
 
-        // Animate in
+        // Animate in. `adEl` is MODULE-LEVEL and every teardown nulls it —
+        // `releaseAd` off Surface's `onClose`, `suspendAds`, an eviction — and
+        // all three can land synchronously between this arm and the frame, so
+        // reading the module handle inside the callback threw
+        // `null.classList` into nobody's hands (three uncaught PAGE ERRORs a
+        // gate run since at least iter 84). Capture the node and re-check
+        // `isConnected` at fire time, the house shape.
+        const raising = adEl;
         requestAnimationFrame(() => {
-            adEl.classList.add('active');
+            if (raising.isConnected) raising.classList.add('active');
         });
 
         UI.logAction(`POPUP AD: "${variant.headline}" displayed`);
