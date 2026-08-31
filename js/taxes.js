@@ -265,7 +265,7 @@ const Taxes = (function () {
                 '📉 MARKET CRASH',
                 `${target.name} have experienced a catastrophic correction.`,
                 `${target.icon} ${target.name}: -${loss.toLocaleString()} (${(lossRate * 100).toFixed(0)}%)`,
-                'var(--accent-red)'
+                'var(--accent-red-text)'
             )) return false;
 
             Game.setState({ [target.key]: state[target.key] - loss });
@@ -298,7 +298,7 @@ const Taxes = (function () {
                 '🎈 MARKET BUBBLE',
                 `${target.name} are surging! Experts call it "totally sustainable."`,
                 `${target.icon} ${target.name}: +${gain.toLocaleString()} (${(gainRate * 100).toFixed(0)}% SURGE)`,
-                'var(--accent-green)'
+                'var(--accent-green-text)'
             )) return false;
 
             Game.setState({ [target.key]: state[target.key] + gain });
@@ -321,7 +321,7 @@ const Taxes = (function () {
                     '💥 BUBBLE BURST',
                     `The ${target.name} bubble has popped. Experts express surprise. Again.`,
                     `${target.icon} ${target.name}: -${crashLoss.toLocaleString()} (${(crashRate * 100).toFixed(0)}% CRASH)`,
-                    'var(--accent-red)'
+                    'var(--accent-red-text)'
                 )) return;
 
                 Game.setState({ [target.key]: Math.max(0, current[target.key] - crashLoss) });

@@ -3980,3 +3980,49 @@ is called from `tickGeneration`, from `Game.on('click')` and after every purchas
 (3) The suite's `_scanAffordability` hook drives eu to 0 and back — safe today because cheats.js
 watches `lifetimeEU` against `inflationCeiling`, not `eu`. A future detector keyed on `eu` would
 turn that assertion into a false cheat flag.
+
+## 28 — 2026-08-30 — cut — the contrast walk finally sees the modal swarm
+**Did:** NOW was at 3, refilled to 4 first (the stylesheet-orphan sweep, promoted from BACKLOG)
+in its own commit. Then the claim. Built a body-diff walk over **43 modal entry points** — the
+first time the ~40 ambient/popup surfaces have ever been measured. **RULING (iter 28-cut): the
+raw accent used as a TEXT COLOUR also arrives SPELLED OUT.** Iter 9 ruled `color:
+var(--accent-blue)` a bug and Phase 8.107 pinned that ONE spelling, so nothing forbade
+`color:#8b3a3a` — which IS `--accent-red` byte for byte — or `el.style.color =
+'var(--accent-red)'`. **22 sites in nine modules, every one 2.4–3.0:1**: the ad-block
+shakedown's headline and three stat figures, the stock desk's red day (ticker, card AND
+portfolio P&L), the age gate's verdict, three inflation notices, the gacha refusal and pity
+reset, the forced break's PASS/FAIL, the trial countdown, the security status, `.log-click`,
+`.adblock-shame-title`, `.chatbot-close:hover`. All on the twins; **8.107's `rawAccentRe` was
+WIDENED to all three spellings rather than a second scanner minted**, and its iter-26 control now
+proves each spelling is caught and that the twins are not. **Second half: a surface with its own
+TINT needs its own answer** (third instance after the cream ad card and the warm Archive panel) —
+the cohort report on #0d1116/#090c10 and the synchronicity report on #0b0c11 are no `--bg-*`, so
+#5a6676 → **#718195** (3.11 → 4.57), `.synch-stamp` #5b6270 → **#757e90** (3.19 → 4.54),
+`.synch-close` #4d5462 → **#737e93** (2.57 → 4.54). **Third: the dullest rung of a ladder is
+still a rung** — `severityColors.info` and `RARITY_COLORS.trash` were both `#666` (3.2:1); both →
+**#838383**, and Phase 8.121 asserts they are still the LOWEST-luminance rung so the lift cannot
+promote them. **The walk itself had a false POSITIVE:** `bgOf` pulled the first colour out of any
+gradient regardless of alpha, so `.gacha-legendary`'s `rgba(255,215,0,0.1)` over a near-black page
+read as opaque gold and flagged five legible `--text-muted` cells — a translucent stop is a TINT,
+so the walk keeps climbing (fixed in all three copies).
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 363s, and it caught 2 real FAILs. Standalone
+walk before: **7 failing surfaces** (gacha ×5 false, browser-audit, stock-market, age-verify,
+ad-block, cohort ×6, inflation, synchronicity ×2); after: **0**. New Phase 8.121 **3/4 PASS** on
+that run — `modal-swarm-clears-AA` red at `opened=42/43 nodes=708 bad=4` (stock desk P&L +
+ticker), and 8.107's widened `no-raw-accent-as-text` red at 18. **CAVEAT — READ THIS FIRST:**
+partway through the iteration the worktree was **reset externally** (git status clean, every
+source edit gone, HEAD unmoved; `.coldframe/verify` contains no checkout/reset/clean, and the
+merge daemon operates on `/home/ncorriveau/dev/enrichment`, not this worktree). The gate therefore
+ran against a tree that had the SUITE edits but not the css/js fixes, which is exactly what those
+2 FAILs report. Everything was re-applied, the 2 named findings fixed
+(`js/stock-market.js:217`/`:419`), and a static re-scan of the shipped tree with the widened regex
+reads **56 sources / 1,298,437 bytes / 0 hits**. **There is no green receipt against THIS tree —
+the budget ran out before a second gate run.**
+**Result:** BLOCKED (re-verification unrun — the fixes are in, the confirming gate run is not)
+**Next:** (1) **Run `.coldframe/verify` first thing.** Expect Phase 8.121 4/4 and 8.107's
+`no-raw-accent-as-text` green; if `modal-swarm-clears-AA` is still red the reason string names the
+surface. (2) Whatever reset this worktree mid-iteration is the real find here and is worth ten
+minutes before any content work — an iteration that silently loses its edits between the fix and
+the gate will keep producing green receipts for trees nobody shipped. (3) `banner-90s` was the one
+entry point of 43 that did not mount (it reads the DOM for an existing bar); the floor is
+`opened >= 34`, so it is not a failure, but it is also not measured.

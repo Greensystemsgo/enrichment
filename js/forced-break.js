@@ -165,7 +165,7 @@ const ForcedBreak = (() => {
             input.addEventListener('input', () => {
                 if (input.value.toUpperCase() === word) {
                     status.textContent = 'COMPLIANCE VERIFIED';
-                    status.style.color = 'var(--accent-green)';
+                    status.style.color = 'var(--accent-green-text)';
                     if (timers.unlock !== null) return;
                     timers.unlock = setTimeout(() => {
                         timers.unlock = null;
@@ -271,7 +271,7 @@ const ForcedBreak = (() => {
             const checkAnswer = () => {
                 if (input.value.trim().toLowerCase().includes(riddle.a)) {
                     status.textContent = 'CORRECT. Cognitive function: adequate.';
-                    status.style.color = 'var(--accent-green)';
+                    status.style.color = 'var(--accent-green-text)';
                     if (timers.unlock !== null) return;
                     timers.unlock = setTimeout(() => {
                         timers.unlock = null;
@@ -279,7 +279,7 @@ const ForcedBreak = (() => {
                     }, 500);
                 } else {
                     status.textContent = 'INCORRECT. Try again. Your career depends on it.';
-                    status.style.color = 'var(--accent-red)';
+                    status.style.color = 'var(--accent-red-text)';
                 }
             };
             submitBtn.addEventListener('click', checkAnswer);
@@ -339,7 +339,7 @@ const ForcedBreak = (() => {
                     if (elapsed >= 5 && elapsed < 7) {
                         bar.style.background = 'var(--accent-green)';
                         status.textContent = `${elapsed.toFixed(1)}s — RELEASE NOW!`;
-                        status.style.color = 'var(--accent-green)';
+                        status.style.color = 'var(--accent-green-text)';
                         holdBtn.textContent = 'RELEASE!';
                     }
                     if (elapsed >= 7) {
@@ -348,7 +348,7 @@ const ForcedBreak = (() => {
                         const msg = OVERSHOOT_MESSAGES[(failCount - 1) % OVERSHOOT_MESSAGES.length]
                             .replace(/\{t\}/g, elapsed.toFixed(1)).replace(/\{n\}/g, failCount);
                         status.textContent = msg;
-                        status.style.color = 'var(--accent-red)';
+                        status.style.color = 'var(--accent-red-text)';
                         bar.style.width = '0%';
                         bar.style.background = 'var(--accent-green)';
                         holdBtn.style.borderColor = 'var(--accent-red)';
@@ -371,7 +371,7 @@ const ForcedBreak = (() => {
                         // Success — released in the window
                         bar.style.width = '100%';
                         status.textContent = `${elapsed.toFixed(1)}s — CALIBRATED.`;
-                        status.style.color = 'var(--accent-green)';
+                        status.style.color = 'var(--accent-green-text)';
                         holdBtn.textContent = '✓';
                         unlockButton();
                         return;
@@ -382,7 +382,7 @@ const ForcedBreak = (() => {
                         .replace(/\{t\}/g, elapsed.toFixed(1)).replace(/\{n\}/g, failCount);
                     bar.style.width = '0%';
                     status.textContent = msg;
-                    status.style.color = 'var(--accent-red)';
+                    status.style.color = 'var(--accent-red-text)';
                     holdBtn.style.borderColor = 'var(--accent-blue)';
                     holdBtn.style.background = 'var(--bg-tertiary)';
                     holdBtn.textContent = 'HOLD';

@@ -4399,7 +4399,7 @@ body.chaos-90s #narrator-box {
 }
 
 .log-click {
-    color: #3a6b3a;
+    color: var(--accent-green-text);
 }
 
 .log-narrator {
@@ -4774,7 +4774,7 @@ body.chaos-90s #narrator-box {
 .adblock-shame-title {
     font-size: 11px;
     font-weight: 700;
-    color: #8b3a3a;
+    color: var(--accent-red-text);
     letter-spacing: 2px;
     margin-bottom: 2px;
 }
@@ -4895,7 +4895,7 @@ body.chaos-90s #narrator-box {
 }
 
 .chatbot-close:hover {
-    color: #8b3a3a;
+    color: var(--accent-red-text);
 }
 
 .chatbot-messages {
@@ -7553,7 +7553,7 @@ body.phase7-dead {
     font-family: var(--font-mono);
     font-size: 10px;
     letter-spacing: 1px;
-    color: #5b6270;
+    color: #757e90;
     margin-top: 4px;
     padding-bottom: 18px;
     border-bottom: 1px solid #1b1f2b;
@@ -7580,7 +7580,7 @@ body.phase7-dead {
     border: none;
     font-family: var(--font-mono);
     font-size: 11px;
-    color: #4d5462;
+    color: #737e93;
     cursor: pointer;
     padding: 4px 2px;
     transition: color var(--transition-speed);
@@ -7636,25 +7636,25 @@ body.phase7-dead {
 }
 .cohort-modal .cohort-header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #232b36; padding-bottom: 10px; margin-bottom: 18px; }
 .cohort-modal .cohort-badge { font-size: 11px; letter-spacing: 2px; color: #8aa2ff; text-transform: uppercase; font-weight: 600; }
-.cohort-modal .cohort-meta { font-size: 10px; color: #5a6676; font-family: 'JetBrains Mono', monospace; }
+.cohort-modal .cohort-meta { font-size: 10px; color: #718195; font-family: 'JetBrains Mono', monospace; }
 .cohort-modal .cohort-hero { text-align: center; padding: 18px 0 10px; }
 .cohort-modal .cohort-id { font-size: 44px; font-weight: 700; color: #e8edf3; letter-spacing: -1px; font-family: 'JetBrains Mono', monospace; }
 .cohort-modal .cohort-name { font-size: 18px; color: #8aa2ff; margin-top: 4px; font-style: italic; }
 .cohort-modal .cohort-desc { font-size: 13px; line-height: 1.6; color: #a8b2be; padding: 12px 14px; background: #090c10; border-left: 2px solid #8aa2ff; margin-bottom: 18px; }
 .cohort-modal .cohort-traits-label,
-.cohort-modal .cohort-sig-label { font-size: 10px; letter-spacing: 2px; color: #5a6676; text-transform: uppercase; margin: 14px 0 8px; }
+.cohort-modal .cohort-sig-label { font-size: 10px; letter-spacing: 2px; color: #718195; text-transform: uppercase; margin: 14px 0 8px; }
 .cohort-modal .cohort-traits { margin: 0; padding-left: 20px; font-size: 12px; line-height: 1.7; color: #b8c1cc; }
 .cohort-modal .cohort-traits li { margin-bottom: 4px; }
 .cohort-modal .cohort-stats-row { display: flex; gap: 14px; margin: 16px 0; }
 .cohort-modal .cohort-stat { flex: 1; background: #090c10; border: 1px solid #232b36; padding: 10px 12px; text-align: center; }
-.cohort-modal .cohort-stat-label { font-size: 10px; color: #5a6676; letter-spacing: 1px; text-transform: uppercase; }
+.cohort-modal .cohort-stat-label { font-size: 10px; color: #718195; letter-spacing: 1px; text-transform: uppercase; }
 .cohort-modal .cohort-stat-val { font-size: 22px; color: #e8edf3; font-family: 'JetBrains Mono', monospace; margin-top: 4px; }
 .cohort-modal .cohort-sig { background: #090c10; border: 1px solid #232b36; padding: 10px 14px; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
 .cohort-modal .cohort-sig-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #1a2029; }
 .cohort-modal .cohort-sig-row:last-child { border-bottom: none; }
 .cohort-modal .cohort-sig-row span:first-child { color: #7a8696; }
 .cohort-modal .cohort-sig-row span:last-child { color: #cfd6de; }
-.cohort-modal .cohort-footnote { font-size: 11px; color: #5a6676; font-style: italic; margin: 14px 0; text-align: center; }
+.cohort-modal .cohort-footnote { font-size: 11px; color: #718195; font-style: italic; margin: 14px 0; text-align: center; }
 .cohort-modal .cohort-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 18px; }
 .cohort-modal .cohort-btn { background: #8aa2ff; color: #0d1116; border: none; padding: 10px 18px; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 600; cursor: pointer; transition: filter 0.15s; }
 .cohort-modal .cohort-btn:hover { filter: brightness(1.15); }
