@@ -268,7 +268,19 @@ js/handover.js          — REPLACES js/prestige.js (deleted). **The succession 
                           control. **Not every escalation step collapses** — 1250 prints `1.3K`
                           and separates on its own — so the assertion picks a requirement that
                           demonstrably does, or it proves nothing. Hook `_fmtDurationPair` is NON-ENUMERABLE; verified by
-                          Phase 8.119 (8 assertions).
+                          Phase 8.119 (13 assertions).
+                          **The tenure BALANCE is exact since iter 25-cut.** Every other tenure
+                          figure on the pane is an exact integer — the grant, each STANDING buy
+                          button (`${cost} tenure`, 2 to 30), each refund — and the balance is
+                          what all of them are compared against, so `Game.formatNumber(tenure)`
+                          made the one figure the player checks their costs with the only rounded
+                          number in the column. **RULING (iter 25-cut): the side that is COMPARED
+                          takes the shape of what it is compared TO.** Widening is for pairs where
+                          BOTH sides go through the formatter (iter 90, iter 22-cut); where one
+                          side is an exact integer the repair is to stop formatting the other, not
+                          to start formatting it. `Tenure` and `Lifetime Tenure` print
+                          `toLocaleString()`; `computeGrant`, the STANDING table and the costs are
+                          untouched.
 js/buildings.js         — The workforce: 12 tiers of PASSIVE EU generation + personalized pricing. Production is passive on purpose — pillar 1 of the redesign (yield gated on behaviour) was cut by two independent red-teams, and **nothing in this file may gate, modulate or floor yield by player behaviour**. Prices: standard `S(t,n) = B_t · n^1.62 · (1 + 0.09·ln(n+1))`, `B_t = 10 · 2.9^(t-1)`, n = owned+1; your price = `S × (1 + 0.35·T)` with `T` from attention.js (module delegates all of it: `getCost`/`getSingleCost` are YOUR price, `getStandardCost`/`getStandardSingleCost` the struck-through comparison, `quote()` returns both). Per-purchase delta cap 1.35× on the surcharge factor; a Tolerance Freeze bills at S. `purchase()` captures the hesitation sample that feeds `T` (`Attention.notePurchaseClick`/`notePurchase`) and keeps `BUILDING PURCHASED:` verbatim. The 36 ×2 synergies are now **Concessions** (`SYNERGIES`/`SYNERGY_ORDER` keep their names and the `'locked'/'available'/'purchased'` contract): additive own-share +35/50/70% plus a flat non-compounding +1.5% workforce-wide each, gated on a headcount quota that SHRINKS as building tier rises (never 1/25/50), a portfolio requirement, and a countersignature from an adjacent tier — no tier chain. **Signing costs headcount:** a concession retires `fee = max(1, round(quota·0.2))` workers of its own tier permanently (`state.buildingsRetired`), and `quote()` prices the next hire at `owned + retired + 1` so rehiring never gets cheaper — the one cost in the work that is never refunded (REVIEW.md §3). Nothing decrements `buildingsRetired`. Golden cookies/Wrath are deleted; `triggerCalibrationCheck`/`dismissCalibrationCheck` are a thin seam onto attention.js (the `triggerGCA`/`dismissGCA` aliases and the `GOLDEN COMPLIANCE AWARD:` log string survive because the manifest matches on them). Every tier carries an observational `axis` — the habit it metabolizes — which is display + narration ONLY. **Never read `axis` in a yield path.** **Swept at iter 84** — the file owns NO DOM and no Surface mount, and every state write already copied before merging (`purchase`, `purchaseSynergy`, `sampleCPSHistory`, `tickGeneration`), so the audit's only finding was `checkMilestones`' two bare `setTimeout`s (1500ms building beats, 2000ms generic beats) queueing narrator lines with no handle and no fire-time guard. They go through `armMilestone(line, delay)` — the arm-and-refuse shape: refuses once `Game.isQuiet()`, re-reads at FIRE time, drops its own record first — owned by a `buildings-milestones` Lifecycle subsystem (activeIn:['active']) registered in `init()`, so a reload onto a tombstone registers already-suspended. **The `MILESTONES`/`GENERIC_MILESTONES`/`MILESTONE_HEADLINES` tables and the `buildingMilestone` emit are untouched** — the headline path is an event, not a timer, and js/news-ticker.js owns its end. Hooks `_milestonesPending`/`_armMilestone`/`_suspendMilestones` are NON-ENUMERABLE; verified by Phase 8.100 (8 assertions).
 js/currencies.js        — EU only. The 5-tier exchange (EU→ST→CC→DB→TK), the bust mechanic and crown seizure were CUT (ECONOMY_REDESIGN.md §8, panel ruling 4-0). What remains: `spendEU` (the one spend path), `euPriceOf(amount, unit)` for content still quoted in retired units, `TERMINAL_PEG`, and the closure migration (economyVersion 2→3) which redeems every legacy holding into EU at the published peg (7 / 91 / 455 / 4550) and permanently deny-lists the 13 retired keys. Seeded per-player randomness still lives here.
 js/mechanics.js         — Upgrades, reroll, sabotage system (8 effects). The Open Source
@@ -1462,7 +1474,29 @@ js/chatbot.js           — AI customer service: two potatoes and some wire. The
                           underscore filter. Verified by Phase 8.66 (7 assertions).
                           Loads before leaderboard.js.
 js/leaderboard.js       — The Global Enrichment Leaderboard: the 8-billionaire pool, the `BILLION_TO_EU` peg,
-                          the fabricated rank arithmetic and the EU-band job titles. Extracted from features.js
+                          the fabricated rank arithmetic and the EU-band job titles.
+                          **The rank column and the EU column agree since iter 25-cut.** A
+                          leaderboard IS a compared pair — it has no other content — and its two
+                          columns were built from two different orderings: `rank` was the authored
+                          pool index, fixed, while `eu` carries a ±10% minute-seeded jitter, and
+                          **six of the pool's seven adjacent gaps are narrower than that band**
+                          (Musk 241 against Bezos 220 is 216.9 against 242.0). So the board
+                          routinely printed `#1 … 216,900,000 EU` directly above
+                          `#2 … 242,000,000 EU`, and `getPlayerLeaderboardPosition` read
+                          `snapshot[0].eu` as "the top" when it only ever meant "Musk's".
+                          **RULING (iter 25-cut): the jitter is the real number, so the rank
+                          follows it** — jitter, sort by what came out, THEN number the rows. Two
+                          readers of the board by index moved with it: the "you overtook them"
+                          line indexed from the TOP and therefore named someone the player had
+                          NOT passed (sorted descending, the passed rows are the last n), and the
+                          gap sentence stated one side as "N million EU" and the other as a bare
+                          unitless integer — **both halves are now in the shape the nine rows
+                          beside them use** (`N,NNN,NNN EU`), with the name read off the row
+                          rather than hardcoded. `LEADERBOARD_POOL`, `BILLION_TO_EU`, the jitter
+                          formula, `getPlayerTitle`'s bands and the `LEADERBOARD:` log string are
+                          untouched. Verified by Phase 8.119, whose control asserts the jitter can
+                          still reorder the pool — if the authored gaps were ever widened past
+                          ±10% the sort would be dead weight and the check says so. Extracted from features.js
                           (REVIEW.md §6). Public API `Leaderboard.show()` / `getPlayerPosition()` /
                           `getPlayerTitle(eu)`; `Features.showLeaderboard` (pages.js calls it) and
                           `getPlayerLeaderboardPosition`/`getPlayerTitle` (the suite calls them) stay as

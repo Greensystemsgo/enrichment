@@ -1143,13 +1143,24 @@ const Handover = (() => {
               val: `Phase ${phase} / ${ELIGIBLE_PHASE}` },
         ];
 
+        // Tenure is EXACT here, not formatted. Every other tenure figure on
+        // this pane is an exact integer — the grant, each STANDING buy button
+        // (`${cost} tenure`, 2 to 30), each refund — and the balance is what
+        // all of them are compared against. `Game.formatNumber` resolves the
+        // mantissa to one place above 1000, so the one figure the player checks
+        // their costs against was the only rounded number in the column.
+        // RULING (iter 25-cut): the side that is COMPARED takes the shape of
+        // what it is compared TO, and here that shape is exact. Widening is for
+        // pairs that both go through the formatter (iter 90, iter 22-cut);
+        // where one side is an exact integer the repair is to stop formatting
+        // the other, not to start formatting it. See Phase 8.119.
         const html = `
             <div class="prestige-summary handover-root">
                 <div class="panel-header corruptible">Handover — Successor Cohort ${esc(designationFor(count))} "${esc(cohortTitle(count))}"</div>
                 <div class="prestige-stats">
                     <div class="prestige-stat">
                         <span class="prestige-stat-label">Tenure</span>
-                        <span class="prestige-stat-value">${Game.formatNumber(tenure)}</span>
+                        <span class="prestige-stat-value">${tenure.toLocaleString()}</span>
                     </div>
                     <div class="prestige-stat">
                         <span class="prestige-stat-label">Standing Multiplier</span>
@@ -1161,7 +1172,7 @@ const Handover = (() => {
                     </div>
                     <div class="prestige-stat">
                         <span class="prestige-stat-label">Lifetime Tenure</span>
-                        <span class="prestige-stat-value">${Game.formatNumber(lifetime)}</span>
+                        <span class="prestige-stat-value">${lifetime.toLocaleString()}</span>
                     </div>
                 </div>
 

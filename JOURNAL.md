@@ -3866,3 +3866,44 @@ pass when one seam is deleted and another added in the same commit. It fails inf
 directions (`unclassified=[…] vanished=[…]`). (3) Two of the 22 seams look like the next real
 question — `buildingAffordable` and `buildingGeneration` fire on the per-tick hot path and nothing
 has ever listened; they are the only orphan emits that cost anything per second.
+
+## 25 — 2026-08-30 — cut — a compared pair can be a raw integer beside a formatted one
+**Did:** NOW was at 3, so it was refilled to 4 first (the two orphan emits on the per-tick hot
+path, from the iter-24 follow-up) in its own commit. Then the claim. Iter 22 had swept for two
+`formatNumber` calls side by side; this swept for two figures the player is asked to READ against
+each other, whatever they are built from. **RULING (iter 25-cut): the side that is COMPARED takes
+the shape of what it is compared TO** — widening (iter 90, iter 22) is only for pairs where BOTH
+sides go through the formatter; where one side is an exact integer the repair is to stop
+formatting the other. Three fixes, all one class. **The leaderboard is nothing BUT a compared
+pair and its two columns disagreed**: `rank` was the authored pool index while `eu` carries a
+±10% minute-seeded jitter, and **six of the pool's seven adjacent gaps are narrower than that
+band** (Musk 241 vs Bezos 220 is 216.9 vs 242.0), so the board routinely printed a #1 poorer than
+its #2 — and `getPlayerLeaderboardPosition` read `snapshot[0].eu` as "the top" when it only ever
+meant "Musk's". Jitter, sort, THEN number. Two index-readers moved with it: the "you overtook
+them" line indexed from the TOP and so named someone the player had NOT passed, and the gap
+sentence stated one side as "N million EU" and the other as a bare unitless integer (both halves
+are in the board's `N,NNN,NNN EU` shape now, name read off the row). Third: the handover pane's
+tenure balance was `formatNumber` in a column where the grant and every STANDING cost (2–30) are
+exact. **RULED NOT WIDENED** — exact on both sides, so the formatter would INTRODUCE the bug:
+the peer-comparison triple, the upgrade SALE pair, the battle-pass level/XP cards, the
+collectibles condition figures, the concession quota/fee line (iter 22), the stock desk (iter 22).
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 306s. Phase 8.119: **13/13 PASS** (was 8/8).
+`grep -c "\[FAIL\]"` on the full run = **0**. `grep -c "PAGE ERROR"` = **0** (held from iter 21).
+OVERALL **289/289 (100.0%)** — features 170/170, achievements 113/113, popups 6/6, unchanged. All
+5 new assertion names checked as substrings against every one of the 176 `pattern:` values —
+**0 collisions**.
+**Result:** DONE
+**Next:** (1) The leaderboard sort has a POSITIVE CONTROL asserting the jitter can still reorder
+the pool (≥1 adjacent pair whose ±10% bands overlap). If a later edit spreads `LEADERBOARD_POOL`
+out past ±10% that assertion fails loudly rather than the sort quietly becoming dead weight —
+read it as "this fix is still load-bearing", not as a regression. (2) The sweep found the work's
+EU figures live in TWO shapes by panel: buildings/HUD use `Game.formatNumber` (`1.1K`), upgrades
+and the sabotage repair button use `toLocaleString` (`1,100 EU`). Both are internally consistent
+and no single row mixes them, so it was ruled out of this item — but a balance of `1.1K` beside a
+repair priced `1,100 EU` is the same reconciliation the leaderboard sentence was making the
+reader do. It is a house-style call across two panels, not a bug in one line, so it is filed in
+BACKLOG. (3) `formatNumber` rounds the mantissa with `toFixed(1)`, i.e. it can round the HUD
+balance UP: 1,149 EU displays as `1.1K` and so does a 1,120 EU price the player can afford — the
+card's disabled state is the only thing that disambiguates. Whether the balance-vs-price pair
+deserves the iter-90 treatment is a real question and a big one (twelve prices against one
+balance, repainted every tick).

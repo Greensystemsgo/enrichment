@@ -11,21 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **A compared pair can be a raw integer beside a formatted one, and no
-      grep for `formatNumber` will find it.** (refill, iter 23-cut; from the
-      iter-22 journal follow-up.) Iter 22 swept every site where two
-      `Game.formatNumber` calls sit side by side and found exactly one line in
-      the repo holding two of them. But the collapse bug does not need two
-      calls: a row that prints `formatNumber(have)` beside a bare integer, or
-      two figures the player is asked to compare where only one went through the
-      formatter, reads as the same contradiction — and the iter-22 audit was
-      blind to it by construction. Sweep the render paths for compared pairs
-      built from mixed sources (the shop's affordability rows, the concession
-      countersignature line, the battle-pass level/XP cards, the collectibles
-      condition figures), rule on each, and extend Phase 8.119 with whatever
-      survives. Deleting a misleading second figure is a legitimate outcome —
-      this lane subtracts.
-
 - [ ] **Six of the seven comment-stripping scanners have no proof they still
       MATCH.** (refill, iter 21-cut; from the iter-19 journal follow-up.)
       Stripping comments can only ever make a scan read LESS, so a stripper with
@@ -65,6 +50,20 @@ The panel's rulings stand on their own authority. A human is not gating these.
       a stated exemption, not a lift.
 
 ## BACKLOG — new work, after the cutting
+
+- [ ] **EU is printed in two shapes by panel.** Found iter 25-cut while sweeping
+      compared pairs. The buildings panel and the HUD balance go through
+      `Game.formatNumber` (`1.1K`); the upgrades panel and the sabotage repair
+      button go through `toLocaleString` (`1,100 EU`, and `fixCost` reaches
+      1100). Each panel is internally consistent and no single ROW mixes them,
+      which is why it was ruled outside the iter-25 item — but a balance reading
+      `1.1K` beside a repair priced `1,100 EU` makes the reader do the same
+      reconciliation the leaderboard's gap sentence was making them do, and
+      `formatNumber` rounds UP, so `1.1K` can mean 1,149 or 1,051. **Queued
+      rather than fixed** because it is a house-style ruling across two panels
+      plus the HUD, not a bug in one line, and the honest version of it is the
+      balance-vs-price pair — twelve prices against one balance, repainted every
+      tick, which is a different order of work from widening one row.
 
 - [ ] **Three surfaces the contrast walk still cannot reach.** Found iter
       23-cut while extending it to Phase 7, the pages and the Archive. Each is
@@ -286,6 +285,21 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **A compared pair can be a raw integer beside a formatted one.** (iter 25-cut.)
+      Swept every compared pair in the work. RULING: the side that is COMPARED takes
+      the shape of what it is compared TO — widening is only for pairs where BOTH
+      sides go through `formatNumber`. Three fixes, all in the class: the
+      leaderboard's rank column was built from the authored pool order while its EU
+      column carries a ±10% jitter (six of seven adjacent pool gaps are narrower than
+      that band), so the board printed a #1 poorer than its #2 — rank follows the
+      jitter now; the "you overtook them" line named someone the player had NOT
+      passed; the gap sentence said "N million EU" against a bare unitless integer;
+      and the handover pane's tenure balance was the only rounded figure in a column
+      of exact ones. RULED NOT WIDENED (exact on both sides, so the formatter would
+      INTRODUCE the bug): the peer-comparison triple, the upgrade SALE pair, the
+      battle-pass level/XP cards, the collectibles condition figures, the concession
+      quota/fee line, the stock desk. Phase 8.119 8 -> 13 assertions.
 
 - [x] **Rule on the 24 events that are emitted and never listened for.**
       (iter 24-cut.) The scan measured 25, not 24. **RULING: an emit with no

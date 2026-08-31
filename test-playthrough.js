@@ -21332,6 +21332,78 @@ async function main() {
                     pass('concession-quota-is-exact: quota lines print integers, not a formatted pair');
                 else fail('concession-quota-is-exact', `checked=${checked} bad=${bad.slice(0, 3).join(',')}`);
             } catch (e) { fail('concession-quota-is-exact', e.message); }
+
+            // 7. THE OTHER KIND of compared pair (iter 25-cut). Iter 22 swept
+            //    for two `formatNumber` calls side by side and found exactly
+            //    one line in the repo holding two — but the contradiction does
+            //    not need two calls, only two figures the player is asked to
+            //    read against each other. The leaderboard is nothing BUT such a
+            //    pair, and its two columns were built from two different
+            //    orderings: `rank` was the authored pool index while `eu`
+            //    carried a ±10% minute-seeded jitter, so the board printed a #1
+            //    poorer than its #2 whenever the jitter crossed a pool gap.
+            //    RULING (iter 25-cut): the jitter is the real number, so the
+            //    rank follows it.
+            try {
+                const opened = Leaderboard.show();
+                const rows = Array.from(document.querySelectorAll('#leaderboard-modal .lb-top5 .lb-row'));
+                const read = rows.map(r => ({
+                    rank: parseInt((r.querySelector('.lb-rank') || {}).textContent.replace(/[^0-9]/g, ''), 10),
+                    eu: parseInt(((r.querySelector('.lb-eu') || {}).textContent || '').replace(/[^0-9]/g, ''), 10),
+                }));
+                let inverted = [];
+                for (let i = 1; i < read.length; i++) {
+                    if (read[i].rank !== read[i - 1].rank + 1) inverted.push(`rank ${read[i - 1].rank}->${read[i].rank}`);
+                    if (read[i].eu > read[i - 1].eu) inverted.push(`#${read[i].rank} richer than #${read[i - 1].rank}`);
+                }
+                if (opened && read.length === 8 && read[0].rank === 1 && inverted.length === 0)
+                    pass('leaderboard-rank-follows-eu: no row outranks a richer row');
+                else fail('leaderboard-rank-follows-eu', `opened=${opened} rows=${read.length} ${inverted.slice(0, 3).join(', ')}`);
+            } catch (e) { fail('leaderboard-rank-follows-eu', e.message); }
+
+            // 8. And every EU figure on that board is in ONE shape — exact,
+            //    locale-separated — including the player's own row, which is
+            //    the one the eight above it exist to be compared with.
+            try {
+                const cells = Array.from(document.querySelectorAll('#leaderboard-modal .lb-row .lb-eu'))
+                    .map(c => c.textContent.trim())
+                    .filter(t => t.indexOf('EU') !== -1);
+                const bad = cells.filter(t => !/^[\d,]+ EU$/.test(t));
+                const you = document.querySelector('#leaderboard-modal .lb-you .lb-eu');
+                if (cells.length >= 9 && bad.length === 0 && you)
+                    pass('leaderboard-eu-one-shape: nine rows, one shape, no formatted mantissa');
+                else fail('leaderboard-eu-one-shape', `cells=${cells.length} bad=${bad.slice(0, 2).join('|')}`);
+            } catch (e) { fail('leaderboard-eu-one-shape', e.message); }
+            try {
+                const m = document.getElementById('leaderboard-modal');
+                if (m && typeof Surface !== 'undefined') Surface.unmount(m);
+                else if (m) m.remove();
+            } catch (e) {}
+
+            // 9. The handover pane's tenure. The balance is COMPARED against
+            //    every STANDING cost on the pane, and those are exact integers
+            //    from 2 to 30 — so a `formatNumber` balance was the only
+            //    rounded figure in a column of exact ones. Where one side of a
+            //    pair is exact the repair is to stop formatting the other, not
+            //    to start formatting it (contrast assertion 3, where BOTH sides
+            //    go through the formatter and the answer is to widen).
+            try {
+                const t0 = Game.getState().tenure;
+                Game.setState({ tenure: 1150, narratorPhase: 5 });
+                Handover._resetPaint(); Handover._render();
+                const pane = document.getElementById('handover-pane');
+                const stat = pane && Array.from(pane.querySelectorAll('.prestige-stat'))
+                    .find(el => el.textContent.indexOf('Tenure') !== -1 && el.textContent.indexOf('Lifetime') === -1);
+                const shown = stat ? (stat.querySelector('.prestige-stat-value') || {}).textContent.trim() : '';
+                const costs = Array.from((pane || document).querySelectorAll('.prestige-buy-btn'))
+                    .map(b => b.textContent.trim());
+                const costsExact = costs.length > 0 && costs.every(c => /^\d+ tenure$/.test(c));
+                const rounded = Game.formatNumber(1150);           // '1.2K' — what it used to say
+                Game.setState({ tenure: t0 });
+                if (shown === '1,150' && shown !== rounded && costsExact)
+                    pass('tenure-balance-is-exact: 1,150 beside exact costs, not 1.2K');
+                else fail('tenure-balance-is-exact', `shown=${shown} rounded=${rounded} costs=${costs.slice(0, 2).join('|')}`);
+            } catch (e) { fail('tenure-balance-is-exact', e.message); }
         } finally {
             Game.setState({ runLedger: saved.ledger, handoverCount: saved.count, narratorPhase: saved.phase });
             try { Handover._resetPaint(); Handover._render(); } catch (e) {}
@@ -21364,12 +21436,46 @@ async function main() {
     } catch (e) {
         pairResults.push({ name: 'stock-desk-stays-exact', ok: false, reason: String(e && e.message || e) });
     }
+    // 10. Assertion 7 is only worth running if the jitter can actually
+    //     reorder the pool — if the authored gaps were wider than ±10% the
+    //     board would have been in order by luck and the sort would be dead
+    //     weight. Read the pool's own net worths and prove at least one
+    //     adjacent pair OVERLAPS its jitter band (Musk 241 vs Bezos 220:
+    //     216.9 against 242.0). This is the positive control for the fix, and
+    //     it fails informatively if a later edit spreads the pool out.
+    // 11. And the stated gap is in the board's shape on both sides. That
+    //     sentence is the one place the work says the gap in words, and it
+    //     used to say it in two units at once — "N million EU" against a bare
+    //     unitless integer.
+    try {
+        const stripJs3 = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        const lbSrc = stripJs3(fs.readFileSync('js/leaderboard.js', 'utf8'));
+        const worths = (lbSrc.match(/netWorth:\s*(\d+)/g) || []).map(m => parseInt(m.replace(/\D/g, ''), 10));
+        let overlaps = 0;
+        for (let i = 1; i < worths.length; i++) {
+            if (worths[i - 1] * 0.9 < worths[i] * 1.1) overlaps++;
+        }
+        pairResults.push({ name: 'leaderboard-jitter-can-reorder: the sort is load-bearing',
+            ok: worths.length === 8 && overlaps > 0,
+            reason: (worths.length === 8 && overlaps > 0) ? undefined
+                : `pool=${worths.length} overlapping adjacent pairs=${overlaps}` });
+
+        const hasMillions = /million EU/.test(lbSrc) || /\/\s*1_000_000\s*\)/.test(lbSrc);
+        const bothLocale = /snapshot\[0\]\.eu\.toLocaleString\(\)} EU/.test(lbSrc)
+            && /lifetimeEU\.toLocaleString\(\)} EU/.test(lbSrc);
+        pairResults.push({ name: 'leaderboard-gap-sentence-one-shape: both halves in EU, neither converted',
+            ok: lbSrc.length > 10000 && !hasMillions && bothLocale,
+            reason: (!hasMillions && bothLocale) ? undefined
+                : `millions=${hasMillions} bothLocale=${bothLocale} bytes=${lbSrc.length}` });
+    } catch (e) {
+        pairResults.push({ name: 'leaderboard-jitter-can-reorder', ok: false, reason: String(e && e.message || e) });
+    }
     console.log(`    Compared pair tests: ${pairResults.filter(r => r.ok).length} passed, ${pairResults.filter(r => !r.ok).length} failed out of ${pairResults.length}`);
     for (const r of pairResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
     try {
         await page.evaluate((rows) => {
             for (const r of rows) UI.logAction(`COMPARED PAIR TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
-        }, pairResults.slice(-2));
+        }, pairResults.slice(-4));
     } catch (e) {}
     await page.waitForTimeout(200);
 
