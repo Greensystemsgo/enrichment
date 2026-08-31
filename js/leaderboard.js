@@ -74,13 +74,29 @@ const Leaderboard = (() => {
         else live.remove();
     }
 
+    // The rank column and the EU column are the work's most-read compared pair
+    // — a leaderboard is nothing else — and until iter 25-cut they were built
+    // from two different orderings. `rank` was the POOL index, fixed at author
+    // time, while `eu` carries a ±10% minute-seeded jitter, and the pool's own
+    // gaps are narrower than that: Musk 241 against Bezos 220, Arnault 189
+    // against Ellison 175, Huang 124 against Gates 107. So the board routinely
+    // printed `#1 … 216,000,000 EU` directly above `#2 … 242,000,000 EU` —
+    // two figures the player is asked to read against each other, saying
+    // opposite things, on the one screen whose entire content is an ordering.
+    // RULING (iter 25-cut): the jitter is the real number, so the rank follows
+    // it. Jitter first, sort by what came out, THEN number the rows.
+    // `getPlayerLeaderboardPosition` depends on this too — it reads
+    // `snapshot[0].eu` as "the top", which under pool order was merely
+    // "Musk's".
     function generateLeaderboardSnapshot() {
         const timeSeed = Math.floor(Date.now() / 60000);
-        return LEADERBOARD_POOL.map((p, i) => {
-            const jitter = ((p.name.length * 31 + timeSeed * 7) % 20 - 10) / 100; // ±10%
-            const eu = Math.floor(p.netWorth * BILLION_TO_EU * (1 + jitter));
-            return { ...p, eu, rank: i + 1 };
-        });
+        return LEADERBOARD_POOL
+            .map(p => {
+                const jitter = ((p.name.length * 31 + timeSeed * 7) % 20 - 10) / 100; // ±10%
+                return { ...p, eu: Math.floor(p.netWorth * BILLION_TO_EU * (1 + jitter)) };
+            })
+            .sort((a, b) => b.eu - a.eu)
+            .map((p, i) => ({ ...p, rank: i + 1 }));
     }
 
     function getPlayerTitle(lifetimeEU) {
@@ -265,14 +281,23 @@ const Leaderboard = (() => {
         }
 
         const narratorLines = billionairesPassed === 0 ? [
-            `You're ranked #${playerRank.toLocaleString()}. Elon has ${(snapshot[0].eu / 1_000_000).toFixed(0)} million EU. You have ${lifetimeEU.toLocaleString()}. The gap is... educational.`,
+            // Both halves of the gap in the shape the board beside them uses
+            // (`N,NNN,NNN EU`). This line used to convert one side to "N
+            // million EU" and print the other as a bare unitless integer, so
+            // the one sentence in the work that states the gap IN WORDS stated
+            // it in two units the reader had to reconcile. The name is read off
+            // the row rather than hardcoded, because the ordering is jittered.
+            `You're ranked #${playerRank.toLocaleString()}. ${snapshot[0].name} has ${snapshot[0].eu.toLocaleString()} EU. You have ${lifetimeEU.toLocaleString()} EU. The gap is... educational.`,
             `The top 8 didn't click their way there. They had other people click for them. That's what wealth IS.`,
             `Jensen Huang doesn't click himself. He sells the chips that power the clicking. The real enrichment is infrastructure.`,
             `Bill Gates could buy this entire game, shut it down, and not notice the expense. He won't. But he could.`,
         ] : billionairesPassed < 4 ? [
             `You've passed ${billionairesPassed} billionaire${billionairesPassed > 1 ? 's' : ''}. They're looking up at you now. How does it feel? (Rhetorical. We already know.)`,
             `Your title: "${playerTitle}." You earned it. Or at least, you clicked for it. Same thing in this economy.`,
-            `${snapshot[billionairesPassed - 1].name} just noticed you overtook them. They don't care. Their wealth is real.`,
+            // The highest-ranked row the player is actually above. Sorted
+            // descending, the ones they passed are the LAST `billionairesPassed`
+            // rows — indexing from the top named someone they had not passed.
+            `${snapshot[snapshot.length - billionairesPassed].name} just noticed you overtook them. They don't care. Their wealth is real.`,
         ] : [
             `${billionairesPassed} billionaires beneath you. You're reaching heights that make the algorithm nervous.`,
             `"${playerTitle}." The title suits you. The leaderboard is starting to look like YOUR leaderboard.`,

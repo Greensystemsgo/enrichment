@@ -11,31 +11,17 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **A compared pair can be a raw integer beside a formatted one, and no
-      grep for `formatNumber` will find it.** (refill, iter 23-cut; from the
-      iter-22 journal follow-up.) Iter 22 swept every site where two
-      `Game.formatNumber` calls sit side by side and found exactly one line in
-      the repo holding two of them. But the collapse bug does not need two
-      calls: a row that prints `formatNumber(have)` beside a bare integer, or
-      two figures the player is asked to compare where only one went through the
-      formatter, reads as the same contradiction — and the iter-22 audit was
-      blind to it by construction. Sweep the render paths for compared pairs
-      built from mixed sources (the shop's affordability rows, the concession
-      countersignature line, the battle-pass level/XP cards, the collectibles
-      condition figures), rule on each, and extend Phase 8.119 with whatever
-      survives. Deleting a misleading second figure is a legitimate outcome —
-      this lane subtracts.
-
-- [ ] **Six of the seven comment-stripping scanners have no proof they still
-      MATCH.** (refill, iter 21-cut; from the iter-19 journal follow-up.)
-      Stripping comments can only ever make a scan read LESS, so a stripper with
-      a bad regex goes quietly blind and reports zero findings forever — which
-      reads exactly like a clean tree. Iter 19 paired Phase 8.107's strip with a
-      reach floor AND a positive/negative control; 8.115 and 8.116 have the floor
-      only, and the four older scanners (iters 11/14/15/16) have neither. Give
-      each stripping scanner a control that proves the regex still catches a real
-      occurrence after stripping and still ignores a commented one. One
-      assertion per scanner; do not weaken any existing check.
+- [ ] **Two orphan emits fire on the per-tick hot path.** (refill, iter
+      25-cut; from the iter-24 journal follow-up.) Iter 24 classified the bus's
+      22 surviving listener-less emits as SEAMS and left them, which is the
+      right default — but two of them are not free. `buildingAffordable` and
+      `buildingGeneration` are emitted from the master tick, once a second,
+      forever, and nothing has ever subscribed to either; every other seam
+      costs nothing until someone uses it. Rule on the two: a seam that bills
+      the hot path every second is a different animal from one that fires on a
+      purchase. Deleting them means moving them out of the Phase 8.116 seam
+      whitelist and into the stays-retired list, exactly as iter 24 did for the
+      three it cut.
 
 - [ ] **The contrast walk has never seen the ~40 ambient/popup modals.**
       (refill, iter 24-cut; the cheapest slice of the iter-23 BACKLOG entry
@@ -52,7 +38,35 @@ The panel's rulings stand on their own authority. A human is not gating these.
       Modals that are deliberately unreadable (the mirrored cookie text) need
       a stated exemption, not a lift.
 
+- [ ] **`formatNumber` can print a balance and a price you cannot pay as the
+      same string.** (refill, iter 26-cut; from the iter-25 journal follow-up
+      (3).) The mantissa goes through `toFixed(1)`, which rounds to nearest —
+      so a balance of 1,180 EU and a building priced 1,240 EU both render
+      `1.2K`, and the ONLY thing telling the player they cannot afford it is
+      the card's disabled state. This is the iter-90 / iter-22 / iter-25
+      compared-pair family again, but it is the hardest member: it is twelve
+      prices against one balance, repainted every tick, and the two sides are
+      rendered by different functions in different panels. Rule on it before
+      widening anything — the honest answer may be that the BALANCE is what
+      stops being formatted (the iter-25 ruling: the side that is compared
+      takes the shape of what it is compared to), not that twelve prices start
+      widening against a moving number.
+
 ## BACKLOG — new work, after the cutting
+
+- [ ] **EU is printed in two shapes by panel.** Found iter 25-cut while sweeping
+      compared pairs. The buildings panel and the HUD balance go through
+      `Game.formatNumber` (`1.1K`); the upgrades panel and the sabotage repair
+      button go through `toLocaleString` (`1,100 EU`, and `fixCost` reaches
+      1100). Each panel is internally consistent and no single ROW mixes them,
+      which is why it was ruled outside the iter-25 item — but a balance reading
+      `1.1K` beside a repair priced `1,100 EU` makes the reader do the same
+      reconciliation the leaderboard's gap sentence was making them do, and
+      `formatNumber` rounds UP, so `1.1K` can mean 1,149 or 1,051. **Queued
+      rather than fixed** because it is a house-style ruling across two panels
+      plus the HUD, not a bug in one line, and the honest version of it is the
+      balance-vs-price pair — twelve prices against one balance, repainted every
+      tick, which is a different order of work from widening one row.
 
 - [ ] **Three surfaces the contrast walk still cannot reach.** Found iter
       23-cut while extending it to Phase 7, the pages and the Archive. Each is
@@ -274,6 +288,33 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Every comment-stripping scanner now carries a control** (iter 26-cut).
+      The count was 8, not 6 — three more strippers landed after the item was
+      written (8.118, and 8.119 twice). One assertion each in Phase 8.112 /
+      8.113 / 8.114 / 8.115 / 8.116 / 8.118 / 8.119(x2), the pair 8.107 has
+      carried since iter 19: a live occurrence must still be CAUGHT after
+      stripping, a quoted one must not leak, and neither may hide behind a
+      trailing `//`. **Six of the nine scanners pass by finding NOTHING**, so a
+      blinded strip held them green — that is the failure this closes. The two
+      that already had a positive control ran it BESIDE the stripper on a raw
+      literal, which proves the regex and not the scan; both run THROUGH it now.
+      Ruling in CLAUDE.md.
+
+- [x] **A compared pair can be a raw integer beside a formatted one.** (iter 25-cut.)
+      Swept every compared pair in the work. RULING: the side that is COMPARED takes
+      the shape of what it is compared TO — widening is only for pairs where BOTH
+      sides go through `formatNumber`. Three fixes, all in the class: the
+      leaderboard's rank column was built from the authored pool order while its EU
+      column carries a ±10% jitter (six of seven adjacent pool gaps are narrower than
+      that band), so the board printed a #1 poorer than its #2 — rank follows the
+      jitter now; the "you overtook them" line named someone the player had NOT
+      passed; the gap sentence said "N million EU" against a bare unitless integer;
+      and the handover pane's tenure balance was the only rounded figure in a column
+      of exact ones. RULED NOT WIDENED (exact on both sides, so the formatter would
+      INTRODUCE the bug): the peer-comparison triple, the upgrade SALE pair, the
+      battle-pass level/XP cards, the collectibles condition figures, the concession
+      quota/fee line, the stock desk. Phase 8.119 8 -> 13 assertions.
 
 - [x] **Rule on the 24 events that are emitted and never listened for.**
       (iter 24-cut.) The scan measured 25, not 24. **RULING: an emit with no
