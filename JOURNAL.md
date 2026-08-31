@@ -3834,3 +3834,35 @@ anyway. (3) Three surfaces are still unscanned and each is a different problem: 
 cinematic (a timed sequence, so a walk has to catch it mid-flight), the chaos-event overlays
 (seven of them, and two have no node at all), and the ~40 `ambient`/`popup` modals that only
 Phase 8.107's boot-page walk would ever see. The modals are the biggest gap by node count.
+
+## 24 — 2026-08-30 — cut — rule on the events emitted and never listened for
+**Did:** NOW was at 3, so it was refilled to 4 first (the contrast walk has never seen the ~40
+ambient/popup modals — the cheapest slice of the iter-23 BACKLOG entry) in its own commit. Then
+the claim. The scan measured **25**, not 24. **RULING: an emit with no listener is a SEAM; an emit
+that DUPLICATES a live one under a retired name is dead.** The bus is this work's documented
+extension point, so a broadcast nobody has subscribed to yet is not dead code — but a SECOND
+broadcast of the same moment, named for a module that no longer exists, is. Three names deleted
+across five sites: `currencyUpdate` (js/existential.js, js/slider-challenge.js, js/traps.js — every
+one the residue of the hand-rolled-repaint bug CLAUDE.md documents as fixed; all three already
+write through `Game.setState`, which emits `stateChange`), and `ascension` / `prestigeUpgrade`,
+emitted on the line beside `handover` / `standingPurchase` for the identical action, **each
+carrying a comment claiming listeners this very scan proves have never existed**. The real
+compatibility mirrors are STATE KEYS (`ascensionCount`/`lifetimeProtocolPoints`) and were left
+alone. Durable half: the surviving **22** are pinned in Phase 8.116 as an EQUALITY, written as
+three labelled buckets (suite-read · error channel · seams), plus a stays-retired check on the
+three deleted names and a negative control proving the scan can still see a live name. Ruling in
+CLAUDE.md.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 323s. Phase 8.116: **10/10 PASS** (was 7).
+`grep -c "\[FAIL\]"` on the full run = **0**. `grep -c "PAGE ERROR"` = **0** (held from iter 21).
+OVERALL **289/289 (100.0%)** — features 170/170, achievements 113/113, popups 6/6, unchanged.
+Bus after the cut: **35 listened for, 57 emitted, 22 orphan emits** (was 35/60/25). All 3 new
+assertion names checked as substrings against every `pattern:` value — **0 collisions**.
+**Result:** DONE
+**Next:** (1) A scratch scan that reuses the suite's regexes is worth writing before you reason
+about the bus — my first pass used `.` where the suite uses `'` and invented an event called
+`vent` out of `emit(event, data)` in game.js's own bus function. The suite's regex is correct;
+mine was not. (2) The equality assertion is deliberately a WHITELIST, not a count: a count would
+pass when one seam is deleted and another added in the same commit. It fails informatively in both
+directions (`unclassified=[…] vanished=[…]`). (3) Two of the 22 seams look like the next real
+question — `buildingAffordable` and `buildingGeneration` fire on the per-tick hot path and nothing
+has ever listened; they are the only orphan emits that cost anything per second.

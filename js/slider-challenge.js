@@ -176,7 +176,6 @@ const SliderChallenge = (function () {
                 // happened while the player aimed; a snapshot would eat it.
                 const live = Game.getState();
                 Game.setState({ eu: live.eu + reward, lifetimeEU: (live.lifetimeEU || 0) + reward });
-                Game.emit('currencyUpdate');
                 resultArea.innerHTML = `<div class="slider-result success">CALIBRATED — +${reward} EU</div>`;
                 Narrator.queueMessage("Adequate hand-eye coordination detected. Your dexterity has been noted in your permanent file.");
                 UI.logAction(`SLIDER CHALLENGE: Success — +${reward} EU (accuracy ${(accuracy * 100).toFixed(0)}%)`);

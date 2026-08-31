@@ -20998,6 +20998,52 @@ async function main() {
             !listened.has('currencyConverted') && !emitted.has('currencyConverted')
             && !files.some(([, b]) => b.includes('FIRST CONVERSION REWARD')),
             'the exchange it rewarded was cut');
+
+        // ── The OTHER side of the bus (iter 24-cut) ──
+        // Iter 18 fixed the orphan-LISTENER side and said the orphan-EMIT side
+        // is not dead by the same argument, which left 25 names nobody had
+        // classified — the state the `--accent-yellow` phantom was in.
+        // RULING (iter 24-cut): an emit with no listener is a SEAM, not a bug;
+        // an emit that DUPLICATES a live one under a retired name is dead. The
+        // set below is the classified list, and it is pinned as an EQUALITY so
+        // a new unclassified broadcast fails here instead of joining a pile.
+        const ORPHAN_EMITS = [
+            // suite-read: Phase 8.62 counts this one from the page.
+            'archiveExported',
+            // error channel — how a catch block says something happened
+            // without putting it in the player-facing action log.
+            'loadError', 'migrationError', 'saveError',
+            // seams: the only announcement of their moment. Nothing in js/
+            // listens today; the bus is this work's documented extension point.
+            'archiveEntry', 'buildingAffordable', 'buildingGeneration',
+            'calibrationAnswered', 'calibrationCheck', 'calibrationIgnored',
+            'fidelityChange', 'gachaSpin', 'gameReset', 'handover',
+            'rerollResult', 'rewardClaimed', 'standingPurchase',
+            'streakShielded', 'streakStart', 'tenureGranted',
+            'toleranceFreeze', 'toleranceFreezeEnded',
+        ].sort();
+        const orphanEmits = Array.from(emitted).filter(e => !listened.has(e)).sort();
+        const extraEmits = orphanEmits.filter(e => !ORPHAN_EMITS.includes(e));
+        const goneEmits = ORPHAN_EMITS.filter(e => !orphanEmits.includes(e));
+        wireOk('the orphan-emit set is exactly the classified list',
+            extraEmits.length === 0 && goneEmits.length === 0,
+            `unclassified=[${extraEmits.join(',')}] vanished=[${goneEmits.join(',')}]`);
+        // The three deleted at iter 24-cut. `currencyUpdate` was the residue of
+        // the hand-rolled-repaint bug — every one of its three sites already
+        // wrote through Game.setState, which emits `stateChange`; `ascension`
+        // and `prestigeUpgrade` were emitted on the line beside `handover` /
+        // `standingPurchase` for the identical action, each carrying a comment
+        // claiming listeners this very scan proves have never existed.
+        const deadMirrors = ['currencyUpdate', 'ascension', 'prestigeUpgrade'];
+        wireOk('the retired event mirrors stay retired',
+            deadMirrors.every(e => !emitted.has(e) && !listened.has(e)),
+            deadMirrors.filter(e => emitted.has(e) || listened.has(e)).join(', '));
+        // A negative control: the scan can still SEE a live name, so an
+        // equality that passes is passing on evidence rather than on an
+        // emptied-out `emitted` set.
+        wireOk('the emit scan still finds the live names',
+            emitted.has('stateChange') && emitted.has('handover') && !emitted.has('nosuchevent'),
+            `stateChange=${emitted.has('stateChange')} handover=${emitted.has('handover')}`);
     } catch (e) {
         wireResults.push({ name: 'event-wiring scan', ok: false, reason: String(e && e.message || e) });
     }

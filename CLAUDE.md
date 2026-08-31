@@ -665,7 +665,29 @@ js/features.js          — Feature pool (43 entries), rewards. **The FIRST CONV
                           `Game.on(event)` in js/ + index.html resolves to an `emit(event)`
                           somewhere (comments stripped, the sixth scanner to need it), and
                           `Game.on(` is asserted to be the ONLY subscribe shape so an aliased
-                          bus cannot go unscanned. Achievements were extracted to js/achievements.js,
+                          bus cannot go unscanned. **The OTHER side of the bus is classified as
+                          of iter 24-cut.** Iter 18 fixed the orphan-LISTENER side only and left
+                          25 names that are emitted and listened for by nobody — the state the
+                          `--accent-yellow` phantom and the `currencyConverted` listener were in.
+                          **RULING (iter 24-cut): an emit with no listener is a SEAM; an emit
+                          that DUPLICATES a live one under a retired name is dead.** The bus is
+                          this work's documented extension point ("new dark patterns = new event
+                          listener"), so a broadcast nobody has subscribed to yet is not dead
+                          code — but a SECOND broadcast of the same moment, named for a module
+                          that no longer exists, is. Three deleted: `currencyUpdate` (three
+                          sites in js/existential.js, js/slider-challenge.js and js/traps.js,
+                          every one of them the residue of the hand-rolled-repaint bug — each
+                          already writes through `Game.setState`, which emits `stateChange`),
+                          and `ascension` / `prestigeUpgrade`, emitted on the line beside
+                          `handover` / `standingPurchase` for the identical action, each
+                          carrying a comment claiming listeners the scan proves have never
+                          existed. **The real compatibility mirrors are STATE KEYS**
+                          (`ascensionCount` / `lifetimeProtocolPoints`) and they are untouched.
+                          The surviving 22 are pinned as an EQUALITY — three buckets in the
+                          literal (suite-read, the error channel, seams) — so a new
+                          unclassified broadcast fails the gate instead of joining a pile, with
+                          a negative control proving the scan can still see a live name.
+                          Achievements were extracted to js/achievements.js,
                           the three attention traps (evil button, math captcha, daily ration) to js/traps.js,
                           the Enrichment Exchange to js/stock-market.js, the leaderboard to js/leaderboard.js,
                           the customer-service chatbot to js/chatbot.js, the browser security audit to

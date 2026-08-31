@@ -165,7 +165,6 @@ const Existential = (function () {
     function credit(amount) {
         const state = Game.getState();
         Game.setState({ eu: Math.max(0, state.eu + amount) });
-        Game.emit('currencyUpdate');
     }
 
     // ═══════════════════════════════════════════════════════

@@ -11,19 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Rule on the 24 events that are emitted and never listened for.**
-      (refill, iter 22-cut; from the iter-18 journal follow-up.)
-      Phase 8.116 measured the bus at **35 listened for, 59 emitted**. Iter 18
-      deliberately fixed only the orphan-listener side and said the other side
-      is NOT dead by the same argument — an `emit` is a public seam, and several
-      of the 24 are read by the suite rather than by js/. That leaves 24 names
-      nobody has classified, which is exactly the state the `--accent-yellow`
-      phantom and the `currencyConverted` listener were in. Name each one:
-      seam, suite-read, or dead. Delete the dead ones (with their dropped-key /
-      deny-list treatment if any state rides on them), record the ruling in
-      CLAUDE.md, and grow Phase 8.116 with an assertion that pins the classified
-      set so a new orphan emit cannot arrive unnoticed.
-
 - [ ] **A compared pair can be a raw integer beside a formatted one, and no
       grep for `formatNumber` will find it.** (refill, iter 23-cut; from the
       iter-22 journal follow-up.) Iter 22 swept every site where two
@@ -287,6 +274,22 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Rule on the 24 events that are emitted and never listened for.**
+      (iter 24-cut.) The scan measured 25, not 24. **RULING: an emit with no
+      listener is a SEAM; an emit that DUPLICATES a live one under a retired
+      name is dead.** The bus is this work's documented extension point, so a
+      broadcast nobody has subscribed to yet is not dead code — but a SECOND
+      broadcast of the same moment, named for a module that no longer exists,
+      is. Three deleted (5 sites): `currencyUpdate` ×3, the residue of the
+      hand-rolled-repaint bug at sites that already write through
+      `Game.setState`; and `ascension` / `prestigeUpgrade`, emitted on the line
+      beside `handover` / `standingPurchase` for the identical action, each
+      with a comment claiming listeners the scan proves never existed. The real
+      compatibility mirrors are STATE KEYS and were left alone. The surviving
+      22 are pinned in Phase 8.116 as an EQUALITY in three labelled buckets
+      (suite-read · error channel · seams), with a negative control, so a new
+      unclassified broadcast fails the gate instead of joining a pile.
 
 - [x] **The contrast sweep never covered Phase 7 or the eleven pages.**
       (iter 23-cut.) **RULING: there are two kinds of faint and only one is a

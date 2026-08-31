@@ -370,7 +370,6 @@ const Traps = (function () {
         };
         if (streakDays >= 7) patch.streakShieldActive = true;
         Game.setState(patch);
-        Game.emit('currencyUpdate');
 
         modal.querySelector('#daily-bonus-claim').addEventListener('click', () => {
             dismiss();

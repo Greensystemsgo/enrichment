@@ -571,8 +571,6 @@ const Handover = (() => {
             UI.logAction(`STANDING ACQUIRED: ${u.name} → Level ${level + 1} (cost: ${cost} tenure)`);
         }
         Game.emit('standingPurchase', { id, level: level + 1, cost });
-        // Legacy event name kept so nothing listening for it goes deaf.
-        Game.emit('prestigeUpgrade', { id, level: level + 1, cost });
 
         render();
         return true;
@@ -842,14 +840,12 @@ const Handover = (() => {
             );
         }
 
-        // 7. Events. 'ascension' is kept: features.js achievements and
-        //    anything else listening for it must not go deaf.
+        // 7. The event. The legacy 'ascension' mirror was deleted at
+        //    iter 24-cut: its own comment claimed listeners that the bus scan
+        //    proves have never existed. The compatibility MIRRORS that are
+        //    real are state keys (ascensionCount / lifetimeProtocolPoints),
+        //    written above, and they are untouched.
         Game.emit('handover', { count: nextCount, tenureEarned: grant, record });
-        Game.emit('ascension', {
-            count: nextCount,
-            ppEarned: grant,
-            totalPP: Game.getState().lifetimeTenure || 0,
-        });
 
         if (typeof Game.save === 'function') { try { Game.save(); } catch (e) {} }
 
