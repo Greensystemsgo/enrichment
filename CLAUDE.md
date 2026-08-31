@@ -695,7 +695,24 @@ js/features.js          — Feature pool (43 entries), rewards. **The FIRST CONV
                           carrying a comment claiming listeners the scan proves have never
                           existed. **The real compatibility mirrors are STATE KEYS**
                           (`ascensionCount` / `lifetimeProtocolPoints`) and they are untouched.
-                          The surviving 22 are pinned as an EQUALITY — three buckets in the
+                          **Two more went at iter 24's own rule (iter 27-cut):**
+                          `buildingAffordable` and `buildingGeneration` were the only
+                          orphan emits on the PER-TICK path — the first from
+                          `scanAffordability`, the second from `tickGeneration`, once a
+                          second forever — and each duplicated a live channel for the
+                          same moment: the affordable flag is what
+                          `Attention.noteAffordable` is called with two lines below (the
+                          comment justified the event as "the codebase convention, always
+                          works", the exact inversion of the truth — nothing ever
+                          subscribed, so it never worked at all), and the generation
+                          payout is the `Game.setState` on the line above, which emits
+                          `stateChange`. **RULING (iter 27-cut): a seam that costs
+                          nothing until someone uses it stays; a seam that bills the
+                          per-tick path and says nothing a live channel is not already
+                          saying is dead.** Both survivors are exercised live rather than
+                          assumed, so the deletion cannot have taken the measurement with
+                          it. Hook `_scanAffordability` is NON-ENUMERABLE.
+                          The surviving 20 are pinned as an EQUALITY — three buckets in the
                           literal (suite-read, the error channel, seams) — so a new
                           unclassified broadcast fails the gate instead of joining a pile, with
                           a negative control proving the scan can still see a live name.

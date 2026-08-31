@@ -21087,7 +21087,7 @@ async function main() {
             'loadError', 'migrationError', 'saveError',
             // seams: the only announcement of their moment. Nothing in js/
             // listens today; the bus is this work's documented extension point.
-            'archiveEntry', 'buildingAffordable', 'buildingGeneration',
+            'archiveEntry',
             'calibrationAnswered', 'calibrationCheck', 'calibrationIgnored',
             'fidelityChange', 'gachaSpin', 'gameReset', 'handover',
             'rerollResult', 'rewardClaimed', 'standingPurchase',
@@ -21106,7 +21106,20 @@ async function main() {
         // and `prestigeUpgrade` were emitted on the line beside `handover` /
         // `standingPurchase` for the identical action, each carrying a comment
         // claiming listeners this very scan proves have never existed.
-        const deadMirrors = ['currencyUpdate', 'ascension', 'prestigeUpgrade'];
+        // Plus the two cut at iter 27-cut. Iter 24 left all 22 seams standing
+        // on the grounds that the bus is this work's documented extension
+        // point — right for a broadcast that fires on a purchase, wrong for
+        // one that bills the master tick. `buildingAffordable` and
+        // `buildingGeneration` were emitted from tickGeneration once a second
+        // forever, and each duplicated a LIVE channel for the same moment:
+        // the affordable flag is what `Attention.noteAffordable` is called
+        // with two lines below, and the generation payout is the
+        // `Game.setState` on the line above, which emits `stateChange`.
+        // RULING (iter 27-cut): a seam that costs nothing until someone uses
+        // it stays; a seam that bills the per-tick path and says nothing a
+        // live channel is not already saying is dead.
+        const deadMirrors = ['currencyUpdate', 'ascension', 'prestigeUpgrade',
+            'buildingAffordable', 'buildingGeneration'];
         wireOk('the retired event mirrors stay retired',
             deadMirrors.every(e => !emitted.has(e) && !listened.has(e)),
             deadMirrors.filter(e => emitted.has(e) || listened.has(e)).join(', '));
@@ -21161,6 +21174,45 @@ async function main() {
         wireOk('the cue deck still has a playTax to reach', live.cue, 'SoundEngine.playTax');
     } catch (e) {
         wireResults.push({ name: 'taxCollected round trip', ok: false, reason: String(e && e.message || e) });
+    }
+    try {
+        // Deleting a duplicate is only safe if the ORIGINAL is live, so both
+        // survivors are exercised here rather than assumed. The affordable
+        // flag's real channel is the direct `Attention.noteAffordable` call
+        // that feeds T; the generation payout's real channel is the
+        // `stateChange` that `Game.setState` emits on the line above.
+        const live2 = await page.evaluate(async () => {
+            const heardEvt = [];
+            Game.on('buildingAffordable', (d) => heardEvt.push(d));
+            Game.on('buildingGeneration', (d) => heardEvt.push(d));
+
+            const before = Game.getState().eu;
+            const realNote = Attention.noteAffordable;
+            let noted = 0;
+            Attention.noteAffordable = function (id) { noted++; return realNote.apply(Attention, arguments); };
+            Game.setState({ eu: 0 });
+            Buildings._scanAffordability(true);     // nothing in reach: every flag clears
+            Game.setState({ eu: 1e9 });
+            Buildings._scanAffordability(true);     // every tier crosses into reach
+            Attention.noteAffordable = realNote;
+
+            let stateChanges = 0;
+            const onSC = () => stateChanges++;
+            Game.setState({ totalBuildingsCPS: 25, _buildingEUBuffer: 0, _gcaMultiplier: 1, _prestigeMultiplier: 1 });
+            const euBefore = Game.getState().eu;
+            Game.on('stateChange', onSC);
+            Buildings.tickGeneration();
+            const paid = Game.getState().eu - euBefore;
+            Game.setState({ eu: before });
+            return { noted, heard: heardEvt.length, stateChanges, paid };
+        });
+        wireOk('the affordable flag still reaches attention.js directly', live2.noted >= 1,
+            `noteAffordable calls=${live2.noted}`);
+        wireOk('the generation payout still announces itself through stateChange',
+            live2.paid >= 1 && live2.stateChanges >= 1, `paid=${live2.paid} stateChange=${live2.stateChanges}`);
+        wireOk('neither per-tick emit fires any more', live2.heard === 0, `heard=${live2.heard}`);
+    } catch (e) {
+        wireResults.push({ name: 'per-tick seam removal', ok: false, reason: String(e && e.message || e) });
     }
     console.log(`    Event wiring tests: ${wireResults.filter(r => r.ok).length} passed, ${wireResults.filter(r => !r.ok).length} failed out of ${wireResults.length}`);
     for (const r of wireResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
