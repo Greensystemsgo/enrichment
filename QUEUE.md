@@ -54,6 +54,21 @@ The panel's rulings stand on their own authority. A human is not gating these.
       not a new formatter, and the iter-25 ruling — the side that is COMPARED
       takes the shape of what it is compared to — is the precedent to apply.
 
+- [ ] **Nothing has ever swept the whole stylesheet for orphans.** (refill,
+      iter 28-cut; promoted from BACKLOG, where it was filed by iter 16-cut.)
+      Iter 16 deleted the eight dead selectors the queue happened to NAME, out
+      of 8,035 lines nobody has ever scanned — so the repo knows those eight
+      are gone (Phase 8.114 pins them) and knows nothing at all about the rest.
+      The blocker is stated and is the real work: a naive "defined in css/,
+      named nowhere in js/" scan false-positives on every class this repo
+      builds by concatenation (`.tier-${n}`, `.synergy-tier-badge.tier-1/3`,
+      `syn-group-<id>`, the `body[data-phase]` theming), so the item is a
+      RULING about how a scan tells a constructed name from a dead one, plus
+      whatever that ruling finds. Grow Phase 8.114's per-selector shape rather
+      than replacing it, and it strips comments, so it needs the iter-26
+      control. If the ruling alone is a session, SPLIT — the sweep is the
+      second half.
+
 ## BACKLOG — new work, after the cutting
 
 - [ ] **Three surfaces the contrast walk still cannot reach.** Found iter
@@ -69,8 +84,9 @@ The panel's rulings stand on their own authority. A human is not gating these.
       is the shape to reuse. **Queued rather than fixed** because forty mounts
       is its own commit and its own gate run, and each finding is a CSS ruling.
 
-- [ ] **Nothing has ever swept the whole stylesheet for orphans.** Found
-      iter 16-cut, which deleted the eight selectors the queue happened to
+- [x] **Nothing has ever swept the whole stylesheet for orphans.** Found
+      iter 16-cut. PROMOTED TO NOW (iter 28-cut); this entry is kept only for
+      the diagnosis. It deleted the eight selectors the queue happened to
       name — out of 8,035 lines nobody has scanned. **Queued rather than
       fixed** because a naive "class defined in CSS, named nowhere in js/"
       scan will false-positive on every class this repo builds by string
