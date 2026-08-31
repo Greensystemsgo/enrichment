@@ -62,6 +62,49 @@ css/style.css           — Dark corporate aesthetic, category theming. **On WCA
                           stripping, and a reach floor (10 sources, 200KB) fails it if it ever
                           starts reading nothing. **This narrows what the scan reads, never
                           what it forbids.**
+                          **The sweep now covers Phase 7, the pages and the Archive
+                          (iter 23-cut).** Phase 8.107's live walk measures whatever is on
+                          screen when it runs — the boot page — so the retention screen, the
+                          tombstone, the STAY ending, the eleven `js/pages.js` overlays and the
+                          Archive ceremony had never been in a scan. **RULING (iter 23-cut):
+                          there are two kinds of faint and only one of them is a bug.**
+                          FAINT-BECAUSE-HIDDEN is the work: `body.phase7-active` drops the
+                          header, tab bar, tab content, footer and `#frame` to `opacity: 0.18`
+                          because the phase's own first line is "I turned off the numbers", and
+                          the `[200 OK] retention_event` receipt is a secret whose whole
+                          mechanic is being hard to see — it grants an optional achievement and
+                          gates nothing, so it is exempt AT REST while its `:hover` (5.13) and
+                          `.caught` (7.92) states, the two the work chooses to show you, clear
+                          AA. FAINT-BECAUSE-NOBODY-MEASURED is a bug, and **the tombstone was
+                          the worst text in the work**: `.phase7-tombstone` at **3.01:1** and
+                          `.phase7-tomb-sub` at **1.83:1**, on the one screen a player sees
+                          after deciding to leave and the one that carries the name they gave
+                          js/the-name.js. Bare is not the same as unreadable. Lifted to the AA
+                          FLOOR and no further, so they stay the dimmest prose in the work:
+                          #5a5a6a → **#75758a** (4.52), #3a3a4a → **#747494** (4.53), and
+                          `.phase7-stay-whisper` #5a6a5a → **#697c69** (4.54) because the
+                          whispers are the STAY ending's only words. **The Archive is the
+                          SECOND surface that needs its own answer** (the first is
+                          `.foreign-ad-content`'s cream): its stat cards are tinted — the yield
+                          card is a warm `#2a1f12` — and `--text-muted` #848498 is 4.40:1 there,
+                          because the iter 9-cut lift was measured against `--bg-primary` /
+                          `-secondary` / `-tertiary` and the archive is none of those, so
+                          `.archive-stat-card` re-points `--text-muted` locally to **#8c8ca0**
+                          (4.89 worst-case, and still below `--text-secondary` in luminance so
+                          the ladder survives inside the card), and its ledger badge
+                          `.archive-entry-badge-deleted` — 9px on its own tinted chip — drops
+                          the literal #c46060 (4.28:1) for `--accent-red-text` (5.35). **The
+                          eleven pages measured CLEAN** (~630 text nodes, 0 findings), and so did
+                          the retention screen, whose UNDIMMED text is only three nodes because
+                          the other 516 are the decorative chrome. Verified
+                          by Phase 8.120 (8 assertions) — which walks EFFECTIVE opacity up the
+                          ancestor chain rather than the element's own, because the chrome is
+                          dimmed on a CONTAINER and an own-opacity check would measure text
+                          nobody is being shown; the exemption is itself asserted (≥5 nodes
+                          skipped, chrome at ≤0.2) so it cannot become a silent hole, and a
+                          positive control proves the walk still catches a real failure. It runs
+                          LAST in the suite because its final step is `walkAway()`, which wipes
+                          the body.
                           **`--accent-yellow` was never a token (iter 17-cut).** Eight
                           `color: var(--accent-yellow)` sites — six Credits headings, the
                           Paradox of Choice title and the HOT SINGLES headline — named a

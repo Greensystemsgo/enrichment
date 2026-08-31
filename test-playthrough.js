@@ -21327,6 +21327,309 @@ async function main() {
     } catch (e) {}
     await page.waitForTimeout(200);
 
+
+    // ── Phase 8.120: the surfaces the contrast walk never reached ──
+    // Phase 8.107's live walk measures whatever is on screen when it runs —
+    // the boot page — so the retention screen, the tombstone, the STAY
+    // ending, the eleven js/pages.js overlays and the Archive ceremony had
+    // never been in a scan at all (queued at iter 9-cut, claimed iter 23-cut).
+    // Some of that is faint ON PURPOSE, so the ruling came first:
+    //
+    //   RULING (iter 23-cut): there are two kinds of faint, and only one of
+    //   them is a bug. FAINT-BECAUSE-HIDDEN is the work — the `phase7-active`
+    //   chrome sits at opacity 0.18 because the phase's own first line is
+    //   "I turned off the numbers", and the [200 OK] retention_event receipt
+    //   is a secret whose entire mechanic is being hard to see. FAINT-BECAUSE-
+    //   NOBODY-MEASURED is a bug, and the tombstone was the worst of it: it
+    //   holds the work's last sentence, plus "for <name>" if the player gave
+    //   one, at 3.01:1 and 1.83:1. Bare is not the same as unreadable.
+    //   Everything the work still asks you to READ clears AA; the two
+    //   decorative exemptions are named here and measured, so the exemption
+    //   list cannot grow by accident.
+    //
+    // This block runs LAST because its final step is destructive: walkAway()
+    // wipes the body. Nothing after it needs the DOM (the manifest collector
+    // is a JS array).
+    console.log('\n  Phase 8.120: Phase 7, the pages and the Archive clear AA...');
+    const surfResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const rs = getComputedStyle(document.documentElement);
+        const tok = (n) => rs.getPropertyValue(n).trim();
+        const toRGB = (s) => {
+            if (!s) return null;
+            if (s.startsWith('#')) {
+                let h = s.slice(1);
+                if (h.length === 3) h = h.split('').map(x => x + x).join('');
+                return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
+            }
+            const m = s.match(/rgba?\(([^)]+)\)/);
+            if (!m) return null;
+            const p = m[1].split(',').map(parseFloat);
+            return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+        };
+        const lum = (c) => {
+            const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+            return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+        };
+        const cr = (a, b) => {
+            const x = lum(toRGB(a)), y = lum(toRGB(b));
+            return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+        };
+        const bgOf = (el) => {
+            let n = el;
+            while (n && n !== document.documentElement) {
+                const st = getComputedStyle(n);
+                const c = toRGB(st.backgroundColor);
+                if (c && c.a > 0.5) return st.backgroundColor;
+                const bi = st.backgroundImage;
+                if (bi && bi !== 'none') {
+                    const h = bi.match(/#[0-9a-fA-F]{3,6}/);
+                    if (h) return h[0];
+                    const r = bi.match(/rgba?\([^)]+\)/);
+                    if (r) return r[0];
+                }
+                n = n.parentElement;
+            }
+            return tok('--bg-primary');
+        };
+        // Unlike Phase 8.107's walk this reads EFFECTIVE opacity, multiplied
+        // up the ancestor chain. It has to: the phase-7 chrome is dimmed on a
+        // CONTAINER, so every child's own computed opacity is still 1 and an
+        // own-opacity check would measure text nobody is being shown. That is
+        // the decorative exemption, and assertion 6 measures that it is really
+        // doing what it claims rather than silently skipping nothing.
+        const effOpacity = (el) => {
+            let n = el, o = 1;
+            while (n && n !== document.documentElement) { o *= parseFloat(getComputedStyle(n).opacity || '1'); n = n.parentElement; }
+            return o;
+        };
+        const scan = (rootEl) => {
+            const bad = [];
+            let seen = 0, dimmed = 0, minDim = 1;
+            (rootEl || document).querySelectorAll('*').forEach(el => {
+                if (el.classList && el.classList.contains('phase7-receipt')) return; // exempt, see 7
+                const txt = Array.from(el.childNodes).filter(n => n.nodeType === 3)
+                    .map(n => n.textContent.trim()).join('');
+                if (!txt) return;
+                const r = el.getBoundingClientRect();
+                if (!r.width || !r.height) return;
+                const st = getComputedStyle(el);
+                if (st.visibility === 'hidden') return;
+                const eo = effOpacity(el);
+                if (eo < 0.5) { dimmed++; if (eo < minDim) minDim = eo; return; }
+                const fg = toRGB(st.color);
+                if (!fg || fg.a < 0.5) return;
+                seen++;
+                const px = parseFloat(st.fontSize) || 0;
+                const bold = (parseInt(st.fontWeight) || 400) >= 700;
+                const need = (px >= 24 || (px >= 18.66 && bold)) ? 3 : 4.5;
+                let ratio;
+                try { ratio = cr(st.color, bgOf(el)); } catch (e) { return; }
+                if (ratio < need) bad.push(`${el.tagName.toLowerCase()}.${String(el.className).split(/\s+/)[0]}@${ratio.toFixed(2)}`);
+            });
+            return { seen, bad, dimmed, minDim };
+        };
+
+        // 1. The eleven page overlays. Every one is opened, walked and closed
+        //    through Surface, one at a time — they share the exclusive `popup`
+        //    layer, so leaving one up would evict the next.
+        try {
+            const fns = ['showPrivacyPolicy', 'showAPIKeys', 'showContactUs', 'showProfilePage',
+                'showSettingsPage', 'showBillingPage', 'showCloudKeysPage', 'showSecurityPage',
+                'showCreditsPage', 'showFAQPage', 'showDemocracyFeed'];
+            let total = 0, opened = 0;
+            const bad = [], missing = [];
+            for (const k of fns) {
+                try {
+                    Pages[k]();
+                    await sleep(320);
+                    const ov = document.querySelector('.page-overlay');
+                    if (!ov) { missing.push(k); continue; }
+                    opened++;
+                    const r = scan(ov);
+                    total += r.seen;
+                    for (const b of r.bad) bad.push(`${k}:${b}`);
+                } catch (e) { missing.push(`${k}(${e.message})`); }
+                document.querySelectorAll('.page-overlay').forEach(n => {
+                    try { Surface.unmount(n); } catch (e) {}
+                    if (n.isConnected) n.remove();
+                });
+                await sleep(120);
+            }
+            if (opened === fns.length && total >= 200 && !bad.length)
+                pass(`page-overlays-clear-AA: ${opened} pages, ${total} text nodes, 0 below threshold`);
+            else fail('page-overlays-clear-AA',
+                `opened=${opened}/${fns.length} nodes=${total} missing=[${missing.join(',')}] bad=${bad.length}: ${bad.slice(0, 4).join(' ')}`);
+        } catch (e) { fail('page-overlays-clear-AA', e.message); }
+
+        // 2. The Archive ceremony. Its stat cards are TINTED — a warm panel
+        //    and a red one — and `--text-muted` was 4.40:1 on the warm one,
+        //    because the iter 9-cut lift was measured against --bg-primary /
+        //    secondary / tertiary and the archive is none of those.
+        try {
+            Archive.showArchive();
+            await sleep(700);
+            const ov = document.querySelector('.archive-overlay') || document.querySelector('[class*="archive-overlay"]');
+            if (!ov) fail('archive-ceremony-clears-AA', 'the export ceremony did not mount');
+            else {
+                const r = scan(ov);
+                if (r.seen >= 15 && !r.bad.length) pass(`archive-ceremony-clears-AA: ${r.seen} text nodes, 0 below threshold`);
+                else fail('archive-ceremony-clears-AA', `seen=${r.seen} bad=${r.bad.length}: ${r.bad.slice(0, 4).join(' ')}`);
+            }
+            document.querySelectorAll('.archive-overlay').forEach(n => {
+                try { Surface.unmount(n); } catch (e) {}
+                if (n.isConnected) n.remove();
+            });
+            await sleep(150);
+        } catch (e) { fail('archive-ceremony-clears-AA', e.message); }
+
+        // 3. The four colours the live walk cannot be TRUSTED to have caught.
+        //    Each one is on screen for a few seconds of one ending, or behind
+        //    a class that is added on a timer — the inverted-chip lesson from
+        //    Phase 8.107 assertion 6. Measured off a real probe subtree, so it
+        //    reads the shipped stylesheet rather than a copy of it.
+        try {
+            const probe = document.createElement('div');
+            probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px';
+            probe.innerHTML =
+                '<div class="phase7-stay-overlay" style="position:static"><div class="phase7-stay-whisper show">w</div></div>'
+                + '<div class="phase7-walkaway" style="position:static;background:#050508">'
+                + '<div class="phase7-tombstone"><div class="phase7-tomb-line">l</div>'
+                + '<div class="phase7-tomb-sub">s</div></div></div>'
+                + '<div class="archive-stat-card archive-stat-yield"><div class="archive-stat-label">a</div></div>';
+            document.body.appendChild(probe);
+            const checks = [
+                ['.phase7-stay-whisper', "the STAY ending's only words"],
+                ['.phase7-tomb-line', "the work's last sentence"],
+                ['.phase7-tomb-sub', 'the line under it'],
+                ['.archive-stat-label', 'the Archive stat labels on the warm card'],
+            ];
+            const bad = [];
+            const got = [];
+            for (const [sel, what] of checks) {
+                const el = probe.querySelector(sel);
+                if (!el) { bad.push(`${sel} missing`); continue; }
+                const ratio = cr(getComputedStyle(el).color, bgOf(el));
+                got.push(`${sel}=${ratio.toFixed(2)}`);
+                if (ratio < 4.5) bad.push(`${sel}@${ratio.toFixed(2)} (${what})`);
+            }
+            probe.remove();
+            if (!bad.length) pass(`faint-by-design-still-clears-AA: ${got.join(' ')}`);
+            else fail('faint-by-design-still-clears-AA', bad.join(' | '));
+        } catch (e) { fail('faint-by-design-still-clears-AA', e.message); }
+
+        // 4. The positive control. Every other assertion here reports zero
+        //    findings, which is exactly what a scan that has gone blind
+        //    reports — so the walk is made to catch one on purpose.
+        try {
+            const probe = document.createElement('div');
+            probe.style.cssText = 'position:absolute;left:0;top:0;width:200px;background:#0a0a0f';
+            probe.innerHTML = '<div style="color:#1a1a22;font-size:12px">unreadable</div>'
+                + '<div style="color:#ffffff;font-size:12px">readable</div>';
+            document.body.appendChild(probe);
+            const r = scan(probe);
+            probe.remove();
+            if (r.seen === 2 && r.bad.length === 1) pass('surface-scan-still-catches: the walk flags a real failure and passes a real success');
+            else fail('surface-scan-still-catches', `seen=${r.seen} bad=${r.bad.length} [${r.bad.join(' ')}]`);
+        } catch (e) { fail('surface-scan-still-catches', e.message); }
+
+        // ── from here the page does not come back ──
+
+        // 5. The retention screen itself: the confession, the prompt and the
+        //    two ending buttons.
+        try {
+            Game.setState({ narratorPhase: 6, phase7Triggered: false, phase7Choice: null });
+            Retention._enterPhase7();
+            await sleep(5000);
+            const r = scan();
+            // Almost everything on this screen is the dimmed chrome, so the
+            // undimmed count is small BY DESIGN (3 in a full run) and a node
+            // floor would prove nothing. The confession is named instead: it
+            // is the one thing the phase is for, and if the walk ever stops
+            // reaching it this assertion is measuring an empty screen.
+            const nt = document.getElementById('narrator-text');
+            const ntRatio = nt ? cr(getComputedStyle(nt).color, bgOf(nt)) : 0;
+            if (r.seen >= 2 && !r.bad.length && ntRatio >= 4.5)
+                pass(`retention-screen-clears-AA: ${r.seen} undimmed text nodes, confession at ${ntRatio.toFixed(2)}, 0 below threshold`);
+            else fail('retention-screen-clears-AA', `seen=${r.seen} confession=${ntRatio.toFixed(2)} bad=${r.bad.length}: ${r.bad.slice(0, 4).join(' ')}`);
+        } catch (e) { fail('retention-screen-clears-AA', e.message); }
+
+        // 6. The decorative exemption, MEASURED. `body.phase7-active` drops
+        //    the header, tabs, footer and frame to opacity 0.18 — that is the
+        //    phase's thesis, not an oversight — so the walk skips them. If
+        //    that skip ever stops finding anything the exemption has become a
+        //    silent hole, and if the chrome is ever un-dimmed it stops being
+        //    decorative and has to come back into the scan.
+        try {
+            const r = scan();
+            const dimEl = document.querySelector('.tab-content') || document.querySelector('.header');
+            const chromeOp = dimEl ? effOpacity(dimEl) : 1;
+            if (document.body.classList.contains('phase7-active') && r.dimmed >= 5 && chromeOp <= 0.2)
+                pass(`dimmed-chrome-is-decorative: ${r.dimmed} text nodes skipped at effective opacity ${chromeOp.toFixed(2)}`);
+            else fail('dimmed-chrome-is-decorative',
+                `active=${document.body.classList.contains('phase7-active')} dimmed=${r.dimmed} chromeOpacity=${chromeOp.toFixed(2)}`);
+        } catch (e) { fail('dimmed-chrome-is-decorative', e.message); }
+
+        // 7. The [200 OK] retention_event receipt. Exempt at rest — being
+        //    almost invisible IS the mechanic, it grants an optional secret
+        //    achievement and gates nothing — but the two states in which the
+        //    work has decided to SHOW it to you clear AA, so the exemption is
+        //    "hidden until found", not "unreadable forever".
+        try {
+            let rc = document.querySelector('.phase7-receipt');
+            if (!rc && Retention._spawnReceipt) { Retention._spawnReceipt(); await sleep(1600); rc = document.querySelector('.phase7-receipt'); }
+            if (!rc) fail('receipt-reveals-itself-legibly', 'no receipt to measure');
+            else {
+                const bg = bgOf(rc);
+                const idle = cr(getComputedStyle(rc).color, bg);
+                // Neither of the revealed colours is reachable from computed
+                // style: `:hover` cannot be forced from script, and `.caught`
+                // arrives through a 0.3s colour TRANSITION, so reading it back
+                // on the next line measures the colour it is leaving. Both are
+                // read out of the stylesheet the rule actually ships.
+                let hoverHex = null, caughtHex = null;
+                for (const sheet of Array.from(document.styleSheets)) {
+                    let rules; try { rules = sheet.cssRules; } catch (e) { continue; }
+                    for (const rule of Array.from(rules || [])) {
+                        if (rule.selectorText === '.phase7-receipt:hover') hoverHex = rule.style.color;
+                        if (rule.selectorText === '.phase7-receipt.caught') caughtHex = rule.style.color;
+                    }
+                }
+                const hover = hoverHex ? cr(hoverHex, bg) : 0;
+                const caught = caughtHex ? cr(caughtHex, bg) : 0;
+                if (idle < 4.5 && hover >= 4.5 && caught >= 4.5)
+                    pass(`receipt-reveals-itself-legibly: hidden at ${idle.toFixed(2)}, hover ${hover.toFixed(2)}, caught ${caught.toFixed(2)}`);
+                else fail('receipt-reveals-itself-legibly',
+                    `idle=${idle.toFixed(2)} hover=${hover.toFixed(2)} caught=${caught.toFixed(2)} hover=${hoverHex} caught=${caughtHex}`);
+            }
+        } catch (e) { fail('receipt-reveals-itself-legibly', e.message); }
+
+        // 8. The tombstone. Two lines, and they were the least readable text
+        //    in the work at 3.01:1 and 1.83:1 — the one screen a player sees
+        //    after deciding to leave, and the one that carries the name they
+        //    gave. This step wipes the body; nothing may run after it.
+        try {
+            Retention._walkAway();
+            await sleep(2600);
+            const r = scan();
+            if (r.seen >= 2 && !r.bad.length)
+                pass(`tombstone-clears-AA: ${r.seen} text nodes, 0 below threshold`);
+            else fail('tombstone-clears-AA', `seen=${r.seen} bad=${r.bad.length}: ${r.bad.slice(0, 4).join(' ')}`);
+        } catch (e) { fail('tombstone-clears-AA', e.message); }
+
+        for (const r of results) {
+            try { UI.logAction(`SURFACE CONTRAST TEST [${r.ok ? 'PASS' : 'FAIL'}]: ${r.name}${r.reason ? ' - ' + r.reason : ''}`); } catch (e) {}
+        }
+        return results;
+    });
+    console.log(`    Surface contrast tests: ${surfResults.filter(r => r.ok).length} passed, ${surfResults.filter(r => !r.ok).length} failed out of ${surfResults.length}`);
+    for (const r of surfResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ════════════════════════════════════════════════════════
     // PHASE 9: Read Dossier and generate report
     // ════════════════════════════════════════════════════════

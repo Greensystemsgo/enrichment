@@ -11,16 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **The contrast sweep never covered Phase 7 or the eleven pages.**
-      (promoted from BACKLOG, iter 20-cut refill; found iter 9-cut.)
-      Phase 8.107's live walk measures whatever is on screen when it runs — the
-      boot page — so the retention / tombstone / STAY screens, the `js/pages.js`
-      overlays and the Archive ceremony have never been in a scan. Some of it is
-      deliberately faint (`body.phase7-active` drops the chrome to
-      `opacity: 0.18`; the tombstone is meant to be bare), so this needs a
-      RULING on which surfaces are decorative BEFORE it is a fix. Record it in
-      CLAUDE.md, then extend the walk to the surfaces the ruling covers.
-
 - [ ] **Rule on the 24 events that are emitted and never listened for.**
       (refill, iter 22-cut; from the iter-18 journal follow-up.)
       Phase 8.116 measured the bus at **35 listened for, 59 emitted**. Iter 18
@@ -61,6 +51,19 @@ The panel's rulings stand on their own authority. A human is not gating these.
       assertion per scanner; do not weaken any existing check.
 
 ## BACKLOG — new work, after the cutting
+
+- [ ] **Three surfaces the contrast walk still cannot reach.** Found iter
+      23-cut while extending it to Phase 7, the pages and the Archive. Each is
+      a different problem, which is why they are one entry and not one fix:
+      **The Visit** is a timed eighteen-second cinematic, so a walk has to
+      catch it mid-flight rather than open it; the **seven chaos overlays**
+      deface the body and two of them (`colorShift`, `invertedControls`) have
+      no node at all; and the **~40 ambient/popup modals** are only ever seen
+      by Phase 8.107's boot-page walk, i.e. whichever ones the suite happened
+      to leave open. The modals are the biggest gap by node count and the
+      cheapest to do — the Phase 8.120 page loop (open, walk, `Surface.unmount`)
+      is the shape to reuse. **Queued rather than fixed** because forty mounts
+      is its own commit and its own gate run, and each finding is a CSS ruling.
 
 - [ ] **Nothing has ever swept the whole stylesheet for orphans.** Found
       iter 16-cut, which deleted the eight selectors the queue happened to
@@ -269,6 +272,25 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **The contrast sweep never covered Phase 7 or the eleven pages.**
+      (iter 23-cut.) **RULING: there are two kinds of faint and only one is a
+      bug.** Faint-because-hidden is the work — `body.phase7-active` drops the
+      chrome to `opacity: 0.18` because the phase's first line is "I turned off
+      the numbers", and the `[200 OK]` receipt is a secret whose mechanic is
+      being hard to see (exempt at rest; its `:hover` 5.05 and `.caught` 7.80
+      states clear AA). Faint-because-nobody-measured is a bug, and the
+      tombstone was the worst text in the work at **3.01:1** and **1.83:1** —
+      the screen that carries the work's last sentence and the name the player
+      gave. Four lifts, each to the AA floor and no further: `.phase7-tombstone`
+      #75758a, `.phase7-tomb-sub` #747494, `.phase7-stay-whisper` #697c69, and
+      the Archive — the SECOND surface needing its own answer after the cream ad
+      card — re-points `--text-muted` to #8c8ca0 on `.archive-stat-card` (its
+      warm tint made the global token 4.40) with the ledger badge onto
+      `--accent-red-text`. The eleven pages and the retention screen measured
+      CLEAN. Phase 8.120, 8/8; the walk reads EFFECTIVE opacity and asserts the
+      decorative skip rather than taking it on faith.
+
 
 - [x] **Audit the other side-by-side number pairs for the iter-90 collapse.**
       (iter 22-cut.) One more site collapsed, and it was worse than the price
