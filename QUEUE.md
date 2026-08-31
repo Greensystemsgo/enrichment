@@ -41,6 +41,17 @@ The panel's rulings stand on their own authority. A human is not gating these.
       RULING on which surfaces are decorative BEFORE it is a fix. Record it in
       CLAUDE.md, then extend the walk to the surfaces the ruling covers.
 
+- [ ] **Six of the seven comment-stripping scanners have no proof they still
+      MATCH.** (refill, iter 21-cut; from the iter-19 journal follow-up.)
+      Stripping comments can only ever make a scan read LESS, so a stripper with
+      a bad regex goes quietly blind and reports zero findings forever — which
+      reads exactly like a clean tree. Iter 19 paired Phase 8.107's strip with a
+      reach floor AND a positive/negative control; 8.115 and 8.116 have the floor
+      only, and the four older scanners (iters 11/14/15/16) have neither. Give
+      each stripping scanner a control that proves the regex still catches a real
+      occurrence after stripping and still ignores a commented one. One
+      assertion per scanner; do not weaken any existing check.
+
 ## BACKLOG — new work, after the cutting
 
 - [ ] **Nothing has ever swept the whole stylesheet for orphans.** Found
