@@ -31,6 +31,19 @@ The panel's rulings stand on their own authority. A human is not gating these.
       RULING on which surfaces are decorative BEFORE it is a fix. Record it in
       CLAUDE.md, then extend the walk to the surfaces the ruling covers.
 
+- [ ] **Rule on the 24 events that are emitted and never listened for.**
+      (refill, iter 22-cut; from the iter-18 journal follow-up.)
+      Phase 8.116 measured the bus at **35 listened for, 59 emitted**. Iter 18
+      deliberately fixed only the orphan-listener side and said the other side
+      is NOT dead by the same argument — an `emit` is a public seam, and several
+      of the 24 are read by the suite rather than by js/. That leaves 24 names
+      nobody has classified, which is exactly the state the `--accent-yellow`
+      phantom and the `currencyConverted` listener were in. Name each one:
+      seam, suite-read, or dead. Delete the dead ones (with their dropped-key /
+      deny-list treatment if any state rides on them), record the ruling in
+      CLAUDE.md, and grow Phase 8.116 with an assertion that pins the classified
+      set so a new orphan emit cannot arrive unnoticed.
+
 - [ ] **Six of the seven comment-stripping scanners have no proof they still
       MATCH.** (refill, iter 21-cut; from the iter-19 journal follow-up.)
       Stripping comments can only ever make a scan read LESS, so a stripper with
