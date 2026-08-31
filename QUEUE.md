@@ -551,7 +551,7 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       Four consecutive full runs produced: stock-market overlay (terminal-mode
       contamination), synergy-pill + ready-cue (state left zeroed by a
       neighbour), the desk balance (live-tick drift), minigame `launch — overlay
-      not active`. Two are now fixed; find the rest. A flaky gate is worse than
+      not active`, and avatar-picker `an emoji click writes the avatar` (`btn=false` — the dropdown item or #avatar-grid is absent by the time it runs; VERIFIED working in isolation via Pages.renderMenu() -> [data-action="avatar"] -> #avatar-grid .avatar-option, which writes correctly, so the feature is fine and the ordering is not). Two are now fixed; find the rest. A flaky gate is worse than
       a slow one here — a false red costs the loop an iteration and can block a
       merge. The known causes are (a) tests asserting exact values against a
       tick that never stops, and (b) blocks that leave `narratorPhase` or
