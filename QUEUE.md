@@ -34,6 +34,21 @@ The panel's rulings stand on their own authority. A human is not gating these.
       CLAUDE.md, and grow Phase 8.116 with an assertion that pins the classified
       set so a new orphan emit cannot arrive unnoticed.
 
+- [ ] **A compared pair can be a raw integer beside a formatted one, and no
+      grep for `formatNumber` will find it.** (refill, iter 23-cut; from the
+      iter-22 journal follow-up.) Iter 22 swept every site where two
+      `Game.formatNumber` calls sit side by side and found exactly one line in
+      the repo holding two of them. But the collapse bug does not need two
+      calls: a row that prints `formatNumber(have)` beside a bare integer, or
+      two figures the player is asked to compare where only one went through the
+      formatter, reads as the same contradiction — and the iter-22 audit was
+      blind to it by construction. Sweep the render paths for compared pairs
+      built from mixed sources (the shop's affordability rows, the concession
+      countersignature line, the battle-pass level/XP cards, the collectibles
+      condition figures), rule on each, and extend Phase 8.119 with whatever
+      survives. Deleting a misleading second figure is a legitimate outcome —
+      this lane subtracts.
+
 - [ ] **Six of the seven comment-stripping scanners have no proof they still
       MATCH.** (refill, iter 21-cut; from the iter-19 journal follow-up.)
       Stripping comments can only ever make a scan read LESS, so a stripper with
