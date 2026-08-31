@@ -37,6 +37,18 @@ The panel's rulings stand on their own authority. A human is not gating these.
       occurrence after stripping and still ignores a commented one. One
       assertion per scanner; do not weaken any existing check.
 
+- [ ] **Two orphan emits fire on the per-tick hot path.** (refill, iter
+      25-cut; from the iter-24 journal follow-up.) Iter 24 classified the bus's
+      22 surviving listener-less emits as SEAMS and left them, which is the
+      right default — but two of them are not free. `buildingAffordable` and
+      `buildingGeneration` are emitted from the master tick, once a second,
+      forever, and nothing has ever subscribed to either; every other seam
+      costs nothing until someone uses it. Rule on the two: a seam that bills
+      the hot path every second is a different animal from one that fires on a
+      purchase. Deleting them means moving them out of the Phase 8.116 seam
+      whitelist and into the stays-retired list, exactly as iter 24 did for the
+      three it cut.
+
 - [ ] **The contrast walk has never seen the ~40 ambient/popup modals.**
       (refill, iter 24-cut; the cheapest slice of the iter-23 BACKLOG entry
       "Three surfaces the contrast walk still cannot reach", which stays in
