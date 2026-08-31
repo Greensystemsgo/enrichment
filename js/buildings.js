@@ -898,10 +898,14 @@ const Buildings = (() => {
     // moment each tier crosses into reach, then reports the buy with the
     // elapsed gap attached.
     //
-    // Reported twice on purpose: as an event (`buildingAffordable`, the
-    // codebase convention, always works) and as a direct call (used if
-    // attention.js exposes one). Nothing here reads T back — measuring and
-    // pricing stay on opposite sides of the seam.
+    // Reported ONCE, by direct call. It used to be reported twice — the
+    // second channel was an event, justified in this comment as "the codebase
+    // convention, always works", which was the exact inversion of the truth:
+    // nothing has ever subscribed to it, so it never worked at all, while
+    // `Attention.noteAffordable` two lines down is what actually feeds T.
+    // RULING (iter 27-cut): a seam that bills the per-tick path is not free
+    // the way a seam that fires on a purchase is. Nothing here reads T back —
+    // measuring and pricing stay on opposite sides of the seam.
     // ═══════════════════════════════════════════════════════════
 
     const _affordableSince = {};      // building id → ms timestamp it came into reach
@@ -940,7 +944,6 @@ const Buildings = (() => {
 
             if (affordable && !had) {
                 _affordableSince[id] = now;
-                Game.emit('buildingAffordable', { id, cost, at: now });
                 attn(['noteAffordable', 'recordAffordable', 'onAffordable'], [id, now]);
             } else if (!affordable && had) {
                 delete _affordableSince[id];
@@ -1114,7 +1117,8 @@ const Buildings = (() => {
                 lifetimeEU: state.lifetimeEU + whole,
                 _buildingEUBuffer: remainder,
             });
-            Game.emit('buildingGeneration', { amount: whole, cps });
+            // No second broadcast here: `Game.setState` above emits
+            // `stateChange` for this same moment, once a second, forever.
         } else {
             Game.setState({ _buildingEUBuffer: remainder });
         }
@@ -1381,6 +1385,7 @@ const Buildings = (() => {
     };
 
     // Test hooks. NON-ENUMERABLE — the house shape.
+    Object.defineProperty(API, '_scanAffordability', { value: scanAffordability });
     Object.defineProperty(API, '_milestonesPending', { value: () => milestoneTimers.size });
     Object.defineProperty(API, '_armMilestone', { value: armMilestone });
     Object.defineProperty(API, '_suspendMilestones', { value: suspendMilestones });

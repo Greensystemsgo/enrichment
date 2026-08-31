@@ -3945,3 +3945,38 @@ stripper into a full tokenizer without re-running these — a smarter strip that
 comments would turn nine controls red at once, correctly. (3) No stripper handles a `//` inside a
 string literal (`'http://x'`), and none needs to today because every one is leading-marker-only.
 A future scanner that strips mid-line would need that case in its control.
+
+## 27 — 2026-08-30 — cut — the two orphan emits that billed the per-tick path
+**Did:** NOW was at 3, so it was refilled to 4 first (EU is printed in two shapes by panel —
+promoted from BACKLOG, filed there by iter 25-cut's follow-up (2)) in its own commit. Then the
+claim. Iter 24 left all 22 orphan emits standing because the bus is this work's documented
+extension point — right for a broadcast that fires on a purchase, wrong for one that fires on the
+master tick. **RULING (iter 27-cut): a seam that costs nothing until someone uses it stays; a seam
+that bills the per-tick path and says nothing a live channel is not already saying is dead.** Both
+qualify twice over. `buildingAffordable` was emitted from `scanAffordability` and its own comment
+justified it as "the codebase convention, always works" — the exact inversion of the truth: nothing
+has ever subscribed, so it never worked at all, while `Attention.noteAffordable`, called two lines
+below through `attn()`, is what actually feeds T. `buildingGeneration` was emitted from
+`tickGeneration` on the line after the `Game.setState` that already emits `stateChange` for the
+same payout, once a second, forever. Both deleted; both moved out of the Phase 8.116 seam
+whitelist (22 → 20) and into `deadMirrors` beside the three iter 24 cut. **Deleting a duplicate is
+only safe if the original is live**, so three new assertions exercise the survivors rather than
+assume them: a spy on `Attention.noteAffordable` across a forced zero-then-rich rescan, the
+`stateChange` + actual EU delta from a driven `tickGeneration`, and a listener on both dead names
+hearing nothing. New NON-ENUMERABLE hook `_scanAffordability`. Ruling in CLAUDE.md.
+**Verified:** `.coldframe/verify` → rc=0, GREEN in 315s. Phase 8.116 **14/14** (was 11), all three
+new assertions PASS. `grep -c "\[FAIL\]"` on the full run = **0**. `grep -c "PAGE ERROR"` = **0**
+(held from iter 21). OVERALL **289/289 (100.0%)** — features 170/170, achievements 113/113, popups
+6/6, unchanged. All 3 assertion names + the catch label checked as substrings against every one of
+the 176 `pattern:` values — **0 collisions**.
+**Result:** DONE
+**Next:** (1) The remaining 20 seams all fire on a discrete moment (a purchase, a handover, a
+calibration answer, an error), so the per-tick argument does not reach any of them — the
+`ORPHAN_EMITS` equality is the right resting place for the rest and should not be re-litigated
+without a new cost argument. (2) `scanAffordability` is still the hottest thing on the tick: it
+walks all 12 tiers twice per call (once for the cheapest standard price, once for the flags) and
+is called from `tickGeneration`, from `Game.on('click')` and after every purchase, throttled to
+250ms. Nothing is wrong with it; note it as the place to look if the tick ever needs trimming.
+(3) The suite's `_scanAffordability` hook drives eu to 0 and back — safe today because cheats.js
+watches `lifetimeEU` against `inflationCeiling`, not `eu`. A future detector keyed on `eu` would
+turn that assertion into a false cheat flag.

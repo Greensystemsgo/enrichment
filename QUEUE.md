@@ -11,18 +11,6 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
-- [ ] **Two orphan emits fire on the per-tick hot path.** (refill, iter
-      25-cut; from the iter-24 journal follow-up.) Iter 24 classified the bus's
-      22 surviving listener-less emits as SEAMS and left them, which is the
-      right default — but two of them are not free. `buildingAffordable` and
-      `buildingGeneration` are emitted from the master tick, once a second,
-      forever, and nothing has ever subscribed to either; every other seam
-      costs nothing until someone uses it. Rule on the two: a seam that bills
-      the hot path every second is a different animal from one that fires on a
-      purchase. Deleting them means moving them out of the Phase 8.116 seam
-      whitelist and into the stays-retired list, exactly as iter 24 did for the
-      three it cut.
-
 - [ ] **The contrast walk has never seen the ~40 ambient/popup modals.**
       (refill, iter 24-cut; the cheapest slice of the iter-23 BACKLOG entry
       "Three surfaces the contrast walk still cannot reach", which stays in
@@ -288,6 +276,16 @@ Ordered by how much each says that nothing else already says (REVIEW.md §5).
       without a human ruling.
 
 ## DONE
+
+- [x] **Two orphan emits fire on the per-tick hot path** (iter 27, cut).
+      `buildingAffordable` (from `scanAffordability`) and `buildingGeneration`
+      (from `tickGeneration`) deleted from js/buildings.js. RULING: a seam that
+      costs nothing until someone uses it stays; a seam that bills the per-tick
+      path and duplicates a live channel for the same moment is dead — the
+      affordable flag is `Attention.noteAffordable` two lines below, the
+      generation payout is the `Game.setState` on the line above, which emits
+      `stateChange`. Both moved out of the Phase 8.116 seam whitelist (22 → 20)
+      into `deadMirrors`, and both survivors are now exercised live.
 
 - [x] **Every comment-stripping scanner now carries a control** (iter 26-cut).
       The count was 8, not 6 — three more strippers landed after the item was
