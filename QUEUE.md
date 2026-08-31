@@ -49,6 +49,20 @@ The panel's rulings stand on their own authority. A human is not gating these.
       Modals that are deliberately unreadable (the mirrored cookie text) need
       a stated exemption, not a lift.
 
+- [ ] **`formatNumber` can print a balance and a price you cannot pay as the
+      same string.** (refill, iter 26-cut; from the iter-25 journal follow-up
+      (3).) The mantissa goes through `toFixed(1)`, which rounds to nearest —
+      so a balance of 1,180 EU and a building priced 1,240 EU both render
+      `1.2K`, and the ONLY thing telling the player they cannot afford it is
+      the card's disabled state. This is the iter-90 / iter-22 / iter-25
+      compared-pair family again, but it is the hardest member: it is twelve
+      prices against one balance, repainted every tick, and the two sides are
+      rendered by different functions in different panels. Rule on it before
+      widening anything — the honest answer may be that the BALANCE is what
+      stops being formatted (the iter-25 ruling: the side that is compared
+      takes the shape of what it is compared to), not that twelve prices start
+      widening against a moving number.
+
 ## BACKLOG — new work, after the cutting
 
 - [ ] **EU is printed in two shapes by panel.** Found iter 25-cut while sweeping
