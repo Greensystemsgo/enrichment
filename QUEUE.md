@@ -52,21 +52,21 @@ The panel's rulings stand on their own authority. A human is not gating these.
       takes the shape of what it is compared to), not that twelve prices start
       widening against a moving number.
 
-## BACKLOG — new work, after the cutting
+- [ ] **EU is printed in two shapes by panel.** (refill, iter 27-cut; promoted
+      from BACKLOG, where it was filed by iter 25-cut's journal follow-up (2).)
+      The buildings panel and the HUD balance go through `Game.formatNumber`
+      (`1.1K`); the upgrades panel and the sabotage repair button go through
+      `toLocaleString` (`1,100 EU`, and `fixCost` reaches 1100). Each panel is
+      internally consistent and no single ROW mixes them, which is why iter 25
+      ruled it outside its item — but a balance reading `1.1K` beside a repair
+      priced `1,100 EU` makes the reader do the same reconciliation the
+      leaderboard's gap sentence was making them do, and `formatNumber` rounds
+      to nearest, so `1.1K` can mean 1,051 or 1,149. Rule on the house shape
+      before changing anything: this is subtraction (two shapes become one),
+      not a new formatter, and the iter-25 ruling — the side that is COMPARED
+      takes the shape of what it is compared to — is the precedent to apply.
 
-- [ ] **EU is printed in two shapes by panel.** Found iter 25-cut while sweeping
-      compared pairs. The buildings panel and the HUD balance go through
-      `Game.formatNumber` (`1.1K`); the upgrades panel and the sabotage repair
-      button go through `toLocaleString` (`1,100 EU`, and `fixCost` reaches
-      1100). Each panel is internally consistent and no single ROW mixes them,
-      which is why it was ruled outside the iter-25 item — but a balance reading
-      `1.1K` beside a repair priced `1,100 EU` makes the reader do the same
-      reconciliation the leaderboard's gap sentence was making them do, and
-      `formatNumber` rounds UP, so `1.1K` can mean 1,149 or 1,051. **Queued
-      rather than fixed** because it is a house-style ruling across two panels
-      plus the HUD, not a bug in one line, and the honest version of it is the
-      balance-vs-price pair — twelve prices against one balance, repainted every
-      tick, which is a different order of work from widening one row.
+## BACKLOG — new work, after the cutting
 
 - [ ] **Three surfaces the contrast walk still cannot reach.** Found iter
       23-cut while extending it to Phase 7, the pages and the Archive. Each is
