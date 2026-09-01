@@ -9,8 +9,8 @@ Paused for quota, not for trouble. Everything is green and merged.
   iteration and exited. Nothing was killed mid-work.
 - The merge daemon was stopped. It had already landed and verified everything
   the lane produced.
-- ~98 commits are still **unpushed**. The push watcher waits on an ssh identity
-  and expires 24h after arming; if it lapsed, just re-run it or push by hand.
+- Pushed. `origin/main` == `main`. **Pushing is a human step here, on purpose** —
+  see "Keys" below. There is no push automation and there should not be one.
 
 ## Why it was paused
 
