@@ -11,6 +11,17 @@ Take the TOP unblocked item. Do not shop for an easier one.
 
 The panel's rulings stand on their own authority. A human is not gating these.
 
+
+- [ ] **Your own contrast sweep is red on two counts.** `modal-swarm-clears-AA`
+      reports `opened=42/43 nodes=704 bad=1: stock-market:span.@2.26` and
+      `missing=[banner-90s]`. Two separate things: (a) one span in the stock
+      market sits at 2.26:1 — it is state-dependent, a probe of the freshly
+      opened desk at 50M EU finds nothing, so it likely needs prices loaded or
+      a loss-coloured P&L to appear; (b) the 90s banner modal could not be
+      opened by the sweep at all, so 1 of 43 surfaces is unchecked rather than
+      passing. Fix both; do not narrow the sweep to make it green.
+      (The rest of the sweep is genuinely good news — `.building-flavor` went
+      from 2.16:1 at the audit to 5.09:1 measured now.)
 - [ ] **The contrast walk has never seen the ~40 ambient/popup modals.**
       (refill, iter 24-cut; the cheapest slice of the iter-23 BACKLOG entry
       "Three surfaces the contrast walk still cannot reach", which stays in
