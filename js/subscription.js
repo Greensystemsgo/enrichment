@@ -159,7 +159,7 @@ const Subscription = (function () {
             trialSecs--;
             timerEl.textContent = trialSecs > 0 ? `Trial: ${trialSecs}s remaining` : 'TRIAL EXPIRED — Charging 50 EU/min';
             if (trialSecs <= 0) {
-                timerEl.style.color = 'var(--accent-red)';
+                timerEl.style.color = 'var(--accent-red-text)';
                 if (trialSecs % CHARGE_EVERY === 0) billTrial();
             }
         }, 1000);
@@ -277,14 +277,14 @@ const Subscription = (function () {
             verifyAttempts++;
             if (verifyAttempts < verifyResponses.length) {
                 resultDiv.textContent = verifyResponses[verifyAttempts - 1];
-                resultDiv.style.color = 'var(--accent-red)';
+                resultDiv.style.color = 'var(--accent-red-text)';
                 // Clear selections
                 selectedTiles.clear();
                 tiles.forEach(t => { t.style.borderColor = 'var(--border-color)'; });
             } else {
                 harvested = true;
                 resultDiv.textContent = verifyResponses[verifyResponses.length - 1];
-                resultDiv.style.color = 'var(--accent-green)';
+                resultDiv.style.color = 'var(--accent-green-text)';
                 setTimeout(() => dismiss(), 2000);
                 UI.logAction('CAPTCHA LABOR: Verification complete — data harvested');
             }

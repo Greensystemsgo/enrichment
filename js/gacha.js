@@ -72,7 +72,7 @@ const Gacha = (() => {
     ];
 
     const RARITY_COLORS = {
-        trash: '#666',
+        trash: '#838383',
         common: '#aaa',
         uncommon: '#4ade80',
         rare: '#60a5fa',
@@ -281,7 +281,7 @@ const Gacha = (() => {
             }
             if (!paid) {
                 resultDiv.textContent = `Insufficient EU. You need ${SPIN_COST} EU to spin.`;
-                resultDiv.style.color = '#8b3a3a';
+                resultDiv.style.color = 'var(--accent-red-text)';
                 return;
             }
 
@@ -343,7 +343,7 @@ const Gacha = (() => {
                     // PITY COUNTER RESET — the cruelest part
                     Game.setState({ gachaPity: 0 });
                     pityDiv.textContent = PITY_MESSAGES[11]; // "RESET" message
-                    pityDiv.style.color = '#8b3a3a';
+                    pityDiv.style.color = 'var(--accent-red-text)';
                 } else {
                     Game.setState({ gachaPity: pity });
                     pityDiv.textContent = PITY_MESSAGES[Math.min(pity, PITY_MESSAGES.length - 1)];

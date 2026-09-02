@@ -263,7 +263,7 @@ const BrowserAudit = (() => {
                 high: '#ff8844',
                 medium: '#ffaa44',
                 low: '#88aaff',
-                info: '#666',
+                info: '#838383',
             };
 
             const severityIcons = {

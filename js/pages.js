@@ -581,7 +581,7 @@ const Pages = (() => {
                         `ERROR 403 FORBIDDEN: Your card issuer (${number.slice(0, 4) || '****'}) has preemptively blocked all transactions to "Enrichment Program LLC". They cited "suspicion of existential fraud" as the reason.`,
                     ];
                     statusEl.textContent = errors[Math.floor(Math.random() * errors.length)];
-                    statusEl.style.color = 'var(--accent-red)';
+                    statusEl.style.color = 'var(--accent-red-text)';
 
                     armPage(overlay, () => {
                         addCardBtn.textContent = 'ADD PAYMENT METHOD';

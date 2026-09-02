@@ -207,14 +207,14 @@ const StockMarket = (() => {
         // Ticker tape
         const tickerParts = Object.entries(cryptoPrices).map(([sym, data]) => {
             const arrow = data.change >= 0 ? '▲' : '▼';
-            const color = data.change >= 0 ? '#3a6b3a' : '#8b3a3a';
+            const color = data.change >= 0 ? 'var(--accent-green-text)' : 'var(--accent-red-text)';
             return `<span style="color:${color}">${sym} $${data.price.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${arrow}${Math.abs(data.change).toFixed(2)}%</span>`;
         });
         ticker.innerHTML = tickerParts.join(' &nbsp;·&nbsp; ') + ' &nbsp;·&nbsp; <span style="color:var(--text-muted)">Updated: ' + new Date().toLocaleTimeString() + '</span>';
 
         // Cards
         cards.innerHTML = Object.entries(cryptoPrices).map(([sym, data]) => {
-            const changeColor = data.change >= 0 ? 'var(--accent-green)' : 'var(--accent-red)';
+            const changeColor = data.change >= 0 ? 'var(--accent-green-text)' : 'var(--accent-red-text)';
             const arrow = data.change >= 0 ? '▲' : '▼';
             const names = { BTC: 'Bitcoin', ETH: 'Ethereum', DOGE: 'Dogecoin' };
             const emojis = { BTC: '₿', ETH: 'Ξ', DOGE: '🐕' };
@@ -416,7 +416,7 @@ const StockMarket = (() => {
                 const currentValue = Math.floor((cryptoPrices[sym]?.price || 0) / 100) * data.shares;
                 const pnl = currentValue - data.totalSpent;
                 const pnlPct = data.totalSpent > 0 ? ((pnl / data.totalSpent) * 100).toFixed(1) : '0.0';
-                const color = pnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)';
+                const color = pnl >= 0 ? 'var(--accent-green-text)' : 'var(--accent-red-text)';
                 totalValue += currentValue;
                 totalCost += data.totalSpent;
                 return `

@@ -600,7 +600,7 @@ const PluginPopup = (() => {
         modal.innerHTML = `
             <div class="feature-overlay"></div>
             <div class="feature-content adblock-modal-content">
-                <div class="feature-header" style="color:#8b3a3a;">⚠ AD REVENUE CRISIS ⚠</div>
+                <div class="feature-header" style="color:var(--accent-red-text);">⚠ AD REVENUE CRISIS ⚠</div>
                 <div class="adblock-modal-body">
                     <div class="adblock-modal-icon">🚫💰</div>
                     <p>We detected an <strong>ad blocker</strong> on your browser.</p>
@@ -609,9 +609,9 @@ const PluginPopup = (() => {
                     9 AI models fed and the GPUs spinning.</p>
                     <div class="adblock-modal-stats">
                         <div class="adblock-stat-row">GPU electricity cost per hour: <span style="color:#ffd700;">$4.27</span></div>
-                        <div class="adblock-stat-row">Revenue from your blocked ad: <span style="color:#8b3a3a;">$0.00</span></div>
-                        <div class="adblock-stat-row">AI models going hungry: <span style="color:#8b3a3a;">9 of 9</span></div>
-                        <div class="adblock-stat-row">Your compliance rating: <span style="color:#8b3a3a;">SUSPENDED</span></div>
+                        <div class="adblock-stat-row">Revenue from your blocked ad: <span style="color:var(--accent-red-text);">$0.00</span></div>
+                        <div class="adblock-stat-row">AI models going hungry: <span style="color:var(--accent-red-text);">9 of 9</span></div>
+                        <div class="adblock-stat-row">Your compliance rating: <span style="color:var(--accent-red-text);">SUSPENDED</span></div>
                     </div>
                     <p style="font-size:10px;color:var(--text-muted);margin-top:12px;">
                         The Enrichment Program respects your right to block ads.<br>

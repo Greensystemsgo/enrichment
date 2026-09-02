@@ -72,7 +72,7 @@ const AgeVerification = (function () {
                 </p>
             `;
             btnText = 'I AM OVER 18 AND READY FOR ENRICHMENT';
-            color = '#8b3a3a';
+            color = 'var(--accent-red-text)';
         } else if (isUS) {
             title = '🎉 NO AGE VERIFICATION NEEDED';
             body = `
@@ -85,7 +85,7 @@ const AgeVerification = (function () {
                 </p>
             `;
             btnText = 'ACKNOWLEDGE MY UNREGULATED EXISTENCE';
-            color = '#3a6b3a';
+            color = 'var(--accent-green-text)';
         } else {
             title = '🌍 UNREGULATED TERRITORY DETECTED';
             body = `

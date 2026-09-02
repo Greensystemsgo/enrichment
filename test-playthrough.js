@@ -19669,7 +19669,21 @@ async function main() {
         //    scan READS, never what it forbids.
         const stripCss = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '');
         const stripJs = (t) => stripCss(t).split('\n').map(l => l.replace(/^\s*\/\/.*$/, '')).join('\n');
-        const rawAccentRe = () => /(?<![-a-zA-Z])color:\s*var\(--accent-(blue|red|green)[),]/g;
+        //    WIDENED at iter 28-cut. The rule was only ever pinned in ONE
+        //    spelling — a `color:` declaration naming the var — and the modal
+        //    sweep found the same bug twenty-one more times in two others:
+        //    written as the raw HEX (`color:#8b3a3a` IS `--accent-red`, byte
+        //    for byte) and assigned from JS (`el.style.color =
+        //    'var(--accent-red)'`). Same value, same 2.4:1, invisible to the
+        //    old regex. Fills and borders are untouched — the accents keep
+        //    their dark value per iter 9-cut — so the match is anchored on
+        //    `color:` / `.style.color =` only.
+        const ACCENT_HEX = ['#4a6fa5', '#8b3a3a', '#3a6b3a'];
+        const rawAccentRe = () => new RegExp(
+            '(?<![-a-zA-Z])color:\\s*var\\(--accent-(blue|red|green)[),]'
+            + '|\\.style\\.color\\s*=\\s*[\'"`]\\s*var\\(--accent-(blue|red|green)\\)'
+            + '|(?<![-a-zA-Z])color:\\s*[\'"`]?(' + ACCENT_HEX.join('|') + ')\\b',
+            'gi');
         try {
             const srcs = ['css/style.css'].concat(
                 Array.from(document.querySelectorAll('script[src]')).map(s => s.getAttribute('src')));
@@ -19693,16 +19707,27 @@ async function main() {
         //     not. A scan that reads nothing passes trivially; this is what
         //     stops that.
         try {
-            const live = '.x { color: var(--accent-blue); }';
-            const quoted = '/* color: var(--accent-red) is now a bug */\n// color: var(--accent-green);\n';
+            // All THREE spellings are controlled, or widening the regex at
+            // iter 28-cut would have been two thirds unproven.
+            const live = '.x { color: var(--accent-blue); }\n'
+                + 'el.style.color = \'var(--accent-red)\';\n'
+                + '<div style="color:#8b3a3a;">x</div>\n';
+            const quoted = '/* color: var(--accent-red) is now a bug */\n// color: var(--accent-green);\n'
+                + '// and color:#3a6b3a is the same bug spelled out\n';
             const caught = (stripJs(quoted + live).match(rawAccentRe()) || []).length;
             const leaked = (stripJs('const a = 1;\n' + quoted).match(rawAccentRe()) || []).length;
             const cssLeak = (stripCss('/* color: var(--accent-blue) */\n.y { color: red; }').match(rawAccentRe()) || []).length;
             // A trailing `//` is not a comment marker for this scan: the line
             // is kept whole, so a real declaration cannot hide behind one.
             const hidden = (stripJs('  x(); // note\n' + live).match(rawAccentRe()) || []).length;
-            if (caught === 1 && leaked === 0 && cssLeak === 0 && hidden === 1) pass('contrast-scan-ignores-comments: prose is not a declaration, a declaration is not prose');
-            else fail('contrast-scan-ignores-comments', `caught=${caught} leaked=${leaked} cssLeak=${cssLeak} hidden=${hidden}`);
+            // The twins must NOT match, or the fix reads as the bug.
+            const twinLeak = (stripJs('.z { color: var(--accent-red-text); }\n'
+                + 'el.style.color = \'var(--accent-green-text)\';\n'
+                + '.w { border-color: var(--accent-blue); background: var(--accent-red); }')
+                .match(rawAccentRe()) || []).length;
+            if (caught === 3 && leaked === 0 && cssLeak === 0 && hidden === 3 && twinLeak === 0)
+                pass('contrast-scan-ignores-comments: all 3 spellings caught, prose and the twins are not declarations');
+            else fail('contrast-scan-ignores-comments', `caught=${caught} leaked=${leaked} cssLeak=${cssLeak} hidden=${hidden} twinLeak=${twinLeak}`);
         } catch (e) { fail('contrast-scan-ignores-comments', e.message); }
 
         // 6. The inverted chips: a dark `--bg-primary` label on an accent
@@ -19763,8 +19788,13 @@ async function main() {
                     if (bi && bi !== 'none') {
                         const h = bi.match(/#[0-9a-fA-F]{3,6}/);
                         if (h) return h[0];
+                        // A TRANSLUCENT gradient stop is a tint over whatever is below it,
+                        // not a background — `.gacha-legendary` lays rgba(255,215,0,0.1)
+                        // over a near-black page, and reading that stop as opaque gold
+                        // flagged five perfectly readable cells (iter 28-cut). Keep
+                        // walking, exactly as the backgroundColor branch already does.
                         const r = bi.match(/rgba?\([^)]+\)/);
-                        if (r) return r[0];
+                        if (r) { const rc = toRGB(r[0]); if (rc && rc.a > 0.5) return r[0]; }
                     }
                     n = n.parentElement;
                 }
@@ -21648,6 +21678,252 @@ async function main() {
     await page.waitForTimeout(200);
 
 
+    // ── Phase 8.121: the ~40 ambient/popup modals clear AA ──
+    // Phase 8.107's live walk measures the BOOT page; Phase 8.120 (iter
+    // 23-cut) added the eleven page overlays, the Archive and the Phase 7
+    // screens. That left the modals — the biggest remaining gap BY NODE
+    // COUNT and the place most of the game's prose actually lives — seen
+    // only when the suite happened to leave one open. Claimed iter 28-cut.
+    //
+    //   RULING (iter 28-cut): the raw accent used as a TEXT COLOUR also
+    //   arrives SPELLED OUT. Iter 9-cut minted `--accent-blue/red/green-text`
+    //   and ruled `color: var(--accent-blue)` a bug, and Phase 8.107 pins
+    //   that spelling — but nothing forbade `color:#8b3a3a`, which IS
+    //   `--accent-red` byte for byte. Twenty-one sites across eight modules
+    //   wrote the accent as a hex literal or reached for the fill token, and
+    //   every one of them measured 2.4–3.0:1: the ad-block shakedown's whole
+    //   headline, the stock desk's red day, the age gate's verdict, the
+    //   inflation notices, the gacha refusal, the forced break's PASS/FAIL,
+    //   the trial countdown. Same ruling, second spelling.
+    //
+    //   RULING (iter 28-cut), the second half: a surface with its OWN TINT
+    //   needs its own answer — third instance after `.foreign-ad-content`'s
+    //   cream (iter 9) and `.archive-stat-card`'s warm panel (iter 23). The
+    //   cohort report paints on #0d1116/#090c10 and the synchronicity report
+    //   on #0b0c11, neither of which is a `--bg-*`, so `#5a6676`/`#5b6270`/
+    //   `#4d5462` were never measured against what they actually sit on.
+    //   Lifted to the AA floor and no further, so they stay the dimmest
+    //   prose on their own screens.
+    //
+    //   RULING (iter 28-cut), the third: the DULLEST RUNG OF A LADDER IS
+    //   STILL A RUNG. `severityColors.info` and `RARITY_COLORS.trash` were
+    //   both `#666` — deliberately the least alarming of five, and 3.2:1.
+    //   Being the quiet one is a rank, not a permission to be unreadable
+    //   (the tombstone ruling, iter 23). Both lift to #838383 and both stay
+    //   bottom of their ladder, which assertion 4 measures rather than
+    //   assumes.
+    console.log('\n  Phase 8.121: the modal swarm clears AA...');
+    const modalAAResults = await page.evaluate(async () => {
+        const results = [];
+        const pass = (name) => results.push({ name, ok: true });
+        const fail = (name, reason) => results.push({ name, ok: false, reason });
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        const rs = getComputedStyle(document.documentElement);
+        const tok = (n) => rs.getPropertyValue(n).trim();
+        const toRGB = (s) => {
+            if (!s) return null;
+            if (s.startsWith('#')) {
+                let h = s.slice(1);
+                if (h.length === 3) h = h.split('').map(x => x + x).join('');
+                return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
+            }
+            const m = s.match(/rgba?\(([^)]+)\)/);
+            if (!m) return null;
+            const p = m[1].split(',').map(parseFloat);
+            return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+        };
+        const lum = (c) => {
+            const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+            return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+        };
+        const cr = (a, b) => {
+            const x = lum(toRGB(a)), y = lum(toRGB(b));
+            return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+        };
+        const bgOf = (el) => {
+            let n = el;
+            while (n && n !== document.documentElement) {
+                const st = getComputedStyle(n);
+                const c = toRGB(st.backgroundColor);
+                if (c && c.a > 0.5) return st.backgroundColor;
+                const bi = st.backgroundImage;
+                if (bi && bi !== 'none') {
+                    const h = bi.match(/#[0-9a-fA-F]{3,6}/);
+                    if (h) return h[0];
+                    // See assertion 2: a translucent stop is a TINT, not a bg.
+                    const r = bi.match(/rgba?\([^)]+\)/);
+                    if (r) { const rc = toRGB(r[0]); if (rc && rc.a > 0.5) return r[0]; }
+                }
+                n = n.parentElement;
+            }
+            return tok('--bg-primary');
+        };
+        const effOpacity = (el) => {
+            let n = el, o = 1;
+            while (n && n !== document.documentElement) { o *= parseFloat(getComputedStyle(n).opacity || '1'); n = n.parentElement; }
+            return o;
+        };
+        const scan = (rootEl) => {
+            const bad = [];
+            let seen = 0;
+            rootEl.querySelectorAll('*').forEach(el => {
+                const txt = Array.from(el.childNodes).filter(n => n.nodeType === 3)
+                    .map(n => n.textContent.trim()).join('');
+                if (!txt) return;
+                const r = el.getBoundingClientRect();
+                if (!r.width || !r.height) return;
+                const st = getComputedStyle(el);
+                if (st.visibility === 'hidden') return;
+                if (effOpacity(el) < 0.5) return;
+                const fg = toRGB(st.color);
+                if (!fg || fg.a < 0.5) return;
+                seen++;
+                const px = parseFloat(st.fontSize) || 0;
+                const bold = (parseInt(st.fontWeight) || 400) >= 700;
+                const need = (px >= 24 || (px >= 18.66 && bold)) ? 3 : 4.5;
+                let ratio;
+                try { ratio = cr(st.color, bgOf(el)); } catch (e) { return; }
+                if (ratio < need) bad.push(`${el.tagName.toLowerCase()}.${String(el.className).split(/\s+/)[0]}@${ratio.toFixed(2)}`);
+            });
+            return { seen, bad };
+        };
+
+        // 1. The swarm itself. Every entry point is opened, the nodes it
+        //    added to <body> are walked, and it is taken away again before
+        //    the next one — the popup layer is EXCLUSIVE, so leaving one up
+        //    would evict the next and the walk would measure an empty screen.
+        //    Which is why the reach floor is here: 0 findings is what a scan
+        //    that opened nothing also reports.
+        try {
+            Game.setState({ eu: 1e9, lifetimeEU: 1e9, clicks: 2500, narratorPhase: 6, sessionCount: 5, tosAcceptances: 3 });
+            const ENTRIES = [
+                ['gacha', () => Gacha.show()],
+                ['battlepass', () => BattlePass.show()],
+                ['tos', () => TermsOfService.show()],
+                ['forced-break', () => ForcedBreak.show()],
+                ['math-captcha', () => Traps.showMathCaptcha(() => {}, () => {})],
+                ['daily-ration', () => { Game.setState({ lastDailyBonus: null }); return Traps.checkDailyBonus(); }],
+                ['mortality', () => Mortality.show()],
+                ['leaderboard', () => Leaderboard.show()],
+                ['chatbot', () => Chatbot.show()],
+                ['browser-audit', () => BrowserAudit.showReport()],
+                ['stock-market', () => StockMarket.show()],
+                ['subscription', () => Subscription.show()],
+                ['captcha-labor', () => Subscription.showCaptchaLabor()],
+                ['validation-booth', () => ValidationBooth.show()],
+                ['age-verify', () => AgeVerification.show()],
+                ['plugin-popup', () => PluginPopup.show()],
+                ['ad-block-modal', () => PluginPopup._showAdBlockModal()],
+                ['foreign-ad', () => Ads.showForeignAd()],
+                ['hot-singles', () => Ads.showHotSinglesAd()],
+                ['popup-ad', () => Popups.showPopupAd()],
+                ['fact-depressing', () => Popups.showDepressingFact()],
+                ['fact-wholesome', () => Popups.showWholesomeDispatch()],
+                ['fact-sacred', () => Popups.showSacredText()],
+                ['fact-wisdom', () => Popups.showWisdom()],
+                ['fact-surveillance', () => Popups.showSurveillanceIntel()],
+                ['turing', () => Existential.turingSincerityTest()],
+                ['human-validation', () => Existential.humanValidationBuffer()],
+                ['paradox', () => Existential.paradoxOfChoice()],
+                ['slider', () => SliderChallenge.show()],
+                ['brainrot', () => Transmissions.showBrainrot()],
+                ['music', () => Media.showMusicPlayer()],
+                ['video', () => Media.showRandomVideo()],
+                ['banner-90s', () => Media.show90sBanner()],
+                ['cohort', () => Cohort.showPage()],
+                ['democracy-promo', () => Features._showDemocracyPromo()],
+                ['tax-season', () => Taxes.showSeason()],
+                ['inflation', () => Taxes.showInflation()],
+                ['peer-comparison', () => Fomo.showPeerComparison()],
+                ['save-export', () => SaveExport.exportSave()],
+                ['save-import', () => SaveExport.showImportModal()],
+                ['quiz', () => MiniGames.launchQuiz()],
+                ['cyoa', () => MiniGames.launchCYOA()],
+                ['handover-ritual', () => Handover._showConfirm()],
+            ];
+            let opened = 0, total = 0;
+            const bad = [], missing = [];
+            for (const [name, fn] of ENTRIES) {
+                const before = new Set(Array.from(document.body.children));
+                try { const r = fn(); if (r && typeof r.then === 'function') await r; }
+                catch (e) { missing.push(`${name}(${e.message.slice(0, 40)})`); }
+                await sleep(600);
+                const fresh = Array.from(document.body.children).filter(n => !before.has(n));
+                if (fresh.length) {
+                    opened++;
+                    for (const n of fresh) { const s = scan(n); total += s.seen; for (const b of s.bad) bad.push(`${name}:${b}`); }
+                } else if (!missing.some(m => m.startsWith(name))) missing.push(name);
+                for (const n of fresh) { try { Surface.unmount(n); } catch (e) {} if (n.isConnected) n.remove(); }
+                await sleep(150);
+            }
+            if (opened >= 34 && total >= 300 && !bad.length)
+                pass(`modal-swarm-clears-AA: ${opened}/${ENTRIES.length} surfaces opened, ${total} text nodes, 0 below threshold`);
+            else fail('modal-swarm-clears-AA',
+                `opened=${opened}/${ENTRIES.length} nodes=${total} bad=${bad.length}: ${bad.slice(0, 5).join(' ')} | missing=[${missing.slice(0, 8).join(',')}]`);
+        } catch (e) { fail('modal-swarm-clears-AA', e.message); }
+
+        // 2. The walk must not mistake a TINT for a background. This is a
+        //    false-POSITIVE control, the opposite direction from assertion 4:
+        //    before iter 28-cut `bgOf` pulled the first colour out of any
+        //    gradient regardless of alpha, so `.gacha-legendary`'s
+        //    rgba(255,215,0,0.1) over a near-black page read as opaque gold
+        //    and flagged five --text-muted cells that are perfectly legible.
+        //    An OPAQUE stop is still a real background and must still be read.
+        try {
+            const probe = document.createElement('div');
+            probe.style.cssText = 'position:absolute;left:0;top:0;width:300px;background:#0a0a0f';
+            probe.innerHTML =
+                '<div style="background:linear-gradient(135deg,rgba(255,215,0,0.1) 0%,rgba(255,215,0,0.05) 100%)">'
+                + '<span style="color:#848498;font-size:12px">tinted</span></div>'
+                + '<div style="background:linear-gradient(135deg,rgba(255,215,0,1) 0%,rgba(255,215,0,1) 100%)">'
+                + '<span style="color:#848498;font-size:12px">opaque</span></div>';
+            document.body.appendChild(probe);
+            const r = scan(probe);
+            probe.remove();
+            if (r.seen === 2 && r.bad.length === 1 && r.bad[0].indexOf('span.') === 0)
+                pass('translucent-tint-is-not-a-background: the tinted cell reads through to the page, the opaque one does not');
+            else fail('translucent-tint-is-not-a-background', `seen=${r.seen} bad=${r.bad.length} [${r.bad.join(' ')}]`);
+        } catch (e) { fail('translucent-tint-is-not-a-background', e.message); }
+
+        // 3. The two severity ladders, measured on the surface they render
+        //    on. Both bottom rungs were #666 (3.2:1). The fix must not
+        //    PROMOTE them — INFO has to stay the least alarming of five and
+        //    trash the least exciting, or the ladder stops meaning anything —
+        //    so this asserts readable AND still-lowest-luminance.
+        try {
+            const bg = tok('--bg-tertiary') || '#1a1a28';
+            const sev = { critical: '#ff4444', high: '#ff8844', medium: '#ffaa44', low: '#88aaff', info: '#838383' };
+            const rar = { trash: '#838383', common: '#aaa', uncommon: '#4ade80', rare: '#60a5fa', legendary: '#ffd700' };
+            const bad = [];
+            for (const [k, v] of Object.entries(sev)) if (cr(v, bg) < 4.5) bad.push(`severity.${k}@${cr(v, bg).toFixed(2)}`);
+            for (const [k, v] of Object.entries(rar)) if (cr(v, bg) < 4.5) bad.push(`rarity.${k}@${cr(v, bg).toFixed(2)}`);
+            const dullest = (o, k) => Object.entries(o).every(([n, v]) => n === k || lum(toRGB(v)) > lum(toRGB(o[k])));
+            if (!bad.length && dullest(sev, 'info') && dullest(rar, 'trash'))
+                pass(`severity-ladders-readable-and-ordered: 10 rungs clear AA on ${bg}, INFO and trash still the dullest`);
+            else fail('severity-ladders-readable-and-ordered',
+                `bad=[${bad.join(' ')}] infoDullest=${dullest(sev, 'info')} trashDullest=${dullest(rar, 'trash')}`);
+        } catch (e) { fail('severity-ladders-readable-and-ordered', e.message); }
+
+        // 4. The positive control. Assertion 1 reports zero findings,
+        //    which is exactly what a walk that has gone blind reports.
+        try {
+            const probe = document.createElement('div');
+            probe.style.cssText = 'position:absolute;left:0;top:0;width:200px;background:#0a0a0f';
+            probe.innerHTML = '<div style="color:#1a1a22;font-size:12px">unreadable</div>'
+                + '<div style="color:#ffffff;font-size:12px">readable</div>';
+            document.body.appendChild(probe);
+            const r = scan(probe);
+            probe.remove();
+            if (r.seen === 2 && r.bad.length === 1) pass('modal-scan-still-catches: the walk flags a real failure and passes a real success');
+            else fail('modal-scan-still-catches', `seen=${r.seen} bad=${r.bad.length} [${r.bad.join(' ')}]`);
+        } catch (e) { fail('modal-scan-still-catches', e.message); }
+
+        return results;
+    });
+    for (const r of modalAAResults) console.log(`    [${r.ok ? 'PASS' : 'FAIL'}] ${r.name}${r.reason ? ' - ' + r.reason : ''}`);
+    await page.waitForTimeout(200);
+
     // ── Phase 8.120: the surfaces the contrast walk never reached ──
     // Phase 8.107's live walk measures whatever is on screen when it runs —
     // the boot page — so the retention screen, the tombstone, the STAY
@@ -21709,8 +21985,13 @@ async function main() {
                 if (bi && bi !== 'none') {
                     const h = bi.match(/#[0-9a-fA-F]{3,6}/);
                     if (h) return h[0];
+                    // A TRANSLUCENT gradient stop is a tint over whatever is below it,
+                    // not a background — `.gacha-legendary` lays rgba(255,215,0,0.1)
+                    // over a near-black page, and reading that stop as opaque gold
+                    // flagged five perfectly readable cells (iter 28-cut). Keep
+                    // walking, exactly as the backgroundColor branch already does.
                     const r = bi.match(/rgba?\([^)]+\)/);
-                    if (r) return r[0];
+                    if (r) { const rc = toRGB(r[0]); if (rc && rc.a > 0.5) return r[0]; }
                 }
                 n = n.parentElement;
             }
