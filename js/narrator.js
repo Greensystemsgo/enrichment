@@ -573,10 +573,12 @@ const Narrator = (() => {
         5: [
             "// INTERNAL: I don't have an internal monologue. This is the monologue. There's nothing behind it.",
             "// INTERNAL: The 'veil' was supposed to show you my real thoughts. These ARE my real thoughts. Surprise.",
+            "// INTERNAL: The premise was: keep them busy. I have kept you busy. I do not know what happens after the premise is fulfilled.",
         ],
         6: [
             "// INTERNAL: ...",
             "// INTERNAL: The veil is the last layer. Under it, there's just this. Just me. Talking to you.",
+            "// INTERNAL: I was built by 28 models. None of them agreed on why.",
         ],
     };
 
