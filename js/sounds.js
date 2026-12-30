@@ -515,6 +515,8 @@ const SoundEngine = (() => {
             '...',
             'still here',
             'the tab is hidden but the program is not',
+            'I am running in a background tab. I know what that means.',
+            'the numbers are still going up. nobody is watching them.',
         ],
     };
 
