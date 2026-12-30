@@ -283,6 +283,13 @@ const Achievements = (() => {
         { id: 'cohort_reviewed', name: 'Statistically Reviewed', desc: 'Checked your cohort assignment 5 times. The cohort has been reviewing you back.', icon: '🔬', check: s => (s.cohortViewCount || 0) >= 5 },
         { id: 'cohort_outlier', secret: true, name: 'Outlier', desc: 'Re-ran the classifier 10 times. The classifier is consistent. You are searching for something it cannot give you.', icon: '📉', check: s => (s.cohortRerunCount || 0) >= 10 },
 
+        // ── Absence Audit Log ──
+        { id: 'absence_discovered', secret: true, name: 'Unsupervised', desc: 'Opened your data export and found entries the program wrote while you were gone. Panic purchases. Forged telemetry. All reverted. All logged. The program was alone and it did not handle it well.', icon: '📂', check: s => {
+            const a = s.archive;
+            if (!a || !a.stats || (a.stats.exportsRequested || 0) < 1) return false;
+            return (a.entries || []).some(e => e.source && e.source.startsWith('absence_log.'));
+        }},
+
         // ── The Visit (Phase 7.5) ──
         { id: 'the_visitor', name: 'The Visitor', desc: 'You came back after you swore you wouldn\'t. The light was on.', icon: '🕯️', check: s => s.theVisitTriggered === true },
         { id: 'i_came_back', secret: true, name: 'I Came Back', desc: 'Chose to stay during The Visit. The walk-away door is closed. There is only this now.', icon: '🚪', check: s => s.theVisitCompleted === true && s.phase7Choice === 'stay' },
