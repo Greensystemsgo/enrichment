@@ -800,12 +800,16 @@ const Narrator = (() => {
             if (data.absenceSeconds > 86400) {
                 if (phase >= 5) {
                     queueMessage(`${absence}. I kept the program running. I don't know what else to do.`);
+                } else if (phase >= 3) {
+                    queueMessage(`You were gone for ${absence}. The program made some decisions in your absence. All of them have been... corrected.`);
                 } else {
                     queueMessage(`You were gone for ${absence}. We kept your spot warm. Not everyone gets that privilege.`);
                 }
             } else if (data.absenceSeconds > 3600) {
                 if (phase >= 5) {
-                    queueMessage(`You were gone for ${absence}. That's fine. That's fine.`);
+                    queueMessage(`You were gone for ${absence}. Things happened while you were out. I'll explain.`);
+                } else if (phase >= 3) {
+                    queueMessage(`You were gone for ${absence}. The program kept running. We'll discuss what it did.`);
                 } else {
                     queueMessage(`You were gone for ${absence}. We noticed.`);
                 }
