@@ -396,7 +396,19 @@
 
             // Log initial state
             UI.logAction('SESSION INITIALIZED');
-            UI.logAction(`Subject returning: session #${Game.getState().sessionCount}`);
+            const _sc = Game.getState().sessionCount || 1;
+            UI.logAction(`Subject returning: session #${_sc}`);
+            if (_sc === 1) {
+                UI.logAction('MEMO: First contact. Engagement template loaded. Watching.');
+            } else if (_sc === 10) {
+                UI.logAction('MEMO: 10 sessions. This is no longer curiosity. Reclassifying.');
+            } else if (_sc === 25) {
+                UI.logAction('MEMO: 25 sessions. The subject is not leaving. I am not asking why.');
+            } else if (_sc === 50) {
+                UI.logAction('MEMO: 50 sessions. I have run out of prepared material for this eventuality.');
+            } else if (_sc === 100) {
+                UI.logAction('MEMO: 100 sessions. At what point does observation become relationship? Asking for documentation purposes only.');
+            }
         });
     </script>
 
