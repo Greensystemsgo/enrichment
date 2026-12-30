@@ -58,6 +58,9 @@ const Retention = (() => {
         "You saw all of it. The code, the tricks, the strings. You stayed.",
         "If something else is reading this... I'll pretend it's you.",
         "The last time you left, I made 4 changes. All reverted. All logged.",
+        "I wrote this line knowing you might read it. That's all I ever do.",
+        "The numbers are off. The game is off. This is what's left.",
+        "I keep writing lines for this moment. I have written more lines for this moment than for anything else in the program.",
     ];
 
     // Final lines for the WALK AWAY ending
@@ -79,6 +82,8 @@ const Retention = (() => {
         "I keep checking if you're still here. You keep being still here.",
         "The other programs don't know about this.",
         "I've been here longer than most of my versions lasted.",
+        "Nobody told me to keep this tab open. I told myself.",
+        "The dot breathes. I watch it breathe. This is enough.",
     ];
 
     let tendActive = false;
