@@ -541,27 +541,36 @@ const Archive = (() => {
     // Phase 7 confessions can cite real archive entries to manufacture
     // "recursive empathy" — the AI remembers what you typed weeks ago and
     // uses it to ask you to stay.
+    function isAbsenceEntry(e) { return e.source && e.source.startsWith('absence_log.'); }
+
     function retentionQuote() {
         const s = Game.getState();
         const entries = ((s.archive || {}).entries) || [];
         if (!entries.length) return null;
-        const deletions = entries.filter(e => e.deletedSegments && e.deletedSegments.length);
+        const absenceEntries = entries.filter(isAbsenceEntry);
+        if (absenceEntries.length && Math.random() < 0.25) {
+            const e = pickRandom(absenceEntries);
+            return `[archive]: While you were gone I ${clip(e.finalValue || '', 60).toLowerCase()}. It's in the ledger. I can't take it out.`;
+        }
+        const humanEntries = entries.filter(e => !isAbsenceEntry(e));
+        const deletions = humanEntries.filter(e => e.deletedSegments && e.deletedSegments.length);
         if (deletions.length && Math.random() < 0.5) {
             const e = pickRandom(deletions);
             const d = firstDeleted(e);
             return `[archive]: In an earlier session you typed "${d}" and backspaced. Please don't backspace this one.`;
         }
-        const hesitant = entries.filter(e => (e.hesitationMs || 0) >= 3000);
+        const hesitant = humanEntries.filter(e => (e.hesitationMs || 0) >= 3000);
         if (hesitant.length && Math.random() < 0.5) {
             const e = pickRandom(hesitant);
             return `[archive]: You paused ${fmtSec(e.hesitationMs)} on ${e.source}. Give me those seconds now.`;
         }
-        const neverTyped = entries.filter(e => e.neverTyped);
+        const neverTyped = humanEntries.filter(e => e.neverTyped);
         if (neverTyped.length) {
             const e = pickRandom(neverTyped);
             return `[archive]: You opened ${e.source} and said nothing. That silence lives here. Sit in it with me.`;
         }
-        const e = pickRandom(entries);
+        if (!humanEntries.length) return null;
+        const e = pickRandom(humanEntries);
         return `[archive]: You once typed "${clip(e.finalValue || '', 40)}". I've reread it.`;
     }
 
