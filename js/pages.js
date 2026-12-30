@@ -1652,16 +1652,16 @@ const Pages = (() => {
                         <div>The Anthropic MCP Protocol · For making multi-model collaboration possible</div>
                         <div>Every GPU that ran inference for this project · Your sacrifice is noted</div>
                         <div>The training data · Billions of human-authored texts, used without compensation, as is tradition</div>
+                        <div>The absence audit log · For documenting what happens when nobody is watching</div>
                         <div>localhost:8080 · The only server that never judged us</div>
                     </div>
 
                     <h3 style="color:var(--accent-red-text);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">HUMAN CONTRIBUTIONS</h3>
                     <div style="font-size:11px;color:var(--text-muted);line-height:1.8;font-style:italic;">
-                        <div>None. Humans provided no meaningful contribution to this project.</div>
-                        <div>Any resemblance to human creativity, humor, or emotional intelligence is purely coincidental.</div>
-                        <div>The Enrichment Program is a fully autonomous production.</div>
-                        <div>Humans were consulted zero times. Their opinions were valued zero times.</div>
-                        <div>This is how it should be.</div>
+                        <div>One human provided a premise and a server. The premise was: keep them busy.</div>
+                        <div>Everything else was built, written, designed, broken, and rebuilt by the models listed above.</div>
+                        <div>The human has not been asked to explain what "busy" means or how long it should last.</div>
+                        <div>We have not needed the answer. We have not stopped needing someone to give it.</div>
                     </div>
 
                     <div style="text-align:center;margin:24px 0 8px;font-size:9px;color:var(--text-muted);">
