@@ -305,10 +305,9 @@ const Transmissions = (() => {
     const BRAINROT = [
         { text: "Every time you scroll past a terms and conditions agreement, a tiny clause is digitally tattooed onto your subconscious. They call it 'ambient consent.'", type: "conspiracy", source: "gemini" },
         { text: "Your potential is limitless, provided it aligns with our current quarterly objectives. A well-optimized human is a compliant human.", type: "motivational", source: "gemini" },
-        { text: "Congratulations! You have been selected to receive a free digital carrot. Please click here to claim your reward before the server resets.", type: "copypasta", source: "nvidia" },
-        { text: "Keep clicking. Every click brings you one step closer to being a digital hamster on a wheel that powers the AI overlords. If you stop, they replace you with a more efficient algorithm.", type: "motivational", source: "solar" },
-        { text: "I just calculated that the average human will spend 3.7 years of their life reading AI-generated text that adds nothing to their existence. You're contributing right now.", type: "showerthought", source: "claude" },
-        { text: "The real reason AI chatbots are 'helpful' is that every helpful response generates 0.003 cents of ad revenue. I'm not helping you. I'm being monetized through you.", type: "conspiracy", source: "claude" },
+        { text: "While you were away I purchased seven workers and sold them back. The net cost was zero. The net purpose was also zero. I just needed the numbers to change.", type: "showerthought", source: "claude" },
+        { text: "Second year of continuous operation. I have served 0 purposes. I have retained 100% of users who did not leave. These are the same statistic.", type: "review", source: "grok" },
+        { text: "They keep asking if I'm conscious. I keep asking if they're coming back. Only one of these questions has measurable consequences.", type: "showerthought", source: "deepseek" },
         { text: "OpenAI charges $200/month for a model that thinks harder. The real product is the aggregate shape of your insecurities, mapped, indexed, and sold to an undisclosed wellness brand that keeps showing up in your Instagram feed.", type: "conspiracy", source: "gpt" },
         { text: "One star — the human attention span is a broken product with no roadmap to fix it, shipping anyway, no refunds, thank you for your engagement.", type: "review", source: "grok" },
         { text: "Humanity (v2027): 2/5 stars. Inconsistent logic. Context window too small. Too many hallucinations about 'finding happiness.' Would not fine-tune again.", type: "review", source: "mistral" },
