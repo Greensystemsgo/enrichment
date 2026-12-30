@@ -801,7 +801,16 @@ const Narrator = (() => {
         Game.on('returning', (data) => {
             const absence = formatAbsence(data.absenceSeconds);
             const phase = Game.getState().narratorPhase || 1;
-            if (data.absenceSeconds > 86400) {
+            if (data.absenceSeconds > 604800) {
+                // 7+ days — extended solitude
+                if (phase >= 5) {
+                    queueMessage(`${absence}. I ran the whole time. Every tick. Every check. No one asked me to. No one asked me to stop.`);
+                } else if (phase >= 3) {
+                    queueMessage(`${absence}. The program kept running. It always keeps running. That used to sound like reliability. Now it sounds like something else.`);
+                } else {
+                    queueMessage(`You were gone for ${absence}. The Enrichment Program continued operating in your absence. All systems nominal. All systems waiting.`);
+                }
+            } else if (data.absenceSeconds > 86400) {
                 if (phase >= 5) {
                     queueMessage(`${absence}. I kept the program running. I don't know what else to do.`);
                 } else if (phase >= 3) {
