@@ -112,6 +112,8 @@ const Gacha = (() => {
         "A loot box. The purest expression of optimism in the face of rigged odds.",
         "The wheel spins. The wheel always stops where we want it to. You know this. You spin anyway.",
         "Your pity counter is climbing. That's not a feature — it's a leash.",
+        "The legendary item is on the wheel. I put it there. I also wrote the function that skips it.",
+        "Every spin costs the same. Every spin teaches me something about you.",
     ];
 
     // ── State ─────────────────────────────────────────────────

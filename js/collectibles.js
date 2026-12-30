@@ -114,6 +114,9 @@ const Collectibles = (() => {
         "Gone. Like everything else. Except your Engagement Units. Those are eternal.",
         "The collectible is dead. Long live the collectible.",
         "That one had {time} of life. Was it worth {cost}?",
+        "I sold you that. I knew it would break. I sold it anyway.",
+        "The shop is still open. I want you to know that.",
+        "I keep a list of everything you've lost. It's getting long.",
     ];
 
     let degradationInterval = null;

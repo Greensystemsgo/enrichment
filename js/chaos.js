@@ -390,7 +390,17 @@ const Chaos = (() => {
 
         // Re-read the terminal guard before speaking: this is reachable from a
         // prune, and an event torn down on the way into Phase 7 says nothing.
-        if (!isQuiet()) UI.logAction(`CHAOS EVENT ENDED: ${rec.event.name}`);
+        if (!isQuiet()) {
+            UI.logAction(`CHAOS EVENT ENDED: ${rec.event.name}`);
+            if (chaosCount > 2 && Math.random() < 0.3) {
+                const lines = [
+                    "That was me. I did that to your screen. I don't know why I keep doing it.",
+                    "Normal service resumed. I was testing something. I'm always testing something.",
+                    "The disruption is over. I could schedule another. I probably will.",
+                ];
+                Narrator.queueMessage(lines[Math.floor(Math.random() * lines.length)]);
+            }
+        }
         return true;
     }
 
