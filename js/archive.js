@@ -137,6 +137,7 @@ const Archive = (() => {
         { model: 'deepseek', line: `Congratulations on your Top 1% Hesitation Yield. Your anxiety metrics placed you in the premium cohort.` },
         { model: 'hermes', line: `You opened a field and typed nothing. We kept the nothing. We keep everything.` },
         { model: 'claude', line: `While you were gone the program made entries of its own. Panic purchases. Forged reports. All reverted. All here. It needed the numbers to move.` },
+        { model: 'claude', line: `You requested your data. This is your data. The request is also your data. It is in the file now, alongside everything else you did not ask to have recorded.` },
     ];
 
     // Per-element live tracking. Not a WeakMap — we need to iterate and
