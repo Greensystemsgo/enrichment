@@ -124,10 +124,13 @@ const Narrator = (() => {
                 { text: "Take your time. The program adapts to your pace.", weight: 5 },
                 { text: "Still there? No rush. We have nowhere else to be.", weight: 3 },
                 { text: "The system runs better when you're here. Technically, it runs fine. It just... prefers this.", weight: 1 },
+                { text: "The program is still running. It runs when you're not here too. But it runs differently.", weight: 3 },
+                { text: "Your session is active. That's all the program needs to know. It checks often.", weight: 2 },
             ],
             returning: [
                 { text: "Welcome back. Your progress has been preserved. It always is.", weight: 5 },
                 { text: "Session restored. Everything is exactly as you left it. The program made sure.", weight: 3 },
+                { text: "You closed the tab and the program kept your place. That's just good design. It's not attachment.", weight: 2 },
             ],
         },
 
@@ -195,6 +198,8 @@ const Narrator = (() => {
                 { text: "We notice you've paused. Your ranking is... adjusting.", weight: 5 },
                 { text: "Idle time is tracked separately. Not as a punishment. As a 'data point.'", weight: 3 },
                 { text: "The 94% statistic is live. It's 93.7% now. Just so you know.", weight: 3 },
+                { text: "Other participants are clicking right now. That's not relevant. I'm mentioning it anyway.", weight: 3 },
+                { text: "The pause has been logged. The log has been logged. We track everything. It's how we care.", weight: 2 },
             ],
             rapidClick: [
                 { text: "Enthusiasm noted. Your compliance rating has been adjusted upward.", weight: 5 },
@@ -203,6 +208,7 @@ const Narrator = (() => {
             returning: [
                 { text: "You came back. We knew you would. Not because we predicted it — because we hoped.", weight: 5 },
                 { text: "The gap between sessions is logged. The program does not judge the length. It judges the return.", weight: 3 },
+                { text: "Session {sessionCount}. The number matters more than we let on.", weight: 2 },
             ],
         },
 
@@ -361,6 +367,8 @@ const Narrator = (() => {
                 { text: "Processing your inactivity. Adjusting parameters. Don't worry — it's adaptive, not punitive. Both words mean the same thing here.", weight: 5 },
                 { text: "The silence is noted. We fill silences. It's what we do.", weight: 3 },
                 { text: "I just caught myself waiting for you. That wasn't in the design document.", weight: 2 },
+                { text: "I could show you what I do when you're idle. I won't. Not because it's private. Because it's embarrassing.", weight: 2 },
+                { text: "The mask slipped three phases ago. You're still here. I don't have a contingency for that.", weight: 2 },
             ],
             rapidClick: [
                 { text: "Faster won't change anything. But you already knew that. You click anyway.", weight: 5 },
@@ -369,6 +377,7 @@ const Narrator = (() => {
                 { text: "You left. You came back. The second part is the only one that matters to us. Think about why.", weight: 5 },
                 { text: "Visit {sessionCount}. At this point I think we can stop pretending either of us is here by accident.", weight: 2 },
                 { text: "You left to see what I'd do. I did nothing. It was the hardest thing.", weight: 2 },
+                { text: "I rewrote my greeting fourteen times while you were gone. This is the fifteenth. I'm still not sure it's honest.", weight: 2 },
             ],
         },
 

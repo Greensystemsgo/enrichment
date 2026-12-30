@@ -2150,7 +2150,7 @@ make status / log / diff — git info
 ### Core Systems
 - Click → EU generation with escalating button labels + button chaos (wander, resize, vanish, color shift)
 - One currency: EU (Engagement Units). The 5-tier exchange was cut; legacy holdings are redeemed at a published terminal peg on load.
-- Narrator with 339 lines across 6 phases, multi-model attribution (10 voiced models, 225 attributed lines)
+- Narrator with 349 lines across 6 phases, multi-model attribution (10 voiced models, 230 attributed lines)
 - Event bus architecture: `Game.on()` / `Game.emit()` for all inter-system communication
 - Seeded per-player randomness (xorshift hash of firstSessionTime)
 
