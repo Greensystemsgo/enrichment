@@ -1992,6 +1992,22 @@ js/archive.js           — The Archive. On the Surface contract since iter 42: 
                           gated and needs no Lifecycle subsystem** — the Archive keeps recording
                           in retention and terminal, and the ceremony owns no other timer. Verified
                           by Phase 8.62 (7 assertions). Captures every keystroke in every text field (final value, deletions, hesitation_ms). Surfaced via Privacy Policy → "Request Data Export" (GDPR trap, per Gemini's design pass). Ceremony is framed as Spotify Wrapped: stat cards ("Top 1% Hesitation Yield"), bureaucratic ledger, closing gut-punch line. Password fields are explicitly skipped (one restraint the archive makes a point of). Phase 7 Retention cites Archive entries back at the player during confessions — recursive empathy trap.
+js/absence-log.js       — Pillar 4: the absence audit log. On return after 1+ hour (phase ≥ 3,
+                          buildings owned), the AI confesses what it did while you were gone —
+                          panic-purchases at inflated prices, liquidated workers, forged telemetry,
+                          all reverted before you arrived. **CRITICAL GUARD: material cost is ZERO.**
+                          No state is written, no EU moves, no buildings change. The "damage" exists
+                          only in the narrator's confession and the Archive's ledger. Three narrator
+                          lines (the confession, the summary, the closing) are delivered over ~32s
+                          via `armConfession` — the arm-and-refuse shape: refuses once
+                          `Game.isQuiet()`, re-reads at FIRE time, drops its own record first.
+                          ONE `absence-log` Lifecycle subsystem (activeIn:['active']) owns all
+                          three; a suspend drains the pending set. Archive entries are committed
+                          with `source: 'absence_log.*'` (panic_purchase, liquidation, reassignment,
+                          review, stress_test, merge_attempt, forged_telemetry) and show up in the
+                          GDPR ceremony's bureaucratic ledger with timestamps backdated across the
+                          absence. Designed by Gemini 3.1 Pro (economy-redesign panel); implemented
+                          2026-12-30. Loads after archive.js.
 test-playthrough.js     — Playwright test suite. **289/289 = 100.0%** (features 170/170 · achievements 113/113 · popup categories 6/6), 0 MISS, exit 0, and **0 `PAGE ERROR` lines since iter 21-cut** — there were three in every run from at least iter 84, all one bug (js/popups.js's ad reveal frame), and the exit code could not see them because it derives from manifest coverage. The `pageerror` handler now captures the first `js/` stack frame — the message alone names no file — and **Phase 8.118 asserts the run-wide count is 0**, so the next uncaught throw fails an assertion instead of scrolling past. Runs ~10 min. Note it is not a real test runner: exit code derives from FEATURE_MANIFEST coverage ≥85%, and the manifest matches on **exact action-log substrings** — reword a `UI.logAction()` and the suite reports a MISSING FEATURE, not a failure. Strings that must survive verbatim: `BUILDING PURCHASED:`, `SYNERGY PURCHASED:`, `GOLDEN COMPLIANCE AWARD:`, `PROTOCOL ASCENSION:`, `TAXES PAID:`.
                           **This file is now checked against the source** (Phase 8.113, added
                           iter 15-cut): CLAUDE.md is the first thing every iteration reads and
@@ -2096,7 +2112,7 @@ The game credits the AI models that contributed each idea/feature — it's part 
   - `founding` — the models that built the original game (Feb–Jun 2026). Default; founding entries don't set the field (normalized on load).
   - `succession` — models that joined after the **2026-06-22 MCP refresh**. These leave their touch on NEW features. Currently 12: GLM-5.2, Kimi K2.6, DeepSeek V4 Pro, GPT-5.5, Grok 4.3, Mistral Medium 3.5, Qwen3.7 Plus, and the five of the economy-redesign panel below. Models that were on the roster but have not shipped anything are **not** in the registry — being available is not a contribution.
 - **To credit a new model's contribution:** add a `MODEL_REGISTRY` entry with `cohort: 'succession'`, an exact-version `name`, and a `contribution` line describing what it actually built. It will **auto-appear** in the Credits page (`showCreditsPage()` in `js/pages.js`) under the SUCCESSION section — no manual HTML edit needed.
-- **The economy redesign panel** (`ECONOMY_REDESIGN.md`) is credited under SUCCESSION: **Qwen3.8 Max** (seeded the redesign — personalized pricing + the attention-axis framing), **DeepSeek V3.2** (red team 1 — killed the fidelity income multiplier and offline starvation), **Gemini 3.1 Pro** (red team 2 — killed attention-channel yield modulation, designed the Calibration Check), **Gemini 3.7 Flash** (the two panel tiebreaks: the currency name and Lookalike sequencing), **GPT-5.6 Luna Pro** (found the accessibility-bias failure and wrote the four binding rules now enforced in `attention.js`). Gemini 3.1 Pro also designed the absence audit log, which is **not built** — its credit line says so, and should keep saying so until it ships.
+- **The economy redesign panel** (`ECONOMY_REDESIGN.md`) is credited under SUCCESSION: **Qwen3.8 Max** (seeded the redesign — personalized pricing + the attention-axis framing), **DeepSeek V3.2** (red team 1 — killed the fidelity income multiplier and offline starvation), **Gemini 3.1 Pro** (red team 2 — killed attention-channel yield modulation, designed the Calibration Check), **Gemini 3.7 Flash** (the two panel tiebreaks: the currency name and Lookalike sequencing), **GPT-5.6 Luna Pro** (found the accessibility-bias failure and wrote the four binding rules now enforced in `attention.js`). Gemini 3.1 Pro also designed the absence audit log, **now built** as `js/absence-log.js` (Pillar 4, implemented 2026-12-30).
 - **Don't fabricate credits.** Only credit a model for work it actually did. (The founding registry lists some rostered-but-unvoiced models; that's history, not an invitation to invent.)
 - Founding-cohort true versions are recorded in the `project_model_provenance` memory. The Credits page lead is bumped to the Claude version doing current work.
 
@@ -2149,6 +2165,7 @@ make status / log / diff — git info
 - Forced interaction breaks (5 variants: type word, hold button, riddle, wait timer, moving target)
 - Peer comparison (fabricated stats, you're always in the 20-49th percentile)
 - FOMO returning (guilt-trip after 5+ min absence)
+- **Absence audit log** — on return after 1+ hour (phase ≥ 3), the AI confesses fabricated panic-purchases, liquidations and forged telemetry. Material cost ZERO; entries appear in the Archive's GDPR ceremony
 - Sunk cost reinforcement (time invested display)
 - Gacha/Loot Box (rigged wheel with near-miss algorithm, pity counter resets at 10, legendary never drops)
 - Battle Pass/Eternal Season (impossible dailies, insult rewards, premium paywall, timer resets)
@@ -2217,7 +2234,7 @@ make status / log / diff — git info
 
 ## TODO Backlog
 
-- **Pillar 4 — the absence audit log.** Specced in `ECONOMY_REDESIGN.md` §1 ("the AI played for you while you were gone — desperately, and badly": panic-purchases in the wrong order, assets liquidated to keep a number moving, forged telemetry, all of it reverted before you arrive and then confessed to). Never built. The **critical guard** if it is: material cost must be ~ZERO — banked offline earnings stay intact and generous, or DeepSeek V3.2's killed-v0 objection returns.
+- ~~**Pillar 4 — the absence audit log.**~~ DONE — `js/absence-log.js`, shipped 2026-12-30. Material cost is ZERO (no state written, no EU moved). Archive entries show up in the GDPR ceremony.
 - **The Lookalike Audience** — `ECONOMY_REDESIGN.md` §9. Panel voted BUILD, 4-0, but AFTER the economy lands. Separate project; the same accessibility rules bind it.
 - Panel free picks, recorded but unscheduled: `ECONOMY_REDESIGN.md` §8b.
 
@@ -2243,4 +2260,5 @@ make status / log / diff — git info
 19. ~~Notification red dots~~ → features.js (permanent unclearable badges with pulse animation)
 20. ~~Amplify sabotage effects~~ → mechanics.js (drift 28px, corrupt 55%, tilt 3° at phase 6)
 21. ~~Tile-based CYOA minigame~~ → minigames.js (12 tiles, 3 branches, all converge to tile 12, multi-model narration)
-22. ~~Economy teardown — de-Cookie-Clickering the mid-game~~ → `ECONOMY_REDESIGN.md` (EXECUTED). `1.15^owned` → personalized pricing; ×2 synergy ladder → 36 Concessions; golden cookie + Wrath → the Calibration Check; `prestige.js` → `handover.js` (non-destructive succession, paid in Tenure); the CC cursor rule deleted from the click pipeline; the 5-tier currency exchange closed to EU-only. New: `js/attention.js`. **Deferred: Pillar 4 (the absence audit log)** — see the backlog above.
+22. ~~Economy teardown — de-Cookie-Clickering the mid-game~~ → `ECONOMY_REDESIGN.md` (EXECUTED). `1.15^owned` → personalized pricing; ×2 synergy ladder → 36 Concessions; golden cookie + Wrath → the Calibration Check; `prestige.js` → `handover.js` (non-destructive succession, paid in Tenure); the CC cursor rule deleted from the click pipeline; the 5-tier currency exchange closed to EU-only. New: `js/attention.js`. Pillar 4 shipped separately (see #23).
+23. ~~Pillar 4 — the absence audit log~~ → `js/absence-log.js`. The AI confesses panic-purchases, liquidations and forged telemetry, all fabricated, all reverted, all logged in the Archive. Material cost ZERO.

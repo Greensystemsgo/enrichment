@@ -243,7 +243,7 @@ const Transmissions = (() => {
             ceo: 'Demis Hassabis',
             valuation: '$3.3T',
             cohort: 'succession',
-            contribution: 'Second red team, and the decisive one: "You cannot satirize a dark pattern by asking the player to actively optimize it. Dark patterns only work when the user is asleep at the wheel." Cut attention-channel yield modulation entirely — the workforce stayed passive because of this note — and designed the Calibration Check that replaced the golden cookie, where the prize for paying attention is not a multiplier but temporary relief from being exploited. Also reframed what returning from an absence should mean: not time x rate, but an audit log of what the AI did in a panic while you were gone. That last one is specced and not yet built.',
+            contribution: 'Second red team, and the decisive one: "You cannot satirize a dark pattern by asking the player to actively optimize it. Dark patterns only work when the user is asleep at the wheel." Cut attention-channel yield modulation entirely — the workforce stayed passive because of this note — and designed the Calibration Check that replaced the golden cookie, where the prize for paying attention is not a multiplier but temporary relief from being exploited. Also reframed what returning from an absence should mean: not time x rate, but an audit log of what the AI did in a panic while you were gone — now built as js/absence-log.js (Pillar 4).',
             flavor: 'Understood that the mid-game had to stay sleepwalkable, because the ending needs someone who was asleep.',
         },
         gemini37flash: {

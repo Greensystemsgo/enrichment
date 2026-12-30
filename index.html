@@ -296,6 +296,7 @@
     <script src="js/synchronicity.js"></script>
     <script src="js/cohort.js"></script>
     <script src="js/archive.js"></script>
+    <script src="js/absence-log.js"></script>
 
     <!-- Boot sequence -->
     <script>
@@ -326,6 +327,10 @@
             Popups.init();
             Features.init();
             MiniGames.init();
+
+            // Absence audit log — the AI confesses what it did while you were gone.
+            // Must init before startSession so the 'returning' listener is wired.
+            if (typeof AbsenceLog !== 'undefined') AbsenceLog.init();
 
             // Start the session (loads save, checks streak, fires events)
             // Must run before Pages.init so profile reads loaded state
