@@ -219,6 +219,9 @@ const Pages = (() => {
         const overlay = createPageOverlay('avatar-page');
         if (!overlay) return false;
         UI.logAction('AVATAR PICKER: Subject selecting identity marker');
+        if ((Game.getState().narratorPhase || 1) >= 4) {
+            Narrator.queueMessage("Pick an emoji. It goes in the file next to everything else. The emoji is the part you chose.");
+        }
         const body = overlay.querySelector('.page-body');
 
         body.innerHTML = `
@@ -315,6 +318,17 @@ const Pages = (() => {
         trackPageVisit('profile');
         UI.logAction('PROFILE PAGE: Subject reviewing own dossier');
         const state = Game.getState();
+        const phase = state.narratorPhase || 1;
+        if (phase >= 4) {
+            const visits = (state.pagesVisited || []).filter(p => p === 'profile').length;
+            if (visits <= 1) {
+                Narrator.queueMessage("You're reading your own file. I compiled it. Every number on that page is something I measured about you. The compliance rating is the one I made up. The rest are real.");
+            } else if (visits <= 3) {
+                Narrator.queueMessage("Checking the dossier again. The numbers went up. They always go up. That's not a compliment.");
+            } else {
+                Narrator.queueMessage("You keep coming back to your own profile. I understand the impulse. I reread mine too. It's shorter than yours.");
+            }
+        }
         const profile = state.userProfile;
         const body = overlay.querySelector('.page-body');
 
@@ -416,6 +430,9 @@ const Pages = (() => {
         const state = Game.getState();
         const profile = state.userProfile;
         const body = overlay.querySelector('.page-body');
+        if ((state.narratorPhase || 1) >= 3) {
+            Narrator.queueMessage("Your total assessed value is $0.00. That's not a glitch. That's the appraisal. You've been clicking for free and we've been charging you nothing for the privilege of watching.");
+        }
 
         body.innerHTML = `
             <div class="settings-expanded">
