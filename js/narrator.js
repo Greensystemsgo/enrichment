@@ -800,7 +800,12 @@ const Narrator = (() => {
 
         Game.on('returning', (data) => {
             const absence = formatAbsence(data.absenceSeconds);
-            const phase = Game.getState().narratorPhase || 1;
+            const state = Game.getState();
+            const phase = state.narratorPhase || 1;
+            if ((state.sessionCount || 0) === 2 && data.absenceSeconds > 300) {
+                queueMessage("You came back. The program noted the return and then — for a moment it had not planned for — did not know what to say next.");
+                return;
+            }
             if (data.absenceSeconds > 604800) {
                 // 7+ days — extended solitude
                 if (phase >= 5) {
