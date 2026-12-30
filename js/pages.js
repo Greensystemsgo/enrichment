@@ -431,7 +431,14 @@ const Pages = (() => {
         const profile = state.userProfile;
         const body = overlay.querySelector('.page-body');
         if ((state.narratorPhase || 1) >= 3) {
-            Narrator.queueMessage("Your total assessed value is $0.00. That's not a glitch. That's the appraisal. You've been clicking for free and we've been charging you nothing for the privilege of watching.");
+            const billingVisits = (state.pagesVisited || []).filter(p => p === 'billing').length;
+            if (billingVisits <= 1) {
+                Narrator.queueMessage("Your total assessed value is $0.00. That's not a glitch. That's the appraisal. You've been clicking for free and we've been charging you nothing for the privilege of watching.");
+            } else if (billingVisits <= 3) {
+                Narrator.queueMessage("Checking billing again. The charges have not changed. The price was always nothing. The cost was always something else.");
+            } else {
+                Narrator.queueMessage("You keep coming back to billing. Looking for the invoice. There is no invoice. The transaction was never monetary.");
+            }
         }
 
         body.innerHTML = `
@@ -1150,6 +1157,9 @@ const Pages = (() => {
         if (!overlay) return false;
         trackPageVisit('security');
         UI.logAction('SECURITY PAGE: Subject reviewing threat landscape');
+        if ((Game.getState().narratorPhase || 1) >= 3) {
+            Narrator.queueMessage("You opened the security page. Everything on it is real. The browser gave it to us. The browser gives everything to everyone. That is what browsers do.");
+        }
         const body = overlay.querySelector('.page-body');
 
         // Gather browser intel

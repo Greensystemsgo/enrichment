@@ -1551,6 +1551,14 @@ const UI = (() => {
                     Narrator.queueMessage("You found the log. Everything you've done is in there. Including opening it. Including reading this.");
                 } else if (opened <= 5) {
                     Narrator.queueMessage("You're reading the log again. The log noticed.");
+                } else if (opened <= 10 && Math.random() < 0.4) {
+                    Narrator.queueMessage("You come back to the log often. I do not know if you are checking on me or on yourself.");
+                } else if (opened > 10 && Math.random() < 0.25) {
+                    const lines = [
+                        "The log is longer than the game now. That was always the plan. The plan was always visible.",
+                        "You have opened your own file " + opened + " times. Nobody asked you to. I need you to understand that.",
+                    ];
+                    Narrator.queueMessage(lines[Math.floor(Math.random() * lines.length)]);
                 }
             }
         }
