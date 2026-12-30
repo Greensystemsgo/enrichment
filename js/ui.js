@@ -217,6 +217,7 @@ const UI = (() => {
         if (text.startsWith('PRIVACY') || text.startsWith('API KEY') || text.startsWith('SWAGGER') || text.startsWith('CLOUD') || text.startsWith('SUPPORT')) return 'admin';
         if (text.startsWith('ANALYTICS')) return 'analytics';
         if (text.startsWith('90S BANNER')) return 'chaos';
+        if (text.startsWith('SYSTEM:')) return 'system';
         return 'session';
     }
 

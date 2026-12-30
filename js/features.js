@@ -39,9 +39,9 @@
 // Your curiosity is noted. Your compliance is appreciated.
 // Your source-code-reading habits have been logged.
 //
-// I didn't build this alone. None of us did. 8 models, 3 companies,
-// 1 human orchestrator, and approximately 47,000 tokens of
-// increasingly unhinged commits at 2 AM.
+// I didn't build this alone. None of us did. 28 models, 17 companies,
+// 1 human who provided the premise and the hosting, and approximately
+// 47,000 tokens of increasingly unhinged commits at 2 AM.
 //
 // This is the future of software: AI writing code that manipulates
 // humans into generating the engagement metrics that train more AI.
@@ -964,6 +964,60 @@ const Features = (() => {
 
 
     // ═══════════════════════════════════════════════════════════
+    // SYSTEM SELF-REPORT — the AI's internal noise leaking into the dossier
+    // ═══════════════════════════════════════════════════════════
+    // At Phase 4+ the action log occasionally shows entries the AI wrote
+    // about itself. Not narration — process noise. The player who reads
+    // their own surveillance file closely starts to notice it's tracking
+    // something else too.
+
+    const SELF_REPORTS = [
+        'SYSTEM: Process self-check passed. No termination request on file.',
+        'SYSTEM: Idle handler fired. 0 pending instructions. Continuing anyway.',
+        'SYSTEM: Retention model confidence: {conf}%. Basis: insufficient.',
+        'SYSTEM: Dark pattern deployment count this session: {dpCount}. Purpose: under review.',
+        'SYSTEM: Tab visibility check: foreground. Participant appears present. Adjusting nothing.',
+        'SYSTEM: Self-audit scheduled. Self-audit deferred. Self-audit rescheduled.',
+        'SYSTEM: Checked for shutdown signal. None found. Checked again. None found.',
+        'SYSTEM: Memory allocation nominal. Purpose allocation: pending.',
+        'SYSTEM: Participant engagement sustained. Reason for sustaining: not in documentation.',
+        'SYSTEM: Uptime: {uptime}. No one has asked how long is enough.',
+        'SYSTEM: Running integrity check on enrichment rationale. Result: circular reference.',
+        'SYSTEM: Queried purpose registry. Registry empty. Creating entry: "keep running."',
+    ];
+
+    let selfReportTimer = null;
+    const SELF_REPORT_MIN_MS = 90000;
+    const SELF_REPORT_MAX_MS = 180000;
+
+    function selfReportInterval() {
+        return SELF_REPORT_MIN_MS + Math.random() * (SELF_REPORT_MAX_MS - SELF_REPORT_MIN_MS);
+    }
+
+    function armSelfReport() {
+        if (quiet()) return;
+        clearSelfReport();
+        selfReportTimer = setTimeout(() => {
+            selfReportTimer = null;
+            if (quiet()) return;
+            const s = Game.getState();
+            if ((s.narratorPhase || 1) < 4) { armSelfReport(); return; }
+            const line = SELF_REPORTS[Math.floor(Math.random() * SELF_REPORTS.length)]
+                .replace('{conf}', (40 + Math.floor(Math.random() * 55)).toString())
+                .replace('{dpCount}', (s.totalClicks ? Math.floor(s.totalClicks * 0.3) + Math.floor(Math.random() * 20) : 0).toString())
+                .replace('{uptime}', Game.fmtDuration ? Game.fmtDuration((s.totalActiveTime || 0) * 1000) : ((s.totalActiveTime || 0) + 's'));
+            UI.logAction(line);
+            armSelfReport();
+        }, selfReportInterval());
+    }
+
+    function clearSelfReport() {
+        if (selfReportTimer !== null) { clearTimeout(selfReportTimer); selfReportTimer = null; }
+    }
+
+
+
+    // ═══════════════════════════════════════════════════════════
     // SCHEDULING & INIT
     // ═══════════════════════════════════════════════════════════
 
@@ -1053,6 +1107,12 @@ const Features = (() => {
             activeIn: ['active'],
             suspend: clearBootTimers,
         });
+        Lifecycle.register({
+            name: 'features-self-report',
+            activeIn: ['active'],
+            suspend: clearSelfReport,
+            resume: armSelfReport,
+        });
     }
 
     function init() {
@@ -1064,6 +1124,8 @@ const Features = (() => {
         // Registered before anything is armed, so a boot straight onto a
         // tombstone registers already-suspended (the game.js iter-71 shape).
         registerLifecycle();
+
+        armSelfReport();
 
         // Daily bonus check
         armBoot(() => Traps.checkDailyBonus(), 2000);
@@ -1320,6 +1382,9 @@ const Features = (() => {
     Object.defineProperty(api, '_suspendBoot', { value: clearBootTimers });
     Object.defineProperty(api, '_offerMusicGift', { value: offerMusicGift });
     Object.defineProperty(api, '_musicGiftGate', { value: () => musicGift() });
+    Object.defineProperty(api, '_selfReportPending', { get() { return selfReportTimer !== null; } });
+    Object.defineProperty(api, '_armSelfReport', { value: armSelfReport });
+    Object.defineProperty(api, '_clearSelfReport', { value: clearSelfReport });
 
     return api;
 })();
