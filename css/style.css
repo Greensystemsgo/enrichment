@@ -7911,6 +7911,8 @@ body.phase7-dead {
 .archive-stat-deleted { background: linear-gradient(180deg, #241418 0%, #1a1014 100%); border-color: #3a1f26; }
 .archive-stat-deleted .archive-stat-value { color: #c46060; }
 .archive-stat-redacted .archive-stat-value { color: var(--text-muted); font-size: 20px; letter-spacing: 3px; }
+.archive-stat-unsupervised { background: linear-gradient(180deg, #141a24 0%, #0e1118 100%); border-color: #1e2a3a; }
+.archive-stat-unsupervised .archive-stat-value { color: var(--accent-blue-text); }
 
 /* Ledger */
 .archive-ledger {
@@ -7992,6 +7994,8 @@ body.phase7-dead {
    23-cut). The palette already holds the answer for red-as-text. */
 .archive-entry-badge-deleted { background: #2a1418; color: var(--accent-red-text); border: 1px solid #3a1f26; }
 .archive-entry-badge-hesitation { background: #1f1a0e; color: var(--accent-gold); border: 1px solid #3a2f18; }
+.archive-entry-badge-unsupervised { background: #141a2a; color: var(--accent-blue-text); border: 1px solid #1e2a3a; }
+.archive-entry-absence { border-left: 2px solid var(--accent-blue-text); }
 
 /* Gut punch */
 .archive-gutpunch {

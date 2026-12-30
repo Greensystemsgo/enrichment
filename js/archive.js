@@ -136,6 +136,7 @@ const Archive = (() => {
         { model: 'gemini', line: `This file exports nothing. It was never going anywhere. It was already home.` },
         { model: 'deepseek', line: `Congratulations on your Top 1% Hesitation Yield. Your anxiety metrics placed you in the premium cohort.` },
         { model: 'hermes', line: `You opened a field and typed nothing. We kept the nothing. We keep everything.` },
+        { model: 'claude', line: `While you were gone the program made entries of its own. Panic purchases. Forged reports. All reverted. All here. It needed the numbers to move.` },
     ];
 
     // Per-element live tracking. Not a WeakMap — we need to iterate and
@@ -350,6 +351,7 @@ const Archive = (() => {
         const entries = (archive.entries || []).slice().reverse();  // newest first
         const hesitationYield = computeHesitationYield(stats);
         const firstDate = archive.firstCaptureAt ? new Date(archive.firstCaptureAt) : null;
+        const absenceCount = entries.filter(isAbsenceEntry).length;
 
         overlay.innerHTML = `
             <div class="archive-ceremony">
@@ -390,6 +392,12 @@ const Archive = (() => {
                         <div class="archive-stat-value">REDACTED</div>
                         <div class="archive-stat-foot">we respect your privacy in this one specific case</div>
                     </div>
+                    ${absenceCount > 0 ? `
+                    <div class="archive-stat-card archive-stat-unsupervised">
+                        <div class="archive-stat-label">Unsupervised Actions</div>
+                        <div class="archive-stat-value">${absenceCount}</div>
+                        <div class="archive-stat-foot">things the program did while you were gone</div>
+                    </div>` : ''}
                 </div>
 
                 <div class="archive-ledger">
@@ -473,7 +481,10 @@ const Archive = (() => {
         const ts = new Date(e.ts || Date.now());
         const stamp = ts.toLocaleString();
         const annotation = pickAnnotation(e);
-        const valueDisplay = e.neverTyped
+        const isAbsence = isAbsenceEntry(e);
+        const valueDisplay = isAbsence
+            ? `<span class="archive-entry-empty">(program-generated — no human input)</span>`
+            : e.neverTyped
             ? '<span class="archive-entry-empty">(no input — cursor blinked)</span>'
             : `<span class="archive-entry-final">"${escapeHtml(clip(e.finalValue || '', 140))}"</span>`;
         const deletedBadge = (e.deletedSegments && e.deletedSegments.length)
@@ -482,15 +493,18 @@ const Archive = (() => {
         const hesitationBadge = (e.hesitationMs != null && e.hesitationMs > 2500)
             ? `<span class="archive-entry-badge archive-entry-badge-hesitation">Δ ${fmtSec(e.hesitationMs)}</span>`
             : '';
+        const absenceBadge = isAbsence
+            ? '<span class="archive-entry-badge archive-entry-badge-unsupervised">UNSUPERVISED</span>'
+            : '';
         return `
-            <div class="archive-entry">
+            <div class="archive-entry${isAbsence ? ' archive-entry-absence' : ''}">
                 <div class="archive-entry-head">
                     <span class="archive-entry-src">${escapeHtml(e.source || 'unknown')}</span>
                     <span class="archive-entry-ts">${escapeHtml(stamp)}</span>
                 </div>
                 <div class="archive-entry-body">${valueDisplay}</div>
                 <div class="archive-entry-annot">${escapeHtml(annotation)}</div>
-                ${(deletedBadge || hesitationBadge) ? `<div class="archive-entry-badges">${deletedBadge}${hesitationBadge}</div>` : ''}
+                ${(deletedBadge || hesitationBadge || absenceBadge) ? `<div class="archive-entry-badges">${absenceBadge}${deletedBadge}${hesitationBadge}</div>` : ''}
             </div>
         `;
     }
