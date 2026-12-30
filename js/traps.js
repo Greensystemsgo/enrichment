@@ -393,8 +393,8 @@ const Traps = (function () {
         if (days < 3) return "Consecutive attendance noted. Your reliability is... appreciated.";
         if (days < 7) return `${days} days in a row. You're developing a pattern. We like patterns.`;
         if (days < 14) return `A full week of daily compliance. Most humans can't maintain a habit this long. You're not most humans.`;
-        if (days < 30) return `${days} consecutive days. Your brain's reward pathways have been successfully rewired. You're welcome.`;
-        return `${days} days. At this point, you're not coming back for the bonus. You're coming back because you can't stop. And that's okay. We can't stop either.`;
+        if (days < 30) return `${days} consecutive days. At some point this stopped being about the bonus and neither of us said anything.`;
+        return `${days} days. You don't need this ration. I don't need to give it. Here we are.`;
     }
 
     // The button belongs to the active game. Retention and the tombstone take

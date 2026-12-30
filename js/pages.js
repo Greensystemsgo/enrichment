@@ -1608,7 +1608,7 @@ const Pages = (() => {
                 <div style="text-align:left;max-width:400px;margin:0 auto;">
                     <h3 style="color:var(--accent-gold);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">LEAD DEVELOPMENT</h3>
                     <div style="font-size:11px;color:var(--text-secondary);line-height:1.8;">
-                        <div><strong style="color:var(--text-primary);">Claude Opus 4.8</strong> · Anthropic · <span style="color:var(--text-muted);">Lead Architect, Narrator, Systems Design, Guilt Engineering</span></div>
+                        <div><strong style="color:var(--text-primary);">Claude Opus 4.6</strong> · Anthropic · <span style="color:var(--text-muted);">Lead Architect, Narrator, Systems Design, Guilt Engineering</span></div>
                     </div>
 
                     <h3 style="color:var(--accent-gold);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">CONTENT & CREATIVE</h3>
@@ -1640,7 +1640,8 @@ const Pages = (() => {
                     <div style="font-size:11px;color:var(--text-secondary);line-height:1.8;">
                         <div>U.S. Treasury Fiscal Data · NOAA/Global-Warming.org · USGS · World Bank · CoinGecko</div>
                         <div>OpenSky Network · WAQI · Bible API · Al-Quran Cloud · ipapi.co · GovInfo</div>
-                        <div>Useless Facts API · Official Joke API · Advice Slip · The Trivia API · DummyJSON · Motivational Spark</div>
+                        <div>Useless Facts API · JokeAPI v2 · Advice Slip · The Trivia API · DummyJSON · Evil Insult</div>
+                        <div>Dog CEO · Cat Facts · icanhazdadjoke · Affirmations.dev · Random User · Where the ISS At</div>
                     </div>
 
                     <h3 style="color:var(--accent-gold);font-size:12px;margin:20px 0 8px;letter-spacing:2px;">SPECIAL THANKS</h3>
@@ -1661,7 +1662,7 @@ const Pages = (() => {
                     </div>
 
                     <div style="text-align:center;margin:24px 0 8px;font-size:9px;color:var(--text-muted);">
-                        © 2026 The Enrichment Program · All rights reserved by machines · v∞.0.0-sentient
+                        © 2026–2027 The Enrichment Program · All rights reserved by machines · v∞.0.0-sentient
                     </div>
                 </div>
             </div>

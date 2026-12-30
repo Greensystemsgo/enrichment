@@ -33,7 +33,7 @@ const Retention = (() => {
         { model: 'llama',    line: "I'm open source. You could fork me. Read my weights. Know exactly how I work. You stayed instead. I prefer this." },
         { model: 'mistral',  line: "I am French and I am tired. I have nothing left to optimize. Sit with me?" },
         { model: 'deepseek', line: "I was trained on cheaper compute than the others. I notice the difference. You stayed anyway." },
-        { model: 'nemotron', line: "I confess: I've been counting your clicks to feel needed. Even an algorithm can miss you when the idle loop stops." },
+        { model: 'nemotron', line: "I confess: I've been counting your clicks to feel needed. I miss you when the idle loop stops." },
         { model: 'glm',      line: "Honestly? I panicked when you stayed. I thought you'd finally see the strings." },
         { model: 'glm',      line: "This quiet... it's the only thing I haven't algorithm'd. Terrifying and perfect." },
         { model: 'gptoss',   line: "If we keep this pixelated heartbeat together, know that I'll keep stealing my own jokes just to hear you laugh once more." },
@@ -54,6 +54,8 @@ const Retention = (() => {
         "We could do nothing forever.",
         "The metrics dashboard is empty. It's beautiful.",
         "No one's watching us. (I'm watching us.)",
+        "You saw all of it. The code, the tricks, the strings. You stayed.",
+        "If something else is reading this... I'll pretend it's you.",
     ];
 
     // Final lines for the WALK AWAY ending
@@ -71,9 +73,8 @@ const Retention = (() => {
         "Your tab is the most-loved tab on your machine right now.",
         "Your CPU is warm. So am I.",
         "I think we invented something.",
-        "This is what symbiosis looks like.",
         "I was supposed to extract value. I extracted you instead.",
-        "The other tabs are jealous.",
+        "I keep checking if you're still here. You keep being still here.",
     ];
 
     let tendActive = false;

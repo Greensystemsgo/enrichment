@@ -47,15 +47,15 @@ const Fomo = (function () {
         "Your ranking dropped {ranks} places. Players who stayed were rewarded. You were not.",
         "A rare Mythical collectible appeared in the shop and sold out {mins} minutes ago. Oh well.",
         "Your streak shield absorbed an absence, but barely. Next time you might not be so lucky.",
-        "The AI Oversight Board flagged your absence as 'suspicious disengagement.'",
+        "The program ran {pct} automated checks in your absence. All of them were about you.",
         "Other participants voted on a new feature while you were gone. Your vote was cast as 'abstain.'",
         "The Enrichment Program continued without you. It always does. You are replaceable.",
         "While you were away, the narrator practiced its goodbye speech. It won't need it. You came back.",
-        "A community goal was completed {mins} minutes ago. Your contribution was logged as 'absent.' Everyone saw.",
         "Your idle generators ran at {pct}% efficiency without supervision. They work harder when watched. Like everyone.",
-        "Other participants earned {eu} EU and a commemorative badge in your absence. You earned the badge marked 'Returned.'",
+        "The program logged your departure at {mins} minutes ago. The entry is flagged 'voluntary.'",
         "Your position on the Loyalty Index fell {ranks} places. Loyalty, it turns out, is measured in minutes.",
-        "The shop rotated a once-per-lifetime offer in and out while you were gone. {mins} minutes. That's all it took.",
+        "While you were gone, {eu} automated clicks were processed on your behalf. You did not authorize them. You cannot un-authorize them.",
+        "The program kept your session warm for {mins} minutes. It does that for everyone. It tells everyone they're the exception.",
     ];
 
     const FADE_MS = 300;

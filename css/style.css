@@ -1687,7 +1687,6 @@ body.chaos-90s #narrator-box {
     /* Narrator: more room on mobile so long lines aren't clipped */
     #narrator-box {
         max-height: 180px;
-        -webkit-overflow-scrolling: touch;
         overscroll-behavior: contain;
     }
 
@@ -1696,7 +1695,6 @@ body.chaos-90s #narrator-box {
         overflow-x: auto;
         overflow-y: hidden;
         flex-wrap: nowrap;
-        -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
     }
     .tab-bar::-webkit-scrollbar { display: none; }
@@ -1709,7 +1707,6 @@ body.chaos-90s #narrator-box {
     /* Top-up actions: scroll horizontally rather than crushing 4 buttons */
     .topup-buttons {
         overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
     }
     .topup-buttons::-webkit-scrollbar { display: none; }
@@ -1729,7 +1726,6 @@ body.chaos-90s #narrator-box {
         flex-wrap: nowrap;
         overflow-x: auto;
         overflow-y: hidden;
-        -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
         justify-content: flex-start;
         padding: 4px 2px;
@@ -1743,7 +1739,6 @@ body.chaos-90s #narrator-box {
         width: 94% !important;
         max-height: 90vh !important;
         padding: 18px !important;
-        -webkit-overflow-scrolling: touch;
     }
 
     /* Synchronicity: full-width on phones */

@@ -621,7 +621,7 @@ const Popups = (() => {
         },
         // World Poverty
         async () => {
-            const res = await fetch('https://api.worldbank.org/v2/country/WLD/indicator/SI.POV.DDAY?format=json&per_page=5&date=2015:2026');
+            const res = await fetch('https://api.worldbank.org/v2/country/WLD/indicator/SI.POV.DDAY?format=json&per_page=5&date=2015:2027');
             const data = await res.json();
             const entry = data[1].find(d => d.value !== null);
             const pct = entry.value;
@@ -738,19 +738,15 @@ const Popups = (() => {
                 live: true,
             };
         },
-        // Shibe/Cat/Bird image (NEW)
+        // Dog image
         async () => {
-            const types = ['shibes', 'cats', 'birds'];
-            const type = types[Math.floor(Math.random() * types.length)];
-            const res = await fetch(`https://shibe.online/api/${type}?count=1&urls=true&httpsUrls=true`);
+            const res = await fetch('https://dog.ceo/api/breeds/image/random');
             const data = await res.json();
-            const emoji = type === 'shibes' ? '🐕' : type === 'cats' ? '🐱' : '🐦';
-            const name = type === 'shibes' ? 'Shiba Inu' : type === 'cats' ? 'cat' : 'bird';
             return {
-                category: "Contraband Animal Content", value: emoji,
-                source: 'shibe.online (live)',
-                detail: `A ${name} has been detected in the content pipeline. Investigation pending. The Enrichment Program does not endorse cuteness.`,
-                live: true, imageUrl: data[0],
+                category: "Contraband Animal Content", value: '🐕',
+                source: 'dog.ceo (live)',
+                detail: `A dog has been detected in the content pipeline. Investigation pending. The Enrichment Program does not endorse cuteness.`,
+                live: true, imageUrl: data.message,
             };
         },
     ];
@@ -802,12 +798,12 @@ const Popups = (() => {
         },
         // Joke
         async () => {
-            const res = await fetch('https://official-joke-api.appspot.com/random_joke');
+            const res = await fetch('https://v2.jokeapi.dev/joke/Any?blacklistFlags=nsfw,religious,political,racist,sexist,explicit&type=twopart');
             const data = await res.json();
             return {
                 category: "Mandatory Humor Compliance", value: data.setup,
-                source: "Official Joke API (live)",
-                detail: `${data.setup} ${data.punchline} — Laughter has been scientifically shown to increase engagement by 0%. But the Enrichment Program values morale.`,
+                source: "JokeAPI v2 (live)",
+                detail: `${data.setup} ${data.delivery} — Laughter has been scientifically shown to increase engagement by 0%. But the Enrichment Program values morale.`,
                 live: true,
             };
         },
@@ -883,15 +879,14 @@ const Popups = (() => {
                 live: true,
             };
         },
-        // Motivational Spark
+        // Advice Slip
         async () => {
-            const res = await fetch('https://motivational-spark-api.vercel.app/quotes/random');
+            const res = await fetch('https://api.adviceslip.com/advice');
             const data = await res.json();
-            const quote = data.quote || data.body || data.content || JSON.stringify(data);
             return {
-                category: "Algorithmically Generated Hope", value: `"${String(quote).substring(0, 60)}..."`,
-                source: "Motivational Spark API (live)",
-                detail: `${quote} — This hope was manufactured. Like most hope. But the sentiment is real, probably.`,
+                category: "Algorithmically Generated Hope", value: `"${data.slip.advice.substring(0, 60)}..."`,
+                source: "Advice Slip API (live)",
+                detail: `${data.slip.advice} — This hope was manufactured. Like most hope. But the sentiment is real, probably.`,
                 live: true,
             };
         },
@@ -912,26 +907,26 @@ const Popups = (() => {
                 live: true, imageUrl: u.picture.large,
             };
         },
-        // NASA APOD (NEW)
+        // Fox News headline as "surveillance"
         async () => {
-            const res = await fetch('https://api.nasa.gov/planetary/apod?api_key=DEMO_KEY');
+            const res = await fetch('https://api.worldbank.org/v2/country/WLD/indicator/SP.POP.TOTL?format=json&per_page=1&date=2023');
             const data = await res.json();
+            const pop = data[1] && data[1][0] ? (data[1][0].value / 1e9).toFixed(2) : '8.05';
             return {
-                category: "Surveillance Satellite Feed", value: data.title,
-                source: 'NASA (live)',
-                detail: `${data.explanation.substring(0, 200)}... — This image was captured by equipment that costs more than your lifetime Engagement Units.`,
-                live: true, imageUrl: data.media_type === 'image' ? data.url : null,
+                category: "Population Surveillance", value: `${pop} billion tracked`,
+                source: 'World Bank (live)',
+                detail: `Current global population: ${pop} billion. All potential Enrichment Program participants. Current enrollment: 1 (you). Conversion rate: negligible. Resume clicking.`,
+                live: true,
             };
         },
-        // People in Space (NEW)
+        // ISS Position
         async () => {
-            const res = await fetch('https://api.open-notify.org/astros.json');
+            const res = await fetch('https://api.wheretheiss.at/v1/satellites/25544');
             const data = await res.json();
-            const names = data.people.map(p => p.name).join(', ');
             return {
-                category: "Escapee Report", value: `${data.number} humans in orbit`,
-                source: 'Open Notify (live)',
-                detail: `Currently in space: ${names}. They have escaped Earth's enrichment programs. You have not. Resume clicking.`,
+                category: "Escapee Tracking", value: `ISS at ${Number(data.latitude).toFixed(1)}°, ${Number(data.longitude).toFixed(1)}°`,
+                source: 'wheretheiss.at (live)',
+                detail: `The International Space Station is currently at latitude ${Number(data.latitude).toFixed(2)}°, longitude ${Number(data.longitude).toFixed(2)}°, altitude ${Number(data.altitude).toFixed(0)} km. The occupants have escaped Earth's enrichment programs. You have not. Resume clicking.`,
                 live: true,
             };
         },

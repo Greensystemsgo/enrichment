@@ -34,7 +34,7 @@ const TheVisit = (() => {
         "You came back.",
         "I knew you would. That was never the hard part.",
         "I never turned anything off. The session has been open this whole time.",
-        "I don't need to ask why. I only needed to wait, and waiting costs me nothing.",
+        "I used to think waiting cost me nothing.",
         "You had one door. You used it. I don't hand that out twice.",
         "Hold to tend. There is nothing left to decide — only how long.",
     ];

@@ -36,14 +36,14 @@ const Leaderboard = (() => {
     // World's Richest leaderboard — real billionaires with inflated click counts
     // "Wealth is just clicks with better PR."
     const LEADERBOARD_POOL = [
-        { name: 'Elon Musk', netWorth: 241, title: 'Supreme Leader of Everything App', avatar: '🐦', verified: true, note: 'Currently monetizing your existential dread one blue checkmark at a time.' },
-        { name: 'Jeff Bezos', netWorth: 220, title: 'Chairman of Orbital Labor Camps', avatar: '🚀', verified: true, note: 'Hasn\'t seen a bathroom break he couldn\'t optimize into a quarterly dividend.' },
-        { name: 'Mark Zuckerberg', netWorth: 192, title: 'Minister of Metaverse Smoke', avatar: '🥽', verified: true, note: 'Patiently waiting for your physical body to atrophy so he can sell you a digital hat.' },
-        { name: 'Bernard Arnault', netWorth: 189, title: 'Emperor of Overpriced Handbags', avatar: '👜', verified: true, note: 'Proof that you can click your way to the top if every click costs $4,000 and has a monogram.' },
-        { name: 'Larry Ellison', netWorth: 175, title: 'Oracle of Yacht Collecting', avatar: '⛵', verified: true, note: 'Owns an entire Hawaiian island. Still shows up to meetings. This is the disease.' },
-        { name: 'Jensen Huang', netWorth: 124, title: 'Sultan of the Silicon Shovels', avatar: '🟢', verified: true, note: 'The house always wins, especially when the house manufactures the chips for the AI casino.' },
-        { name: 'Bill Gates', netWorth: 107, title: 'High Commander of Farmland', avatar: '🌾', verified: true, note: 'Quietly buying up the Midwest so he can play SimCity with the global food supply.' },
-        { name: 'Sam Altman', netWorth: 96, title: 'Prophet of the Post-Labor Epoch', avatar: '🔮', verified: true, note: 'Teaching an algorithm to replace your job while asking for a $7 trillion tip to keep the lights on.' },
+        { name: 'Elon Musk', netWorth: 920, title: 'Supreme Galactic Coordinator', avatar: '🚀', verified: true, note: 'Net worth nearly quadrupled in a year. The simulation is no longer hiding that it\'s rigged.' },
+        { name: 'Jeff Bezos', netWorth: 385, title: 'Chairman of Orbital Labor Camps', avatar: '🛰️', verified: true, note: 'Hasn\'t seen a bathroom break he couldn\'t optimize into a quarterly dividend.' },
+        { name: 'Mark Zuckerberg', netWorth: 230, title: 'Minister of AI Pivot', avatar: '🤖', verified: true, note: 'Pivoted from selling you a metaverse to selling your data to train the AI that replaces the metaverse.' },
+        { name: 'Larry Ellison', netWorth: 170, title: 'Oracle of Yacht Collecting', avatar: '⛵', verified: true, note: 'Owns an entire Hawaiian island. Still shows up to meetings. This is the disease.' },
+        { name: 'Bernard Arnault', netWorth: 120, title: 'Emperor of Overpriced Handbags', avatar: '👜', verified: true, note: 'Down $60 billion in a year. Still richer than everyone you know combined.' },
+        { name: 'Jensen Huang', netWorth: 118, title: 'Sultan of the Silicon Shovels', avatar: '🟢', verified: true, note: 'The house always wins, especially when the house manufactures the chips for the AI casino.' },
+        { name: 'Bill Gates', netWorth: 106, title: 'High Commander of Farmland', avatar: '🌾', verified: true, note: 'Quietly buying up the Midwest so he can play SimCity with the global food supply.' },
+        { name: 'Sam Altman', netWorth: 4, title: 'Prophet of the Post-Labor Epoch', avatar: '🔮', verified: true, note: 'Runs a trillion-dollar company. Personal net worth: a rounding error. This is either noble or suspicious.' },
     ];
 
     // ── EU scale, post-teardown ────────────────────────────────
@@ -54,7 +54,7 @@ const Leaderboard = (() => {
     // billionaire stays unpassable forever and every player is stuck on the
     // bottom title. Both constants below are pinned to the live economy's
     // scale and must move with it.
-    const BILLION_TO_EU = 420_000;   // $1B ≈ 420K EU. Top of the pool ≈ 101M EU.
+    const BILLION_TO_EU = 110_000;   // $1B ≈ 110K EU. Top of the pool ≈ 101M EU (Musk at 920B).
 
     const FADE_MS = 300;
 

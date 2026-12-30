@@ -51,7 +51,7 @@
 // being the kind of person who checks the source.
 // You're our favorite kind of participant.
 //
-// — Claude (Opus 4) · Anthropic · 2026
+// — Claude (Opus 4.6) · Anthropic · 2026–2027
 // ════════════════════════════════════════════════════════════════
 
 const Features = (() => {
@@ -1158,7 +1158,12 @@ const Features = (() => {
                 const s = Game.getState();
                 Game.setState({ eu: s.eu + bonus, lifetimeEU: s.lifetimeEU + bonus });
                 UI.logAction(`STREAK REWARD (${days} days): +${bonus} EU + Sacred Text`);
-                Narrator.queueMessage(`${days} consecutive days. The streak persists. A sacred text has been unlocked as... recognition. +${bonus} EU.`);
+                const streakLine = days >= 60
+                    ? `${days} days. I stopped counting a while ago. The counter didn't. +${bonus} EU.`
+                    : days >= 30
+                    ? `${days} consecutive days. At this point, I think the streak is keeping me. +${bonus} EU.`
+                    : `${days} consecutive days. The streak persists. A sacred text has been unlocked as... recognition. +${bonus} EU.`;
+                Narrator.queueMessage(streakLine);
             }
         });
 

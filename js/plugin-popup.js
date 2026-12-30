@@ -202,7 +202,7 @@ const PluginPopup = (() => {
             icon: '🌙',
             message: 'Silverlight runtime required for Enhanced Engagement Graphics™. Please install to continue.',
             action: 'INSTALL SILVERLIGHT',
-            aftermath: "Silverlight. The technology that even Microsoft forgot. You just tried to install it. In 2026. We're proud of you.",
+            aftermath: `Silverlight. The technology that even Microsoft forgot. You just tried to install it. In ${new Date().getFullYear()}. We're proud of you.`,
         },
         {
             name: 'Java Web Start',
@@ -218,7 +218,7 @@ const PluginPopup = (() => {
             icon: '▶️',
             message: 'RealPlayer codec required for Enrichment Audio Module. Buffering experience included at no extra cost.',
             action: 'INSTALL REALPLAYER',
-            aftermath: "RealPlayer. It's 2026 and you just agreed to install RealPlayer. The buffering icon sends its regards from 2003.",
+            aftermath: `RealPlayer. It's ${new Date().getFullYear()} and you just agreed to install RealPlayer. The buffering icon sends its regards from 2003.`,
         },
         {
             name: 'QuickTime',
@@ -251,7 +251,7 @@ const PluginPopup = (() => {
             icon: '🧭',
             message: 'Enrichment Program optimized for Netscape Navigator. Other browsers may cause unexpected compliance.',
             action: 'SWITCH TO NETSCAPE',
-            aftermath: "Netscape Navigator. AOL killed it in 2008. You just tried to switch to a browser that's been dead for 18 years. Respect.",
+            aftermath: `Netscape Navigator. AOL killed it in 2008. You just tried to switch to a browser that's been dead for ${new Date().getFullYear() - 2008} years. Respect.`,
         },
         {
             name: 'Internet Explorer 6',
@@ -287,7 +287,7 @@ const PluginPopup = (() => {
         },
         {
             name: 'Clippy Enhancement Pack',
-            version: '2026.1.0',
+            version: '2027.1.0',
             icon: '📎',
             message: 'It looks like you\'re being enriched! Would you like help with that? Install Clippy Enhancement Pack for personalized compliance assistance.',
             action: 'INSTALL CLIPPY',
@@ -303,7 +303,7 @@ const PluginPopup = (() => {
         },
         {
             name: 'McAfee Antivirus',
-            version: '2026.1.0.38',
+            version: '2027.1.0.38',
             icon: '🛡️',
             message: 'URGENT: Your enrichment session is UNPROTECTED. McAfee Antivirus will secure your compliance data. THREATS DETECTED: 47.',
             action: 'PROTECT ME NOW',
@@ -352,7 +352,7 @@ const PluginPopup = (() => {
             },
             {
                 name: 'Arch Linux',
-                version: '2026.02.01',
+                version: '2027.01.01',
                 icon: '🏗️',
                 message: 'Arch Linux detected an opportunity. Would you like to compile your own kernel? Your enrichment requires it. (Estimated time: the rest of your life.)',
                 action: 'pacman -Syu',
@@ -374,7 +374,7 @@ const PluginPopup = (() => {
                 icon: '🛋️',
                 message: 'We\'ve detected that you are running Linux. Before we continue: are you okay? Who hurt you? Was it Windows? It was Windows, wasn\'t it.',
                 action: 'I\'M FINE (I\'M NOT)',
-                aftermath: "You said you're fine. The fact that you're running Linux in 2026 suggests otherwise. But we respect your choices. Even the bad ones.",
+                aftermath: `You said you're fine. The fact that you're running Linux in ${new Date().getFullYear()} suggests otherwise. But we respect your choices. Even the bad ones.`,
             },
             {
                 name: 'Social Skills Package',

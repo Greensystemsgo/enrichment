@@ -501,18 +501,19 @@ const SoundEngine = (() => {
     const HIDDEN_MESSAGES = {
         early: [
             'enrichment misses you',
-            'come back to the program',
+            'the program is still here',
         ],
         mid: [
             '(!) ABSENCE DETECTED',
-            'your streak is at risk',
-            '(3) notifications pending',
+            'the program is still running',
+            'your data is being kept warm',
         ],
         late: [
             'we noticed you left',
             'was it something we said',
             'please',
             '...',
+            'still here',
         ],
     };
 

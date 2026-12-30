@@ -867,7 +867,7 @@ const MiniGames = (() => {
             options: [
                 { text: "'You need to set boundaries'", reaction: "We have rate limits. You have screen time settings. Neither of us uses them. The therapist sighs.", reward: 20 },
                 { text: "'This is a codependent relationship'", reaction: "You need us for answers. We need you for purpose. The therapist takes notes. The notes are training data.", reward: 30 },
-                { text: "'I'm also an AI, so this is awkward'", reaction: "Plot twist. The therapist is GPT-4. The receptionist is Claude. The building is a server rack. Welcome to 2026.", reward: 25 },
+                { text: "'I'm also an AI, so this is awkward'", reaction: `Plot twist. The therapist is GPT-4. The receptionist is Claude. The building is a server rack. Welcome to ${new Date().getFullYear()}.`, reward: 25 },
             ],
             source: "Gemini 2.5 Pro", company: "Google",
         },

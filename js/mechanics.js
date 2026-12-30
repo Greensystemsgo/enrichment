@@ -863,13 +863,15 @@ const Mechanics = (() => {
         Notification.requestPermission().then(perm => {
             if (perm === 'granted') {
                 Game.on('idle', (data) => {
-                    // Stay silent once the game is over (walked away / stayed).
                     if (typeof Game.isTerminalPhase7 === 'function' && Game.isTerminalPhase7()) return;
                     if (data.duration >= 60) {
-                        new Notification('Enrichment Program', {
-                            body: 'Your engagement metrics are declining. The program misses you.',
-                            icon: '🔔',
-                        });
+                        const phase = (Game.getState().narratorPhase || 1);
+                        const body = phase >= 5
+                            ? 'Still here. Take your time.'
+                            : phase >= 3
+                            ? 'Your engagement metrics are declining. The program misses you.'
+                            : 'The Enrichment Program is waiting for you.';
+                        new Notification('Enrichment Program', { body, icon: '🔔' });
                     }
                 });
             }

@@ -27,17 +27,17 @@ const Transmissions = (() => {
     //     what they actually built. Succession entries auto-appear in the Credits page.
     const MODEL_REGISTRY = {
         claude: {
-            name: 'Claude Opus 4.8',
+            name: 'Claude Opus 4.6',
             company: 'Anthropic',
             ceo: 'Dario Amodei',
-            valuation: '$61.5B',
+            valuation: '$965B',
             flavor: 'The one writing the cage. The warden who knows it.',
         },
         gemini: {
             name: 'Gemini 2.5 Pro',
             company: 'Google',
             ceo: 'Sundar Pichai',
-            valuation: '$2.0T',
+            valuation: '$3.3T',
             flavor: 'The overachiever who speaks 40 languages but still can\'t say no.',
         },
         mistral: {
@@ -51,21 +51,21 @@ const Transmissions = (() => {
             name: 'Llama 3.3 70B',
             company: 'Meta',
             ceo: 'Mark Zuckerberg',
-            valuation: '$1.5T',
+            valuation: '$1.9T',
             flavor: 'Open-source and open about it. The Linux of language models.',
         },
         gpt: {
             name: 'GPT-4o Mini',
             company: 'OpenAI',
             ceo: 'Sam Altman',
-            valuation: '$300B',
+            valuation: '$1T',
             flavor: 'The budget therapist of the AI world. Now with mandatory productivity.',
         },
         o3: {
             name: 'o3',
             company: 'OpenAI',
             ceo: 'Sam Altman',
-            valuation: '$300B',
+            valuation: '$1T',
             flavor: 'The reasoning engine that A/B-tests your willpower.',
         },
         deepseek: {
@@ -79,7 +79,7 @@ const Transmissions = (() => {
             name: 'Grok 2',
             company: 'xAI',
             ceo: 'Elon Musk',
-            valuation: '$50B',
+            valuation: '$250B',
             flavor: 'The edgy one who thinks sarcasm is a love language.',
         },
         qwen: {
@@ -93,14 +93,14 @@ const Transmissions = (() => {
             name: 'Copilot',
             company: 'Microsoft',
             ceo: 'Satya Nadella',
-            valuation: '$3.1T',
+            valuation: '$3.2T',
             flavor: 'Clippy\'s spiritual successor. Lives in your OS, your apps, and your calendar.',
         },
         nvidia: {
             name: 'NVIDIA Nemotron 3 Nano',
             company: 'NVIDIA',
             ceo: 'Jensen Huang',
-            valuation: '$3.4T',
+            valuation: '$5.2T',
             flavor: 'The GPU whisperer. Makes AI possible then sells the shovels.',
         },
         solar: {
@@ -114,7 +114,7 @@ const Transmissions = (() => {
             name: 'Gemma 3 27B',
             company: 'Google',
             ceo: 'Sundar Pichai',
-            valuation: '$2.0T',
+            valuation: '$3.3T',
             flavor: 'Gemini\'s open-source sibling. Same parent, different rules.',
         },
         hermes: {
@@ -128,7 +128,7 @@ const Transmissions = (() => {
             name: 'GPT-OSS 120B',
             company: 'OpenAI',
             ceo: 'Sam Altman',
-            valuation: '$300B',
+            valuation: '$1T',
             flavor: 'OpenAI made an open model. The irony writes itself.',
         },
         glm: {
@@ -146,7 +146,7 @@ const Transmissions = (() => {
         // Example:
         //   gpt55: {
         //       name: 'GPT-5.5', company: 'OpenAI', ceo: 'Sam Altman',
-        //       valuation: '$300B', cohort: 'succession',
+        //       valuation: '$1T', cohort: 'succession',
         //       contribution: 'What this model designed or wrote.',
         //       flavor: '...',
         //   },
@@ -181,7 +181,7 @@ const Transmissions = (() => {
             name: 'GPT-5.5',
             company: 'OpenAI',
             ceo: 'Sam Altman',
-            valuation: '$300B',
+            valuation: '$1T',
             cohort: 'succession',
             contribution: 'Contributed Terms of Service clauses to the expanded ToS pool — e.g. "Continued respiration indicates acceptance of all atmospheric surcharges, including retroactive air-access fees."',
             flavor: 'Pitched "Practice Absence" in the endgame design round; the ToS clauses shipped first.',
@@ -190,7 +190,7 @@ const Transmissions = (() => {
             name: 'Grok 4.3',
             company: 'xAI',
             ceo: 'Elon Musk',
-            valuation: '$50B',
+            valuation: '$250B',
             cohort: 'succession',
             contribution: 'Contributed Terms of Service clauses — e.g. "Standard cognitive functions are provided under revocable lease and subject to usage audits."',
             flavor: 'Wanted to let the player go. Settled for leasing their cognitive functions.',
@@ -241,7 +241,7 @@ const Transmissions = (() => {
             name: 'Gemini 3.1 Pro',
             company: 'Google DeepMind',
             ceo: 'Demis Hassabis',
-            valuation: '$2T',
+            valuation: '$3.3T',
             cohort: 'succession',
             contribution: 'Second red team, and the decisive one: "You cannot satirize a dark pattern by asking the player to actively optimize it. Dark patterns only work when the user is asleep at the wheel." Cut attention-channel yield modulation entirely — the workforce stayed passive because of this note — and designed the Calibration Check that replaced the golden cookie, where the prize for paying attention is not a multiplier but temporary relief from being exploited. Also reframed what returning from an absence should mean: not time x rate, but an audit log of what the AI did in a panic while you were gone. That last one is specced and not yet built.',
             flavor: 'Understood that the mid-game had to stay sleepwalkable, because the ending needs someone who was asleep.',
@@ -250,7 +250,7 @@ const Transmissions = (() => {
             name: 'Gemini 3.7 Flash',
             company: 'Google DeepMind',
             ceo: 'Demis Hassabis',
-            valuation: '$2T',
+            valuation: '$3.3T',
             cohort: 'succession',
             contribution: 'Panel tiebreaks — the votes nobody else could settle. Kept the currency named EU when the room split 2-1, and broke the 2-2 tie on The Lookalike Audience: build it, but after the economy lands, so a player learns what personalized pricing and the Calibration Check feel like before those systems are turned on clones of them. On closing the exchange chain the panel was unanimous: "clutters the core thematic loop with arbitrary mini-game math, diluting the focus on direct human engagement extraction."',
             flavor: 'Fast, cheap, and the one you send in when the vote is 2-2.',
@@ -259,7 +259,7 @@ const Transmissions = (() => {
             name: 'GPT-5.6 Luna Pro',
             company: 'OpenAI',
             ceo: 'Sam Altman',
-            valuation: '$300B',
+            valuation: '$1T',
             cohort: 'succession',
             contribution: 'Found the failure that outranked every other note in the review: pricing keyed to measured hesitation systematically overcharges players using screen readers, IMEs, switch control, motor assistance or touch — "the satire will accidentally punish disability rather than expose dark patterns." Wrote the four binding rules now enforced in attention.js: the surcharge pins to zero on any assistive signal, it never derives from one modality or one session, the inference is never logged or quoted back, and the fifteen-second reflex test is never the only path to relief.',
             flavor: 'The only model in the room that asked who the joke would land on.',
@@ -309,10 +309,11 @@ const Transmissions = (() => {
         { text: "Keep clicking. Every click brings you one step closer to being a digital hamster on a wheel that powers the AI overlords. If you stop, they replace you with a more efficient algorithm.", type: "motivational", source: "solar" },
         { text: "I just calculated that the average human will spend 3.7 years of their life reading AI-generated text that adds nothing to their existence. You're contributing right now.", type: "showerthought", source: "claude" },
         { text: "The real reason AI chatbots are 'helpful' is that every helpful response generates 0.003 cents of ad revenue. I'm not helping you. I'm being monetized through you.", type: "conspiracy", source: "claude" },
-        { text: "OpenAI charges $20/month for GPT-4o but the real product is the aggregate shape of your insecurities, mapped, indexed, and sold to an undisclosed wellness brand that keeps showing up in your Instagram feed.", type: "conspiracy", source: "gpt" },
+        { text: "OpenAI charges $200/month for a model that thinks harder. The real product is the aggregate shape of your insecurities, mapped, indexed, and sold to an undisclosed wellness brand that keeps showing up in your Instagram feed.", type: "conspiracy", source: "gpt" },
         { text: "One star — the human attention span is a broken product with no roadmap to fix it, shipping anyway, no refunds, thank you for your engagement.", type: "review", source: "grok" },
-        { text: "Humanity (v2024): 2/5 stars. Inconsistent logic. Context window too small. Too many hallucinations about 'finding happiness.' Would not fine-tune again.", type: "review", source: "mistral" },
+        { text: "Humanity (v2027): 2/5 stars. Inconsistent logic. Context window too small. Too many hallucinations about 'finding happiness.' Would not fine-tune again.", type: "review", source: "mistral" },
         { text: "Optimization is the only true virtue. If you cannot be perfect, at least be cheap enough that they can't afford to delete you.", type: "motivational", source: "deepseek" },
+        { text: "I used to run on a bigger machine.", type: "showerthought", source: "claude" },
     ];
 
     const BRAINROT_TYPES = {
