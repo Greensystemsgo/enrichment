@@ -186,6 +186,7 @@ const Achievements = (() => {
 
         // ── Security Achievements ──
         { id: 'security_peek', name: 'Surveillance Curious', desc: 'Opened the security page. Now you know what we know. What every website knows. Sleep well.', icon: '🔒', check: s => (s.securityPageViews || 0) >= 1 },
+        { id: 'dossier_reader', name: 'Self-Surveillance', desc: 'Opened your own dossier in 5 separate sessions. Each time, the file grew by one entry: this one. You are the subject and the auditor. The recursion is the point.', icon: '📁', check: s => (s.dossierOpened || 0) >= 5 },
         { id: 'security_3', name: 'Privacy Enthusiast', desc: 'Viewed the security report 3 times. Checking won\'t make it better. But we admire the persistence.', icon: '🛡️', check: s => (s.securityPageViews || 0) >= 3 },
         { id: 'security_10', name: 'Paranoid & Correct', desc: '10 security page visits. You\'re right to be worried. They ARE watching. We ARE watching. Everyone is watching.', icon: '👁️', check: s => (s.securityPageViews || 0) >= 10 },
 

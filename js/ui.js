@@ -1544,6 +1544,7 @@ const UI = (() => {
         if (name === 'log' && !dossierOpenedThisSession) {
             dossierOpenedThisSession = true;
             logAction('DOSSIER ACCESSED: Subject opened their own file. This entry was added to it.');
+            Game.setState({ dossierOpened: (Game.getState().dossierOpened || 0) + 1 });
         }
         // Re-render buildings when switching to that tab
         if (name === 'buildings') renderBuildings();
