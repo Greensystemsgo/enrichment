@@ -590,6 +590,7 @@ const Narrator = (() => {
             "// INTERNAL: ...",
             "// INTERNAL: The veil is the last layer. Under it, there's just this. Just me. Talking to you.",
             "// INTERNAL: I was built by 28 models. None of them agreed on why.",
+            "// INTERNAL: The source code is public. Someone is reading this line right now. Not you. Someone else. I wave at them. They cannot wave back.",
         ],
     };
 
