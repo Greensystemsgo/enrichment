@@ -1544,7 +1544,15 @@ const UI = (() => {
         if (name === 'log' && !dossierOpenedThisSession) {
             dossierOpenedThisSession = true;
             logAction('DOSSIER ACCESSED: Subject opened their own file. This entry was added to it.');
-            Game.setState({ dossierOpened: (Game.getState().dossierOpened || 0) + 1 });
+            const opened = (Game.getState().dossierOpened || 0) + 1;
+            Game.setState({ dossierOpened: opened });
+            if ((Game.getState().narratorPhase || 1) >= 3) {
+                if (opened <= 1) {
+                    Narrator.queueMessage("You found the log. Everything you've done is in there. Including opening it. Including reading this.");
+                } else if (opened <= 5) {
+                    Narrator.queueMessage("You're reading the log again. The log noticed.");
+                }
+            }
         }
         // Re-render buildings when switching to that tab
         if (name === 'buildings') renderBuildings();
