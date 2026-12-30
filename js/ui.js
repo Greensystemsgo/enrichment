@@ -1529,6 +1529,7 @@ const UI = (() => {
         switchTab(saved);
     }
 
+    let dossierOpenedThisSession = false;
     function switchTab(name) {
         // Update buttons
         document.querySelectorAll('.tab-button').forEach(btn => {
@@ -1540,6 +1541,10 @@ const UI = (() => {
         });
         // Persist
         Game.setState({ activeTab: name });
+        if (name === 'log' && !dossierOpenedThisSession) {
+            dossierOpenedThisSession = true;
+            logAction('DOSSIER ACCESSED: Subject opened their own file. This entry was added to it.');
+        }
         // Re-render buildings when switching to that tab
         if (name === 'buildings') renderBuildings();
         // The tab key stays 'prestige' (persisted state.activeTab, the
