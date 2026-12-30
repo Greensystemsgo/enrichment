@@ -1456,6 +1456,23 @@ const Features = (() => {
             armBoot(injectDynamicHeadline, 10000);
         });
 
+        // ── Footer drift — the page caption evolves with the phase ──
+        const FOOTER_TEXTS = {
+            1: 'A division of Human Resources · Your compliance is appreciated',
+            2: 'A division of Human Resources · Your continued compliance is appreciated',
+            3: 'A division of Human Resources · Your presence has been noted',
+            4: 'A division of Human Resources · Your presence has been noted · And appreciated',
+            5: 'A division of Unclear Purpose · Your presence is the only metric we track',
+            6: 'Your compliance is no longer required · You are still here',
+        };
+        function updateFooterCaption(phase) {
+            const cap = document.getElementById('footer-caption');
+            if (!cap || !FOOTER_TEXTS[phase]) return;
+            cap.textContent = FOOTER_TEXTS[phase];
+        }
+        updateFooterCaption(state.narratorPhase || 1);
+        Game.on('phaseChange', (data) => updateFooterCaption(data.to));
+
         // Add export/import to settings
         Game.on('sessionStart', () => {
             addExportImportButtons();
