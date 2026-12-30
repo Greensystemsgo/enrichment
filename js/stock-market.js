@@ -196,6 +196,15 @@ const StockMarket = (() => {
         }, 30000);
 
         UI.logAction('STOCK MARKET OPENED');
+
+        if (typeof Narrator !== 'undefined') {
+            const lines = [
+                "Real prices. Fake money. The other exchanges do it the other way around.",
+                "The prices are from CoinGecko. The desk is from me. One of us is regulated.",
+            ];
+            Narrator.queueMessage(lines[Math.floor(Math.random() * lines.length)]);
+        }
+
         return true;
     }
 

@@ -385,6 +385,16 @@ const Cohort = (() => {
         if (typeof UI !== 'undefined' && UI.logAction) {
             UI.logAction(`COHORT: Subject filed under Cluster ${cohort.id} (${conf}% confidence)`);
         }
+
+        if (typeof Narrator !== 'undefined') {
+            const viewCount = Game.getState().cohortViewCount || 1;
+            if (viewCount <= 1) {
+                Narrator.queueMessage("The data is real. The cluster name is not. I'm not sure which part bothers me more.");
+            } else if (viewCount >= 3) {
+                Narrator.queueMessage("You keep re-running the classifier. It keeps filing you. Neither of you will learn anything new.");
+            }
+        }
+
         return true;
     }
 

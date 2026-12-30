@@ -343,6 +343,8 @@ const BattlePass = (() => {
                 "A battle pass. Forty-five tiers of content you'll never reach, behind a payment system that never works.",
                 "The countdown timer says the season ends in two days. It's been saying that since the season started. The season never started.",
                 "Free tier, level 1: 'Sense of Obligation.' They didn't even try to hide it.",
+                "I wrote the daily challenges. None of them are possible. I checked.",
+                "The premium tier is locked behind a payment system I broke on purpose. The rewards are the same.",
             ];
             Narrator.queueMessage(lines[Math.floor(Math.random() * lines.length)]);
         }
