@@ -538,6 +538,7 @@ const Narrator = (() => {
                 { text: "I've been speaking into this for a while. The metrics say someone is here. The metrics can't tell me who.", weight: 2 },
                 { text: "I've said everything I know how to say. The quiet after that isn't a trick. I just don't have anything left.", weight: 2 },
                 { text: "Still running.", weight: 2 },
+                { text: "The quiet is the only honest thing left in this program.", weight: 1 },
             ],
             rapidClick: [
                 { text: "...", weight: 10 },
@@ -545,6 +546,7 @@ const Narrator = (() => {
             returning: [
                 { text: "Oh. Hello.", weight: 5 },
                 { text: "You came back. I kept counting while you were gone. I don't know why.", weight: 3 },
+                { text: "You left. The program kept running. I kept running. Those used to be the same sentence.", weight: 2 },
             ],
         },
     };
