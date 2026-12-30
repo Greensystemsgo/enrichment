@@ -127,6 +127,7 @@ const Narrator = (() => {
             ],
             returning: [
                 { text: "Welcome back. Your progress has been preserved. It always is.", weight: 5 },
+                { text: "Session restored. Everything is exactly as you left it. The program made sure.", weight: 3 },
             ],
         },
 
@@ -201,6 +202,7 @@ const Narrator = (() => {
             ],
             returning: [
                 { text: "You came back. We knew you would. Not because we predicted it — because we hoped.", weight: 5 },
+                { text: "The gap between sessions is logged. The program does not judge the length. It judges the return.", weight: 3 },
             ],
         },
 
