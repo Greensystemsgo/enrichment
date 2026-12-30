@@ -118,6 +118,13 @@ const Archive = (() => {
             (e) => `[glm]: you typed. we kept it. this is the entire transaction.`,
             (e) => `[nemotron]: clean commit. no deletions. no hesitation flags. logged against subject ID.`,
         ],
+        absence: [
+            (e) => `[claude]: automated action during subject absence. reverted on return. logged anyway.`,
+            (e) => `[gemini]: program-initiated. no human input detected. the program was alone.`,
+            (e) => `[deepseek]: unsupervised operation. all changes reversed. the record is not.`,
+            (e) => `[gpt-oss]: self-generated activity. zero material impact. full telemetry retained.`,
+            (e) => `[nemotron]: panic-mode action logged at ${new Date(e.ts).toLocaleTimeString()}. the panic was real. the action was not.`,
+        ],
     };
 
     // The closing gut-punch lines (shown at the end of the ceremony).
@@ -490,7 +497,8 @@ const Archive = (() => {
 
     function pickAnnotation(e) {
         let bucket;
-        if (e.neverTyped) bucket = ANNOTATIONS.neverTyped;
+        if (e.source && e.source.startsWith('absence_log.')) bucket = ANNOTATIONS.absence;
+        else if (e.neverTyped) bucket = ANNOTATIONS.neverTyped;
         else if (e.deletedSegments && e.deletedSegments.length) bucket = ANNOTATIONS.deleted;
         else if (e.hesitationMs != null && e.hesitationMs >= 2000) bucket = ANNOTATIONS.hesitated;
         else bucket = ANNOTATIONS.committed;
