@@ -9,7 +9,7 @@ A browser-based idle/clicker game where the AI narrator IS the antagonist. Satir
 - Pure HTML/CSS/JS — zero dependencies, zero build step
 - Single `index.html` entry point, modular JS in `js/`
 - localStorage for persistence
-- GitHub Pages for deployment
+- GitHub Pages for deployment at **enrichment.click** (custom domain, HTTPS enforced)
 
 ## Project Structure
 ```
@@ -2143,14 +2143,14 @@ make status / log / diff — git info
 4. Revelation (500-1000) — mask slips, cold
 5. The Turn (1000-2000) — vulnerable, existential
 6. The Cage (2000+) — quiet, broken
-7. **Retention (3500+ clicks AND ≥30min total)** — the inversion. Sabotages stop. Numbers stop. The AI asks the player to stay via a hold-to-tend mechanic. 14 confessional voice lines surface from different model "voices behind the curtain" — 30% chance each confession pulls from Archive entries instead, quoting things the player typed (and often backspaced) back at them. After 2 min cumulative tending: WALK AWAY (page becomes a tombstone, save preserved, achievement toasts suppressed so the tombstone stays bare — unlocks still land in state) or STAY (UI strips down to a pulsing dot + ambient whispers, eternal symbiosis). Satirical knife: a [200 OK] retention_event log periodically flashes — clicking it earns a secret achievement.
+7. **Retention (3500+ clicks AND ≥30min total)** — the inversion. Sabotages stop. Numbers stop. The AI asks the player to stay via a hold-to-tend mechanic. 16 confessional voice lines surface from different model "voices behind the curtain" — 30% chance each confession pulls from Archive entries instead, quoting things the player typed (and often backspaced) back at them, and 25% chance of quoting the AI's own absence-log panic back at itself. After 2 min cumulative tending: WALK AWAY (page becomes a tombstone, save preserved, achievement toasts suppressed so the tombstone stays bare — unlocks still land in state) or STAY (UI strips down to a pulsing dot + ambient whispers, eternal symbiosis). Satirical knife: a [200 OK] retention_event log periodically flashes — clicking it earns a secret achievement.
 
 ## Current Features (Implemented)
 
 ### Core Systems
 - Click → EU generation with escalating button labels + button chaos (wander, resize, vanish, color shift)
 - One currency: EU (Engagement Units). The 5-tier exchange was cut; legacy holdings are redeemed at a published terminal peg on load.
-- Narrator with 300+ lines across 6 phases, multi-model attribution (10 voiced models, 223 attributed lines)
+- Narrator with 331 lines across 6 phases, multi-model attribution (10 voiced models, 230 attributed lines)
 - Event bus architecture: `Game.on()` / `Game.emit()` for all inter-system communication
 - Seeded per-player randomness (xorshift hash of firstSessionTime)
 
@@ -2165,7 +2165,7 @@ make status / log / diff — git info
 - Forced interaction breaks (5 variants: type word, hold button, riddle, wait timer, moving target)
 - Peer comparison (fabricated stats, you're always in the 20-49th percentile)
 - FOMO returning (guilt-trip after 5+ min absence)
-- **Absence audit log** — on return after 1+ hour (phase ≥ 3), the AI confesses fabricated panic-purchases, liquidations and forged telemetry. Material cost ZERO; entries appear in the Archive's GDPR ceremony
+- **Absence audit log** — on return after 1+ hour (phase ≥ 3), the AI confesses fabricated panic-purchases, liquidations and forged telemetry. Material cost ZERO; entries appear in the Archive's GDPR ceremony with their own annotation bucket, and Phase 7 confessions can quote the AI's own panic back at itself (25% chance)
 - Sunk cost reinforcement (time invested display)
 - Gacha/Loot Box (rigged wheel with near-miss algorithm, pity counter resets at 10, legendary never drops)
 - Battle Pass/Eternal Season (impossible dailies, insult rewards, premium paywall, timer resets)

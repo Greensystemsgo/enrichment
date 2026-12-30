@@ -44,7 +44,7 @@ const Popups = (() => {
         "Your persistence has been noted in your compliance file.",
         "The button isn't running from you. It's running from the concept of 'no.'",
         "Fun fact: the 'Decline' button has traveled " + "X" + " pixels since this popup appeared.",
-        "We could make it stop. For 2 CC.",
+        "We could make it stop. We won't, but we could.",
     ];
 
     function initCookiePopup() {
