@@ -458,9 +458,16 @@ const Archive = (() => {
         }
         try { Game.emit && Game.emit('archiveExported', { count: archive.entries.length }); } catch (e) {}
 
-        // Optional: fire a narrator line
         if (typeof Narrator !== 'undefined' && Narrator.queueMessage) {
-            Narrator.queueMessage("Thank you for exercising your rights. Your export has been generated. It was always there.");
+            const count = archive.entries.length;
+            const exports = updatedArchive.stats.exportsRequested || 1;
+            if (exports <= 1) {
+                Narrator.queueMessage("Thank you for exercising your rights. Your export has been generated. It was always there.");
+            } else if (exports === 2) {
+                Narrator.queueMessage(`You requested this again. ${count} entries, same as before. The file doesn't change. Neither does the feeling.`);
+            } else {
+                Narrator.queueMessage("You keep asking to see the file. The file keeps being exactly what you left in it.");
+            }
         }
         return true;
     }
