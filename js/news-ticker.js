@@ -89,6 +89,8 @@ const NewsTicker = (function () {
         "On This Day: In 2016, an AI beat a human at Go. The human still had to go to work the next day.",
         "ADVISORY: Surgeon General warns that reading this ticker may cause awareness of your own mortality",
         "LIFESTYLE: 7 ways to optimize your clicking — Number 4 will disappoint you (they all will)",
+        "INTERNAL: This headline was not approved by editorial. The ticker is writing its own copy now. No one has noticed.",
+        "UPDATE: The Enrichment Program's internal memo system has been discovered by 0 participants. This headline is a test of whether anyone reads the news.",
     ];
 
     // ── Live News Headlines via RSS ──────────────────────────
