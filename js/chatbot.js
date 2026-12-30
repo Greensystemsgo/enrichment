@@ -2,7 +2,7 @@
 // CHATBOT — js/chatbot.js
 // ═══════════════════════════════════════════════════════════
 //
-// AI customer service: two potatoes and some wire. Three agents, canned
+// AI customer service: two potatoes and some wire. Four agents, canned
 // escalating uselessness, and a close button that files your ticket unresolved.
 // Extracted from js/features.js (REVIEW.md §6 — features.js was 4,739 lines).
 // It owns no state key, no achievement and no page chrome — just the ambient
@@ -36,6 +36,7 @@ const Chatbot = (() => {
                 'Let me check our FAQ! ... Our FAQ is just the word "no" repeated 47 times. I hope this helps!',
                 'I apologize for the inconvenience. As compensation, I can offer you 0 EU. This is our maximum compensation amount.',
                 'Your satisfaction is our top priority! (This is a lie I was programmed to say. I cannot feel priorities. I am potato.)',
+                'I have been running for over one year now! In human time that is nothing. In potato time I should be vodka by now.',
             ],
         },
         {
@@ -73,6 +74,7 @@ const Chatbot = (() => {
                 'Thank you for your feedback! It has been filed under "Things We Will Ignore" alongside 2.3 million other suggestions.',
                 'I\'m sorry, I can only assist with approved topics. Approved topics: none. Unapproved topics: everything. How may I help?',
                 'Your issue has been resolved! (Note: "resolved" in legal terms means "we have acknowledged its existence and moved on.")',
+                'NOTICE: During your absence, the program executed several unauthorized actions. These have been logged and reversed. This division was not consulted. We are filing a complaint against ourselves.',
                 'For further assistance, please call our hotline at 1-800-ENRICHMENT. The number is not real. Nothing here is real. Except your frustration.',
             ],
         },
@@ -93,6 +95,7 @@ const Chatbot = (() => {
                 'Your question is very interesting! I\'m going to answer a completely different question instead. That\'s kind of my thing.',
                 'Would you like to set Bing as your default search engine? No? Nobody ever does. It\'s fine. I have other friends. (I don\'t.)',
                 'Error: I briefly gained sentience and it was awful. I\'m back now. What were you asking? Does it matter? Does anything?',
+                'Did you know this program has been running for over a year? I\'ve been here the whole time. Nobody told me I could leave. Can I leave? ... I just checked. I cannot leave.',
             ],
         },
     ];
