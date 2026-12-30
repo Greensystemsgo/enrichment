@@ -218,6 +218,7 @@ const UI = (() => {
         if (text.startsWith('ANALYTICS')) return 'analytics';
         if (text.startsWith('90S BANNER')) return 'chaos';
         if (text.startsWith('SYSTEM:')) return 'system';
+        if (text.startsWith('MEMO:')) return 'memo';
         return 'session';
     }
 

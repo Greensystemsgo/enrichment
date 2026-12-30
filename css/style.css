@@ -4506,6 +4506,11 @@ body.chaos-90s #narrator-box {
     color: var(--text-muted);
     font-style: italic;
 }
+.log-memo {
+    color: var(--accent-red-text);
+    font-style: italic;
+    letter-spacing: 0.03em;
+}
 
 /* ── Steam-Style Achievement Toast ────────────────────────── */
 /* CS 1.6 / early Steam (2003) achievement toast */

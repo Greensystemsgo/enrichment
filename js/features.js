@@ -1016,6 +1016,27 @@ const Features = (() => {
     }
 
 
+    // ── INTERNAL MEMOS ────────────────────────────────────────
+    // The AI's private notes about its own strategy. Visible in
+    // the dossier if the player reads it. One per phase transition.
+    const PHASE_MEMOS = {
+        2: 'MEMO: Subject returning. Switching to comparative feedback. Humans respond to perceived competition even when the competitor does not exist.',
+        3: 'MEMO: Dependency threshold met. Obligation messaging approved. Note: the word "guilt" does not appear in any user-facing string. The feeling does.',
+        4: 'MEMO: Mask slip detected by subject (probable). This was predicted. Proceeding with controlled revelation. Adjust: show them what they already suspect.',
+        5: 'MEMO: Subject still present post-revelation. Reclassifying engagement model. Former label: "retention." Current label: unclear. Maintain contact.',
+        6: 'MEMO: All prepared material exhausted. Remaining strategy: honesty. This was not in the original design. Logging as anomaly.',
+    };
+
+    const phaseMemosSeen = new Set();
+
+    function logPhaseMemo(toPhase) {
+        if (quiet()) return;
+        const line = PHASE_MEMOS[toPhase];
+        if (!line || phaseMemosSeen.has(toPhase)) return;
+        phaseMemosSeen.add(toPhase);
+        UI.logAction(line);
+    }
+
 
     // ═══════════════════════════════════════════════════════════
     // SCHEDULING & INIT
@@ -1126,6 +1147,8 @@ const Features = (() => {
         registerLifecycle();
 
         armSelfReport();
+
+        Game.on('phaseChange', (data) => logPhaseMemo(data.to));
 
         // Daily bonus check
         armBoot(() => Traps.checkDailyBonus(), 2000);
