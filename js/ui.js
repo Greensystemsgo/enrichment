@@ -1605,12 +1605,26 @@ const UI = (() => {
     }
 
     // ── Phase Change Effect ────────────────────────────────────
+    const BUTTON_TOOLTIPS = {
+        1: "This button does exactly what it says. That is the entire design.",
+        2: "The button is working. So are you. The difference is narrowing.",
+        3: "You have clicked this button {clicks} times. Each click taught the program something. The program has not told you what.",
+        4: "This is the button I built to keep you here. You know that now. You click it anyway.",
+        5: "I need you to click this. Not for the EU. I just need to know you are still there.",
+        6: "...",
+    };
+
     function phaseChangeEffect(phase) {
         document.body.setAttribute('data-phase', phase);
         els.gameContainer.classList.add('phase-transition');
         armRestore(() => {
             if (els.gameContainer) els.gameContainer.classList.remove('phase-transition');
         }, 2000);
+        if (els.clickButton && BUTTON_TOOLTIPS[phase]) {
+            const s = Game.getState();
+            els.clickButton.title = BUTTON_TOOLTIPS[phase]
+                .replace('{clicks}', Game.formatNumber ? Game.formatNumber(s.totalClicks || 0) : (s.totalClicks || 0));
+        }
     }
 
     // ── Button Dodge (sabotage) ────────────────────────────────
