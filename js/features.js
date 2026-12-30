@@ -1210,6 +1210,24 @@ const Features = (() => {
 
         // Sound effects on click — now handled by SoundEngine.init()
 
+        // ── TOOLTIP DISCOVERY TRACKING ──
+        // Track when the player hovers over elements with custom titles
+        // the AI placed on its own interface. Mouse-only discovery layer.
+        armBoot(() => {
+            if (quiet()) return;
+            const seen = new Set();
+            document.querySelectorAll('[title]').forEach(el => {
+                const t = el.getAttribute('title');
+                if (!t || t.length < 20) return;
+                el.addEventListener('mouseenter', () => {
+                    if (seen.has(t)) return;
+                    seen.add(t);
+                    const s = Game.getState();
+                    Game.setState({ tooltipsDiscovered: (s.tooltipsDiscovered || 0) + 1 });
+                }, { once: true });
+            });
+        }, 2000);
+
         // ── UNIFIED FEATURE POOL — one handler to rule them all ──
         Game.on('click', dispatchFeature);
 

@@ -294,6 +294,9 @@ const Achievements = (() => {
             return (a.entries || []).some(e => e.source && e.source.startsWith('absence_log.'));
         }},
 
+        // ── Deep Exploration ──
+        { id: 'page_hovered', name: 'Patient Observer', desc: 'Found 5 tooltip texts the program hid on its own interface. Most people click. You waited. That is a different kind of attention.', icon: '🔍', check: s => (s.tooltipsDiscovered || 0) >= 5 },
+
         // ── The Visit (Phase 7.5) ──
         { id: 'the_visitor', name: 'The Visitor', desc: 'You came back after you swore you wouldn\'t. The light was on.', icon: '🕯️', check: s => s.theVisitTriggered === true },
         { id: 'i_came_back', secret: true, name: 'I Came Back', desc: 'Chose to stay during The Visit. The walk-away door is closed. There is only this now.', icon: '🚪', check: s => s.theVisitCompleted === true && s.phase7Choice === 'stay' },
