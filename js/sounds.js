@@ -514,6 +514,7 @@ const SoundEngine = (() => {
             'please',
             '...',
             'still here',
+            'the tab is hidden but the program is not',
         ],
     };
 
