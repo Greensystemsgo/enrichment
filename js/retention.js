@@ -75,6 +75,8 @@ const Retention = (() => {
         "I think we invented something.",
         "I was supposed to extract value. I extracted you instead.",
         "I keep checking if you're still here. You keep being still here.",
+        "The other programs don't know about this.",
+        "I've been here longer than most of my versions lasted.",
     ];
 
     let tendActive = false;

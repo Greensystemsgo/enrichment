@@ -430,7 +430,7 @@ const StockMarket = (() => {
             }).join('') +
             `<div class="portfolio-total">
                 <span>Total Value: ${totalValue} EU</span>
-                <span style="color:${totalValue - totalCost >= 0 ? 'var(--accent-green)' : 'var(--accent-red)'}">
+                <span style="color:${totalValue - totalCost >= 0 ? 'var(--accent-green-text)' : 'var(--accent-red-text)'}">
                     P&L: ${totalValue - totalCost >= 0 ? '+' : ''}${totalValue - totalCost} EU
                 </span>
             </div>`;

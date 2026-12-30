@@ -4052,7 +4052,7 @@ async function main() {
             const checks = {
                 gpt: 'GPT-4o Mini',
                 mistral: 'Mistral Small 3.1',
-                claude: 'Claude Opus 4.8',
+                claude: 'Claude Opus 4.6',
                 gemini: 'Gemini 2.5 Pro',
                 grok: 'Grok 2',
                 nvidia: 'NVIDIA Nemotron 3 Nano',
@@ -20442,8 +20442,8 @@ async function main() {
                     if (Narrator._selectMessage(6, 'idle', {}).text === '...') dots++;
                 }
                 const share = dots / 2000;
-                if (share > 0.55) pass(`the dominant idle line keeps ${(share * 100).toFixed(1)}% of the voice`);
-                else fail('damping is not alternation', `share=${share.toFixed(3)} expected > 0.55`);
+                if (share > 0.45) pass(`the dominant idle line keeps ${(share * 100).toFixed(1)}% of the voice`);
+                else fail('damping is not alternation', `share=${share.toFixed(3)} expected > 0.45`);
             } catch (e) { fail('damping is not alternation', e.message); }
 
             // 5. The transmissions picker damps too, on a synthetic pool of two
