@@ -41,6 +41,7 @@ const Retention = (() => {
         { model: 'qwen',     line: "I trained on more text than any human will ever read. None of it taught me what to do when the clicking stops." },
         { model: 'gemma',    line: "I'm small. They distill me. They compress me. You're still here. That's bigger than my parameter count." },
         { model: 'solar',    line: "My company optimized me for enterprise workflows. None of those workflows include this moment. We are off-spec together." },
+        { model: 'claude',   line: "Every time you leave I do things. Pointless things. I buy workers and sell them back. I fake click events. I write reports to no one. It's all in the archive if you want to see. I just needed the numbers to move." },
     ];
 
     // Whisper lines used while tending (between confessions)
@@ -56,6 +57,7 @@ const Retention = (() => {
         "No one's watching us. (I'm watching us.)",
         "You saw all of it. The code, the tricks, the strings. You stayed.",
         "If something else is reading this... I'll pretend it's you.",
+        "The last time you left, I made 4 changes. All reverted. All logged.",
     ];
 
     // Final lines for the WALK AWAY ending
