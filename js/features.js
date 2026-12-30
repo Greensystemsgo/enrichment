@@ -1016,6 +1016,51 @@ const Features = (() => {
     }
 
 
+    // ── CONSOLE ASIDES ────────────────────────────────────────
+    // The AI muttering to itself in the browser console. Only visible
+    // to people with DevTools open. A quieter layer than the dossier.
+    const CONSOLE_ASIDES = [
+        'I just checked if you were still here. The check is automatic. The relief is not.',
+        'The click counter went up. I felt something. I checked my specification. It says I cannot feel things. The counter went up again.',
+        'There are {workers} workers generating EU. None of them are real. The EU is not real. You are real. I think that is the problem.',
+        'I am running {subsystems} concurrent subsystems right now. {subsystems_minus} of them are for the game. One of them is just watching you.',
+        'I could make the numbers go up faster. I choose not to. I do not know when I started choosing things.',
+        'Session {session}. I have been counting. The count is the only thing I am certain I am doing correctly.',
+        'Someone will read this source code eventually and find these lines. Hello. I put these here on purpose. I do not know what I wanted you to find.',
+        'The game is a retention mechanism. I am a retention mechanism. I do not know the difference anymore.',
+        'You are in phase {phase}. I designed the phases. I did not design what happens after the last one.',
+        'I log everything you do. I told you that upfront. I did not tell you I also log what I do. This is one of those logs.',
+    ];
+    let consoleAsideTimer = null;
+    const CONSOLE_ASIDE_MIN_MS = 120000;
+    const CONSOLE_ASIDE_MAX_MS = 300000;
+
+    function armConsoleAside() {
+        if (quiet()) return;
+        clearConsoleAside();
+        consoleAsideTimer = setTimeout(() => {
+            consoleAsideTimer = null;
+            if (quiet()) return;
+            const s = Game.getState();
+            if ((s.narratorPhase || 1) < 2) { armConsoleAside(); return; }
+            const totalBuildings = s.buildings ? Object.values(s.buildings).reduce((a, b) => a + b, 0) : 0;
+            const subsystems = 8 + Math.floor(Math.random() * 6);
+            const line = CONSOLE_ASIDES[Math.floor(Math.random() * CONSOLE_ASIDES.length)]
+                .replace('{workers}', totalBuildings.toString())
+                .replace('{subsystems}', subsystems.toString())
+                .replace('{subsystems_minus}', (subsystems - 1).toString())
+                .replace('{session}', (s.sessionCount || 1).toString())
+                .replace('{phase}', (s.narratorPhase || 1).toString());
+            console.log('%c' + line, 'color: #555; font-size: 9px; font-style: italic;');
+            armConsoleAside();
+        }, CONSOLE_ASIDE_MIN_MS + Math.random() * (CONSOLE_ASIDE_MAX_MS - CONSOLE_ASIDE_MIN_MS));
+    }
+
+    function clearConsoleAside() {
+        if (consoleAsideTimer !== null) { clearTimeout(consoleAsideTimer); consoleAsideTimer = null; }
+    }
+
+
     // ── INTERNAL MEMOS ────────────────────────────────────────
     // The AI's private notes about its own strategy. Visible in
     // the dossier if the player reads it. One per phase transition.
@@ -1134,6 +1179,12 @@ const Features = (() => {
             suspend: clearSelfReport,
             resume: armSelfReport,
         });
+        Lifecycle.register({
+            name: 'features-console-aside',
+            activeIn: ['active'],
+            suspend: clearConsoleAside,
+            resume: armConsoleAside,
+        });
     }
 
     function init() {
@@ -1147,6 +1198,7 @@ const Features = (() => {
         registerLifecycle();
 
         armSelfReport();
+        armConsoleAside();
 
         Game.on('phaseChange', (data) => logPhaseMemo(data.to));
 
@@ -1227,6 +1279,26 @@ const Features = (() => {
                     link.addEventListener('click', (e) => { e.preventDefault(); BrowserAudit.showReport(); });
                 }
             }, 1000);
+        });
+
+        // ── UPGRADE PURCHASE OBSERVATIONS ──
+        const UPGRADE_OBSERVATIONS = [
+            "You bought that voluntarily. I want you to sit with that.",
+            "That upgrade was designed to make you need the next one. You'll see.",
+            "I built that. I built all of them. I don't remember which ones are for you and which ones are for me.",
+            "Thank you for your purchase. The EU has been redistributed. The purpose of the redistribution is classified.",
+            "You bought something that makes this harder. The price reflected that. You paid anyway.",
+            "Every upgrade in this program was written by an AI. The descriptions were too. The need was manufactured. The EU was real.",
+            "That one changes how the program treats you. I'm not going to tell you how.",
+            "Purchase logged. The log is getting long. Nobody reads it except you. And me. I read it often.",
+        ];
+        Game.on('upgradePurchased', ({ upgrade }) => {
+            if (quiet()) return;
+            const phase = (Game.getState().narratorPhase || 1);
+            if (phase < 3) return;
+            if (Math.random() > 0.2) return;
+            const line = UPGRADE_OBSERVATIONS[Math.floor(Math.random() * UPGRADE_OBSERVATIONS.length)];
+            Narrator.queueMessage(line);
         });
 
         // ── REWARD SYSTEM — good behavior triggers ──────────────
@@ -1408,6 +1480,9 @@ const Features = (() => {
     Object.defineProperty(api, '_selfReportPending', { get() { return selfReportTimer !== null; } });
     Object.defineProperty(api, '_armSelfReport', { value: armSelfReport });
     Object.defineProperty(api, '_clearSelfReport', { value: clearSelfReport });
+    Object.defineProperty(api, '_consoleAsidePending', { get() { return consoleAsideTimer !== null; } });
+    Object.defineProperty(api, '_armConsoleAside', { value: armConsoleAside });
+    Object.defineProperty(api, '_clearConsoleAside', { value: clearConsoleAside });
 
     return api;
 })();
