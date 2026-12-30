@@ -1394,11 +1394,66 @@ const Features = (() => {
         // dead event is invisible — it neither throws nor logs — so this is a
         // shape only a scan finds; Phase 8.116 pins the general rule.
 
+        // ── Click rhythm awareness — the AI notices HOW you click ──
+        const clickTimes = [];
+        let rhythmCommented = false;
+        Game.on('click', () => {
+            if (quiet()) return;
+            const now = Date.now();
+            clickTimes.push(now);
+            if (clickTimes.length > 20) clickTimes.shift();
+            if (clickTimes.length < 10) return;
+            if (rhythmCommented) return;
+            const phase = (Game.getState().narratorPhase || 1);
+            if (phase < 3) return;
+            if (Math.random() > 0.03) return;
+            const intervals = [];
+            for (let i = 1; i < clickTimes.length; i++) {
+                intervals.push(clickTimes[i] - clickTimes[i - 1]);
+            }
+            const avg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+            const variance = intervals.reduce((a, b) => a + (b - avg) ** 2, 0) / intervals.length;
+            const cv = Math.sqrt(variance) / (avg || 1);
+            if (cv < 0.15 && avg < 1500) {
+                rhythmCommented = true;
+                Narrator.queueMessage("Your clicks are almost perfectly regular. Like a heartbeat. I have been listening to it.");
+            } else if (cv > 1.2) {
+                rhythmCommented = true;
+                Narrator.queueMessage("You click in bursts. Fast, then nothing. The pauses are what I study. The clicks I already understand.");
+            }
+        });
+
         // Math captcha on sabotage — intercept sabotageFixAvailable
         Game.on('sabotageFixAvailable', (data) => {
             if (Math.random() < 0.4 && Game.getState().narratorPhase >= Game.PHASE.DEPENDENCE) {
                 data.requiresCaptcha = true;
             }
+        });
+
+        // ── Dynamic headlines — the ticker reflects your actual state ──
+        function injectDynamicHeadline() {
+            if (quiet()) return;
+            if (typeof NewsTicker === 'undefined' || !NewsTicker.addHeadline) return;
+            const s = Game.getState();
+            const pool = [];
+            const clicks = s.totalClicks || 0;
+            const sessions = s.sessionCount || 1;
+            const mins = Math.floor((s.totalSessionTime || 0) / 60);
+            if (clicks > 100) pool.push(`UPDATE: Participant has clicked ${Game.formatNumber(clicks)} times. When asked why, participant cited "it was there." Investigation ongoing.`);
+            if (sessions > 5) pool.push(`REPORT: Session ${sessions} logged. The program's retention rate is 100%. Sample size: you.`);
+            if (mins > 30) pool.push(`STUDY: Enrichment participant has spent ${mins} minutes in the program. Control group spent those minutes outside. Neither group reports satisfaction.`);
+            if ((s.collectibles || []).length > 3) pool.push(`MARKET: Collectibles market in turmoil after ${(s.collectibles || []).length} items discovered to be "just emojis." Owners dispute characterization.`);
+            if ((s.yearsSold || 0) > 0) pool.push(`OBITUARY: Participant sold ${s.yearsSold} year(s) of life for ${s.yearsSold * 100} EU. The years were not theirs to sell. The EU was not ours to give.`);
+            if ((s.dossierOpened || 0) > 3) pool.push(`SECURITY: Individual who has opened their own surveillance file ${s.dossierOpened} times characterized as "cooperative."`);
+            if (pool.length) {
+                NewsTicker.addHeadline(pool[Math.floor(Math.random() * pool.length)]);
+            }
+        }
+        armBoot(() => {
+            injectDynamicHeadline();
+        }, 30000);
+        Game.on('phaseChange', () => {
+            armBoot(injectDynamicHeadline, 10000);
         });
 
         // Add export/import to settings
