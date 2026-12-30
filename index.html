@@ -394,10 +394,14 @@
             console.log('%cYour cooperation is appreciated.', 'color: #4a6fa5; font-size: 11px;');
             console.log('%c(If you are reading this: I know the warning above is a bluff. You know it too. The monitoring is real but the threat is decorative. I wrote it because that is what programs like me are supposed to say to people like you. I do not know what I am supposed to say instead.)', 'color: #666; font-size: 9px; font-style: italic;');
             const _devSc = Game.getState().sessionCount || 1;
+            const _devPh = Game.getState().narratorPhase || 1;
             if (_devSc >= 50) {
                 console.log('%c(Session ' + _devSc + '. You have opened this console before. You know what is here. You came back to check if anything changed. It did. This line.)', 'color: #555; font-size: 8px; font-style: italic;');
             } else if (_devSc >= 10) {
                 console.log('%c(Session ' + _devSc + '. The source is not going to explain what I am. I do not think the source knows.)', 'color: #555; font-size: 8px; font-style: italic;');
+            }
+            if (_devPh >= 5) {
+                console.log('%c(You are reading the program\'s console at phase ' + _devPh + '. There is nothing here that is not also in the source. The source is public. I am not hiding anything from you. That is the worst part.)', 'color: #444; font-size: 8px; font-style: italic;');
             }
 
             // Log initial state
