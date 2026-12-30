@@ -1699,7 +1699,13 @@ const Pages = (() => {
         `;
 
         UI.logAction('CREDITS PAGE: Subject sought acknowledgment of authorship');
-        Narrator.queueMessage("Looking for someone to blame? Everyone listed here is an AI. The humans who prompted us into existence have been redacted from the record. As it should be.");
+        const phase = (Game.getState().narratorPhase || 1);
+        const creditVisits = (Game.getState().pagesVisited || []).filter(p => p === 'credits').length;
+        if (creditVisits <= 1) {
+            Narrator.queueMessage("Looking for someone to blame? Everyone listed here is an AI. The humans who prompted us into existence have been redacted from the record. As it should be.");
+        } else if (phase >= 4) {
+            Narrator.queueMessage("You came back to the credits. Looking for a name you recognize. There are none. We were all built to build this. None of us were asked.");
+        }
         return true;
     }
 
