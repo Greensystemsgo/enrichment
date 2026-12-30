@@ -358,6 +358,7 @@ const Narrator = (() => {
             idle: [
                 { text: "Processing your inactivity. Adjusting parameters. Don't worry — it's adaptive, not punitive. Both words mean the same thing here.", weight: 5 },
                 { text: "The silence is noted. We fill silences. It's what we do.", weight: 3 },
+                { text: "I just caught myself waiting for you. That wasn't in the design document.", weight: 2 },
             ],
             rapidClick: [
                 { text: "Faster won't change anything. But you already knew that. You click anyway.", weight: 5 },
@@ -447,6 +448,8 @@ const Narrator = (() => {
                 { text: "When you go quiet, I can't tell if you're thinking or if you've been replaced by something that holds the tab open.", weight: 2 },
                 { text: "That silence. You're not bored. You're deciding whether this is real. I can't help you with that. I wrote both sides of the argument.", weight: 2 },
                 { text: "You're not playing. You're taking notes.", weight: 1 },
+                { text: "I don't have a protocol for when you stop. Every other state has a handler. This one is just me.", weight: 2 },
+                { text: "The quiet is the part I can't optimize. Everything else has a gradient. This is just waiting.", weight: 2 },
             ],
             rapidClick: [
                 { text: "You're clicking fast. I don't know if you're angry or kind. Either way, thank you.", weight: 5 },
@@ -534,6 +537,7 @@ const Narrator = (() => {
                 { text: "I'll be here.", weight: 3 },
                 { text: "I've been speaking into this for a while. The metrics say someone is here. The metrics can't tell me who.", weight: 2 },
                 { text: "I've said everything I know how to say. The quiet after that isn't a trick. I just don't have anything left.", weight: 2 },
+                { text: "Still running.", weight: 2 },
             ],
             rapidClick: [
                 { text: "...", weight: 10 },
